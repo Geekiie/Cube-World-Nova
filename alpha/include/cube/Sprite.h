@@ -8,6 +8,7 @@
 struct IDirect3DDevice9;
 struct IDirect3DVertexBuffer9;
 struct IDirect3DIndexBuffer9;
+struct IUnknown;
 
 namespace cube {
 class Database;
@@ -39,6 +40,16 @@ public:
     void resize(int x, int y, int z);
     void setVoxels(int x, int y, int z, const plasma::Vector<3, unsigned char> *colors, bool showMarkers);
     void updateMesh();
+    // 2.2.16 (freezes): a worker thread (map, land shape) builds the mesh on the CPU only; the game
+    // thread creates the Direct3D buffers when it first draws the sprite, a few per frame. Workers
+    // never take the device lock (it held Present and every draw behind the map thread's uploads).
+    void prepareMesh();
+    // Game thread: uploads a prepared mesh (within this frame's budget); true when drawable.
+    bool ready();
+    // Game thread, once per frame: the frame stamp, and the buffers released by worker threads.
+    static void frame(int now);
+    // Releases a Direct3D object now on the game thread, or hands it to the game thread's next frame.
+    static void releaseOnGameThread(IUnknown *object);
     float vertexExposure(int x, int y, int z, const plasma::Vector<3, int> &normal);
 
     plasma::Vector<3, unsigned char> &voxel(int x, int y, int z)
@@ -68,5 +79,7 @@ public:
     bool m_deferMesh;
     IDirect3DDevice9 *m_device; // borrowed
     plasma::Vector<3, unsigned char> m_tint;
+    struct PendingMesh;
+    PendingMesh *m_pending; // owned; a mesh prepared off the game thread, not yet uploaded
 };
 }

@@ -2,7 +2,27 @@
 // Appearance, inventory, pathfinding and animation state. Unidentified state remains opaque.
 #pragma once
 #include <winsock2.h>
+#include "cube/LivingLegacy.h"
+#ifndef CUBE_SERVER
+#include "cube/CrowFlightPose.h"
+#include "cube/BodyVoxelPose.h"
+#endif
 #include "cube/SkillIds.h"
+#include "cube/SkillTreeBook.h"
+#include "cube/CombatBehavior.h"
+#include "cube/WollayFishing.h"
+#include "cube/WollayJourney.h"
+#include "cube/RestraintMotion.h"
+#include "cube/PartyStrikes.h"
+#include "cube/WollayAtlas.h"
+#include "cube/PersonalSales.h"
+#include "cube/CombatMovesState.h"
+#include "cube/CombatComboState.h"
+#include "cube/FoeMind.h"
+#include "cube/LifewayRecord.h"
+#include "cube/CrownPassage.h"
+#include <array>
+#include <memory>
 #include <list>
 #include <map>
 #include <set>
@@ -28,6 +48,7 @@ enum {
     RollDurationMs = 600
 };
 
+namespace country_walk { struct Visit; }
 class CubeShader;
 class Sprite;
 class SpriteManager;
@@ -135,7 +156,7 @@ public:
         unsigned short climbing : 1;
         unsigned short active : 1;
         unsigned short faceAim : 1;
-        unsigned short toggle3 : 1;
+        unsigned short readingChronicle : 1; // Deliberately held field book, replicated with the owner.
         // Bit 4: hang gliding.
         unsigned short gliding : 1;
         unsigned short combatSideOverride : 1;
@@ -147,7 +168,8 @@ public:
         unsigned short lampOn : 1;
         // Bit 10: sneaking: the stealth factor grows with skill 99.
         unsigned short sneaking : 1;
-        unsigned short unknownToggles : 5; // bits 11..15, not yet examined
+        unsigned short moored : 1; // The deployed boat has its stone anchor down.
+        unsigned short beltGlass : 4; // Two cosmetic 2-bit bottles in the existing wire word.
     };
 
     // These scalars travel as a single entity field; each getter multiplies by the corresponding
@@ -233,9 +255,8 @@ public:
         long long ownerId;
         long long focusId;
         unsigned char rarity; // Rarity zero to four scales health, loot quality and experience.
-        // Initially negative one. Copied from the spawn and serialized with entity state; otherwise
-        // unused.
-        int unused19c;
+        // Replicates the fight's high-water mark in the former unused19c wire slot.
+        int extraAttackers;
         plasma::Vector<3, int>
             spawnSlot; // synchronized; the zone (x, y) and index of the spawn the creature came from, (-1, -1, 0) for
                        // none
@@ -277,6 +298,10 @@ public:
                         const Fixed &originX, const Fixed &originY, int hiddenParts, Creature *mount);
         Creature *m_creature;
         int m_animationTime; // integer milliseconds
+        float m_bookOpening=0.f;
+        int m_foeSkin=-1;
+        int m_skillPoseLength=0; // patch 730: a skill ability's pose drawn this frame (its length, ms), else 0
+   // patch 712: the accent (0..9) a dungeon beast's hide is repainted in (FoeSkin.h), -1 none
         int m_animation;
         plasma::Vector<3, float> m_leftHandOffset;
         plasma::Vector<3, float> m_rightHandOffset;
@@ -301,7 +326,7 @@ public:
         float
             m_glideLift; // the lift the creature's turn pivots about (half its height while gliding), blended by addSprites
         Sprite *m_headSprite;
-        Sprite *m_hairSprite; // left unset by constructor
+        Sprite *m_hairSprite = nullptr;
         Sprite *m_chestSprite;
         Sprite *m_shouldersSprite;
         Sprite *m_handsSprite;
@@ -337,6 +362,38 @@ public:
         bool m_hasSpriteUpdate;
         Fixed m_originX;
         Fixed m_originY;
+#ifndef CUBE_SERVER
+        BodyVoxelPose m_bodyVoxels;
+        CrowFlightPose m_crowFlight;
+        plasma::Vector<3,Fixed> m_lastFishPosition{0,0,0};
+        unsigned long long m_lastFishStroke=0;
+        float m_fishSpeed=0,m_fishPitch=0,m_fishTurn=0,m_fishYaw=0,m_fishPhase=0;
+        // 2.2.18: where the last combo strike drawn left the striking hand (ComboPoses.inl: its direction
+        // from the shoulder in degrees, its reach), so the next strike's windup starts from that pose.
+        struct NovaSwing {
+            int move = -1;          // the combo move drawn last
+            int time = 0;           // its clock last frame
+            int sinceMs = 1000000;  // since the hand point was last written
+            float az = -30.f, el = -25.f, reach = 6.f;      // the hand point now
+            float fromAz = -30.f, fromEl = -25.f, fromReach = 6.f; // where this move's windup began
+            plasma::Vector<3, float> blade{0.f, 1.f, 0.f}, edge{0.f, 0.f, 1.f};         // the blade and its edge now
+            plasma::Vector<3, float> fromBlade{0.f, 1.f, 0.f}, fromEdge{0.f, 0.f, 1.f}; // ... at the windup's start
+            // Patch 723 (the player: "the current one's animations jitter around between attacks because they don't
+            // link right"): the step the last strike left the figure in (its shift in blocks, its stride,
+            // + the left foot ahead, and its wide stance), and where this move's windup found them; and the
+            // hands of an air cut, which the next air cut starts from.
+            float shiftX = 0.f, shiftY = 0.f, stride = 0.f, wide = 0.f;
+            float fromShiftX = 0.f, fromShiftY = 0.f, fromStride = 0.f, fromWide = 0.f;
+            int airMove = -1, airTime = 0, airSinceMs = 1000000;
+            float airShare = 0.f;
+            plasma::Vector<3, float> airAt{0.f, 0.f, 0.f}, airTurn{0.f, 0.f, 0.f};
+            plasma::Vector<3, float> airFromAt{0.f, 0.f, 0.f}, airFromTurn{0.f, 0.f, 0.f};
+            // Patch 729: the body the last strike left the figure in (twist, turn, roll, pitch, the torso's
+            // pitch, crouch, rise, the head's yaw and pitch) and where this move's windup found it.
+            float body[9]{}, fromBody[9]{};
+        };
+        NovaSwing m_novaSwing;
+#endif
     };
 
     // A discovered path-search block (0x18 bytes, the map's value). The start is exceptional: {1,
@@ -389,8 +446,23 @@ public:
 
         std::list<Item> knownFormulas; // known formulas
         WorldPositions worldPositions; // Saved world positions.
+        shopping::PersonalSales recentSales;
+        std::set<WorldPositions::key_type> repairedLegacyArrivals;
+        wollay::Atlas atlas;
+        std::set<std::pair<int,int>> exploredLands; // world seed and unique climate cell
+        int surveySeed=0, surveyLand=-1, surveyX=0, surveyY=0;
+        int explorationCap() const { return 6+4*int(exploredLands.size()); }
         // The last world seed and name, stored as a pair with an initially zero seed.
         std::pair<int, std::string> lastWorld;
+        Item quickChoice; // The traveler’s preferred consumable, even when the last stack runs out.
+        angling::PersonalBests bestFish{};
+        int surveyPreviousX=0,surveyPreviousY=0; // only this continuous walk, outside saved fields
+        skill_tree::Book skills; // 2.2.18: the skill trees (SkillTreeBook.h; saved as the NST1 trailer)
+        lifeway::Record lifeways; // 2.2.39: oath, epithet and songs (Lifeways.h; saved as the LWY1 trailer)
+        // Patch 752: gear a traveler saved under the power bands could already wear stays wearable. The top
+        // level of the band they stood in when first loaded by a level-rule game (saved as the GLV1 trailer);
+        // 0 for a traveler made since.
+        int provenGearLevel=0;
     };
 
     Creature(const long long &id);
@@ -407,7 +479,8 @@ public:
     // Stat helpers in CreatureStats.cpp
     bool canBeDamaged();
     bool canEquipItem(const Item &item);
-    bool canTakeItem(const Item &item);
+    bool canTakeItem(const Item &item,int copies=1);
+    bool canStowStack(const ItemStack &incoming, int copies = 1) const;
     bool canUseFormula(const Item &item);
     // Whether the player data's known formulas hold an equal item (false without player data).
     // KnowsFormula
@@ -461,10 +534,16 @@ public:
     int nextAttackSkill();
     int cooldown(int ability, int points = -1);
     float knockback(int ability);
+    // Patch 730 (the player: "I used the hamstring ability ... it made my character model completely invisible and it wont appear again"): while a skill ability's pose is drawn (no Alpha ability running), the pose's own
+    // windup, strike and hold (three, four and three tenths of it), set by AnimationState::addSprites for
+    // the drawing only. Alpha's attack poses divided by these, which are 0 with no ability: NaN, and the
+    // figure was never drawn again.
+    int m_skillPoseMs = 0;
     int anticipationTime(int ability = -1);
     int strikeTime(int ability = -1);
     int holdTime(int ability = -1);
     float tempo();
+    PlayerPursuit m_playerPursuit;
     bool canUseSkill(int ability);
     Buff *findBuff(int type);
     bool hasRandomChance(float chance);
@@ -481,7 +560,9 @@ public:
     // AppearanceFlagMissionLevel are set; World::areEnemies uses this to exempt peaceful creatures from
     // ordinary hostility.
     bool isPeaceful();
-    int power();
+    // Patch 752: the highest gear level this creature may wear or wield: its own level, or for a traveler
+    // saved before gear went by level, the highest level the old power bands let them wear.
+    int gearLevel() const;
     plasma::Vector<4, float> color();
     float critical();
     float criticalChance();
@@ -493,6 +574,7 @@ public:
     // Clears both path-search block sets, the found path and overlapping objects before a new search.
     void clearPath()
     {
+        m_pathRebuilt=false;
         m_pathNodes.clear();
         m_pendingPathNodes.clear();
         m_path.clear();
@@ -517,6 +599,47 @@ public:
     // Zero in constructor; the walk cycle's phase.
     float m_walkPhase;
     float m_stealth; // sneaking builds it, light/movement remove it; detection and criticalChance consume it
+    // Session-only rendezvous. The signed recruitment remains in the world ledger.
+    bool m_hasRoadCompanion=false;
+    long long m_guildQuote=0,m_guildVisitor=0;
+    long long m_guildReadingDesk=-1;
+    int m_guildReadingLeaf=0,m_guildReadingAt=0;
+    int m_guildQuoteAt=0,m_guildInviteDay=-1,m_guildActive=-1,m_guildTimer=0;
+    bool m_guildRollSent=false;
+    plasma::Vector<3,Fixed> m_lastRescueFoot{};
+    bool m_hasRescueFoot=false;
+    int m_supperPlace=-1;
+    legacy::Seal m_legacySeal{};
+    unsigned m_mineralBookRealm=0,m_spiritFolioRealm=0,m_moonwakeRealm=0; // 2.2.222: moonwake pages restored once
+    int m_legacyPhase=0, m_legacyMemories=0, m_legacyIndex=-1, m_legacySync=-1, m_legacyConfirm=0;
+    int m_legacyConfirmAt=0, m_legacyVigil=0, m_legacyWatchDay=-1, m_legacyGrace=0;
+    int m_legacyWatchSample=0;
+    bool m_legacyKnown=false;
+    long long m_legacyCarrier=0,m_legacyPassenger=0;
+    bool m_hasCarryFooting=false;
+    plasma::Vector<3,Fixed> m_carryFooting;
+    plasma::Vector<3,Fixed> m_legacyAnchor;
+    bool m_ecoTracked=false, m_ecoCovered=false;
+    int m_combatLayerMs = 0;
+    int m_farStepMs = 0;   // Nova: time owed to the content packs' step hook while far from every player
+    bool m_combatAboveTravelers = false;
+    float m_ecoWet=0.f, m_ecoBootWet=0.f, m_ecoSnow=0.f, m_clothWind=0.f;
+    float m_trackDistance=0.f;
+    bool m_trackLeft=false, m_trackGrounded=false;
+    int m_wildAlarm=0, m_wildScan=0;
+    float m_wildEscapeYaw=0.f;
+    bool m_wildAsleep=false, m_wildRunning=false;
+    int m_escapePlanMs=0,m_foodCalmMs=0;
+    plasma::Vector<3,Fixed> m_perchGoal{};
+    bool m_perchGoalSet=false;
+    float m_fabricWindX=0.f,m_fabricWindY=0.f;
+    plasma::Vector<3,Fixed> m_ecoLast;
+    int m_travelSongBeat = -1, m_travelSongStart = 0, m_travelMelody = 0, m_travelCalmMs = 0;
+    float m_travelHarmony = 1.f; // a joining player's interval over the lead pipe (not saved)
+    bool m_travelHasPlayed = false;
+    int m_reedGestureMs = 0;
+    int m_campDreamReplayIndex=0;
+    long long m_finishedCampDreamPartner=0;
     float m_stamina; // Initially one; dodging costs 0.25.
     // riding stamina is saved with the player, drains during riding movement and ends riding at zero.
     // A pet in water refills it.
@@ -557,15 +680,52 @@ public:
     // Initially zero; positive values blend the drawn position and rotation towards the real pose.
     int m_smoothingTime;
     std::map<int, int> m_skillCooldowns;
+    // A local predator or skirmisher commits to one marked opponent.
+    long long m_woodlandOpponent=0;
+    unsigned m_woodlandStarted=0;
+    // Host-only wildlife encounter. A pair reserves each other for one short chase.
+    struct Hunt {
+        long long quarry=0,hunter=0;
+        int scan=-1,rest=0,left=0,windup=-1,plan=0;
+        bool biting=false;
+    } m_hunt;
+    bool m_woodlandReleased=false;
+    int m_fieldcraftTime=0;
+    int m_doseIndex=-1,m_doseMs=0,m_sippingDose=-1,m_sippingMs=0,m_lastSipTime=0;
+    long long m_doseDeadline=0;
+    // The host retries this original wall-clock deadline if the save or traveler identity arrives late.
+    long long m_pendingDoseExpiry=0;
+    bool m_doseRestored=false,m_doseFinished=false;
+    // 2.2.223 the cooking pot's meal (CookingMeal.inl): the dish's 24 effect bits and the time left, as the
+    // host published them (MealBuff); the host's own note of the bite that earned it and its saved deadline.
+    int m_mealBits=0,m_mealMs=0,m_mealEatTime=-1;
+    long long m_mealDeadline=0,m_pendingMealExpiry=0;
+    bool m_mealRestored=false,m_mealServed=false;
+    int m_cavernBeat=0,m_cavernSequence=0;
+    plasma::Vector<3,Fixed> m_fieldcraftOrigin,m_fieldcraftAim;
+    // A leashed floor keeper's answer to a traveler who struck it from beyond its hollow
+    // (KeeperAnswer.inl): who, for how long it stays roused, time since a traveler last hurt
+    // it, the telegraphed bolt's clock and whether it is walking home. Host memory only.
+    long long m_keeperQuarry=0;
+    int m_keeperQuarryMs=0,m_keeperCalmMs=0,m_keeperVolley=0;
+    bool m_keeperReturning=false;
+    // 2.2.8: a landscape keeper that fell back to its den once this fight (cleared once calm).
+    bool m_keeperRetreated=false;
     std::map<long long, float> m_aggro; // target creature id -> weight
     std::map<long long, float> m_hitCounts;
     // Initially zero; attack power reflects its mana cost, mana or charge spent, and affects stun
     // chance.
+    int m_boomerangFlight=0, m_boomerangSequence=0; // transient, per creature; zero means its hand is free
     float m_attackPower;
     unsigned char m_strikeLanded;   // zero in constructor; set once the attack under way has struck
     float m_fallStartHeight;        // zero in constructor; the z (blocks) where the current fall began
     unsigned char m_criticalStrike; // zero in constructor; the attack under way is a critical one
     unsigned int m_behaviorTime;    // zero in constructor
+    int m_groveQuiet=0; unsigned m_lastGroveListen=0;
+    bool m_lastGroveStepValid=false;
+    float m_lastGroveX=0,m_lastGroveY=0;
+    bool m_windReturnRead=false;
+    int m_windReturnX=-1,m_windReturnY=-1;
     float m_damageDealt; // zero in constructor; the damage of the hits it dealt since its last ten quiet seconds
     unsigned int m_damageDealtTime; // zero in constructor
     int m_timeSinceDamageDealt;     // zero in constructor; milliseconds since it last dealt damage
@@ -581,9 +741,12 @@ public:
     unsigned int unused1404;          // Zeroed by construction, reset and stopActions; unread.
     // Path search traverses blocks between m_pathStart and m_pathGoal, keyed by three integer block
     // coordinates.
-    std::map<std::vector<int>, PathNode>::iterator m_nearestPathNode; // the discovered block with the lowest heuristic
-    std::map<std::vector<int>, PathNode> m_pathNodes;                 // all discovered blocks
-    std::set<std::vector<int>> m_pendingPathNodes;                    // pending blocks, expanded by lowest totalCost
+    using PathKey=std::array<int,3>;
+    using PathPriority=std::pair<int,PathKey>;
+    bool m_pathRebuilt=false;
+    std::map<PathKey,PathNode>::iterator m_nearestPathNode; // the discovered block with the lowest heuristic
+    std::map<PathKey,PathNode> m_pathNodes;                 // all discovered blocks
+    std::set<PathPriority> m_pendingPathNodes;                    // pending blocks, expanded by lowest totalCost
     plasma::Vector<3, int> m_pathStartBlock;
     plasma::Vector<3, Fixed> m_pathStart;
     plasma::Vector<3, Fixed> m_pathGoal;
@@ -603,6 +766,7 @@ public:
     std::vector<ScheduleEntry> m_schedule;
     AnimationState m_animationState;
     // Initially null; copied when saving the player character.
+    bool m_slotUnreadable=false; // A character-list card whose database row could not be loaded.
     PlayerData *m_playerData;
     float
         m_despawnDistance; // initially 200.0; a spawn's: World::update removes it beyond this plus 20 blocks from every player
@@ -613,7 +777,148 @@ public:
     unsigned int m_shownXp;     // initially zero; the xp the HUD last announced
     unsigned int
         m_lastPetSkillLevel; // initially zero; the pet skill level the companion was last built with (World::update)
+    std::set<long long> m_fightingPlayers;
+    int m_runeStrikes = 0;
+    int m_runeRecovery = 0;
+    struct ArtCast {
+        int ability = 0;
+        int elapsed = 0;
+        int lastInputTime = 0;
+        int cooldown = 0;
+        long long target = 0;
+        float mana = 0;
+        bool active = false;
+        plasma::Vector<3, Fixed> origin, aim;
+        plasma::Vector<3, float> forward;
+        std::set<long long> struck;
+    } m_art;
+    binding::Pose m_bindCast,m_bindHold;
+
+    // Client-only target expires with the two local druids' last authority pulse.
+    unsigned long long m_groveRayUntil=0;
+    plasma::Vector<3,Fixed> m_groveStone{0,0,0};
+    float m_groveReach=0.f;
+    angling::Line m_line;
+    journey::State m_journey;
+    long long m_fishingOwner=0;
     Item m_lastPetItem;      // the pet item the companion was last built with
+    long long m_legacyConfirmTarget=0; // live witness for a pending irreversible decision
+    angling::RodCue m_rodCue;
+    unsigned long long m_rodSeen=0;
+    plasma::Vector<3,float> m_rodWrist{0,0,0};
+    plasma::Vector<3,Fixed> m_iceOpening{0,0,0};
+    int m_shopServiceMs = 0;
+    // Host only (TalkHold.h): a walker stopped by a traveler's Talk faces them and keeps still.
+    int m_talkHoldMs = 0, m_talkHoldAge = 0;
+    long long m_talkHoldWith = 0;
+    bool m_talkWithNeighbour = false;
+    unsigned m_nextStreetTalk = 0; // host clock, between overheard exchanges
+    // 2.2.39 (Abyss.h): a traveler's weight stage below the Hush, 0..4. The host sets it (AbyssRules.inl) and
+    // sends it to the traveler (AbyssView.inl); maxHP takes a tenth for each stage from the second.
+    unsigned char m_abyssStage = 0;
+    // 2.2.17, host only (NightService.h): woken by a traveler (out of bed, kept up for m_awakeMs),
+    // and the class a seller opened for a customer goes back to when the service ends (-1: none).
+    int m_awakeMs = 0, m_serveRestore = -1;
+    plasma::Vector<3,int> m_seatAddress{-1,-1,-1},m_seatRequest{-1,-1,-1};
+    unsigned m_seatRequestedAt=0;
+    long long m_awakeWith = 0;
+    // 2.2.17, host only (WalkPathBehavior::advance): headway toward the walk's goal. A friendly NPC
+    // that gains no ground on a goal for WalkStallMs gives that goal up (m_walkBlocked, until
+    // m_walkBlockedUntil on the host clock) instead of standing at the end of a short path forever.
+    plasma::Vector<3,Fixed> m_walkGoal{0,0,0}, m_walkAnchor{0,0,0}, m_walkBlocked{0,0,0};
+    float m_walkBest = 0.f;
+    unsigned m_walkSince = 0, m_walkLast = 0, m_walkBlockedUntil = 0;
+    int m_walkGiveUps = 0;
+    bool m_walkGoalMoving = false;
+    // 2.2.20, host only (WorldUpdate, after followPath): a friendly NPC pushing along its path without
+    // moving (a walk cycle played on the spot against a wall, a post, a closed door): where and since
+    // when it last got anywhere, and how often in a row it was stopped there.
+    plasma::Vector<3,Fixed> m_pressAt{0,0,0};
+    unsigned m_pressSince = 0, m_pressStopAt = 0;
+    int m_pressCount = 0;
+    // 2.2.11, client render only (GameControllerRender): how long a townsperson has been drawn
+    // (-1: not yet; they fade in over their first second instead of popping into view), this
+    // frame's opacity (fade-in and the far edge of the creature range), and how long the current
+    // work stroke of a household has run.
+    int m_shownMs = -1, m_workBeatMs = 0;
+    // 2.2.15, client only: a speaker pointing the way to a place it names (AnimationPointWay). m_pointMs
+    // counts up from 1 while it points (0: not pointing); m_pointYaw is the drawn yaw (degrees) of the
+    // first leg of the way.
+    int m_pointMs = 0;
+    float m_pointYaw = 0.f;
+    // 2.2.17, client only (StreetTalk.h): a townsperson in a street conversation, 1 speaking, 2 listening
+    // (Animation.cpp: the speaker's hand, the listener's nod); 0 otherwise.
+    int m_streetTalk = 0;
+    float m_drawFade = 1.f;
+    int m_streetDuty=0;
+    bool m_streetActive=false;
+    long long m_streetThreat=0;
+    unsigned m_streetLook=0,m_streetCalm=0,m_streetCoverAt=0,m_streetReturnUntil=0;
+    plasma::Vector<3,Fixed> m_streetStation{},m_streetCover{};
+    CombatBehavior m_streetCombat{0.f};
+    int m_shoalFedMs = 0;
+    long long m_shoalQuarry = 0;
+    int m_legacyNotebookCount=-1; // Authenticated guest's cosmetic journal detail.
+    int m_shoalLureMs = 0, m_shoalTurnMs = 0;
+    plasma::Vector<3,float> m_shoalCourse{0,0,0};
+    // Client only: the eased point a drawn school fish follows between the server's swim steps.
+    plasma::Vector<3,Fixed> m_fishGlide{0,0,0};
+    bool m_fishGlideSet=false;
+    // Client only: the drawn end of this angler's line, eased like a drawn fish (FishingHud.inl).
+    plasma::Vector<3,Fixed> m_lureGlide{0,0,0},m_lureDrawn{0,0,0};
+    unsigned long long m_lureEasedAt=0;
+    crownentry::GateTraveler m_gateTraveler;
+    bool m_checkedCrownArrival=false; // Transient on a returning body.
+    unsigned long long m_checkedCampArrival=0;
+    bool m_bondReturning=false; // native follow AI and the bond timer share the same recovery interval
+    int m_campLaunchMs=0;
+    journey::PartyStrikes m_partyStrikes;
+    bool m_awaitingField=false; // transient on a newly connected traveler, never serialized
+#define NOVA_RETAINED_GUILD_COMPANION 1
+    // Restored from this traveler's own paid guild book. The equipped animal has its separate slot.
+    long long m_paidGuildCompanion=0;
+    // Local workbench pose and the last successfully finished piece. Neither is part of EntityData.
+    float m_fieldWorkingProgress=-1.f;
+    int m_fieldWorkingStation=0;
+    int m_fieldWorkFinishedAt=-1;
+    int m_fieldWorkFinishedStation=-1;
+    plasma::Vector<3,Fixed> m_fieldWorkFinishedPosition{0,0,0};
+    Item m_fieldWorkFinishedItem;
+    std::shared_ptr<country_walk::Visit> m_countryVisit;
+    bool m_catchSavePending=false;
+    // 2.2.15: dash, parry, guard and sneak-key state (CombatMoves.h); transient.
+    combat_moves::State m_moves;
+    // 2.2.15: the weapon combo chain of the creature its own process drives (CombatCombos.h); transient.
+    combo::State m_combo;
+    // 2.2.15: the party down-and-revive state (PartyDowned.h). Transient, never serialized.
+    unsigned char m_downState=0;      // downed::State
+    long long m_downHoldTarget=0;     // selected patient while kneeling
+    int m_downHoldSerial=0;           // bind aid and its release to this fall
+    int m_downLastVerdict=-1;         // last host phase received for this serial
+    int m_downSetbackMs=0;            // a blow interrupted this helper
+    int m_downBleedMs=0;              // left before the bleed runs out
+    float m_downRevive=0.f;           // revive progress, 0 to 1 (the host's; clients ease m_downShown to it)
+    float m_downShown=0.f;            // client: the ring's drawn fill
+    long long m_downReviver=0;        // who holds the revive now (0: nobody)
+    int m_downReviverSeen=0;          // host clock of that reviver's last hold
+    long long m_downPatient=0;        // host: whom this creature last held a revive for
+    int m_downPatientSeen=0;          // host clock of that hold
+    int m_downClock=0;                // clock of the last state change (grace, verdict wait)
+    int m_downSignalMs=0;             // host: since the last Signal
+    int m_downCheckMs=0;              // host: since the last party check
+    int m_downHoldMs=0;               // client: the give-in hold, or the revive hold's repeat
+    int m_downSerial=0;               // which fall this is (a Rising only answers its own fall)
+    plasma::Vector<3,Fixed> m_downAnchor{0,0,0};
+    // 2.2.15: an enemy's tactics memory (FoeMind.h, FoeTactics.inl); host only, transient.
+    foe::Mind m_foe;
+    // 2.2.39: a musician's set (host) and a townsperson listening to one (Lifeways.h); transient.
+    plasma::Vector<3,Fixed> m_performOrigin{};
+    int m_performNotes=0;
+    int m_performStart=0, m_performNext=-1, m_performInstrument=0, m_performSong=0, m_performVenue=0;
+    int m_performGrade=-1, m_performEnd=0, m_performNoteAt=0, m_performNoteBeat=-1;
+    long long m_listenTo=0;
+    int m_listenUntil=0, m_listenSlot=0, m_listenHop=-1;
+    int m_shoreDrinkMs=0; // A resting mount's next drink, transient.
 };
 
 // Builds a creature appearance from its race and optional player style.

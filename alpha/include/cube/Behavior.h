@@ -4,7 +4,7 @@
 namespace cube {
 
 class Creature;
-class ServerUpdates;
+struct ServerUpdates;
 class World;
 
 class Behavior {

@@ -1,5 +1,6 @@
 // ChatWidget displays chat messages.
 #pragma once
+#include <chrono>
 #include <list>
 #include <string>
 #include "plasma/Widget.h"
@@ -14,11 +15,14 @@ public:
             : text(text),
               color(color)
         {}
+        std::chrono::steady_clock::time_point received = std::chrono::steady_clock::now();
         std::wstring text;
         plasma::Vector<3, unsigned char> color;
     };
     ChatWidget(plasma::Engine *engine, plasma::Node *node);
     virtual void draw();
+    void refreshAge();
+    unsigned m_visibleLines = 0;
     virtual plasma::Vector<2, float> getMaximum();
     virtual bool hasBounds() { return true; }
     void typeCharacter(wchar_t character);

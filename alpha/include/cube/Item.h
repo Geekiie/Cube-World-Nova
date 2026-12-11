@@ -6,6 +6,8 @@
 
 namespace cube {
 
+plasma::Vector<4, float> rarityColor(int rarity);
+
 // Alpha's spirits carry an additional dword, copied with each voxel.
 struct Spirit {
     plasma::Vector<3, signed char> position;
@@ -38,7 +40,8 @@ enum ItemCategory {
     ItemCategoryQuestItem = 21,
     ItemCategorySpecial = 23,
     ItemCategoryLamp = 24,
-    ItemCategoryManaCube = 25
+    ItemCategoryManaCube = 25,
+    ItemCategoryHeadgear = 26
 };
 
 // Item::flags. Adapted: crafted or adapted gear (GameController::craft, the adaption panel) and
@@ -77,7 +80,6 @@ struct Item {
     float hp() const;
     plasma::Vector<3, float> lightColor() const;
     int maxSpiritCount() const;
-    int power() const;
     int price() const;
     float regeneration() const;
     void removeSpirit(int x, int y, int z);
@@ -101,6 +103,20 @@ struct Item {
         return true;
     }
     float weaponDamage() const;
+    // Patch 752 (the player: "give all items and gear a level and if you're below that level you can't equip or use
+    // it. This shouldn't be true for potions or food"): the level a traveler must have reached to wear or wield
+    // the thing, which is the thing's own level. 0 for whatever asks no level: food, potions and everything
+    // else that is not worn or wielded. This replaced Alpha's power bands (a twenty-step projection of the level).
+    int requiredLevel() const
+    {
+        switch (category) {
+        case ItemCategoryWeapon: case ItemCategoryChest: case ItemCategoryHands: case ItemCategoryFeet:
+        case ItemCategoryShoulder: case ItemCategoryNeck: case ItemCategoryRing: case ItemCategoryHeadgear:
+            return level > 1 ? level : 1;
+        default:
+            return 0;
+        }
+    }
 
     bool isStackable() const
     {
@@ -117,9 +133,11 @@ struct Item {
             formulaCategory != other.formulaCategory || rarity != other.rarity || level != other.level ||
             material != other.material || spiritCount != other.spiritCount)
             return false;
-        // Trusts spiritCount; a count above capacity reads beyond spirits.
+        if (spiritCount<0 || spiritCount>SpiritCapacity) return false;
         for (int i = 0; i < spiritCount; ++i) {
-            if (spirits[i].material != other.spirits[i].material || spirits[i].position != other.spirits[i].position)
+            // Pet name slots use their level words for private bond tallies. Visible bond stages use formulaCategory.
+            if (spirits[i].material != other.spirits[i].material || spirits[i].position != other.spirits[i].position ||
+                (category != ItemCategoryPet && spirits[i].level != other.spirits[i].level))
                 return false;
         }
         return true;

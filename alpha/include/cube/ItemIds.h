@@ -68,6 +68,10 @@ enum {
 
 // Alpha World::World item dictionary keys.
 enum MaterialItemId {
+    MaterialArtifactSeal = 61,
+    MaterialArtifactSpindle = 62,
+    MaterialArtifactLens = 63,
+    MaterialRestoredArtifact = 64,
     MaterialItemFlask = 12,
     MaterialItemShimmerMushroom = 19,
     MaterialItemNugget = 0,
@@ -114,7 +118,11 @@ enum ConsumableId {
     ConsumableMushroomSpit = 6,
     ConsumableBomb = 7,
     ConsumablePineappleSlice = 8,
-    ConsumablePumpkinMuffin = 9
+    ConsumablePumpkinMuffin = 9,
+    ConsumableSavannaHash = 40,
+    ConsumableGlowcapBroth,
+    ConsumableVigorTonic,
+    ConsumableFocusDraught
 };
 
 enum WeaponId {
@@ -143,6 +151,10 @@ enum WeaponId {
 
 // Material identifiers selected by model filenames and dictionary keys.
 enum ItemMaterial {
+    ItemMaterialSteel = 40,
+    ItemMaterialFilament = 41,
+    ItemMaterialRivet = 42,
+    ItemMaterialMail = 43,
     ItemMaterialIron = 1,
     ItemMaterialWood = 2,
     ItemMaterial3 = 3,

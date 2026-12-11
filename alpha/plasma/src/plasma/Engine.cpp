@@ -1,3 +1,4 @@
+#include "Nova.h"
 // Engine implements scene ownership, font import and PLA/PLX loading.
 #include "plasma/Engine.h"
 #include "plasma/FontEngine.h"
@@ -1009,9 +1010,10 @@ inline void Engine::readPLXFile(std::istream &stream, Node *target, int flags, P
 
 // Reads a.pla (legacy) or.plg,.pld,.plx file into target. The file's directory joins the font
 // search paths. Logs the path, then dispatches to readPLAFile or readPLXFile.
-bool Engine::readPlasmaFileIntoNode(const std::wstring &path, Node *target, int flags, Page *page,
+bool Engine::readPlasmaFileIntoNode(const std::wstring &requestedPath, Node *target, int flags, Page *page,
                                     const std::vector<unsigned __int64> &keys)
 {
+    const std::wstring path=nova::asset(requestedPath).wstring();
     std::wcout << "read " << path << std::endl;
     int slash = (int)path.find_last_of(L'/');
     int backslash = (int)path.find_last_of(L'\\');

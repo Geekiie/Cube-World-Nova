@@ -1,6 +1,8 @@
 // ServerUpdates holds thirteen event lists queued for transmission.
 #pragma once
 #include "cube/ParticleIds.h"
+#include "cube/WollayJourney.h"
+#include "cube/WollayRod.h"
 #include <list>
 #include "cube/AggroPacket.h"
 #include "cube/HitPacket.h"
@@ -73,7 +75,7 @@ struct ServerUpdates {
         {}
 
         plasma::Vector<2, int> position; // the record (zone * 8 + index)
-        long long creatureId; // 0; the creature a started mission introduces (GameController::update talks to it)
+        long long creatureId; // Finishing target on a live completion, zero in a stored region snapshot.
         MissionState mission; // The region record mission state.
     };
 
@@ -99,6 +101,19 @@ struct ServerUpdates {
         std::list<Zone::Building> buildings;
     };
 
+    // Sent only to the owner after the host accepts the object interaction.
+    static constexpr int ScarPassageTag=0x31524353; // SCR1, optional trailing event list
+    struct ScarPassage {
+        long long player,depth,deepest,anchor;
+        plasma::Vector<3,Fixed> position;
+        int reply,move,layer,worldSeed,archiveDone;
+        unsigned discoveries;
+    };
+    std::list<ScarPassage> scarPassages;
+    static constexpr int JourneyTag=0x31545241;
+    std::list<journey::Cue> journeyCues;
+    static constexpr int RodTag=0x31444f52;
+
     ServerUpdates() {}
     ~ServerUpdates() {}
 
@@ -115,6 +130,12 @@ struct ServerUpdates {
     std::list<AggroPacket> aggro;
     std::list<BuffPacket> buffs;
     std::list<MissionPacket> missions;
+    std::list<angling::RodCue> rods;
+    // A receipt follows a requested, generated zone's complete ordered object list.
+    // Older hosts send the same full list without a receipt.
+    struct ZoneReceipt { int x,y,objects; };
+    static constexpr int ZoneReceiptTag=0x31534e5a; // ZNS1
+    std::list<ZoneReceipt> zonesReady;
 };
 
 }

@@ -2,10 +2,13 @@
 #include "cube/widgets/SystemWidget.h"
 
 #include "cube/DefaultBlocks.h"
+#include "cube/Creature.h"
 #include "cube/GameController.h"
+#include "cube/NovaSkin.h"
 #include "plasma/Engine.h"
 #include "plasma/FontEngine.h"
 #include "plasma/ScalableFont.h"
+#include "plasma/StringConversion.h"
 namespace cube {
 
 SystemWidget::SystemWidget(plasma::Engine *engine, plasma::Node *node, GameController *game)
@@ -15,55 +18,52 @@ SystemWidget::SystemWidget(plasma::Engine *engine, plasma::Node *node, GameContr
     m_hoveredButton = -1;
 }
 
-// The system menu's three entries, centred 30 units apart and drawn like the start menu's
-// (StartMenuWidget::draw): Options, Start Menu, Exit Game, 14 pixels high with a stroke of 3.
+// The pause menu (key O), a centred card of 260 x 262 pixels: the header "Paused"; a GAME section
+// with Resume and Options and a LEAVE section with Start Menu and Exit Game, each a full-width
+// button 28 pixels high (lit under the pointer; Resume in teal); at the foot the character's name
+// and level and the world's name, muted. A click on any entry closes the menu
+// (GameController::handleButtonDown), so Resume only closes it.
 void SystemWidget::draw()
 {
-    plasma::ScalableFont *font = m_engine->getFontEngine()->getFont(L"resource1.dat");
-    if (font) {
-        m_engine->beginTextDrawing(m_node);
-        plasma::Vector<2, float> pointer = getPointerOffset();
-        m_hoveredButton = -1;
-
-        plasma::Vector<4, float> color(1.0f, 1.0f, 1.0f, 1.0f);
-        if (pointer[0] >= 0.0f && getContentWidth() > pointer[0] && pointer[1] >= 10.0f && 40.0f > pointer[1]) {
-            m_hoveredButton = SystemMenuOptions;
-            color = plasma::Vector<4, float>(0.2f, 1.0f, 1.0f, 1.0f);
-        }
-        font->renderText(L"Options", getContentWidth() * 0.5f, 30.0f, 14.0f, 3.0f, 0.0f, 0.0f, 0.0f,
-                         plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, 1, true);
-        font->renderText(L"Options", getContentWidth() * 0.5f, 30.0f, 14.0f, 0.0f, 0.0f, 0.0f, 0.0f, color.m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, 1, true);
-
-        color = plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f);
-        if (pointer[0] >= 0.0f && getContentWidth() > pointer[0] && pointer[1] >= 40.0f && 70.0f > pointer[1]) {
-            m_hoveredButton = SystemMenuStartMenu;
-            color = plasma::Vector<4, float>(0.2f, 1.0f, 1.0f, 1.0f);
-        }
-        font->renderText(L"Start Menu", getContentWidth() * 0.5f, 60.0f, 14.0f, 3.0f, 0.0f, 0.0f, 0.0f,
-                         plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, 1, true);
-        font->renderText(L"Start Menu", getContentWidth() * 0.5f, 60.0f, 14.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-                         color.m_elements, plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, 1, true);
-
-        color = plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f);
-        if (pointer[0] >= 0.0f && getContentWidth() > pointer[0] && pointer[1] >= 70.0f && 100.0f > pointer[1]) {
-            m_hoveredButton = SystemMenuExit;
-            color = plasma::Vector<4, float>(0.2f, 1.0f, 1.0f, 1.0f);
-        }
-        font->renderText(L"Exit Game", getContentWidth() * 0.5f, 90.0f, 14.0f, 3.0f, 0.0f, 0.0f, 0.0f,
-                         plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, 1, true);
-        font->renderText(L"Exit Game", getContentWidth() * 0.5f, 90.0f, 14.0f, 0.0f, 0.0f, 0.0f, 0.0f, color.m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, 1, true);
-        m_engine->endTextDrawing(m_node);
+    skin::useEngine(m_engine);
+    // Laid out at the menus' scale (NovaMenuLayout.h sizes the card 260 x 262 times it).
+    const float k = skin::state().scale;
+    const plasma::Vector<2, float> pointer = getPointerOffset();
+    const float width = getContentWidth();
+    const bool down = m_engine->isButtonDown(plasma::MOUSE_BUTTON_LEFT);
+    m_hoveredButton = -1;
+    skin::text(L"Paused", 14.f * k, 21.f * k, 12.f, skin::rgba(1.f, 1.f, 1.f), 0, false, 2.f);
+    struct Entry {
+        const wchar_t *label;
+        int button;
+        float y;
+        bool primary;
+    };
+    const Entry entries[4] = {{L"Resume", SystemMenuResume, 58.f, true},
+                              {L"Options", SystemMenuOptions, 92.f, false},
+                              {L"Start Menu", SystemMenuStartMenu, 150.f, false},
+                              {L"Exit Game", SystemMenuExit, 184.f, false}};
+    skin::section(L"GAME", 16.f * k, 49.f * k, width - 32.f * k, false);
+    skin::section(L"LEAVE", 16.f * k, 141.f * k, width - 32.f * k, false);
+    for (const Entry &entry : entries) {
+        const skin::Rect q{16.f * k, entry.y * k, width - 32.f * k, 28.f * k};
+        const bool over = pointer[0] >= q.x && pointer[0] < q.r() && pointer[1] >= q.y && pointer[1] < q.b();
+        if (over)
+            m_hoveredButton = entry.button;
+        skin::button(q, over, over && down, entry.primary);
+        skin::text(entry.label, q.cx(), q.y + 19.f * k, 11.f, skin::rgba(1.f, 1.f, 1.f), 1, false, 2.f);
     }
+    // The foot: who and where.
+    if (m_game && m_game->m_player) {
+        const auto &data = m_game->m_player->m_entityData;
+        std::wstring who = widenString(std::string(data.name));
+        who += (who.empty() ? L"Level " : L" - Level ") + std::to_wstring(data.level);
+        const std::wstring where = widenString(m_game->m_world.getName());
+        skin::divider(16.f * k, 222.f * k, width - 32.f * k, skin::rgba(.60f, .68f, .82f, .50f));
+        skin::text(who, width * .5f, 239.f * k, 9.f, skin::pal::ink, 1, false, 2.f);
+        if (!where.empty())
+            skin::text(where, width * .5f, 253.f * k, 8.f, skin::pal::muted, 1, false, 2.f);
+    }
+    skin::flush(false);
 }
 }

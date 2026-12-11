@@ -1,0 +1,79 @@
+--- /dev/null
++++ b/include/cube/NovaPoseFrame.h
+@@ -0,0 +1,19 @@
++// Native payload for the animation.pose event in the Nova Lantern Vale engine pack.
++#pragma once
++#include <d3d9.h>
++#include "plasma/Matrix.h"
++
++namespace cube {
++class Sprite;
++struct NovaPoseFrame {
++    using Vec = plasma::Vector<3, float>;
++    using Matrix = plasma::Matrix<float>;
++    IDirect3DDevice9 *device;
++    const Matrix &view, &projection;
++    double originX, originY;  // Add to absolute block coordinates before converting to float.
++    Vec &bodyRotation, &headRotation, &bodyOffset;
++    Vec &leftOffset, &rightOffset, &leftRotation, &rightRotation;
++    // Optional completion callback. Matrices then contain the transforms actually used to draw.
++    void (*afterDraw)(NovaPoseFrame &, Sprite *, const Matrix &, Sprite *, const Matrix &, const Matrix &) = nullptr;
++};
++}
+--- a/nova-engine/Nova.h
++++ b/nova-engine/Nova.h
+@@ -16,7 +16,8 @@
+ struct HitPacket;
+ }
+ namespace nova {
+-#define NOVA_EVENTS(X)                                                                                                 \
++#define NOVA_EVENTS(X) NOVA_BASE_EVENTS(X) X(Pose, "animation.pose") X(FrameComplete, "render.frame_complete")
++#define NOVA_BASE_EVENTS(X)                                                                                                 \
+     X(Ready, "ready")                                                                                                  \
+     X(Tick, "world.tick") X(Terrain, "terrain.height") X(Zone, "zone.generate") X(Spawn, "creature.spawn")             \
+         X(Step, "creature.tick") X(HP, "stat.max_hp") X(Attack, "stat.attack") X(Hit, "combat.damage")                 \
+--- a/src/cube/Animation.cpp
++++ b/src/cube/Animation.cpp
+@@ -5,6 +5,9 @@
+ #include "cube/Creature.h"
+ #include "cube/CreatureIds.h"
+ #include "cube/CubeShader.h"
++#ifndef CUBE_SERVER
++#include "cube/NovaPoseFrame.h"
++#endif
+ #include "cube/DefaultBlocks.h"
+ #include "cube/ItemIds.h"
+ #include "cube/RaceIds.h"
+@@ -2213,6 +2216,12 @@
+         }
+     }
+ 
++    NovaPoseFrame frame {shader->getDevice(), view, projection, originX.raw / 65536.0, originY.raw / 65536.0,
++                         bodyRotation, headRotation, bodyOffset, leftHandOffset, rightHandOffset,
++                         leftHandRotation, rightHandRotation};
++    if (milliseconds > 0 && nova::active(nova::Pose))
++        nova::fire(nova::Pose, milliseconds, {nullptr, m_creature}, {{"frame", &frame}});
++
+     // --- The blend --- The share of the way from the current pose to the target that milliseconds at
+     // blendRate cover; the angles turn the shorter way.
+     float poseBlend = 0.0f;
+@@ -3058,6 +3067,8 @@
+             shader->setShininess(0.0f);
+         }
+     }
++    if (frame.afterDraw)
++        frame.afterDraw(frame, m_headSprite, m_headMatrix, m_handsSprite, m_leftHandMatrix, m_rightHandMatrix);
+ }
+ #endif
+ 
+--- a/src/cube/GameControllerRender.cpp
++++ b/src/cube/GameControllerRender.cpp
+@@ -2477,6 +2477,8 @@
+ 
+     nova::hud(this);
+     m_device->EndScene();
++    if (nova::active(nova::FrameComplete))
++        nova::fire(nova::FrameComplete, 0, {&m_world, m_player, nullptr, this}, {{"device", m_device}});
+     m_world.leaveRegions();
+ }
+ 

@@ -1,10 +1,60 @@
+#include "Nova.h"
+#include "cube/WollayGoods.h"
+#include "cube/HatFitting.h"
+#include "cube/IslandRookery.h"
+#include "cube/FieldBodies.h"
+#include "cube/WollayResidents.h"
+#include "cube/ServedDish.h"
+#include "cube/SupplyRunView.h" // patch 733: carriedBy
+#include "cube/Fieldcraft.h"
+#include "cube/Mycology.h"
+#include "cube/VariantBodies.h"
+#include "cube/BodyFit.h"   // patch 753: a treant's head rides with its chest
+#include "cube/FoeSkin.h"   // patch 712: a dungeon beast's hide in its accent
+#include "cube/FoeJaw.h"    // patch 712: a crocodile's jaws open when it bites
+#include "cube/StarterKit.h"
+#include "cube/WollayEcology.h"
+#include "cube/RegionalFreight.h"
+#include "cube/TravelCamp.h"
+#include "cube/TravelRemedies.h"
+#include "cube/WollaySwim.h"
+#include "cube/BankAndHearth.h"
+#include "cube/WollayLocal.h"
+#include "cube/WollayLegendRoute.h"
+#include "cube/WollayPilgrims.h"
+#include "cube/RedWatch.h"
+#include "cube/PartyDowned.h"
+#include "cube/Lifeways.h"
 // Creature animation updates and renders the parts of each creature model.
+#include <cmath>
 #include <math.h>
 #include "cube/Animation.h"
+#include "cube/Formula.h"
+#include "cube/WollayGrovePortal.h"
+#include "cube/LivingCompanions.h"
+#include "cube/MineShift.h"
+#include "cube/MineCounter.h"
+#include "cube/WollayImperialOutpost.h"
+#include "cube/LivingLegacy.h"
 #include "cube/Creature.h"
+#include "cube/CombatCombos.h"
+#include "cube/BoomerangFlight.h"
+#include "cube/DualBladePose.h"
+#include "cube/CombatMoves.h"
 #include "cube/CreatureIds.h"
+#include "cube/CrownbackFooting.h"
+#include "cube/QuestScenarios.h" // patch 725: a guild keepsake's worn model
+#include "cube/NeckCord.h"       // patch 738: a pendant's cord, laid over the body that wears it
+#include "cube/MeadowGait.h"   // patch 725: the wild horse and the deer swing their legs from the hip
 #include "cube/CubeShader.h"
+#ifndef CUBE_SERVER
+#include "cube/NovaPoseFrame.h"
+#include "cube/FoeTelegraph.h"
+#include "cube/FoeArts.h"
+#endif
 #include "cube/DefaultBlocks.h"
+#include "cube/HouseholdOrders.h"
+#include "cube/CountryCircuits.h"
 #include "cube/ItemIds.h"
 #include "cube/RaceIds.h"
 #include "cube/Sprite.h"
@@ -13,6 +63,7 @@
 #include "plasma/Vector.h"
 
 #include "cube/SpriteIds.h"
+#include "cube/WeaponSpirits.h" // 2.2.39: a kindred weapon's own colours (stage 4)
 
 namespace cube {
 
@@ -82,9 +133,100 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                                           int milliseconds, const plasma::Vector<4, float> &color, const Fixed &originX,
                                           const Fixed &originY, int hiddenParts, Creature *mount)
 {
+    milliseconds=(int)nova::fire(nova::Animation,milliseconds,{nullptr,m_creature},{{"pose",this}});
     m_hasSpriteUpdate = true;
+    // Patch 730 (the player: "I used the hamstring ability ... it made my character model completely invisible and it wont appear again"): a skill ability's pose
+    // reads its own timing while it is drawn, and nobody else ever sees it (Creature.h m_skillPoseMs).
+    struct SkillPoseClock {
+        Creature *c;
+        SkillPoseClock(Creature *c, int ms) : c(c) { c->m_skillPoseMs = ms; }
+        ~SkillPoseClock() { c->m_skillPoseMs = 0; }
+    } skillPoseClock(m_creature, m_skillPoseLength > 0 ? m_skillPoseLength : 0);
+    // Patch 749 (the player: "The hamstring ability still doesn't do any kind of sword swing"): a skill ability never
+    // becomes the current ability, and with no current ability the weapons hang on the back, so out of a fight
+    // its stroke was an empty hand swept through the air. While a skill ability's pose is drawn the weapons are
+    // in the hands, except for the poses Alpha itself makes with the weapon put away (a drink, a kick, a throw,
+    // something held up) and the dashes. Read here, before a pose's last part clears m_animation.
+    const bool skillArmed = m_skillPoseLength > 0 && m_animation != AnimationNone && m_animation != AnimationDrink &&
+                            m_animation != AnimationEat && m_animation != AnimationPresentItem && m_animation != AnimationKick &&
+                            m_animation != AnimationThrow && m_animation != AnimationThrowRock && m_animation != AnimationQuake &&
+                            m_animation != AnimationDashForward && m_animation != AnimationDashLeft &&
+                            m_animation != AnimationDashRight && m_animation != AnimationDiveBite;
+    // And a pose gone to NaN or infinity (one bad division) starts over from rest instead of hiding the
+    // figure for good: every blended part is set back, and the combo hand memory with it.
+    {
+        auto bad = [](const plasma::Vector<3, float> &v) { return !std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2]); };
+        if (bad(m_leftHandOffset) || bad(m_rightHandOffset) || bad(m_leftHandRotation) || bad(m_rightHandRotation) ||
+            bad(m_bodyRotation) || bad(m_creatureRotation) || bad(m_bodyOffset) || bad(m_headOffset) || bad(m_headRotation) ||
+            bad(m_tailRotation) || bad(m_handsTurn) || bad(m_creatureOffset) || !std::isfinite(m_bodyTurn) || !std::isfinite(m_glideLift)) {
+            const plasma::Vector<3, float> zero(0.f, 0.f, 0.f);
+            m_leftHandOffset = m_rightHandOffset = m_leftHandRotation = m_rightHandRotation = zero;
+            m_bodyRotation = m_creatureRotation = m_bodyOffset = m_headOffset = m_headRotation = zero;
+            m_tailRotation = m_handsTurn = m_creatureOffset = zero;
+            m_bodyTurn = 0.f;
+            m_glideLift = 0.f;
+#ifndef CUBE_SERVER
+            m_novaSwing = NovaSwing{};
+#endif
+        }
+    }
     m_originX = originX;
     m_originY = originY;
+
+    if (legacy::memorial(*m_creature) == legacy::Dead) {
+        const auto &appearance = m_creature->m_entityData.appearance;
+        const bool afloat = (m_creature->m_entityData.questZone[1] & legacy::FloatingMarker) != 0;
+        // The reserved floor is the base of the rolled bank stone or the waterline
+        // of the lashed float. Both objects use the same world units as the bank.
+        const auto &place = m_creature->m_drawnPosition;
+        const float voxel = afloat ? .074f : .088f;
+        plasma::Matrix<float> footing;
+        footing.identity();
+        footing.translate(float(place[0] + originX), float(place[1] + originY),
+                          float(place[2]) - (afloat ? 1.10f : appearance.size[2] * .5f));
+        if (afloat)
+            footing.rotateX(m_creature->m_drawnRotation[0]);
+        m_chestSprite = spriteManager->sprite(appearance.chestModel);
+        shader->setMaterialColor(color);
+        if (m_chestSprite) {
+            m_chestMatrix = footing;
+            m_chestMatrix.scale(voxel, voxel, voxel);
+            m_chestMatrix.translate(-.5f * m_chestSprite->sizeX(), -.5f * m_chestSprite->sizeY(), 0.f);
+            shader->setMatrices(m_chestMatrix, view, projection);
+            m_chestSprite->draw();
+        }
+        if (!afloat && appearance.tailModel >= 0) {
+            m_tailSprite = spriteManager->sprite(appearance.tailModel);
+            if (m_tailSprite) {
+                m_tailMatrix = footing;
+                m_tailMatrix.translate(-.48f, .26f, .23f);
+                m_tailMatrix.scale(.034f, .034f, .034f);
+                m_tailMatrix.translate(-.5f * m_tailSprite->sizeX(), -.5f * m_tailSprite->sizeY(), 0.f);
+                shader->setMatrices(m_tailMatrix, view, projection);
+                m_tailSprite->draw();
+            }
+        }
+        return;
+    }
+
+    if (m_creature->m_entityData.questZone[2] == wollay::runePortalNode) {
+        // A masonry landmark is fixed to the generated aperture even while an
+        // NPC nearby turns to face the player or steps onto the threshold.
+        const auto &portal = m_creature->m_entityData;
+        m_headSprite = spriteManager->sprite(portal.appearance.headModel);
+        if (m_headSprite) {
+            m_headMatrix.identity();
+            m_headMatrix.translate(float(portal.origin[0] + originX),
+                                   float(portal.origin[1] + originY) + 1.0f,
+                                   float(portal.origin[2]));
+            m_headMatrix.scale(wollay::runePortalVoxel, wollay::runePortalVoxel, wollay::runePortalVoxel);
+            m_headMatrix.translate(-0.5f * m_headSprite->sizeX(), -0.5f * m_headSprite->sizeY(), 0.f);
+            shader->setMatrices(m_headMatrix, view, projection);
+            shader->setMaterialColor(color);
+            m_headSprite->draw();
+        }
+        return;
+    }
 
     // --- The sprites --- Worn equipment replaces the body's own model of that part; the head, the
     // hair, the shoulders, the tail and the wings come from the appearance.
@@ -116,6 +258,26 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         m_wingsSprite = spriteManager->sprite(m_creature->m_entityData.appearance.wingsModel);
     if (m_shouldersSprite == 0)
         m_shouldersSprite = spriteManager->sprite(m_creature->m_entityData.appearance.shoulderModel);
+    // Field species with bodies of their own (FieldBodies.h) replace the native rig's parts.
+    const int bodyKind = fieldcraft::kind(m_creature->m_entityData.questZone);
+    field_bodies::dress(bodyKind, *spriteManager, m_headSprite, m_hairSprite,
+                        m_chestSprite, m_handsSprite, m_feetSprite, m_tailSprite, m_wingsSprite, m_shouldersSprite);
+    // The Mushroom Woods' creatures (Mycology.h) wear their own parts the same way.
+    mycology::dressBody(m_creature->m_entityData.questZone[2], *spriteManager, m_headSprite, m_hairSprite,
+                        m_chestSprite, m_handsSprite, m_feetSprite, m_tailSprite, m_wingsSprite, m_shouldersSprite);
+    // 2.2.17: themed-floor foes, keepers, scenario bosses, elites, beasts, hunters and camp chiefs wear
+    // their own parts (VariantBodies.h), only where the race's own appearance part is drawn.
+    variant_bodies::dress(*m_creature, *spriteManager, m_headSprite, m_chestSprite, m_handsSprite,
+                          m_feetSprite, m_tailSprite, m_wingsSprite, m_shouldersSprite);
+    // Patch 712: a dungeon beast's hide in its kind's accent (FoeSkin.h), on the parts that are its own body.
+    if (m_foeSkin >= 0) {
+        const auto &worn = m_creature->m_entityData.equipment;
+        foe_skin::dress(m_foeSkin, m_headSprite, m_chestSprite, m_handsSprite, m_feetSprite, m_tailSprite, m_wingsSprite,
+                        m_shouldersSprite, spriteManager->itemSprite(&worn.chest) == 0, spriteManager->itemSprite(&worn.hands) == 0,
+                        spriteManager->itemSprite(&worn.feet) == 0);
+    }
+    // Their new parts are seated on the native joints (FieldBodies.h seats).
+    const field_bodies::Seat *fieldSeat = field_bodies::seat(bodyKind);
 
     // --- The rest pose, from the appearance --- The animation cases change these copies.
     float headScale = m_creature->m_entityData.appearance.headScale;
@@ -129,6 +291,11 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     float shoulderArmorScale = m_creature->m_entityData.appearance.shoulderArmorScale;
     plasma::Vector<3, float> chestPosition = m_creature->m_entityData.appearance.chestPosition;
     plasma::Vector<3, float> headPosition = m_creature->m_entityData.appearance.headPosition;
+    if (fieldSeat) {
+        chestPosition[2] -= fieldSeat->drop;
+        headPosition += plasma::Vector<3, float>(fieldSeat->head[0], fieldSeat->head[1],
+                                                 fieldSeat->head[2] - fieldSeat->drop);
+    }
     // Extra turns of the weapon in each hand; no case sets them, so they stay zero (the in-hand weapon
     // matrices still apply them).
     plasma::Vector<3, float> rightWeaponTurn(0.0f, 0.0f, 0.0f);
@@ -234,6 +401,18 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                     bodyTurn = -bodyTurn;
             }
         }
+        // Patch 712 (the player: "A LOT of enemies look really wonky when they walk backwards. Their body tilts to the
+        // side and their leg goes out of place and it looks really broken. The crocodile was one of them"): this
+        // turn was made for a traveler strafing on two legs. On a four-legged body it swung the hind legs out
+        // round the middle and bent the trunk half as far, and Nova's enemies back off and circle far more than
+        // Alpha's did. A four-legged body now keeps its line (its legs still step), and any other creature that is
+        // not a traveler turns its hips at most a little.
+        if (m_creature->m_entityData.hostilityType != HostilityPlayer) {
+            if (m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped))
+                bodyTurn = 0.0f;
+            else
+                bodyTurn = bodyTurn > 28.0f ? 28.0f : bodyTurn < -28.0f ? -28.0f : bodyTurn;
+        }
     }
 
     // --- The feet's part of the walk cycle --- The swing of each foot about the x axis in degrees
@@ -299,6 +478,12 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     }
     leftHandPosition[1] = 2.1f - m_creature->m_walkAmplitude * 5.0f + leftHandPosition[1];
     rightHandPosition[1] = 2.1f - m_creature->m_walkAmplitude * 5.0f + rightHandPosition[1];
+    if (fieldSeat) {
+        leftHandPosition += plasma::Vector<3, float>(-fieldSeat->hand[0], fieldSeat->hand[1],
+                                                     fieldSeat->hand[2] - fieldSeat->drop);
+        rightHandPosition += plasma::Vector<3, float>(fieldSeat->hand[0], fieldSeat->hand[1],
+                                                      fieldSeat->hand[2] - fieldSeat->drop);
+    }
     // On a pet the hands hold the reins: closer together and forwards.
     if (m_creature->m_petId != 0) {
         leftHandPosition[1] += 2.0f;
@@ -323,6 +508,11 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                                               m_creature->m_entityData.appearance.feetPosition[2]);
     plasma::Vector<3, float> rightFootPosition = m_creature->m_entityData.appearance.feetPosition;
     plasma::Vector<3, float> tailPosition = m_creature->m_entityData.appearance.tailPosition;
+    if (fieldSeat) {
+        leftFootPosition += plasma::Vector<3, float>(-fieldSeat->foot[0], fieldSeat->foot[1], fieldSeat->foot[2]);
+        rightFootPosition += plasma::Vector<3, float>(fieldSeat->foot[0], fieldSeat->foot[1], fieldSeat->foot[2]);
+        tailPosition += plasma::Vector<3, float>(fieldSeat->tail[0], fieldSeat->tail[1], fieldSeat->tail[2]);
+    }
     // Arrows in the left hand are drawn on the back, not in the hand.
     Sprite *arrowsSprite = 0;
     if (m_creature->m_entityData.equipment.weaponLeft.category == ItemCategoryWeapon &&
@@ -356,6 +546,8 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     }
 
     // The animation switch computes the target pose. Case comments describe the pose and the abilities that select it.
+    bool pairedStrike=false;
+    float jawGape = 0.f;   // patch 712: a crocodile's mouth, in degrees (FoeJaw.h)
     switch (m_animation) {
     case AnimationSit: // sitting (AbilitySit; AnimationSit)
         creatureOffset[2] = -0.14f;
@@ -400,7 +592,33 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         leftHandRotation = plasma::Vector<3, float>(60.0f, 90.0f, 60.0f);
         rightHandRotation = plasma::Vector<3, float>(60.0f, -90.0f, -60.0f);
         break;
-    case AnimationSleep: // sleeping (AbilitySleep; AnimationSleep): lying on the back
+    case AnimationSleep:
+        if(m_creature->m_entityData.questZone[2]==(legends::Tag|legends::Dragon)) {
+            const float breath=.5f+.5f*std::cos(m_animationTime*(6.2831853f/5200.f));
+            creatureOffset[2]=-.42f+.07f*breath;
+            bodyRotation[0]=-5.f+1.6f*breath;
+            headOffset={-2.f,-2.f,-3.f+breath*.4f};headRotation={-16.f,5.f,22.f};
+            tailRotation={4.f,0.f,-26.f};
+            leftHandOffset={1.5f,-1.5f,1.5f};rightHandOffset={-1.5f,-1.5f,1.5f};
+            leftFootSwing=rightFootSwing=18.f;
+            break;
+        }
+        // 2.2.225 (the player: sleeping horses lay face-down): a four-legged sleeper rolls onto its side
+        // about its long axis, legs out to one side and the head laid down, breathing slowly. The pitch
+        // the travelers' pose below uses stood a horse on its nose.
+        if ((m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped)) &&
+            !downed::isDowned(*m_creature)) {
+            const auto &size = m_creature->m_entityData.appearance.size;
+            const float breath = .5f + .5f * std::cos(m_animationTime * (6.2831853f / 4200.f));
+            creatureRotation = plasma::Vector<3, float>(0.0f, 84.0f, 0.0f);
+            creatureOffset[2] = (size[0] - size[2]) * 0.5f - 0.05f;
+            bodyRotation[0] = 1.5f * breath;
+            headRotation = plasma::Vector<3, float>(-8.0f, 0.0f, 0.0f);
+            tailRotation = plasma::Vector<3, float>(0.0f, 0.0f, 12.0f);
+            leftFootSwing = rightFootSwing = 14.0f;
+            break;
+        }
+        // Sleeping travelers lie on their backs.
         creatureRotation = plasma::Vector<3, float>(-90.0f, 0.0f, 0.0f);
         headRotation[0] = 20.0f;
         creatureOffset[2] =
@@ -408,6 +626,18 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         headOffset = plasma::Vector<3, float>(0.0f, -1.0f, 0.0f);
         leftHandOffset = plasma::Vector<3, float>(0.0f, 0.0f, 3.0f);
         rightHandOffset = plasma::Vector<3, float>(0.0f, 0.0f, 3.0f);
+        if (downed::isDowned(*m_creature)) {
+            // 2.2.15: downed, not asleep (PartyDowned.h): half turned onto one side, the head
+            // raised, one hand pressed to the wound and the other reaching, breathing hard.
+            const float breath = .5f + .5f * std::cos(m_animationTime * (6.2831853f / 1150.f));
+            const float reach = .5f + .5f * std::cos(m_animationTime * (6.2831853f / 3700.f));
+            creatureRotation[1] = 16.0f + 3.0f * breath;
+            bodyRotation[0] = 2.5f * breath;
+            headRotation[0] = 34.0f + 6.0f * breath;
+            headRotation[2] = -12.0f;
+            rightHandOffset = plasma::Vector<3, float>(1.5f, 1.0f, 1.0f + .6f * breath);
+            leftHandOffset = plasma::Vector<3, float>(-1.0f, 1.5f + 2.5f * reach, 3.5f);
+        }
         break;
     case AnimationEat: // eating (AbilityEat; AnimationEat): seated, then as drinking
         creatureOffset[2] = -0.14f;
@@ -418,6 +648,22 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         // Fall through
     case AnimationDrink: // drinking (AbilityDrink; AnimationDrink): the item to the mouth while its cooldown runs
         if (m_creature->m_entityData.timeSinceAbility < m_creature->m_entityData.actionItem.cooldown()) {
+            const int dose=remedies::index(m_creature->m_entityData.actionItem);
+            const float serving=(dose>=0)?float(m_creature->m_entityData.timeSinceAbility)/remedies::doses[dose].drinkMs:0.f;
+            if(dose==25) {
+                // Press the roll against the opposite palm, draw its end tight, then release it.
+                const float pull=sinf(serving*3.141593f), wrap=sinf(serving*12.56637f);
+                headRotation[0]=-15.f*pull;bodyRotation[2]=-7.f*pull;
+                leftHandOffset={2.f,5.f,1.5f+pull};rightHandOffset={-1.f+wrap*2.f,6.5f,2.f+2.f*pull};
+                leftHandRotation[0]=12.f;rightHandRotation[0]=19.f+wrap*12.f;break;
+            }
+            if(dose>=29 && dose<remedies::FirstElixir) { // a brewed potion (patch 748) is a bottle, tipped as Alpha tips one
+                // Support the open cup from beneath, raising it without inverting the contents.
+                const float lift=sinf(serving*3.141593f);
+                headRotation[0]=11.f*lift;bodyRotation[0]=3.f*lift;
+                leftHandOffset={1.5f,5.5f,2.f+5.f*lift};rightHandOffset={-1.f,5.f,1.5f+4.5f*lift};
+                leftHandRotation[0]=12.f+24.f*lift;rightHandRotation[0]=14.f+20.f*lift;break;
+            }
             headRotation = plasma::Vector<3, float>(cosf(m_animationTime * 0.02f) * 5.0f + 45.0f, 0.0f, 0.0f);
             bodyRotation = plasma::Vector<3, float>(10.0f, 0.0f, 0.0f);
             creatureRotation = plasma::Vector<3, float>(10.0f, 0.0f, 0.0f);
@@ -434,6 +680,23 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         bodyOffset[1] = 3.0f;
         break;
     case AnimationSneak: // sneaking (AbilitySneak; AnimationSneak): crouched while moving
+        if (combat_moves::crawling(*m_creature)) {
+            // 2.2.16: the crawl (Alt + Ctrl): low over the ground on hands and knees, after Alpha's
+            // prone aim (toggle bit 10 above) but less flat; the head up to see ahead.
+            const bool creeping = m_creature->m_entityData.acceleration.squaredLength() > 0.0f;
+            creatureRotation[0] = creeping ? -52.0f : -46.0f;
+            creatureOffset[2] =
+                (m_creature->m_entityData.appearance.size[1] - m_creature->m_entityData.appearance.size[2]) * 0.38f;
+            headRotation[0] = creeping ? 48.0f : 42.0f;
+            headOffset = plasma::Vector<3, float>(0.0f, -1.0f, 0.0f);
+            leftHandOffset = plasma::Vector<3, float>(0.0f, 5.0f, -2.0f);
+            rightHandOffset = plasma::Vector<3, float>(0.0f, 5.0f, -2.0f);
+            leftHandRotation[0] = -40.0f;
+            rightHandRotation[0] = -40.0f;
+            leftFootSwing = -25.0f + leftFootSwing * 0.5f; // the knees still shuffle
+            rightFootSwing = -25.0f + rightFootSwing * 0.5f;
+            break;
+        }
         if (m_creature->m_entityData.acceleration.squaredLength() > 0.0f) {
             creatureRotation[0] = 20.0f;
             bodyRotation[0] = -10.0f;
@@ -447,6 +710,13 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             rightFootPosition[2] += 3.0f;
             rightFootPosition[1] += 4.0f;
             leftFootPosition[1] += 4.0f;
+        } else {
+            // 2.2.15: standing still while sneaking (the sneak key): a low, ready stance.
+            creatureRotation[0] = 8.0f;
+            bodyRotation[0] = -6.0f;
+            headRotation[0] = -8.0f;
+            leftHandOffset[1] += 2.0f;
+            rightHandOffset[1] += 2.0f;
         }
         break;
     case AnimationDiveBite: // ability 51: a forward roll (AnimationDiveBite)
@@ -503,6 +773,38 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         break;
     case AnimationClawStrike: // ability 75 (AnimationClawStrike)
     case AnimationEatPetFood: // AbilityPetFood (AnimationEatPetFood)
+        // Patch 712: a crocodile bites with its jaws (FoeJaw.h). It draws back and lifts its head as the mouth
+        // gapes, drives forward low as the jaws snap shut, shakes what it holds, and settles; it does not rear.
+        if (m_animation == AnimationClawStrike && m_creature->m_entityData.race == RaceCrocodile) {
+            const int windup = m_creature->anticipationTime(), strike = m_creature->strikeTime();
+            jawGape = foe_jaw::gape(m_animationTime, windup, strike);
+            if (m_animationTime < windup) {
+                headRotation = plasma::Vector<3, float>(24.0f, 0.0f, 0.0f);
+                bodyRotation = plasma::Vector<3, float>(-6.0f, 0.0f, 0.0f);
+                bodyOffset = plasma::Vector<3, float>(0.0f, -2.0f, 0.0f);
+                headOffset = plasma::Vector<3, float>(0.0f, -0.5f, 0.5f);
+                tailRotation = plasma::Vector<3, float>(10.0f, 0.0f, 18.0f);
+                blendRate = 0.012f;
+            } else if (m_animationTime < windup + strike / 3) {
+                headRotation = plasma::Vector<3, float>(-6.0f, 0.0f, 0.0f);
+                bodyRotation = plasma::Vector<3, float>(4.0f, 0.0f, 0.0f);
+                bodyOffset = plasma::Vector<3, float>(0.0f, 4.0f, 0.0f);
+                headOffset = plasma::Vector<3, float>(0.0f, 1.5f, 0.0f);
+                tailRotation = plasma::Vector<3, float>(-10.0f, 0.0f, -14.0f);
+                blendRate = 0.03f;
+            } else if (m_animationTime < windup + strike) {
+                const bool left = ((m_animationTime - windup) * 3 / (strike > 0 ? strike : 1)) & 1;
+                headRotation = plasma::Vector<3, float>(-4.0f, 0.0f, left ? 14.0f : -14.0f);
+                bodyOffset = plasma::Vector<3, float>(0.0f, 3.0f, 0.0f);
+                headOffset = plasma::Vector<3, float>(0.0f, 1.0f, 0.0f);
+                tailRotation = plasma::Vector<3, float>(0.0f, 0.0f, left ? -16.0f : 16.0f);
+                blendRate = 0.02f;
+            } else if (m_animationTime < m_creature->attackDuration()) {
+                headRotation = plasma::Vector<3, float>(4.0f, 0.0f, 0.0f);
+                bodyOffset = plasma::Vector<3, float>(0.0f, 1.0f, 0.0f);
+            }
+            break;
+        }
         if (m_animationTime < m_creature->anticipationTime()) {
             headRotation = plasma::Vector<3, float>(10.0f, 0.0f, 0.0f);
             bodyRotation = plasma::Vector<3, float>(-20.0f, 0.0f, 0.0f);
@@ -2037,8 +2339,9 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
         break;
     case AnimationLeftSlash: // ability 2 (AnimationLeftSlash): a slash from the left, the hands turned by the aim Every third
-        // double swing (m_swingCount counts the swings) also turns the creature.
-        if (m_creature->m_swingCount / 2 % 3 == 2) {
+        // double swing (m_swingCount counts the swings) also turns the creature (not in a 2.2.15 combo
+        // chain, whose own finishers turn).
+        if (m_creature->m_swingCount / 2 % 3 == 2 && !combo::isMove(m_creature->m_entityData.currentAbility)) {
             float turn = (float)(m_animationTime - m_creature->anticipationTime()) / (float)m_creature->strikeTime();
             if (turn > 1.0f)
                 turn = 1.0f;
@@ -2092,8 +2395,9 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         break;
     case AnimationRightSlash: // ability 1 (AnimationRightSlash): a slash from the right
         handsTurn = m_creature->m_entityData.finalHandsRotation;
-        // Every third double swing (m_swingCount counts the swings) also turns the creature.
-        if (m_creature->m_swingCount / 2 % 3 == 1) {
+        // Every third double swing (m_swingCount counts the swings) also turns the creature (not in a
+        // 2.2.15 combo chain).
+        if (m_creature->m_swingCount / 2 % 3 == 1 && !combo::isMove(m_creature->m_entityData.currentAbility)) {
             float turn = (float)(m_animationTime - m_creature->anticipationTime()) / (float)m_creature->strikeTime();
             if (turn > 1.0f)
                 turn = 1.0f;
@@ -2148,6 +2452,197 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         if (m_creature->m_entityData.equipment.weaponLeft.id == WeaponShield)
             leftHandRotation = plasma::Vector<3, float>(0.0f, 0.0f, 90.0f);
         break;
+    // 2.2.15 combo poses (CombatCombos.h). Each runs on the move's windup (anticipationTime), strike
+    // (strikeTime) and follow-through like Alpha's poses, so every client draws the same motion.
+    case AnimationComboRising: {
+        // A rising strike out of a roll: crouched with the weapon low behind, then swept up over the
+        // head as the body straightens. Both hands on the grip, as in the overhead chop.
+        const float windup = (float)m_creature->anticipationTime(), strike = (float)m_creature->strikeTime();
+        const float t = (float)m_animationTime;
+        if (t < windup) {
+            bodyRotation[0] = 25.0f;
+            bodyOffset[2] = -1.5f;
+            rightHandOffset = plasma::Vector<3, float>(3.0f, 3.0f, -2.0f);
+            rightHandRotation = plasma::Vector<3, float>(-130.0f, 0.0f, 20.0f);
+            headRotation[0] = 10.0f;
+            blendRate = 0.05f;
+        } else if (t < (float)m_creature->attackDuration()) {
+            float rise = strike > 0.0f ? (t - windup) / strike : 1.0f;
+            rise = rise < 0.0f ? 0.0f : rise > 1.0f ? 1.0f : rise;
+            const float low = 1.0f - rise;
+            bodyRotation[0] = 25.0f - 40.0f * rise;
+            bodyOffset[2] = -1.5f + 3.0f * rise;
+            rightHandOffset = low * plasma::Vector<3, float>(3.0f, 4.0f, -2.0f) +
+                              rise * plasma::Vector<3, float>(2.0f, 3.0f, 14.0f);
+            rightHandRotation = low * plasma::Vector<3, float>(-120.0f, 0.0f, 20.0f) +
+                                rise * plasma::Vector<3, float>(70.0f, 0.0f, -20.0f);
+            headRotation[0] = -15.0f * rise;
+            leftFootTurnedOut = true;
+            blendRate = 0.06f;
+        } else {
+            m_animation = AnimationNone;
+        }
+        leftHandOffset = rightHandOffset;
+        leftHandRotation = rightHandRotation;
+        leftHandPosition = rightHandPosition;
+        leftHandPosition[0] -= 0.2f;
+        leftHandPosition[1] -= 0.2f;
+        leftHandPosition[2] -= 1.0f;
+        break;
+    }
+    case AnimationComboAerial: {
+        // An aerial cut: the right slash's swing made with a full turn of the body, pitched forward,
+        // the legs drawn up. The arc of the jump is the world's; the pose only turns.
+        const float windup = (float)m_creature->anticipationTime(), strike = (float)m_creature->strikeTime();
+        const float t = (float)m_animationTime;
+        handsTurn = m_creature->m_entityData.finalHandsRotation;
+        if (t < windup) {
+            bodyRotation[2] = 90.0f;
+            creatureRotation[0] = -15.0f;
+            rightHandRotation = plasma::Vector<3, float>(0.0f, -90.0f, 0.0f);
+            leftHandRotation = plasma::Vector<3, float>(-90.0f, 0.0f, 90.0f);
+            rightHandOffset[1] += 6.0f;
+            rightHandOffset[2] += 4.0f;
+            feetTurn = -30.0f;
+            blendRate = 0.05f;
+        } else if (t < (float)m_creature->attackDuration()) {
+            float turn = strike > 0.0f ? (t - windup) / strike : 1.0f;
+            turn = turn < 0.0f ? 0.0f : turn > 1.0f ? 1.0f : turn;
+            creatureRotation[2] = turn * -360.0f;
+            creatureRotation[0] = -20.0f;
+            bodyRotation[2] = 20.0f;
+            leftHandRotation = plasma::Vector<3, float>(-90.0f, -60.0f, 90.0f);
+            leftHandOffset[1] -= 4.0f;
+            leftHandOffset[2] += 4.0f;
+            rightHandRotation = plasma::Vector<3, float>(0.0f, -90.0f, -220.0f);
+            rightHandOffset[1] -= 6.0f;
+            feetTurn = -40.0f;
+            blendRate = 0.05f;
+        } else {
+            handsTurn = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
+            m_animation = AnimationNone;
+        }
+        if (m_creature->m_entityData.equipment.weaponLeft.id == WeaponShield)
+            leftHandRotation = plasma::Vector<3, float>(0.0f, 0.0f, 90.0f);
+        break;
+    }
+    case AnimationComboSlam: {
+        // A slam (the aerial plunge, the earthsplitter): the weapon held high over the head through the
+        // windup (an aerial slam holds it there while it falls), then brought down to the ground in
+        // front as the body pitches over: the blow of Alpha's smash without its leap.
+        const float windup = (float)m_creature->anticipationTime(), strike = (float)m_creature->strikeTime();
+        const float t = (float)m_animationTime;
+        const bool twoHanded = m_creature->hasTwoHandedWeapon();
+        if (t < windup) {
+            if (twoHanded) {
+                rightHandRotation[0] = 120.0f;
+                rightHandOffset = plasma::Vector<3, float>(-rightHandPosition[0], 0.0f, 14.0f);
+                leftHandOffset = plasma::Vector<3, float>(2.0f, 0.0f, 12.0f);
+            } else {
+                rightHandOffset = plasma::Vector<3, float>(1.0f, 0.0f, 14.0f);
+                leftHandOffset = plasma::Vector<3, float>(-1.0f, 0.0f, 14.0f);
+                leftHandRotation[0] = -100.0f;
+                rightHandRotation[0] = -100.0f;
+            }
+            bodyRotation[0] = -20.0f;
+            creatureRotation[0] = -20.0f;
+            feetTurn = -30.0f;
+            blendRate = 0.04f;
+            m_creature->m_walkAmplitude = 0.0f;
+        } else if (t < (float)m_creature->attackDuration()) {
+            float land = strike > 0.0f ? (t - windup) / (strike * 0.5f) : 1.0f;
+            land = land < 0.0f ? 0.0f : land > 1.0f ? 1.0f : land;
+            creatureRotation[0] = land * 30.0f;
+            bodyRotation[0] = 20.0f * land;
+            rightHandRotation[0] = -70.0f;
+            if (twoHanded) {
+                rightHandOffset = plasma::Vector<3, float>(-rightHandPosition[0], 4.0f, 0.0f);
+                leftHandOffset = plasma::Vector<3, float>(2.0f, 4.0f, 0.0f);
+            } else {
+                rightHandOffset = plasma::Vector<3, float>(1.0f, 3.0f, 8.0f);
+                leftHandOffset = plasma::Vector<3, float>(-1.0f, 3.0f, 8.0f);
+                leftHandRotation[0] = -150.0f;
+                rightHandRotation[0] = -150.0f;
+            }
+            leftFootTurnedOut = true;
+            blendRate = 0.1f;
+            m_creature->m_walkAmplitude = 0.0f;
+        } else {
+            m_animation = AnimationNone;
+        }
+        if (m_creature->m_entityData.equipment.weaponLeft.category == ItemCategoryWeapon &&
+            m_creature->m_entityData.equipment.weaponLeft.id == WeaponShield)
+            leftHandRotation = plasma::Vector<3, float>(-250.0f, -90.0f, 0.0f);
+        break;
+    }
+    case AnimationComboShieldBash: {
+        // A shield bash: the shield drawn in with the body turned back, then driven straight forward
+        // with the left shoulder as the body turns into it and steps in; the weapon is held back.
+        const float t = (float)m_animationTime;
+        if (t < (float)m_creature->anticipationTime()) {
+            bodyRotation[2] = 30.0f;
+            leftHandOffset = plasma::Vector<3, float>(1.0f, -2.0f, 3.0f);
+            leftHandRotation = plasma::Vector<3, float>(0.0f, 0.0f, 90.0f);
+            rightHandOffset = plasma::Vector<3, float>(0.0f, -3.0f, 2.0f);
+            rightHandRotation = plasma::Vector<3, float>(60.0f, -20.0f, 20.0f);
+            blendRate = 0.05f;
+        } else if (t < (float)m_creature->attackDuration()) {
+            bodyRotation[2] = -35.0f;
+            creatureOffset[1] = 0.5f;
+            leftHandOffset = plasma::Vector<3, float>(0.0f, 9.0f, 3.0f);
+            leftHandRotation = plasma::Vector<3, float>(0.0f, 0.0f, 90.0f);
+            rightHandOffset = plasma::Vector<3, float>(0.0f, -4.0f, 1.0f);
+            rightHandRotation = plasma::Vector<3, float>(60.0f, -20.0f, 20.0f);
+            headRotation[0] = -10.0f;
+            leftFootTurnedOut = true;
+            blendRate = 0.08f;
+        } else {
+            m_animation = AnimationNone;
+        }
+        break;
+    }
+    case AnimationComboCleave: {
+        // A cleave: the right slash wound up low and swept a whole turn round, the feet set wide.
+        const float windup = (float)m_creature->anticipationTime(), strike = (float)m_creature->strikeTime();
+        const float t = (float)m_animationTime;
+        handsTurn = m_creature->m_entityData.finalHandsRotation;
+        if (t < windup) {
+            bodyRotation[2] = 90.0f;
+            bodyOffset[2] = -1.0f;
+            rightHandRotation = plasma::Vector<3, float>(0.0f, -90.0f, 0.0f);
+            leftHandRotation = plasma::Vector<3, float>(-90.0f, 0.0f, 90.0f);
+            rightHandOffset[1] += 6.0f;
+            rightHandOffset[2] += 2.0f;
+            blendRate = 0.04f;
+        } else if (t < (float)m_creature->attackDuration()) {
+            float turn = strike > 0.0f ? (t - windup) / strike : 1.0f;
+            turn = turn < 0.0f ? 0.0f : turn > 1.0f ? 1.0f : turn;
+            creatureRotation[2] = turn * -360.0f;
+            bodyRotation[2] = 20.0f;
+            bodyOffset[2] = -1.0f;
+            leftHandRotation = plasma::Vector<3, float>(-90.0f, -60.0f, 90.0f);
+            leftHandOffset[1] -= 4.0f;
+            leftHandOffset[2] += 4.0f;
+            rightHandRotation = plasma::Vector<3, float>(0.0f, -90.0f, -220.0f);
+            rightHandOffset[1] -= 6.0f;
+            leftFootPosition[1] -= 4.0f;
+            leftFootTurnedOut = true;
+            rightFootPosition[1] += 4.0f;
+            blendRate = 0.05f;
+        } else {
+            handsTurn = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
+            m_animation = AnimationNone;
+        }
+        if (m_creature->m_entityData.equipment.weaponLeft.id == WeaponShield)
+            leftHandRotation = plasma::Vector<3, float>(0.0f, 0.0f, 90.0f);
+        break;
+    }
+    case AnimationNovaCombo: {
+        // 2.2.17: the directional strings, air strings and landing (CombatCombos.h), each motion its
+        // own: mirrored sweeps, thrusts and chops, rising cuts and launches, dives and flips.
+#include "ComboPoses.inl"
+        break;
+    }
     case AnimationActionLocked: // stunned or locked (EntityData::actionLockTime above zero; AnimationActionLocked)
         bodyRotation[0] += 30.0f;
         leftHandOffset = plasma::Vector<3, float>(-2.0f, 0.0f, 0.0f);
@@ -2155,6 +2650,128 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         leftHandRotation = plasma::Vector<3, float>(-10.0f, -10.0f, 90.0f);
         rightHandRotation = plasma::Vector<3, float>(-10.0f, 10.0f, -90.0f);
         break;
+    case AnimationPointWay: {
+        // 2.2.15 (the player: NPCs say "the boss is just ahead" and "should do a point animation in the
+        // direction of it ... towards the path to the boss"): the body turns to the first leg of the
+        // way (m_pointYaw, along the walkable route, not through the wall) and the right arm comes up
+        // to point along it, held, then lowered (0-250 raise, held to 1750, lowered by 2000 ms).
+        const float t = (float)m_animationTime;
+        float turn = m_creature->m_pointYaw - m_creature->m_drawnRotation[2];
+        while (turn > 180.0f) turn -= 360.0f;
+        while (turn < -180.0f) turn += 360.0f;
+        const float up = t < 250.0f ? t / 250.0f : t < 1750.0f ? 1.0f : t < 2000.0f ? (2000.0f - t) / 250.0f : 0.0f;
+        const float k = up * up * (3.0f - 2.0f * up);
+        creatureRotation[2] = turn;
+        rightHandOffset = plasma::Vector<3, float>(0.5f * k, 9.0f * k, 8.0f * k);
+        rightHandRotation = plasma::Vector<3, float>(-85.0f * k, 0.0f, 0.0f);
+        headRotation[0] = -8.0f * k;
+        blendRate = 0.04f;
+        m_creature->m_walkAmplitude = 0.0f;
+        break;
+    }
+    case AnimationHamstring: {
+        // Patch 733 (the player: "It doesn't even look like I do anything"): the Hamstring technique's low cut, on
+        // its own clock (620 ms) so the whole motion shows whatever the weapon's swing speed. The blade is
+        // drawn back on the right as the knees bend (0-120 ms), swept through at shin height while the
+        // waist and the whole body turn with it (120-270), held at the end of the cut (270-380) and brought
+        // back up (380-620). The key poses are Alpha's own sweeps (the left sweep, the two-handed sweep),
+        // lowered; a two-handed weapon keeps both hands on the haft.
+        typedef plasma::Vector<3, float> V;
+        const float t = (float)m_animationTime;
+        auto ease = [](float k) { k = k < 0.f ? 0.f : k > 1.f ? 1.f : k; return k * k * (3.f - 2.f * k); };
+        const bool twoHanded = m_creature->hasTwoHandedWeapon();
+        const V backRot = twoHanded ? V(70.0f, 0.0f, 75.0f) : V(-80.0f, 90.0f, -90.0f);
+        const V backOff = twoHanded ? V(0.0f, -1.0f, 5.0f) : V(-10.0f, 6.0f, 4.0f);
+        const V cutRot = twoHanded ? V(-78.0f, 0.0f, -65.0f) : V(-112.0f, 58.0f, 0.0f);
+        const V cutOff = twoHanded ? V(0.0f, 3.0f, -3.5f) : V(-12.0f, 0.0f, -4.0f);
+        V rot, off;
+        float twist, crouch, lean, turn;
+        if (t < 120.0f) {
+            const float k = ease(t / 120.0f);
+            rot = k * backRot; off = k * backOff;
+            twist = -60.0f * k; crouch = k; lean = -6.0f * k; turn = -18.0f * k;
+            blendRate = 0.05f;
+        } else if (t < 270.0f) {
+            const float k = ease((t - 120.0f) / 150.0f);
+            rot = (1.0f - k) * backRot + k * cutRot; off = (1.0f - k) * backOff + k * cutOff;
+            twist = -60.0f + 150.0f * k; crouch = 1.0f; lean = -6.0f - 8.0f * k; turn = -18.0f + 50.0f * k;
+            footRoll = k * 10.0f;
+            blendRate = 0.09f;
+        } else if (t < 380.0f) {
+            rot = cutRot; off = cutOff;
+            twist = 90.0f; crouch = 1.0f; lean = -14.0f; turn = 32.0f;
+            footRoll = 10.0f;
+            blendRate = 0.05f;
+        } else {
+            const float k = 1.0f - ease((t - 380.0f) / 240.0f);
+            rot = k * cutRot; off = k * cutOff;
+            twist = 90.0f * k; crouch = k; lean = -14.0f * k; turn = 32.0f * k;
+            blendRate = 0.03f;
+        }
+        rightHandRotation = rot;
+        rightHandOffset = off;
+        bodyRotation[2] = twist;
+        bodyRotation[0] = lean;
+        creatureRotation[2] = turn;
+        bodyOffset[2] -= 1.3f * crouch;
+        headRotation[0] = -8.0f * crouch;
+        if (twoHanded) {
+            leftHandOffset = rightHandOffset;
+            leftHandPosition = rightHandPosition;
+            leftHandPosition[0] += 2.0f;
+            leftHandPosition[1] -= 1.0f;
+            leftHandRotation = rightHandRotation;
+        } else {
+            // The off hand is thrown out for balance.
+            leftHandOffset = V(3.0f * crouch, -2.0f * crouch, 2.0f * crouch);
+        }
+        break;
+    }
+    case AnimationWorkStroke: {
+        // 2.2.14 (the player: townsfolk "doing a weird dive looking animation" at their doors): the
+        // household's fork, hoe or mallet stroke used AnimationSmash, whose first 500 ms are the
+        // smash's leap (the whole body pitched 40 degrees forward, the feet kicked back). This is
+        // a stroke made standing: the tool lifted to the shoulder in both hands (0-480 ms), brought
+        // down in front (480-720), held a moment and lifted back (720-1250). Only the arms and a
+        // little of the waist move; the feet stay planted.
+        const float t = (float)m_animationTime;
+        auto mix = [](float a, float b, float k) { return a + (b - a) * k; };
+        auto ease = [](float k) { k = k < 0.f ? 0.f : k > 1.f ? 1.f : k; return k * k * (3.f - 2.f * k); };
+        const plasma::Vector<3, float> rest(1.0f, 4.0f, 5.0f), lifted(1.5f, 2.0f, 12.5f), struck(0.5f, 8.0f, 1.5f);
+        plasma::Vector<3, float> hand;
+        float tilt, lean;
+        if (t < 480.0f) {
+            const float k = ease(t / 480.0f);
+            hand = rest + k * (lifted - rest);
+            tilt = mix(0.0f, 55.0f, k);
+            lean = mix(0.0f, 4.0f, k);
+            blendRate = 0.02f;
+        } else if (t < 720.0f) {
+            const float k = ease((t - 480.0f) / 240.0f);
+            hand = lifted + k * (struck - lifted);
+            tilt = mix(55.0f, -75.0f, k);
+            lean = mix(4.0f, -12.0f, k);
+            blendRate = 0.05f;
+        } else {
+            const float k = ease((t - 720.0f) / 530.0f);
+            hand = struck + k * (rest - struck);
+            tilt = mix(-75.0f, 0.0f, k);
+            lean = mix(-12.0f, 0.0f, k);
+            blendRate = 0.02f;
+        }
+        rightHandOffset = hand;
+        rightHandRotation = plasma::Vector<3, float>(tilt, 0.0f, 0.0f);
+        bodyRotation[0] = lean;
+        // The left hand grips the haft just behind the right.
+        leftHandOffset = rightHandOffset;
+        leftHandRotation = rightHandRotation;
+        leftHandPosition = rightHandPosition;
+        leftHandPosition[0] -= 0.2f;
+        leftHandPosition[1] -= 0.2f;
+        leftHandPosition[2] -= 1.0f;
+        m_creature->m_walkAmplitude = 0.0f;
+        break;
+    }
     default:
         // Animations 12, 13, 14, 36 and 64 have no pose of their own.
         break;
@@ -2211,10 +2828,720 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
     }
 
+    const int fin=angling::schoolKind(m_creature->m_entityData.questZone[2]);
+    if(fin>=0) {
+        // The shoal swims by sweeping its hull rather than applying a physics
+        // velocity. Read the same interpolated world displacement seen on the
+        // bank, in the networked peer's view, and during a hooked run.
+        const auto &run=angling::runs[fin];
+        const auto now=GetTickCount64();
+        const auto &where=m_creature->m_drawnPosition;
+        const float yaw=m_creature->m_drawnRotation[2];
+        const auto since=now-m_lastFishStroke;
+        if(!m_lastFishStroke || since>450) {
+            m_lastFishPosition=where;m_lastFishStroke=now;m_fishYaw=yaw;
+            m_fishSpeed=m_fishPitch=m_fishTurn=0;
+            m_fishPhase=float(m_creature->m_id&15)*.42f;
+        } else if(since>=40) {
+            const plasma::Vector<3,float> travel(where-m_lastFishPosition);
+            const float dt=since*.001f,span=travel.length(),blend=(std::min)(1.f,dt*7.f);
+            const float pace=span>5.f?0.f:(std::min)(7.f,span/dt);
+            const float bend=std::remainder(yaw-m_fishYaw,360.f);
+            m_fishSpeed+=(pace-m_fishSpeed)*blend;
+            m_fishTurn+=((std::clamp)(bend/(dt*150.f),-1.f,1.f)-m_fishTurn)*blend;
+            const float slope=span>.015f && span<5.f?(std::clamp)(travel[2]/span,-.6f,.6f):0.f;
+            m_fishPitch+=(slope-m_fishPitch)*blend;
+            m_fishPhase=std::fmod(m_fishPhase+float(since)*run.restBeat*(.23f+.49f*m_fishSpeed),6.2831853f);
+            m_lastFishPosition=where;m_lastFishStroke=now;m_fishYaw=yaw;
+        }
+        const float beat=std::sin(m_fishPhase),work=(std::min)(1.5f,m_fishSpeed*.31f);
+        bodyRotation[2]+=beat*run.bodyTurn*(.12f+work)+m_fishTurn*4.5f;
+        bodyRotation[0]+=m_fishPitch*13.f;
+        tailRotation[2]-=beat*(.82f+.18f*std::abs(beat))*run.tailSweep*(.11f+work)+m_fishTurn*15.f;
+        if(fin==angling::Sky)bodyRotation[1]+=beat*5.f*work+m_fishTurn*10.f;
+        if(fin==angling::Abyss || fin==angling::Deep)headRotation[0]-=beat*(.3f+work);
+    }
+    if(m_creature->m_entityData.hostilityType==HostilityPet && m_creature->m_entityData.hp>0) {
+        for(const auto &buff:m_creature->m_buffs) {
+            if(buff.type!=wollay::CalledToHeel || buff.sourceId!=m_creature->m_entityData.ownerId)continue;
+            const float age=float(wollay::HeelMs-buff.timeRemaining);
+            if(age<0 || age>=760.f)continue;
+            const float lift=std::sin(3.14159265f*age/760.f);
+            headRotation[0]-=9.f*lift;headOffset[2]+=.7f*lift;
+            bodyRotation[0]-=2.f*lift;tailRotation[2]+=13.f*lift*std::sin(age*.012f);
+            break;
+        }
+        // 2.2.39 (campfire rest): settled by the owner's fire. Low on its tucked legs, chin a little
+        // down, a slow breath through the body and a lazy tail. The native blend eases it in and out.
+        for(const auto &buff:m_creature->m_buffs) {
+            if(buff.type!=wollay::FiresideSettled || buff.timeRemaining<=0)continue;
+            const float t=float(m_animationTime)*.001f+float(m_creature->m_id&31);
+            creatureOffset[2]-=.12f*m_creature->m_entityData.appearance.size[2];
+            headRotation[0]+=9.f+2.f*std::sin(t*.55f);
+            bodyRotation[0]+=1.3f*std::sin(t*2.1f);
+            tailRotation[2]+=8.f*std::sin(t*1.3f);
+            break;
+        }
+        for(const auto &buff:m_creature->m_buffs) {
+            if(buff.type!=wollay::EatingAtMat || buff.timeRemaining<=0)continue;
+            const float u=std::clamp(1.f-float(buff.timeRemaining)/wollay::MatMealMs,0.f,1.f);
+            const float bend=std::sin(3.14159265f*u);
+            headRotation[0]+=bend*(21.f+4.f*std::sin(18.f*u));
+            headOffset[2]-=bend*1.45f;bodyRotation[0]+=bend*6.f;
+            tailRotation[2]+=bend*std::sin(21.f*u)*12.f;
+            break;
+        }
+    }
+    const float work=m_creature->m_fieldWorkingProgress;
+    if(work>=0 && work<1 && m_creature->m_entityData.hp>0) {
+        const auto station=m_creature->m_fieldWorkingStation;
+        const float press=std::sin(3.14159265f*work),swing=std::sin(6.2831853f*work);
+        if(station==WorkstationWater) {
+            Item flask;flask.category=ItemCategoryMaterial;flask.id=work<.55f?MaterialItemFlask:MaterialItemWaterFlask;flask.level=1;
+            m_rightWeaponSprite=spriteManager->itemSprite(&flask);m_leftWeaponSprite=nullptr;
+            creatureOffset[2]-=.2f*press;bodyRotation[0]+=18.f*press;headRotation[0]+=12.f*press;
+            rightHandOffset+=plasma::Vector<3,float>(-1.2f,2.5f+3.2f*press,1.8f-4.6f*press);
+            rightHandRotation[0]+=34.f*press;leftHandOffset+=plasma::Vector<3,float>(1.6f,2.f,.6f);
+        } else if(station==WorkstationWorkbench || station==WorkstationAnvil) {
+            static const auto mallet=nova::modelSlot("zz-nova-fieldcraft",std::string(42,'z')+"-beech-mallet.cub",-1);
+            if(mallet>=0)m_rightWeaponSprite=spriteManager->sprite(mallet);
+            rightHandOffset+=plasma::Vector<3,float>(-1.f,1.2f+press*3.6f,2.5f+swing*3.2f);
+            rightHandRotation[0]+=-21.f-swing*38.f;
+            leftHandOffset+=plasma::Vector<3,float>(1.5f,4.2f,.65f);
+            bodyRotation[0]+=press*6.5f;
+        } else {
+            rightHandOffset+=plasma::Vector<3,float>(swing*1.6f,press*3.3f,2.f+press);
+            leftHandOffset+=plasma::Vector<3,float>(1.2f,3.3f,1.4f);
+        }
+    }
+    const bool angler=angling::showingRod(*m_creature);
+    if(angler) {
+        const auto &rod=m_creature->m_rodCue;
+        const float windup=(std::max)(0.f,1.f-rod.age/550.f);
+        const float pull=std::clamp(rod.strain,0.f,1.35f);
+        const float turns=(rod.flags&angling::ReelIn)?std::sin(rod.age*.015f):0.f;
+        rightHandOffset={-1.f,7.f-3.f*windup,5.f+windup*8.f+pull*2.f};
+        leftHandOffset={5.f,6.f+turns*1.6f,3.f+turns*1.3f+pull*2.f};
+        rightHandRotation={-26.f-windup*32.f,5.f,8.f};
+        leftHandRotation={-20.f+turns*7.f,-8.f,-25.f};
+        bodyTurn=-8.f-pull*5.f;
+        headRotation[0]+=5.f*rod.aim[2];
+        m_rightWeaponSprite=nullptr;
+        m_leftWeaponSprite=nullptr;
+    }
+    const int pierTag=m_creature->m_entityData.questZone[2];
+    if(freight::isCrew(pierTag) && m_creature->m_entityData.hp>0 && freight::duty(pierTag)!=freight::RestWatch) {
+        const auto task=freight::duty(pierTag);
+        const bool clerk=(pierTag&1)==0;
+        const int stock=freight::dockStock(pierTag);
+        static const std::string prefix=std::string(51,'z')+"-quay-";
+        static const std::string ledger=prefix+"slate.cub",line=prefix+"line.cub";
+        const int slot=nova::modelSlot("zz-nova-fieldcraft",clerk?ledger:line,-1);
+        m_leftWeaponSprite=nullptr;
+        m_rightWeaponSprite=slot>=0?spriteManager->sprite(slot):nullptr;
+        // 2.2.21: each hand on the quay keeps a stroke of their own (hashed phase, 80-120% pace).
+        unsigned crew=unsigned(m_creature->m_id)^unsigned(m_creature->m_id>>32)^0x71756179u;
+        crew^=crew>>16;crew*=0x7feb352du;crew^=crew>>15;crew*=0x846ca68bu;crew^=crew>>16;
+        const float stroke=std::sin(float((GetTickCount64()+crew%100000u)%100000ull)*.003491f*(.8f+float((crew>>17)&255u)/637.5f));
+        if(task==freight::CarryLoad && stock && ((stock-1)&7)<=4) {
+            const int family=(stock-1)&7;
+            const auto lot=wollay::tradingCargo(wollay::Biome(family))[2];
+            Item cargo;cargo.category=ItemCategoryMaterial;cargo.id=static_cast<unsigned char>(lot.item);
+            cargo.material=static_cast<unsigned char>(lot.material);cargo.modifier=freight::stamp(0,0);cargo.formulaCategory=family+1;
+            m_rightWeaponSprite=spriteManager->itemSprite(&cargo);
+            rightHandOffset={-2.f,6.f,3.f};leftHandOffset={3.f,6.f,3.f};
+            rightHandRotation={-12.f,0.f,5.f};leftHandRotation={-12.f,0.f,-5.f};
+            rightWeaponScale*=.77f;
+        } else if(clerk) {
+            rightHandOffset={-2.f,4.f,3.f};leftHandOffset={2.f,4.f+stroke,5.f};
+            rightHandRotation={-15.f,-10.f,4.f};leftHandRotation={-24.f+stroke*4.f,0.f,-12.f};
+            headRotation[0]+=9.f;
+        } else {
+            rightHandOffset={-2.f,3.f+stroke,2.f};leftHandOffset={3.f,4.f,4.f+stroke};
+            rightHandRotation={-8.f,3.f,4.f};leftHandRotation={-10.f,0.f,-8.f};
+        }
+    }
+    if(wollay::wardRole(*m_creature)==wollay::Scout && m_creature->m_entityData.currentAbility==AbilityNone &&
+       !m_creature->m_opponentId && m_creature->m_entityData.hp>0) {
+        const int flags=wollay::wardActions(*m_creature);
+        if((flags&(wollay::AtWork|wollay::HasStock))==(wollay::AtWork|wollay::HasStock)) {
+            const bool raised=(flags&wollay::HasLoad)!=0;
+            const float inspect=raised?0.f:std::sin(float(m_animationTime%4400)*.001428f);
+            static const int mallet=nova::modelSlot("zz-nova-fieldcraft",std::string(42,'z')+"-beech-mallet.cub",SpriteIronPickaxe);
+            m_rightWeaponSprite=spriteManager->sprite(mallet);
+            m_leftWeaponSprite=nullptr;
+            rightHandOffset={-3.f,raised?3.5f:6.5f,raised?7.5f:2.7f};
+            leftHandOffset={2.7f+.3f*inspect,4.8f,2.4f+.35f*inspect};
+            rightHandRotation={raised?-41.f:24.f,4.f,-8.f};
+            headRotation[0]+=raised?4.f:10.f;
+            headRotation[2]+=inspect*5.f;
+            rightWeaponScale*=.73f;
+        }
+    }
+    const auto &cook=m_creature->m_entityData;
+    const bool portOven=cook.questZone[2]==(wollay::PortResidentTag|1) &&
+                        (cook.questZone[1]&wollay::TendingPortOven);
+    const bool wardOven=wollay::wardRole(*m_creature)==wollay::Baker &&
+                        (wollay::wardActions(*m_creature)&wollay::AtWork);
+    if((portOven || wardOven) && cook.hp>0 && cook.currentAbility==AbilityNone && !m_creature->m_opponentId) {
+        // Knead, slide the tray into the heat and draw it back at chest height.
+        const float t=float((cook.timeSinceAbility%3800+3800)%3800)/3800.f;
+        const float reach=(std::max)(0.f,std::sin((t-.27f)*5.9f));
+        Item food;food.category=ItemCategoryConsumable;
+        food.id=portOven && (cook.questZone[1]&8)?ConsumableGinsengSoup:ConsumablePumpkinMuffin;
+        food.level=1;
+        m_rightWeaponSprite=spriteManager->itemSprite(&food);m_leftWeaponSprite=nullptr;
+        rightHandOffset={-2.4f,3.8f+5.2f*reach,3.2f+.65f*reach};
+        leftHandOffset={2.5f,4.2f+4.8f*reach,3.4f+.45f*reach};
+        rightHandRotation={-8.f-12.f*reach,0.f,5.f};leftHandRotation={-9.f-7.f*reach,0.f,-5.f};
+        headRotation[0]+=4.f+5.f*reach;bodyRotation[0]+=5.5f*reach;
+    }
+    // Patch 733 (the player: "walk up to you holding it out as an item, and then you can grab it"): a cook with
+    // this traveler's finished order holds the dish out in both hands, at chest height.
+    if(const Item *dish=served::heldBy(m_creature->m_id); dish && cook.hp>0 && cook.currentAbility==AbilityNone &&
+       !m_creature->m_opponentId) {
+        const float bob=std::sin(float(GetTickCount64()%2400ull)*.002618f);
+        m_rightWeaponSprite=spriteManager->itemSprite(dish);m_leftWeaponSprite=nullptr;
+        rightHandOffset={-1.7f,7.6f,3.5f+.25f*bob};leftHandOffset={1.9f,7.2f,3.3f+.25f*bob};
+        rightHandRotation={-8.f,0.f,5.f};leftHandRotation={-9.f,0.f,-5.f};
+        headRotation[0]+=5.f;bodyRotation[0]+=3.f;
+    }
+    // Patch 733 (the player: "it should be like something that you carry"): a cook's crate of ingredients fills
+    // both arms, held in front of the chest; nothing else is in the hands (GameControllerRender.cpp draws it).
+    if(supply_view::carriedBy(m_creature->m_id) && cook.hp>0) {
+        const float sway=std::sin(m_creature->m_walkPhase)*.25f;
+        m_rightWeaponSprite=nullptr;m_leftWeaponSprite=nullptr;
+        rightHandOffset={-3.1f,5.6f,2.7f+sway};leftHandOffset={3.1f,5.6f,2.7f-sway};
+        rightHandRotation={-12.f,0.f,10.f};leftHandRotation={-12.f,0.f,-10.f};
+        bodyRotation[0]-=3.f;
+    }
+    if(wollay::wardRole(*m_creature)==wollay::Merchant && m_animation==AnimationPresentItem &&
+       (wollay::wardActions(*m_creature)&(wollay::AtWork|wollay::CarryingBowl))==(wollay::AtWork|wollay::CarryingBowl)) {
+        // 2.2.11 (CookOrders.inl): a skewer held out over the grill and turned.
+        const float t=float(m_animationTime%4200)/4200.f;
+        const float turn=std::sin(t*6.2831853f);
+        Item spit;spit.category=ItemCategoryConsumable;spit.id=ConsumableMushroomSpit;spit.level=1;
+        m_rightWeaponSprite=spriteManager->itemSprite(&spit);m_leftWeaponSprite=nullptr;
+        rightHandOffset={-2.2f,6.2f,2.6f};leftHandOffset={2.4f,4.6f,3.f};
+        rightHandRotation={-18.f,turn*25.f,5.f};leftHandRotation={-10.f,0.f,-6.f};
+        headRotation[0]+=8.f;
+    }
+    if(wollay::wardRole(*m_creature)==wollay::Keeper && m_animation==AnimationPresentItem) {
+        const int work=wollay::wardActions(*m_creature);
+        if((work&wollay::AtInn) && (work&(wollay::CarryingBowl|wollay::AtWork))) {
+            const float t=float(m_animationTime%6100)/6100.f;
+            auto pulse=[t](float a,float b) {
+                if(t<=a || t>=b)return 0.f;
+                const float s=std::sin((t-a)*3.14159265f/(b-a));
+                return s*s;
+            };
+            const bool serving=(work&wollay::CarryingBowl)!=0;
+            const float reach=pulse(.08f,.57f),lower=pulse(.1f,.37f),lift=pulse(.34f,.69f);
+            rightHandOffset={-2.1f,2.8f+reach*(serving?4.6f:2.8f),2.1f+lift*1.6f-lower*(serving?.5f:2.2f)};
+            leftHandOffset={2.3f,2.6f+reach*1.7f,2.2f+lift*.9f};
+            rightHandRotation={serving?-4.f:-6.f-18.f*lower,0.f,5.f};
+            leftHandRotation={-9.f,0.f,-6.f};
+            headRotation[0]+=6.f*lower-3.f*lift;
+        }
+    }
+    const auto workCue=m_creature->m_entityData.questZone[1];
+    const int workTag=m_creature->m_entityData.questZone[2];
+    const int worker=workTag&255;
+    const bool working=(workCue & ~3)==wollay::BuilderCue && (workTag&0xffff0000)==wollay::PilgrimTag &&
+        (worker==wollay::WestBuilder || worker==wollay::EastBuilder);
+    if(working) {
+        static const auto prefix=std::string(42,'z');
+        static const std::string mallet=prefix+"-beech-mallet.cub",pick=prefix+"-dressing-pick.cub";
+        const bool stone=m_creature->m_entityData.equipment.weaponRight.id==WeaponIronPickaxe;
+        const int slot=nova::modelSlot("zz-nova-fieldcraft",stone?pick:mallet,-1);
+        if(slot>=0)if(auto *tool=spriteManager->sprite(slot))m_rightWeaponSprite=tool;
+        const int pose=wollay::workPose(workCue);
+        const bool raised=pose==wollay::RaiseTool,hit=pose==wollay::StrikeJoint;
+        rightHandOffset=raised?plasma::Vector<3,float>{-1.f,-1.f,10.f}:
+            hit?plasma::Vector<3,float>{-2.f,9.f,1.f}:plasma::Vector<3,float>{-1.f,3.f,4.f};
+        rightHandRotation={raised?-75.f:hit?35.f:-15.f,4.f,-10.f};
+        leftHandOffset={3.f,hit?7.f:5.f,3.f};leftHandRotation={-16.f,-6.f,-20.f};
+        bodyRotation[0]+=raised?-4.f:hit?12.f:3.f;
+        bodyRotation[2]+=raised?-9.f:hit?6.f:0.f;
+        headRotation[0]+=hit?8.f:4.f;
+    }
+    if(const int shift=town_depths::mineShiftPhase(m_creature->m_entityData.questZone[2]);shift &&
+       m_creature->m_entityData.hp>0 && m_creature->m_entityData.currentAbility==AbilityNone) {
+        const int depthTag=m_creature->m_entityData.questZone[2];
+        const auto job=town_depths::roleOf(depthTag);
+        const int theme=town_depths::themeOf(depthTag);
+        const bool raised=shift==1,contact=shift==2;
+        m_leftWeaponSprite=nullptr;m_rightWeaponSprite=nullptr;
+        auto held=[&](int prefix,const char *suffix) -> Sprite * {
+            const int slot=nova::modelSlot("zz-nova-fieldcraft",std::string(prefix,'z')+suffix,-1);
+            return slot>=0?spriteManager->sprite(slot):nullptr;
+        };
+        if(job==town_depths::LakeCook) {
+            m_leftWeaponSprite=held(65,"-dipper-reedwake-bowl.cub");
+            auto ingredient=fieldcraft::catalogItem(fieldcraft::Herb+2);
+            m_rightWeaponSprite=spriteManager->itemSprite(&ingredient);
+            leftHandOffset={3.5f,5.f,3.f};
+            rightHandOffset={-1.f,contact?7.f:4.f,raised?7.f:2.f};
+            rightHandRotation={raised?-34.f:24.f,contact?20.f:0.f,-8.f};
+        } else if(job==town_depths::LakeGuide || (job==town_depths::Surveyor && theme==2)) {
+            m_leftWeaponSprite=held(51,"-quay-line.cub");
+            rightHandOffset={-2.f,raised?5.f:8.f,raised?6.f:3.f};
+            leftHandOffset={3.f,contact?6.f:4.f,4.f};rightHandRotation={-20.f,10.f,contact?-30.f:-9.f};
+        } else if(job==town_depths::Quartermaster || theme==3) {
+            auto sample=fieldcraft::catalogItem(job==town_depths::Quartermaster?
+                mine_counter::item(theme,mine_counter::Specimen):fieldcraft::Herb+theme);
+            m_rightWeaponSprite=spriteManager->itemSprite(&sample);
+            rightHandOffset={-2.f,raised?4.f:7.f,raised?6.f:2.f};
+            leftHandOffset={3.f,5.f,2.f};rightHandRotation={-22.f,10.f,-12.f};
+        } else if(theme==5) {
+            m_leftWeaponSprite=held(51,"-quay-slate.cub");
+            rightHandOffset={0.f,contact?7.f:4.f,contact?4.f:6.f};
+            leftHandOffset={4.f,6.f,4.f};rightHandRotation={-24.f,7.f,-16.f};
+        } else {
+            m_rightWeaponSprite=theme==1?held(42,"-beech-mallet.cub"):held(42,"-dressing-pick.cub");
+            rightHandOffset={-2.f,raised?0.f:contact?8.f:3.f,raised?9.f:contact?1.f:5.f};
+            rightHandRotation={raised?-66.f:contact?29.f:-17.f,4.f,-9.f};
+            leftHandOffset={4.f,6.f,4.f};
+        }
+        headRotation[0]+=contact?8.f:4.f;bodyRotation[0]+=contact?7.f:2.f;
+    }
+
+    const int springRole=m_creature->m_entityData.questZone[2];
+    if (m_creature->m_entityData.hp>0 && m_creature->m_entityData.currentAbility==AbilityNone &&
+        (local::showingWork(springRole,local::Cook) || local::showingWork(springRole,local::WeaverGuest))) {
+        const bool serving=local::showingWork(springRole,local::Cook);
+        const float stroke=std::sin(m_animationTime*(serving?.0021f:.004f));
+        if (serving) {
+            static const int bowl=nova::modelSlot("zz-nova-fieldcraft",std::string(65,'z')+"-dipper-reedwake-bowl.cub",-1);
+            if (bowl>=0) m_leftWeaponSprite=spriteManager->sprite(bowl);
+            leftHandOffset={3.5f,5.f+stroke,3.f};
+            rightHandOffset={-2.f,6.f+stroke,3.f+1.1f*stroke};
+        } else {
+            Item fibre;fibre.category=ItemCategoryMaterial;fibre.id=MaterialItemFiber;fibre.material=ItemMaterialPlant;
+            m_leftWeaponSprite=spriteManager->itemSprite(&fibre);
+            leftHandOffset={3.f,5.f,5.f};rightHandOffset={-2.f,6.f+stroke,5.f-stroke};
+        }
+    }
+    const bool springSong=local::holdingVerse(springRole);
+    if(m_creature->m_entityData.hp>0 && (springSong || (m_creature->m_reedGestureMs>0 &&
+       wollay::campTool(m_creature->m_entityData.equipment.special,wollay::ReedPipe)))) {
+        const float remaining=springSong?float(480+int(m_animationTime)%280):float(m_creature->m_reedGestureMs);
+        const float lift=std::clamp((1080.f-remaining)/115.f,0.f,1.f)*std::clamp(remaining/140.f,0.f,1.f);
+        const float finger=std::sin((1080.f-remaining)*.01496f);
+        leftHandOffset+=plasma::Vector<3,float>{4.f,6.6f,6.1f+finger*.28f}*lift;
+        rightHandOffset+=plasma::Vector<3,float>{-3.f,6.8f,6.8f-finger*.22f}*lift;
+        headRotation[0]+=4.f*lift;headRotation[2]-=3.f*lift;
+        m_rightWeaponSprite=nullptr;m_leftWeaponSprite=nullptr;
+    }
+    // 2.2.39: the lute held across the body and strummed, or the hand drum held at the hip and struck,
+    // for as long as the player's notes keep the gesture alive (Lifeways.h).
+    const int instrumentHeld=lifeway::instrument(m_creature->m_entityData.equipment.special);
+    if(m_creature->m_entityData.hp>0 && m_creature->m_reedGestureMs>0 &&
+       (instrumentHeld==lifeway::Lute || instrumentHeld==lifeway::Drum)) {
+        const float remaining=float(m_creature->m_reedGestureMs);
+        const float hold=std::clamp(remaining/160.f,0.f,1.f);
+        const float stroke=std::sin(std::clamp((1080.f-remaining)/140.f,0.f,1.f)*3.14159f);
+        m_leftWeaponSprite=spriteManager->itemSprite(&m_creature->m_entityData.equipment.special);
+        m_rightWeaponSprite=nullptr;
+        if(instrumentHeld==lifeway::Lute) {
+            leftHandOffset={3.5f,5.f,3.f+.6f*hold};
+            rightHandOffset={-2.f,5.5f+.6f*stroke,2.6f+1.1f*stroke*hold};
+        } else {
+            leftHandOffset={3.f,4.f,1.5f};
+            rightHandOffset={-1.f,5.f,2.4f+1.6f*stroke*hold};
+        }
+        headRotation[0]+=5.f*hold;
+    }
+    const auto &reader=m_creature->m_entityData;
+    const bool reading=reader.binaryToggles.readingChronicle && reader.hp>0 &&
+        reader.hostilityType==HostilityPlayer && reader.currentAbility==AbilityNone && !reader.binaryToggles.gliding;
+    const float elapsed=float((std::max)(0,milliseconds));
+    m_bookOpening=std::clamp(m_bookOpening+(reading?elapsed/420.f:-elapsed/230.f),0.f,1.f);
+    if(m_bookOpening>0.f) {
+        const float lift=m_bookOpening*m_bookOpening*(3.f-2.f*m_bookOpening);
+        const float grip=2.1f+2.7f*lift;
+        // Each detached hand takes the fore edge; the spine rises between them.
+        leftHandOffset+=lift*(plasma::Vector<3,float>(-grip,6.5f,1.9f)-leftHandPosition);
+        rightHandOffset+=lift*(plasma::Vector<3,float>(grip,6.5f,1.9f)-rightHandPosition);
+        headRotation[0]+=12.f*lift;
+        m_rightWeaponSprite=nullptr;m_leftWeaponSprite=nullptr;
+    }
+    const auto bondedForm=wollay::fittedSlimeForm(*m_creature);
+    if(bondedForm!=wollay::SlimeForm::Young && m_creature->m_entityData.hp>0) {
+        // Work in original sprite units. The native squash, contact and
+        // footsteps still lead the motion; the new crest follows that body.
+        const float stride=std::clamp(float(m_creature->m_walkAmplitude),0.f,1.f);
+        const float arc=std::sin(float(m_creature->m_walkPhase));
+        if(m_creature->m_entityData.appearance.tailRotation< -6.f) {
+            bodyOffset[2]-=.8f;
+            headRotation[0]+=7.f;
+            tailRotation[0]-=4.f*stride;
+        } else if(bondedForm==wollay::SlimeForm::Crystal) {
+            bodyRotation[1]+=2.8f*arc*stride;
+            tailRotation[0]-=4.f*std::max(0.f,-arc)*stride;
+        } else if(bondedForm==wollay::SlimeForm::Volcanic) {
+            bodyOffset[2]-=1.25f*std::max(0.f,-arc)*stride;
+            tailRotation[0]+=6.f*arc*stride;
+        } else if(bondedForm==wollay::SlimeForm::Storm) {
+            const float flick=std::sin(2.f*float(m_creature->m_walkPhase));
+            bodyOffset[2]+=.65f*std::abs(flick)*stride;
+            tailRotation[1]+=8.f*flick*stride;
+        } else {
+            bodyOffset[2]+=(.55f+.48f*arc)*stride;
+            tailRotation[1]+=3.5f*arc*stride;
+        }
+    }
+    NovaPoseFrame frame {shader->getDevice(), view, projection, originX.raw / 65536.0, originY.raw / 65536.0,
+                         bodyRotation, headRotation, bodyOffset, leftHandOffset, rightHandOffset,
+                         leftHandRotation, rightHandRotation};
+    if (milliseconds > 0 && nova::active(nova::Pose))
+        nova::fire(nova::Pose, milliseconds, {nullptr, m_creature}, {{"frame", &frame}});
+
+    // Pose the native head and trunk before their existing hierarchical blend.
+    // Feet, articulated wings, teeth, mounted shell and equipped weapons keep
+    // their Alpha pivots, aim and gait. The release visibly settles after a miss.
+    const int fieldKind=fieldcraft::kind(m_creature->m_entityData.questZone);
+    if(fieldKind>=0 && !m_creature->m_buffs.empty() && m_creature->m_entityData.hp>0) {
+        const int shape=fieldKind%10,wind=fieldcraft::fieldWindup(shape);
+        struct Gesture {float bow,turn,tip,lean;};
+        static constexpr Gesture gesture[]={
+            {19, 0, 14, 0},{12,-5,  5, 8},{24, 0,-15, 0},{-9, 0,-19, 0},{15,12,12,-8},
+            { 6,-13, 4,11},{-6, 7, -9,-12},{ 7,0,-24, 0},{15,-13, 9,-7},{18,0,10,0}};
+        for(const auto &buff:m_creature->m_buffs) {
+            if(buff.type!=fieldcraft::PoseSignal || buff.timeRemaining<=0)continue;
+            const int until=buff.timeRemaining-fieldcraft::FieldRecovery;
+            float pose=0;
+            if(until>0)pose=std::clamp(1.f-float(until)/wind,0.f,1.f);
+            else {
+                const float t=float(-until)/fieldcraft::FieldRecovery;
+                pose=t<.22f?1.f-7.1f*t:-.56f*(1.f-t)/.78f;
+            }
+            const auto &g=gesture[shape];
+            bodyRotation[0]+=g.bow*pose;bodyRotation[1]+=g.lean*pose;
+            headRotation[0]+=g.tip*pose;headRotation[2]+=g.turn*pose;
+            // Hold the planted anticipation, then release through the body's own joints.
+            // A buried animal comes up under its mark; a fan banks and a hunter
+            // turns its shoulders across the crossing cuts.
+            const float release=until>0?0.f:std::sin(3.14159265f*std::clamp(-float(until)/fieldcraft::FieldRecovery,0.f,1.f));
+            switch(shape) {
+            case 0: bodyOffset[1]-=pose*.85f;headOffset[1]+=release*1.45f;break;
+            case 1: bodyRotation[2]+=release*13.f;bodyOffset[2]-=pose*.8f;break;
+            case 2: bodyOffset[2]-=pose*1.35f;headOffset[2]+=release*2.2f;break;
+            case 3: bodyRotation[1]+=release*17.f;bodyOffset[2]+=release*.72f;break;
+            case 4: headOffset[2]+=pose*.9f-release*1.75f;break;
+            case 5: tailRotation[2]+=pose*18.f-release*29.f;break;
+            case 6: headRotation[2]+=release*12.f;bodyOffset[1]-=release*.8f;break;
+            case 7: headOffset[1]+=pose*.65f;bodyOffset[2]+=release*.65f;break;
+            case 8: bodyRotation[2]+=pose*9.f-release*22.f;break;
+            case 9: bodyOffset[2]+=pose*.75f-release*1.15f;break;
+            }
+            break;
+        }
+    }
+    const auto &winged=m_creature->m_entityData;
+    const bool flightPose=winged.hp>0.f && (winged.race==RaceCrow ||
+        rookery::resident(winged.race,winged.questZone[2],winged.hostilityType));
+    const auto &flight = m_creature->m_animationState.m_crowFlight;
+    if (flightPose) {
+        // Ground contact releases the toes again without a half-step frozen in the air.
+        const float groundWeight = 1.f - flight.airborne;
+        leftFootSwing = leftFootSwing * groundWeight - 12.f * flight.tuck;
+        rightFootSwing = rightFootSwing * groundWeight - 12.f * flight.tuck;
+        leftFootLift = leftFootLift * groundWeight + 4.1f * flight.tuck;
+        rightFootLift = rightFootLift * groundWeight + 4.1f * flight.tuck;
+        leftFootPosition[1] += 2.f * flight.reach - 2.5f * flight.tuck;
+        rightFootPosition[1] += 2.f * flight.reach - 2.5f * flight.tuck;
+        // Feet reaching for a perch lower together; the launch crouch bends both
+        // legs at once before the first downstroke. Neither alternates.
+        leftFootLift -= 1.2f * flight.reach;
+        rightFootLift -= 1.2f * flight.reach;
+        leftFootSwing += 18.f * flight.reach + 10.f * flight.crouch;
+        rightFootSwing += 18.f * flight.reach + 10.f * flight.crouch;
+        bodyOffset[2] -= 1.1f * flight.crouch;
+        headRotation[0] += 9.f * flight.crouch - 6.f * flight.brake;
+        creatureRotation[0] += flight.pitch;
+        creatureRotation[1] += flight.bank;
+    }
+    const bool canopyOpen=m_wingsSprite && wollay::imperialReliefTrooper(m_creature->m_entityData.questZone[2]);
+    if (canopyOpen) {
+        // Catch the shoulder risers. The ordinary rest target blends back in
+        // after touchdown, with both troopers still wearing the same helmet.
+        leftHandOffset += plasma::Vector<3,float>(-1.f,1.f,3.5f);
+        rightHandOffset += plasma::Vector<3,float>(1.f,1.f,3.5f);
+        leftHandRotation[0]-=48.f;
+        rightHandRotation[0]-=48.f;
+        bodyRotation[0]-=4.f;
+    }
+
+    // Native Alpha hands remain detached. Each carried object is subsequently placed on
+    // the same transformed hand. Only these named civilian work states own the joints.
+    const int homeTag=m_creature->m_entityData.questZone[2];
+    // 2.2.11: not while the household plays its work stroke (GameControllerRender), whose hands
+    // the stroke itself moves.
+    if(m_creature->m_entityData.currentAbility==AbilityNone && wollay::orders::tendingDoor(homeTag) &&
+       m_animation==AnimationNone) {
+        namespace work=wollay::orders;
+        const int activity=(homeTag>>8)&255,trade=homeTag&255;
+        const bool lifting=activity==work::DoorReach || activity==work::StallReach;
+        const bool hoop=trade==work::CooperTrade,cloth=trade==work::LinenTrade;
+        leftHandOffset={cloth?3.2f:1.8f,4.3f,hoop?2.2f:2.8f};
+        rightHandOffset={cloth && lifting?-1.0f:-2.8f,lifting?3.5f:5.8f,
+                         lifting?(hoop?6.1f:4.6f):2.0f};
+        rightHandRotation[0]=lifting?(hoop?-45.f:-14.f):14.f;
+        bodyRotation[0]+=lifting?-3.f:6.f;
+    } else if(m_creature->m_entityData.currentAbility==AbilityNone && country::traveller(homeTag) &&
+              country::job(homeTag)==country::Reader && country::watch(homeTag)==country::AtRemains) {
+        const float rub=std::sin(float(m_creature->m_entityData.timeSinceAbility%1030)*.0061f);
+        leftHandOffset={2.1f,5.9f,2.6f};rightHandOffset={-2.2f+rub*1.25f,6.1f,3.0f+rub*.35f};
+        rightHandRotation[0]=-19.f;bodyRotation[0]+=7.f;
+    } else if(m_creature->m_entityData.currentAbility==AbilityNone &&
+              (wollay::orders::talkPose(homeTag) || m_creature->m_streetTalk) &&
+              m_creature->m_entityData.velocity[0]*m_creature->m_entityData.velocity[0]+
+              m_creature->m_entityData.velocity[1]*m_creature->m_entityData.velocity[1]<.1f) {
+        // 2.2.9: a guild hall actor or a townsperson talking with someone (the open hand rising and
+        // turning as they make a point, the head nodding with it), or a desk keeper writing in the
+        // ledger on the counter (head down, the pen hand moving in small strokes).
+        // 2.2.17 (StreetTalk.h): in a street conversation the client's turn wins: the one speaking
+        // makes their points, the others listen (pose 3: hands at rest, a slow nod now and then).
+        // 2.2.21 (the player: every receptionist wiped the desk at the same moment): a hashed phase over the
+        // whole cycle and a pace of 80-120% of its own per person (was id&1023, a few ms apart for
+        // neighbours spawned together), so nobody writes or gestures in step with the next.
+        unsigned own=unsigned(m_creature->m_id)^unsigned(m_creature->m_id>>32)^0x67657374u;
+        own^=own>>16;own*=0x7feb352du;own^=own>>15;own*=0x846ca68bu;own^=own>>16;
+        const float t=float((unsigned(m_creature->m_entityData.timeSinceAbility)+own%100000u)%100000u)*(.8f+float((own>>17)&255u)/637.5f);
+        const int pose=m_creature->m_streetTalk==1?1:m_creature->m_streetTalk==2?3:wollay::orders::talkPose(homeTag);
+        if(pose==3) {
+            const float nod=std::sin(t*.0031f);
+            headRotation[0]+=nod>.55f?(nod-.55f)*14.f:0.f;
+            headRotation[1]+=2.5f*std::sin(t*.0013f);
+        } else if(pose==1) {
+            const float point=std::sin(t*.0042f),turn=std::sin(t*.0023f+1.3f);
+            rightHandOffset={-2.9f+turn*.6f,5.4f+point*.9f,2.9f+(point>0.f?point:0.f)*2.2f};
+            leftHandOffset={2.6f,4.6f,1.4f+(turn>.6f?(turn-.6f)*3.f:0.f)};
+            rightHandRotation[0]=-24.f*(point>0.f?point:0.f);
+            headRotation[0]+=4.f*std::sin(t*.0061f);
+            bodyRotation[0]+=2.f;
+        } else {
+            const float stroke=std::sin(t*.011f),line=std::sin(t*.0017f);
+            leftHandOffset={2.4f,6.0f,2.0f};rightHandOffset={-1.4f+line*1.1f,6.3f+stroke*.35f,2.2f};
+            rightHandRotation[0]=-21.f;bodyRotation[0]+=8.f;headRotation[0]+=16.f;
+        }
+    } else if(m_creature->m_entityData.currentAbility==AbilityNone &&
+              (homeTag&0xffff0000)==wollay::CrossworkTag && (homeTag&4)) {
+        const int trade=(homeTag>>8)&255,stage=(homeTag>>4)&7;
+        const float press=stage<=2?float(stage)/2.f:1.f-float(stage-2)/2.f;
+        const bool splitting=trade==0 || trade==4;
+        rightHandOffset={-3.5f,4.8f+press*2.6f,5.8f-press*(splitting?3.5f:1.4f)};
+        leftHandOffset={3.8f,5.2f+press,2.4f};bodyRotation[0]+=5.f+3.f*press;
+        rightHandRotation[0]+=(splitting?-52.f:-14.f)*(1.f-press);
+    } else if(m_creature->m_entityData.currentAbility==AbilityNone && (wollay::orders::fieldLoad(homeTag) ||
+              country::loaded(homeTag) || wollay::crossingHand(homeTag))) {
+        // The lower hand bears the fruit, the other steadies its outside on the walk.
+        rightHandOffset={-3.3f,4.f,2.8f};
+        leftHandOffset={4.1f,4.8f,3.6f};
+        bodyRotation[0]-=4.f;
+    }
+
+    const auto &bindingCast=m_creature->m_bindCast;
+    if(bindingCast.phase==binding::Draw && bindingCast.duration>0) {
+        const float draw=binding::smooth(float(bindingCast.frameAge)/bindingCast.duration);
+        if(bindingCast.kind==schools::Entangle || bindingCast.kind==schools::RunningSnare) {
+            rightHandOffset+=plasma::Vector<3,float>(.8f,-3.1f,.65f)*draw;
+            leftHandOffset+=plasma::Vector<3,float>(-.8f,2.f,.75f)*draw;
+            bodyRotation[2]+=9.f*draw;
+        } else if(bindingCast.kind==schools::ShadowBind) {
+            bodyRotation[0]+=9.f*draw;leftFootSwing+=8.f*draw;
+            rightHandOffset+=plasma::Vector<3,float>(-.8f,2.7f,-1.5f)*draw;
+        } else {
+            const float open=std::sin(draw*2.45f);
+            leftHandOffset+=plasma::Vector<3,float>(-2.f*open,1.45f*draw,2.1f*draw);
+            rightHandOffset+=plasma::Vector<3,float>(2.f*open,2.15f*draw,1.75f*draw);
+        }
+    }
+    // Shape the native detached hand joints throughout a charged move. The
+    // observer reconstructs the same family from the equipment on the cast cue.
+    const auto &cast=m_creature->m_journey;
+    if(cast.poseMs>0 && cast.poseLength>0) {
+        const bool preparing=cast.pose==journey::Windup;
+        const int art=preparing?cast.windupArt:cast.pose;
+        const float passed=float(cast.poseLength-cast.poseMs);
+        const float load=std::clamp(passed/300.f,0.f,1.f);
+        const float t=std::clamp(passed/float(cast.poseLength),0.f,1.f);
+        const float recover=(1.f-t)*(1.f-t);
+        const float weight=preparing?load:recover;
+        if(art==journey::FormShift) {
+            const float open=std::sin(t*3.14159f);
+            bodyRotation[2]-=12.f*open;
+            rightHandOffset+=plasma::Vector<3,float>(-2.7f,3.2f,2.1f)*open;
+            leftHandOffset+=plasma::Vector<3,float>(2.2f,3.6f,3.2f)*open;
+            rightHandRotation[2]-=38.f*open;leftHandRotation[0]+=17.f*open;
+        } else if(art==journey::Limit || art==journey::Forbidden) {
+            const bool dark=art==journey::Forbidden;
+            const float brace=(1.f-t)*(.58f+.42f*std::sin(t*3.14159f));
+            creatureOffset[2]-=.17f*brace;bodyRotation[0]+=(dark?24.f:13.f)*brace;
+            rightHandOffset+=plasma::Vector<3,float>(dark?-3.f:-1.f,dark?1.5f:4.8f,dark?2.1f:3.6f)*brace;
+            leftHandOffset+=plasma::Vector<3,float>(dark?3.f:2.f,dark?1.6f:2.9f,dark?1.8f:.6f)*brace;
+            rightFootSwing-=17.f*brace;leftFootSwing+=12.f*brace;
+        } else if(art==journey::Finisher || art==journey::Fusion || art==journey::FollowUp) {
+            const float push=std::sin(std::clamp(t/.7f,0.f,1.f)*3.14159f)*(1.f-.42f*t);
+            const float side=cast.companyReply?1.f:-1.f;
+            const float reach=art==journey::Fusion?3.4f:5.f;
+            const float height=art==journey::FollowUp?4.7f:art==journey::Fusion?2.6f:side*2.5f;
+            bodyRotation[2]+=side*25.f*push;bodyRotation[0]-=reach*2.f*push;
+            rightHandOffset+=plasma::Vector<3,float>(side*1.9f,reach,height)*push;
+            leftHandOffset+=plasma::Vector<3,float>(side*-2.f,1.8f,-height*.50f)*push;
+            rightHandRotation[0]+=side*38.f*push;rightFootLift+=2.f*push;
+        } else if(art==journey::AirDash) {
+            const float lead=(1.f-t)*(1.f-.4f*t);
+            bodyRotation[0]-=27.f*lead; bodyRotation[2]+=9.f*lead;
+            rightHandOffset+=plasma::Vector<3,float>(1.5f,3.7f,2.6f)*lead;
+            leftHandOffset+=plasma::Vector<3,float>(-1.4f,-2.8f,-.9f)*lead;
+            rightFootLift+=3.5f*lead;rightFootSwing-=30.f*lead;leftFootSwing+=28.f*lead;
+        } else if(art==journey::Grapple && cast.hookViewMs>0) {
+            bodyRotation[0]+=13.f;bodyRotation[2]-=17.f;
+            rightHandOffset+=plasma::Vector<3,float>(1.2f,4.8f,5.f);
+            leftHandOffset+=plasma::Vector<3,float>(-1.1f,1.7f,2.4f);
+            rightFootLift+=2.3f;leftFootLift+=3.7f;leftFootSwing-=19.f;rightFootSwing+=12.f;
+        } else if(art==journey::GliderDive) {
+            const float tuck=(std::min)(1.f,.5f+t*2.f);
+            bodyRotation[0]-=31.f*tuck;
+            rightHandOffset+=plasma::Vector<3,float>(2.5f,-2.f,.8f)*tuck;
+            leftHandOffset+=plasma::Vector<3,float>(-2.5f,-2.f,1.2f)*tuck;
+            rightFootLift+=2.7f*tuck;leftFootSwing-=12.f*tuck;rightFootSwing+=18.f*tuck;
+        } else if(art==journey::AirCombo) {
+            // Lift, cross and fall through. The shaft follows the equipped hand.
+            const int beat=cast.airBeat;
+            const float stroke=.32f+.68f*std::sin(3.14159f*(.11f+.84f*t));
+            const float rise=beat==1?4.9f:beat==2?1.1f:-3.8f;
+            bodyRotation[2]+=(beat==2?-28.f:23.f)*stroke;
+            bodyRotation[0]+=(beat==1?9.f:beat==3?-15.f:0.f)*stroke;
+            rightHandOffset+=plasma::Vector<3,float>(beat==2?-3.1f:2.1f,4.7f,rise)*stroke;
+            rightHandRotation[0]+=(beat==3?52.f:beat==1?-38.f:8.f)*stroke;
+            rightHandRotation[2]+=(beat==2?-62.f:24.f)*stroke;
+            leftHandOffset+=plasma::Vector<3,float>(-1.8f,-1.7f,-rise*.47f)*stroke;
+            leftFootLift+=(beat==2?3.2f:1.f)*stroke;rightFootLift+=(beat==2?1.1f:2.9f)*stroke;
+            rightFootSwing+=(beat==3?-18.f:21.f)*stroke;
+        } else if(art==journey::SwordBeam || art==journey::AwakenedWave) {
+            const float angle=preparing?-1.f:1.f;
+            bodyRotation[2]+=angle*26.f*weight;
+            rightHandOffset+=plasma::Vector<3,float>(angle*3.2f,preparing?-2.f:4.f,preparing?-1.2f:2.6f)*weight;
+            rightHandRotation[1]+=angle*44.f*weight;
+            leftHandOffset[0]-=weight*2.1f;
+        } else if(art==journey::HolyHammer) {
+            // The weight drops through neutral and strikes on host millisecond 118.
+            const float drop=std::clamp(passed/118.f,0.f,1.f);
+            const float settle=std::clamp((passed-153.f)/327.f,0.f,1.f);
+            const float up=preparing?load:(1.f-2.f*drop*drop)*(1.f-settle);
+            const float reach=preparing?0.f:drop*(1.f-settle);
+            bodyRotation[0]+=up*13.f;
+            creatureOffset[2]-=.21f*(preparing?load:reach);
+            rightHandOffset+=plasma::Vector<3,float>(0,3.8f*reach-2.1f*(std::max)(0.f,up),up*4.2f);
+            leftHandOffset+=plasma::Vector<3,float>(1.5f*(preparing?load:reach),3.4f*reach-(std::max)(0.f,up),up*3.7f);
+            rightHandRotation[0]+=up*36.f;
+            leftHandRotation[0]+=up*24.f;
+        } else if(art==journey::BladeTornado) {
+            if(preparing) {
+                bodyRotation[2]-=32.f*load;
+                rightHandOffset+=plasma::Vector<3,float>(2.6f,-3.5f,-1.8f)*load;
+                leftHandOffset+=plasma::Vector<3,float>(-1.8f,2.7f,2.3f)*load;
+            } else {
+                const float low=std::sin(journey::arcProgress(0,int(passed))*3.14159f);
+                const float high=std::sin(journey::arcProgress(1,int(passed))*3.14159f);
+                rightHandOffset+=plasma::Vector<3,float>(2.4f,5.2f,-2.2f)*low;
+                leftHandOffset+=plasma::Vector<3,float>(-2.7f,4.5f,3.6f)*high;
+                bodyRotation[2]+=(low-high)*29.f;
+            }
+        } else if(art==journey::EarthPillar) {
+            const float heave=preparing?-load:std::sin(std::clamp(t/.58f,0.f,1.f)*1.5708f)*(1.f-t);
+            bodyRotation[0]-=heave*15.f;
+            creatureOffset[2]+=.18f*heave;
+            rightHandOffset+=plasma::Vector<3,float>(0,2.9f*weight,4.8f*heave);
+            leftHandOffset+=plasma::Vector<3,float>(-2.f*weight,2.3f*weight,3.6f*heave);
+            rightHandRotation[0]-=heave*43.f;
+        } else if(art==journey::ThrownSpear) {
+            bodyRotation[2]+=(preparing?-31.f:24.f)*weight;
+            rightHandOffset+=plasma::Vector<3,float>(2.1f,preparing?-5.f:5.3f,preparing?3.6f:1.2f)*weight;
+            leftHandOffset+=plasma::Vector<3,float>(-1.8f,preparing?2.9f:-2.5f,0)*weight;
+        } else if(art==journey::CometShot) {
+            // 2.2.39: the long draw (the string hand back at the cheek, the bow arm out along the aim),
+            // then the loose, the body turning through it.
+            bodyRotation[2]+=(preparing?-24.f:12.f)*weight;
+            rightHandOffset+=plasma::Vector<3,float>(-1.2f,preparing?-2.6f:1.8f,preparing?1.4f:.8f)*weight;
+            leftHandOffset+=plasma::Vector<3,float>(.6f,preparing?4.2f:3.2f,preparing?1.2f:.9f)*weight;
+        } else if(art==journey::GreatOrb) {
+            // The orb gathered overhead in both hands, then thrust out along the aim.
+            bodyRotation[0]+=(preparing?-8.f:10.f)*weight;
+            rightHandOffset+=plasma::Vector<3,float>(.8f,preparing?1.2f:4.6f,preparing?4.6f:2.2f)*weight;
+            leftHandOffset+=plasma::Vector<3,float>(-.8f,preparing?1.2f:4.2f,preparing?4.2f:2.f)*weight;
+        } else if(art==journey::SpiritArt) {
+            // The spirit's answer: a high two-handed lift brought down through the whole body.
+            const float fall=std::sin(std::clamp(t/.45f,0.f,1.f)*1.5708f)*(1.f-t);
+            const float raise=(1.f-std::clamp(t/.25f,0.f,1.f))*.8f;
+            bodyRotation[0]+=18.f*fall-14.f*raise;
+            creatureOffset[2]-=.15f*fall;
+            rightHandOffset+=plasma::Vector<3,float>(.4f,2.4f+2.f*fall,4.6f*raise-1.2f*fall);
+            leftHandOffset+=plasma::Vector<3,float>(-.4f,2.2f+1.8f*fall,4.2f*raise-1.f*fall);
+            rightHandRotation[0]+=40.f*fall-50.f*raise;
+        }
+    }
+    if(cast.landingMs>0) {
+        const float settle=float(cast.landingMs)/270.f;
+        creatureOffset[2]-=.13f*settle;bodyRotation[0]-=12.f*settle;
+        rightFootSwing-=9.f*settle;leftFootSwing+=12.f*settle;
+        rightHandOffset+=plasma::Vector<3,float>(3.7f,2.3f,1.f)*settle;
+        leftHandOffset+=plasma::Vector<3,float>(-3.7f,1.4f,1.9f)*settle;
+    }
+    const bool acrossShoulders=m_creature->m_legacyCarrier && legacy::phase(*m_creature)==legacy::Wounded;
+    const bool bearing=m_creature->m_legacyPassenger && m_creature->m_entityData.hp>0;
+    const bool atCounter=legacy::memorial(*m_creature)==legacy::Retired &&
+        (m_creature->m_entityData.questZone[1]&legacy::WorkingCounter) && ability==AbilityNone;
+    const auto trade=atCounter?legacy::livelihood(*m_creature):legacy::Mentor;
+    if(acrossShoulders) {
+        creatureOffset={0,0,0};creatureRotation={13.f,78.f,-5.f};
+        headRotation={6.f,8.f,-12.f};bodyRotation={7.f,3.f,0};
+        leftHandOffset={2.f,3.3f,1.2f};rightHandOffset={-1.5f,4.5f,-.8f};
+        leftFootSwing=-16.f;rightFootSwing=5.f;
+        m_rightWeaponSprite=m_leftWeaponSprite=nullptr;
+    } else if(bearing && (ability==AbilityNone || ability==AbilitySneak)) {
+        bodyRotation[0]+=11.f;bodyRotation[1]-=6.f;headRotation[0]-=7.f;
+        rightHandOffset={-1.5f,-2.2f,5.1f};leftHandOffset={1.8f,-1.2f,4.1f};
+        rightHandRotation={-13.f,-4.f,14.f};leftHandRotation={-9.f,7.f,-16.f};
+        m_rightWeaponSprite=m_leftWeaponSprite=nullptr;
+    } else if(m_creature->m_downPatient && ability==AbilityNone && m_creature->m_entityData.hp>0.f) {
+        const float breath=.5f+.5f*std::sin(float(m_animationTime%1400)*.004488f);
+        creatureOffset[2]-=.26f;
+        bodyRotation[0]+=23.f+2.f*breath;headRotation[0]+=15.f;
+        leftFootSwing=27.f;rightFootSwing=-19.f;
+        leftHandOffset={1.6f,4.7f,-2.6f};
+        rightHandOffset={-1.3f,5.9f,-2.3f-.8f*breath};
+        rightHandRotation={16.f,0.f,-8.f};leftHandRotation={12.f,0.f,7.f};
+        m_rightWeaponSprite=m_leftWeaponSprite=nullptr;
+    } else if(atCounter) {
+        const float t=float(m_animationTime%4900)*.00128228f;
+        const float lift=.5f+.5f*std::sin(t);
+        if(trade==legacy::Innkeeper) {
+            leftHandOffset={2.2f,5.2f,2.8f};
+            rightHandOffset={-2.f+1.4f*std::cos(t),5.2f+2.2f*std::sin(t),2.5f+2.f*lift};
+            rightHandRotation={8.f-27.f*lift,-3.f,9.f*std::cos(t)};
+        } else if(trade==legacy::Trader) {
+            leftHandOffset={3.f,4.3f,2.4f};rightHandOffset={-2.f+1.6f*lift,6.f,2.1f+.6f*lift};
+        } else {
+            leftHandOffset={1.5f,3.6f,2.1f};rightHandOffset={-1.f,4.5f+3.f*lift,3.f+1.5f*lift};
+        }
+        headRotation[0]+=8.f*(1.f-lift);bodyRotation[0]+=4.f*lift;
+        m_rightWeaponSprite=m_leftWeaponSprite=nullptr;
+    }
+    // Host-timed attacks layer their own silhouette over the race's Alpha gait and joint seats.
+#include "FoePoses.inl"
+
     // --- The blend --- The share of the way from the current pose to the target that milliseconds at
     // blendRate cover; the angles turn the shorter way.
     float poseBlend = 0.0f;
     blend(poseBlend, 1.0f, milliseconds, blendRate);
+    // 2.2.18: the combo hand point ages (ComboPoses.inl reads how fresh it is).
+    if (milliseconds > 0)
+        m_novaSwing.sinceMs = (std::min)(1000000, m_novaSwing.sinceMs + milliseconds),
+        m_novaSwing.airSinceMs = (std::min)(1000000, m_novaSwing.airSinceMs + milliseconds);
     m_rightHandRotation += poseBlend * (rightHandRotation - m_rightHandRotation);
     m_leftHandRotation += poseBlend * (leftHandRotation - m_leftHandRotation);
     m_rightHandOffset += poseBlend * (rightHandOffset - m_rightHandOffset);
@@ -2276,6 +3603,27 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     creatureMatrix.translate((float)(m_creature->m_drawnPosition[0] + originX),
                              (float)(m_creature->m_drawnPosition[1] + originY),
                              (float)(m_creature->m_drawnPosition[2] - m_creature->m_stepOffset + m_creatureOffset[2]));
+    if(cast.pose==journey::BladeTornado && cast.poseMs>0 && cast.poseLength==journey::TurnDuration) {
+        static const int slot=nova::modelSlot("zzz-nova-motion","14-turning-blade.cub",-1);
+        auto *arc=slot>=0?spriteManager->sprite(slot):nullptr;
+        if(arc)for(int band=0;band<2;++band) {
+            const int age=cast.poseLength-cast.poseMs;
+            if(age<journey::arcStart(band) || age>journey::arcEnd(band))continue;
+            const float t=journey::arcProgress(band,age);
+            const float breath=std::sin(t*3.14159f);
+            auto blade=creatureMatrix;
+            blade.translate(0,0,m_creature->m_entityData.appearance.size[2]*(band?.68f:.22f));
+            blade.rotateZ(cast.twinYaw+journey::arcAngle(band,t));
+            blade.rotateY(band?168.f:9.f);
+            const float size=(3.35f+.58f*breath)/15.5f;
+            blade.scale(size,size,.10f+.08f*breath);
+            blade.translate(-16.5f,-16.5f,-2.2f);
+            const auto pigment=band?plasma::Vector<4,float>(.94f,1.f,1.f,1.f):plasma::Vector<4,float>(.28f,.84f,.88f,1.f);
+            shader->setMaterialColor(pigment*color);
+            shader->setMatrices(blade,view,projection);arc->draw();
+        }
+        shader->setMaterialColor(color);
+    }
     // Rolling: a full turn over the roll's 600 ms about the axis across the velocity (along it for
     // race 101), except during the dashes of a rogue of specialization 1. The hands come up while
     // rolling or gliding.
@@ -2305,7 +3653,9 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         rightHandPosition[2] +=
             m_creature->m_entityData.appearance.size[2] * 5.0f / m_creature->m_entityData.appearance.size[0];
     }
-    creatureMatrix.rotateZ(m_creature->m_drawnRotation[2]);
+    // A stationary cast faces the cork. Movement and combat retain their simulation heading.
+    const float bodyYaw=m_creature->m_drawnRotation[2];
+    creatureMatrix.rotateZ(angler?angling::rodYaw(m_creature->m_rodCue.aim,bodyYaw):bodyYaw);
     creatureMatrix.translate(0.0f, 0.0f, m_glideLift);
     creatureMatrix.rotateY(m_creature->m_drawnRotation[1]);
     creatureMatrix.rotateX(m_creature->m_drawnRotation[0]);
@@ -2314,14 +3664,20 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     creatureMatrix.rotateY(m_creatureRotation[1]);
     creatureMatrix.rotateX(m_creatureRotation[0]);
     creatureMatrix.translate(0.0f, 0.0f, -m_glideLift);
+    if (specialSquash != 0.f) {
+        const float halfHeight = m_creature->m_entityData.appearance.size[2] * .5f;
+        creatureMatrix.translate(0.f, 0.f, -halfHeight);
+        creatureMatrix.scale(1.f + specialSquash * .45f, 1.f + specialSquash * .45f, 1.f - specialSquash);
+        creatureMatrix.translate(0.f, 0.f, halfHeight);
+    }
     // Model units: 11.2 to the creature's width.
     float modelScale = m_creature->m_entityData.appearance.size[0] / 11.2f;
     creatureMatrix.scale(modelScale, modelScale, modelScale);
     // The body bobs with the walk (more while sneaking).
-    float strideSize = fabsf(swing);
+    float strideSize = fabsf(swing) * (flightPose ? 1.f - flight.airborne : 1.f);
     float bob = strideSize * 4.0f;
     if (m_creature->m_entityData.currentAbility == AbilitySneak)
-        bob *= 4.0f;
+        bob *= combat_moves::crawling(*m_creature) ? 1.5f : 4.0f; // 2.2.16: a crawl stays low
 
     // --- The body ---
     m_bodyMatrix = creatureMatrix;
@@ -2331,17 +3687,20 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     m_bodyMatrix.rotateY(m_bodyRotation[1]);
     m_bodyMatrix.rotateX(m_creature->m_entityData.appearance.chestRotation + m_bodyRotation[0]);
 
-    // The hang glider (the special item) above the back while gliding.
-    if (m_creature->m_entityData.binaryToggles.gliding) {
+    // The fitted cloth travels from the open spars to the upper back.
+    const auto &special=m_creature->m_entityData.equipment.special;
+    const bool diveWing=cast.pose==journey::GliderDive && cast.poseMs>0 &&
+        special.category==ItemCategorySpecial && special.id==SpecialItemHangGlider;
+    if (m_creature->m_entityData.binaryToggles.gliding || diveWing) {
         Sprite *glider = spriteManager->itemSprite(&m_creature->m_entityData.equipment.special);
         if (glider) {
             plasma::Matrix<float> gliderMatrix = m_bodyMatrix;
-            gliderMatrix.translate(chestPosition +
-                                   plasma::Vector<3, float>(0.0f, 0.0f,
-                                                            m_creature->m_entityData.appearance.size[2] * 8.0f /
-                                                                m_creature->m_entityData.appearance.size[0]));
-            gliderMatrix.rotateX(-m_creatureRotation[0]);
-            gliderMatrix.scale(chestScale * 2.0f, chestScale * 2.0f, chestScale * 2.0f);
+            const float fold=diveWing?std::clamp(float(cast.poseLength-cast.poseMs)/240.f,0.f,1.f):0.f;
+            const float lift=m_creature->m_entityData.appearance.size[2]*8.f /
+                             m_creature->m_entityData.appearance.size[0];
+            gliderMatrix.translate(chestPosition+plasma::Vector<3,float>(0,-4.4f*fold,lift*(1.f-.68f*fold)));
+            gliderMatrix.rotateX(-m_creatureRotation[0]*(1.f-fold)+73.f*fold);
+            gliderMatrix.scale(chestScale*(2.f-1.58f*fold),chestScale*(2.f-.82f*fold),chestScale*(2.f-1.16f*fold));
             gliderMatrix.translate(glider->sizeX() * -0.5f, glider->sizeY() * -0.5f, glider->sizeZ() * -0.5f);
             shader->setMatrices(gliderMatrix, view, projection);
             glider->draw();
@@ -2367,7 +3726,8 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     }
     // Animation 72, for its first five seconds: sprite 2566 turning between the hands (last frame's
     // hands matrix).
-    if (m_animation == AnimationPresentItem && m_animationTime < 5000) {
+    if (m_animation == AnimationPresentItem && m_animationTime < 5000 &&
+        m_creature->m_entityData.currentAbility == AbilityPresentItem) {
         Sprite *item = spriteManager->sprite(SpriteManacube);
         if (item) {
             plasma::Matrix<float> itemMatrix = m_handsMatrix;
@@ -2383,6 +3743,16 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
     }
 
+    const auto drawGarment=[&](Sprite *sprite,const Item &gear,float moisture) {
+        const float stain=moisture*ecology::clothAbsorption(gear.material);
+        if (stain<=0.f || !gear.category) { sprite->draw(); return; }
+        auto fabric=color;
+        fabric[0]*=1.f-.26f*stain; fabric[1]*=1.f-.21f*stain; fabric[2]*=1.f-.13f*stain;
+        shader->setMaterialColor(fabric);
+        sprite->draw();
+        shader->setMaterialColor(color);
+    };
+
     // --- The chest --- Turned with half the body turn and half the arm swing.
     if (m_chestSprite) {
         m_chestMatrix = m_bodyMatrix;
@@ -2394,7 +3764,21 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                                 m_chestSprite->sizeZ() * -0.5f);
         shader->setMatrices(m_chestMatrix, view, projection);
         shader->setShininess(m_creature->m_entityData.equipment.chest.shininess());
-        m_chestSprite->draw();
+        const auto &coat=m_creature->m_entityData.equipment.chest;
+        const bool cloth=coat.material==ItemMaterialFilament;
+        const bool panels=cloth || coat.material==ItemMaterialRivet || coat.material==ItemMaterialMail;
+        if(panels) {
+            const float step=sinf(float(m_creature->m_walkPhase))*float(m_creature->m_walkAmplitude);
+            const float yaw=float(m_creature->m_entityData.rotation[2])*.017453293f;
+            const float crosswind=m_creature->m_fabricWindX*cosf(yaw)+m_creature->m_fabricWindY*sinf(yaw);
+            const float yield=cloth?1.f:coat.material==ItemMaterialRivet?.36f:.20f;
+            const float weight=(1.f-.32f*m_creature->m_ecoWet)*yield;
+            shader->setHemMotion({weight*(step*1.65f+.60f*crosswind),
+                -weight*(.8f*float(m_creature->m_walkAmplitude)+.24f*std::abs(step)),
+                cloth?8.f:4.f,cloth?.90f:0.f});
+        }
+        drawGarment(m_chestSprite,coat,m_creature->m_ecoWet);
+        if(panels)shader->setHemMotion({0,0,0,0});
         shader->setShininess(0.0f);
         // While recovering (revivalPenalty below zero): sprite 2550 on the chest, upside down.
         if (0.0f > m_creature->m_entityData.revivalPenalty) {
@@ -2417,15 +3801,90 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
 
     // --- The neck item --- Hangs at the chest's front and swings forwards with the arms.
     if (m_neckSprite) {
-        m_neckMatrix = m_bodyMatrix;
-        m_neckMatrix.translate(chestPosition + plasma::Vector<3, float>(0.0f, 3.0f, 6.05f));
-        m_neckMatrix.rotateZ((float)((armSwing * 0.5f * 180.0f) / 3.141592653589793 + m_bodyTurn * 0.5f));
-        m_neckMatrix.rotateX((float)(armSwing * 0.7 * armSwing * 180.0 / 3.141592653589793));
-        m_neckMatrix.scale(chestScale, chestScale, chestScale);
-        m_neckMatrix.translate(m_neckSprite->sizeX() * -0.5f, -1.5f, (float)-m_neckSprite->sizeZ());
+        // Alpha's necklace frames include the whole chain (11/12 x 4 x 10): two strands run back over the
+        // shoulders from a pendant that lies on the chest.
+        // Patch 725 (the player, of a quest's Plains Plume: "it's a neck item, but when I put it on, it's on my
+        // chin ... This is clearly just an icon that got slapped on"): a neck piece with its own model was
+        // shrunk whole and hung under the chin. It is worn the way Alpha's amulets are now: on a leather
+        // cord, the piece itself as the pendant on the chest, where Alpha's pendants lie. A guild keepsake
+        // hangs without the loop of its inventory picture (quest-charm-*-worn.cub,
+        // .nova-work/races/neckwear725.py).
+        const Item &necklace=m_creature->m_entityData.equipment.neck;
+        const int nx=m_neckSprite->sizeX(),ny=m_neckSprite->sizeY(),nz=m_neckSprite->sizeZ();
+        // Anything that is not one of Alpha's chain frames is a pendant for the cord, the small models too
+        // (they used to be drawn as if they were a frame, their top at the chin).
+        const bool pendant=!((nx==11 || nx==12) && ny==4 && nz==10);
+        plasma::Matrix<float> hang = m_bodyMatrix;
+        hang.translate(chestPosition + plasma::Vector<3, float>(0.f,3.f,6.05f));
+        hang.rotateZ((float)((armSwing * 0.5f * 180.0f) / 3.141592653589793 + m_bodyTurn * 0.5f));
+        hang.rotateX((float)(armSwing * 0.7 * armSwing * 180.0 / 3.141592653589793));
+        hang.scale(chestScale,chestScale,chestScale);
+        Sprite *worn=m_neckSprite;
+        if(pendant) {
+            if(const auto *told=quests::scenario(quests::keepsakeScenario(necklace))) {
+                static int slots[quests::CharmCount];
+                static bool looked[quests::CharmCount];
+                const int charm=int(told->charm);
+                if(charm>=0 && charm<quests::CharmCount) {
+                    if(!looked[charm]) {
+                        looked[charm]=true;slots[charm]=-1;
+                        if(const char *file=quests::charmFile(charm)) {
+                            std::string name(file);
+                            if(name.size()>4)name.insert(name.size()-4,"-worn");
+                            slots[charm]=nova::modelSlot("zz-nova-fieldcraft",name,-1);
+                        }
+                    }
+                    if(slots[charm]>=0)if(Sprite *own=spriteManager->sprite(slots[charm]))worn=own;
+                }
+            }
+        }
+        const int wx=(std::max)(1,worn->sizeX()),wy=(std::max)(1,worn->sizeY()),wz=(std::max)(1,worn->sizeZ());
+        // Alpha's pendants are 4 wide and 5 tall on the frame's front layer, their top at height 5 of 10.
+        const float fit=pendant?(std::min)({1.f,4.4f/wx,2.f/wy,5.4f/wz}):1.f;
+        // Patch 738 (the player: "the string that goes around the character isn't actually attached to the
+        // amulet, so it's just floating in front of the player"): the cord used to be two fixed ends in
+        // Alpha's chain frame, drawn for Alpha's four-wide pendants on Alpha's bare body. It is laid for
+        // the body or coat that is worn and for this pendant's own top voxel now (NeckCord.h): round the
+        // neck, down the front in a V and into a knot the pendant hangs from, its back on the surface.
+        // The loop stays on the shoulders; the V and the pendant swing about the collar's front edge.
+        const neckwear::Fitted *cord=pendant && m_chestSprite?neckwear::fitted(m_chestSprite,worn):nullptr;
+        if(cord) {
+            const auto &laid=cord->layout;
+            const float thread=1.f/neckwear::Fine;
+            if(cord->collar) {
+                plasma::Matrix<float> loop=m_chestMatrix;
+                loop.scale(thread,thread,thread);
+                loop.translate((float)laid.collar.origin[0],(float)laid.collar.origin[1],(float)laid.collar.origin[2]);
+                shader->setMatrices(loop, view, projection);
+                cord->collar->draw();
+            }
+            plasma::Matrix<float> hung=m_chestMatrix;
+            hung.translate(0.f,laid.pivot[0],laid.pivot[1]);
+            hung.rotateX((float)(armSwing * 0.7 * armSwing * 180.0 / 3.141592653589793));
+            hung.translate(0.f,-laid.pivot[0],-laid.pivot[1]);
+            if(cord->strands) {
+                plasma::Matrix<float> strands=hung;
+                strands.scale(thread,thread,thread);
+                strands.translate((float)laid.strands.origin[0],(float)laid.strands.origin[1],(float)laid.strands.origin[2]);
+                shader->setMatrices(strands, view, projection);
+                cord->strands->draw();
+            }
+            m_neckMatrix = hung;
+            m_neckMatrix.translate(laid.pendant[0],laid.pendant[1],laid.pendant[2]);
+            m_neckMatrix.scale(laid.scale,laid.scale,laid.scale);
+        } else if(pendant) {
+            // No body model to lay a cord on (the chest is hidden): the pendant alone, at Alpha's place.
+            m_neckMatrix = hang;
+            m_neckMatrix.translate(0.f,1.5f,-4.4f);
+            m_neckMatrix.scale(fit,fit,fit);
+            m_neckMatrix.translate(wx * -0.5f, 0.f, (float)-wz);
+        } else {
+            m_neckMatrix = hang;
+            m_neckMatrix.translate(nx * -0.5f, -1.5f, (float)-nz);
+        }
         shader->setMatrices(m_neckMatrix, view, projection);
-        shader->setShininess(m_creature->m_entityData.equipment.neck.shininess());
-        m_neckSprite->draw();
+        shader->setShininess(necklace.shininess());
+        worn->draw();
         shader->setShininess(0.0f);
     }
 
@@ -2435,13 +3894,23 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         m_shoulderArmorMatrix.translate(0.0f, 0.0f, m_creature->m_walkAmplitude * 2.0f + 4.0f);
         m_shoulderArmorMatrix.translate(chestPosition);
         m_shoulderArmorMatrix.rotateZ((float)((armSwing * 0.5f * 180.0f) / 3.141592653589793));
+        const auto cloth=m_creature->m_entityData.equipment.shoulder.material;
+        if (ecology::clothAbsorption(cloth)>0.f) {
+            const float facing=m_creature->m_drawnRotation[2]*.0174532925f;
+            const float west=m_creature->m_fabricWindX,north=m_creature->m_fabricWindY;
+            const float front=-west*std::sin(facing)+north*std::cos(facing);
+            const float side=west*std::cos(facing)+north*std::sin(facing);
+            const float ripple=2.8f+.95f*std::sin(m_animationTime*.004f);
+            m_shoulderArmorMatrix.rotateX(front*ripple);
+            m_shoulderArmorMatrix.rotateY(-side*ripple);
+        }
         m_shoulderArmorMatrix.scale(shoulderArmorScale, shoulderArmorScale, shoulderArmorScale);
         m_shoulderArmorMatrix.scale(chestScale + 0.1f, chestScale + 0.1f, chestScale + 0.1f);
         m_shoulderArmorMatrix.translate(m_shoulderArmorSprite->sizeX() * -0.5f, m_shoulderArmorSprite->sizeY() * -0.5f,
                                         m_shoulderArmorSprite->sizeZ() * -0.5f);
         shader->setMatrices(m_shoulderArmorMatrix, view, projection);
         shader->setShininess(m_creature->m_entityData.equipment.shoulder.shininess());
-        m_shoulderArmorSprite->draw();
+        drawGarment(m_shoulderArmorSprite,m_creature->m_entityData.equipment.shoulder,m_creature->m_ecoWet);
         shader->setShininess(0.0f);
     }
 
@@ -2468,16 +3937,27 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     // the pose.
     if (m_headSprite) {
         m_headMatrix = m_bodyMatrix;
-        m_headMatrix.translate(m_headOffset[0] + headPosition[0], m_headOffset[1] + headPosition[1],
-                               m_headOffset[2] + headPosition[2] - bob * 0.5f);
-        m_headMatrix.translate(0.0f, 0.0f, -3.0f);
-        m_headMatrix.rotateX(-m_bodyRotation[0] - m_creature->m_entityData.appearance.chestRotation);
-        m_headMatrix.rotateY(-m_bodyRotation[1]);
-        m_headMatrix.rotateZ(m_headRotation[2] - m_bodyRotation[2]);
-        m_headMatrix.rotateY(m_headRotation[1]);
-        m_headMatrix.rotateX(m_creature->m_entityData.headRotation - m_creature->m_drawnRotation[0] +
-                             m_headRotation[0]);
-        m_headMatrix.translate(0.0f, 0.0f, 3.0f);
+        // Patch 753 (the player, 2026-12-11, of Old Burrowroot: "the voxels on this boss are glitching out because
+        // they're intersecting with other voxels that're a part of his body"): a treant's head is the upper half
+        // of its trunk, half of it seated inside the chest. Held level on a neck three units under its middle
+        // while the chest leaned and twisted under it, the two halves cut through each other. It rides with the
+        // chest instead, as one trunk (BodyFit.h trunkHead).
+        if (m_chestSprite && body_fit::trunkHead(*m_creature)) {
+            m_headMatrix.translate(chestPosition);
+            m_headMatrix.rotateZ((float)(m_bodyTurn * 0.5f + (armSwing * 0.5f * 180.0f) / 3.141592653589793));
+            m_headMatrix.translate(headPosition - chestPosition);
+        } else {
+            m_headMatrix.translate(m_headOffset[0] + headPosition[0], m_headOffset[1] + headPosition[1],
+                                   m_headOffset[2] + headPosition[2] - bob * 0.5f);
+            m_headMatrix.translate(0.0f, 0.0f, -3.0f);
+            m_headMatrix.rotateX(-m_bodyRotation[0] - m_creature->m_entityData.appearance.chestRotation);
+            m_headMatrix.rotateY(-m_bodyRotation[1]);
+            m_headMatrix.rotateZ(m_headRotation[2] - m_bodyRotation[2]);
+            m_headMatrix.rotateY(m_headRotation[1]);
+            m_headMatrix.rotateX(m_creature->m_entityData.headRotation - m_creature->m_drawnRotation[0] +
+                                 m_headRotation[0]);
+            m_headMatrix.translate(0.0f, 0.0f, 3.0f);
+        }
         m_headMatrix.scale(headScale, headScale, headScale);
         // Race 101's head sits further back on its neck.
         if (m_creature->m_entityData.race == RaceDragon)
@@ -2486,8 +3966,32 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         else
             m_headMatrix.translate(m_headSprite->sizeX() * -0.5f, m_headSprite->sizeY() * -0.5f,
                                    m_headSprite->sizeZ() * -0.5f);
-        shader->setMatrices(m_headMatrix, view, projection);
-        m_headSprite->draw();
+        const foe_jaw::Jaws *jaws = jawGape > 1.5f ? foe_jaw::of(m_headSprite) : nullptr;
+        if (jaws) {
+            shader->setMatrices(m_headMatrix, view, projection);
+            jaws->skull->draw();
+            plasma::Matrix<float> jawMatrix = m_headMatrix;
+            jawMatrix.translate(0.0f, jaws->hingeY, jaws->hingeZ);
+            jawMatrix.rotateX(-jawGape);
+            jawMatrix.translate(0.0f, -jaws->hingeY, -jaws->hingeZ);
+            shader->setMatrices(jawMatrix, view, projection);
+            jaws->jaw->draw();
+        } else {
+            shader->setMatrices(m_headMatrix, view, projection);
+            m_headSprite->draw();
+        }
+        const Item &hat = m_creature->m_entityData.equipment.head;
+        if (hat.category == ItemCategoryHeadgear && wollay::fitsHead(hat.id,m_creature->m_entityData.race)) {
+            Sprite *model = spriteManager->itemSprite(&hat);
+            if (model && model->sizeX() > 0 && model->sizeY() > 0) {
+                // Fitted over the measured head and hair (HatFitting.h), so it is worn, not perched.
+                plasma::Matrix<float> fitted = m_headMatrix;
+                if (wollay::fitHat(hat.id, m_creature->m_entityData.race, m_headSprite, m_hairSprite, model, fitted)) {
+                    shader->setMatrices(fitted,view,projection);
+                    model->draw();
+                }
+            }
+        }
     }
 
     // --- The hair --- Placed like the head, in the appearance's hair colour (unlit by the draw colour
@@ -2530,8 +4034,9 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
           (m_creature->m_entityData.flags & (1 << CreatureFlagAtWall))) &&
         m_animation != AnimationTwoHandedSweep && m_animation != AnimationTwoHandedThrust &&
         m_animation != AnimationTwoHandedSwing)
-        m_handsMatrix.rotateX(m_creature->m_entityData.headRotation * 2.0f);
-    if (m_creature->m_entityData.binaryToggles.sneaking)
+        m_handsMatrix.rotateX(pairedStrike?(std::clamp)(m_creature->m_entityData.headRotation*.18f,-4.f,4.f):
+                              m_creature->m_entityData.headRotation*2.f);
+    if (!pairedStrike && m_creature->m_entityData.binaryToggles.sneaking)
         m_handsMatrix.rotateX(60.0f);
     m_handsMatrix.translate(0.0f, 0.0f, -4.0f);
     m_handsMatrix.rotateY(m_handsTurn[1]);
@@ -2540,8 +4045,33 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     m_handsMatrix.rotateY(m_bodyRotation[1]);
     m_handsMatrix.rotateX(m_bodyRotation[0]);
 
+    // This is the pivot used by the right fist, including the actual race, stride and hand pose.
+    if(angler) m_creature->m_rodWrist=m_handsMatrix*rightHandPosition;
+
     // --- The shoulders --- The appearance's shoulder model at each shoulder.
-    if (m_shouldersSprite) {
+    // The Red Watch warder and fletcher are humanlike bodies: their insignia is a
+    // pauldron seated on the torso's own shoulder, never a segment between the body
+    // and the hand, so Alpha's open air around each detached hand remains.
+    const int watchRole=redwatch::role(m_creature->m_entityData.questZone[2]);
+    if (m_shouldersSprite && (watchRole==0 || watchRole==1) && m_chestSprite) {
+        const float half=m_chestSprite->sizeX()*chestScale*.5f,top=m_chestSprite->sizeZ()*chestScale*.5f;
+        const float seat=(chestScale+.1f)*.5f;
+        const float width=m_shouldersSprite->sizeX()*seat,height=m_shouldersSprite->sizeZ()*seat;
+        for(int side:{-1,1}) {
+            auto &pauldron=side<0?m_leftShoulderMatrix:m_rightShoulderMatrix;
+            pauldron=m_bodyMatrix;
+            pauldron.translate(chestPosition);
+            pauldron.rotateZ((float)(m_bodyTurn*.5f+(armSwing * 0.5f * 180.0f) / 3.141592653589793));
+            // Overlap the torso edge by most of the plate; its crown sits just above the chest.
+            pauldron.translate(side*(half-width*.3f),0.f,top-height*.32f+m_creature->m_walkAmplitude*.6f);
+            pauldron.rotateY(side*14.f);
+            pauldron.scale(seat,seat,seat);
+            pauldron.translate(m_shouldersSprite->sizeX()*-.5f,m_shouldersSprite->sizeY()*-.5f,
+                               m_shouldersSprite->sizeZ()*-.5f);
+            shader->setMatrices(pauldron,view,projection);
+            m_shouldersSprite->draw();
+        }
+    } else if (m_shouldersSprite) {
         m_leftShoulderMatrix = m_handsMatrix;
         m_leftShoulderMatrix.translate(leftShoulderPosition[0], leftShoulderPosition[1], leftShoulderPosition[2]);
         m_leftShoulderMatrix.scale(shouldersScale, shouldersScale, shouldersScale);
@@ -2558,6 +4088,22 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         m_shouldersSprite->draw();
     }
 
+    if(atCounter && trade!=legacy::Mentor) {
+        static const int servingBowl=nova::modelSlot("zzz-nova-motion","36-keepers-bowl.cub",-1);
+        static const int ladle=nova::modelSlot("zzz-nova-motion","57-hazel-serving-spoon.cub",-1);
+        static const int weighingBoard=nova::modelSlot("zzz-nova-motion","31-receiving-weighboard.cub",-1);
+        auto handProp=[&](int slot,const plasma::Vector<3,float> &hand,float angle,float scale,bool handle) {
+            auto *prop=spriteManager->sprite(slot);if(!prop)return;
+            auto grip=m_handsMatrix;grip.translate(hand);grip.rotateX(angle);
+            grip.scale(scale,scale,scale);
+            grip.translate(-prop->sizeX()*.5f,handle?-2.f:-prop->sizeY()*.5f,handle?0.f:1.7f);
+            shader->setMatrices(grip,view,projection);prop->draw();
+        };
+        if(trade==legacy::Innkeeper) {
+            handProp(ladle,rightHandPosition,rightHandAngles[0]-13.f,.44f,true);
+            handProp(servingBowl,leftHandPosition,2.f,.36f,false);
+        } else handProp(weighingBoard,leftHandPosition,-4.f,.30f,false);
+    }
     // --- The item in use --- Drinking or eating: the action item between the hands while its cooldown
     // runs.
     if ((m_creature->m_entityData.currentAbility == AbilityDrink ||
@@ -2624,16 +4170,56 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
     }
 
+    const bool readySpear=cast.pose==journey::Windup && cast.windupArt==journey::ThrownSpear && cast.poseMs>0;
+    if(readySpear) {
+        static const int slot=nova::modelSlot("zzz-nova-motion","02-reed-spear.cub",-1);
+        if(Sprite *spear=slot>=0?spriteManager->sprite(slot):nullptr) {
+            auto grip=m_handsMatrix;
+            grip.translate(rightHandPosition);
+            grip.rotateZ(rightHandAngles[2]);
+            grip.rotateY(rightHandAngles[1]);
+            grip.rotateX(rightHandAngles[0]+m_creature->m_entityData.headRotation*.5f);
+            grip.scale(rightWeaponScale,rightWeaponScale,rightWeaponScale);
+            grip.translate(-spear->sizeX()*.5f,-spear->sizeY()*.43f,-spear->sizeZ()*.5f);
+            shader->setMatrices(grip,view,projection);
+            spear->draw();
+        }
+    }
     // --- The right weapon --- Outside combat (no ability, or one of the peaceful ones, or gliding) a
     // weapon other than fists and bracelets hangs on the back; otherwise it is held in the right hand,
     // offset per weapon kind. Its tip and base start trails 0 and 1.
-    if (m_rightWeaponSprite) {
+    if (m_rightWeaponSprite && !(m_creature->m_boomerangFlight && boomerang::equipped(*m_creature))) {
         m_rightWeaponMatrix = m_handsMatrix;
         // A charged weapon pulses brighter.
         if (m_creature->m_entityData.charge > 0.0f)
             shader->setMaterialColor(color * ((cosf(m_animationTime * 0.01f) + 1.0f) * 0.25f + 1.0f));
+        // 2.2.39: an unfolded kindred weapon wears its spirit's colours; a weapon art's charge brightens the
+        // weapon as it fills (a slow swell, never a flash), quicker once it is full.
+        bool artTinted=false;
+        {
+            float r=1.f,g=1.f,b=1.f;
+            spirits::tint(m_creature->m_entityData.equipment.weaponRight,r,g,b);
+            float swell=1.f;
+            if(cast.pose==journey::Windup && cast.poseMs>0 && cast.poseLength>0) {
+                const int held=cast.poseLength-cast.poseMs;
+                const float fill=std::clamp(float(held)/float(journey::FullCharge),0.f,1.f);
+                const float beat=held>=journey::FullCharge?.5f+.5f*std::sin(float(held)*.012f):0.f;
+                swell=1.f+.22f*fill+.10f*beat;
+            }
+            if(r!=1.f || g!=1.f || b!=1.f || swell!=1.f) {
+                const float k=m_creature->m_entityData.charge>0.f?(cosf(m_animationTime*0.01f)+1.f)*.25f+1.f:1.f;
+                shader->setMaterialColor(plasma::Vector<4,float>(color[0]*r*swell*k,color[1]*g*swell*k,color[2]*b*swell*k,color[3]));
+                artTinted=true;
+            }
+        }
         unsigned char currentAbility = m_creature->m_entityData.currentAbility;
-        if ((currentAbility == AbilityNone || currentAbility == AbilityRangerKick ||
+        const bool drawnArt=cast.poseMs>0 && ((cast.pose==journey::Windup && cast.windupArt!=journey::None && !readySpear) || cast.pose==journey::SwordBeam ||
+            cast.pose==journey::HolyHammer || cast.pose==journey::AwakenedWave || cast.pose==journey::BladeTornado || cast.pose==journey::EarthPillar || cast.pose==journey::AirCombo ||
+            cast.pose==journey::FormShift || cast.pose==journey::Fusion || cast.pose==journey::FollowUp || cast.pose==journey::Finisher ||
+            cast.pose==journey::CometShot || cast.pose==journey::GreatOrb || cast.pose==journey::SpiritArt); // 2.2.39
+        const bool staffRaised=wollay::groveCaster(m_creature->m_entityData.questZone[2]) &&
+            m_creature->m_groveRayUntil>GetTickCount64();
+        if (!working && !drawnArt && !staffRaised && !skillArmed && (currentAbility == AbilityNone || currentAbility == AbilityRangerKick ||
              currentAbility == AbilityPresentItem || currentAbility == AbilityRidePet ||
              currentAbility == AbilitySailBoat || currentAbility == AbilityTeleportToCity ||
              currentAbility == AbilityQuake || currentAbility == AbilityShuriken || currentAbility == AbilityDrink ||
@@ -2661,7 +4247,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             m_rightWeaponMatrix.rotateX(rightHandAngles[0]);
             m_rightWeaponMatrix.rotate(rightWeaponTurn[2], 0.0f, 0.0f, 1.0f);
             m_rightWeaponMatrix.rotate(rightWeaponTurn[1], 0.0f, 1.0f, 0.0f);
-            m_rightWeaponMatrix.rotate(m_creature->m_entityData.headRotation * 0.5f + rightWeaponTurn[0], 1.0f, 0.0f,
+            m_rightWeaponMatrix.rotate((pairedStrike?0.f:m_creature->m_entityData.headRotation*.5f) + rightWeaponTurn[0], 1.0f, 0.0f,
                                        0.0f);
             m_rightWeaponMatrix.scale(rightWeaponScale, rightWeaponScale, rightWeaponScale);
             // Where the hand grips each kind of weapon.
@@ -2698,9 +4284,38 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
         shader->setMatrices(m_rightWeaponMatrix, view, projection);
         shader->setShininess(m_creature->m_entityData.equipment.weaponRight.shininess());
-        m_rightWeaponSprite->draw();
+        const auto &weapon=m_creature->m_entityData.equipment.weaponRight;
+        const bool changing=cast.pose==journey::FormShift && cast.poseMs>0 && cast.poseLength>0 &&
+            (weapon.flags&journey::Awake) && cast.formGear==journey::fingerprint(weapon);
+        const float elapsed=changing?1.f-float(cast.poseMs)/cast.poseLength:0.f;
+        const float open=(weapon.flags&journey::Form)?elapsed:1.f-elapsed;
+        Sprite *hilt=changing?spriteManager->spiritSection(weapon,0):nullptr;
+        if(hilt && open>=.06f) {
+            auto joint=m_rightWeaponMatrix;
+            joint.translate(m_rightWeaponSprite->sizeX()*.5f,m_rightWeaponSprite->sizeY()*.5f,0);
+            float before=0;
+            for(int band=0;band<4;++band) {
+                auto *section=spriteManager->spiritSection(weapon,band);
+                // Each actual voxel section pivots at the tip of its parent.
+                const float travel=binding::smooth((open-.07f*(band-1))/.77f);
+                const float angle=band?(1.f-travel)*(band%2?64.f:-69.f):0.f;
+                joint.rotateY(angle-before);before=angle;
+                auto placed=joint;placed.translate(-section->sizeX()*.5f,-section->sizeY()*.5f,0);
+                shader->setMatrices(placed,view,projection);section->draw();
+                joint.translate(0,0,float(section->sizeZ()));
+            }
+        } else if(hilt) {
+            Item resting=weapon;resting.flags&=~journey::Form;
+            auto *closed=spriteManager->itemSprite(&resting);
+            if(closed) {
+                auto placed=m_rightWeaponMatrix;
+                placed.translate((m_rightWeaponSprite->sizeX()-closed->sizeX())*.5f,
+                                 (m_rightWeaponSprite->sizeY()-closed->sizeY())*.5f,0);
+                shader->setMatrices(placed,view,projection);closed->draw();
+            } else m_rightWeaponSprite->draw();
+        } else m_rightWeaponSprite->draw();
         shader->setShininess(0.0f);
-        if (m_creature->m_entityData.charge > 0.0f)
+        if (m_creature->m_entityData.charge > 0.0f || artTinted)
             shader->setMaterialColor(color);
         m_trails[1][0] = m_rightWeaponMatrix * plasma::Vector<3, float>(m_rightWeaponSprite->sizeX() * 0.5f,
                                                                         m_rightWeaponSprite->sizeY() * 0.5f, 0.0f);
@@ -2715,7 +4330,9 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     if (m_leftWeaponSprite) {
         m_leftWeaponMatrix = m_handsMatrix;
         unsigned char currentAbility = m_creature->m_entityData.currentAbility;
-        if ((currentAbility == AbilityNone || currentAbility == AbilityRangerKick ||
+        const bool twinInHand=cast.poseMs>0 && (cast.pose==journey::BladeTornado ||
+            (cast.pose==journey::Windup && cast.windupArt==journey::BladeTornado));
+        if (!twinInHand && !skillArmed && (currentAbility == AbilityNone || currentAbility == AbilityRangerKick ||
              currentAbility == AbilityPresentItem || currentAbility == AbilityRidePet ||
              currentAbility == AbilitySailBoat || currentAbility == AbilityTeleportToCity ||
              currentAbility == AbilityQuake || currentAbility == AbilityShuriken || currentAbility == AbilityDrink ||
@@ -2758,7 +4375,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             m_leftWeaponMatrix.rotateX(leftHandAngles[0]);
             m_leftWeaponMatrix.rotate(leftWeaponTurn[2], 0.0f, 0.0f, 1.0f);
             m_leftWeaponMatrix.rotate(leftWeaponTurn[1], 0.0f, 1.0f, 0.0f);
-            m_leftWeaponMatrix.rotate(m_creature->m_entityData.headRotation * 0.5f + leftWeaponTurn[0], 1.0f, 0.0f,
+            m_leftWeaponMatrix.rotate((pairedStrike?0.f:m_creature->m_entityData.headRotation*.5f) + leftWeaponTurn[0], 1.0f, 0.0f,
                                       0.0f);
             m_leftWeaponMatrix.scale(leftWeaponScale, leftWeaponScale, leftWeaponScale);
             if (m_leftWeaponSprite == spriteManager->sprite(SpriteArrow)) {
@@ -2859,14 +4476,20 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             m_trails[1][i] = spinMatrix * (innerTrailRadius * plasma::Vector<3, float>(sine, cosine, 0.0f)) + shift;
             m_trails[0][i] = spinMatrix * (outerTrailRadius * plasma::Vector<3, float>(sine, cosine, 0.0f)) + shift;
         }
-    } else if ((m_animation == AnimationLeftSweep || m_animation == AnimationRightSweep ||
+    } else if (((m_animation == AnimationLeftSweep || m_animation == AnimationRightSweep ||
                 m_animation == AnimationOverheadChop || m_animation == 14 || m_animation == 12 ||
                 m_animation == AnimationBlockJab || m_animation == AnimationParry ||
                 m_animation == AnimationSwirlStrike || m_animation == AnimationSmash ||
                 m_animation == AnimationCrossedWeaponSweep || m_animation == AnimationTwoHandedSweep ||
                 m_animation == AnimationTwoHandedThrust || m_animation == AnimationTwoHandedSpin ||
-                m_animation == AnimationGuardianCrushStrike || m_animation == AnimationAmbush) &&
-               m_animationTime > m_creature->anticipationTime() && m_animationTime < m_creature->attackDuration()) {
+                m_animation == AnimationGuardianCrushStrike || m_animation == AnimationAmbush ||
+                m_animation == AnimationComboRising || m_animation == AnimationComboAerial ||
+                m_animation == AnimationComboSlam || m_animation == AnimationComboShieldBash ||
+                m_animation == AnimationComboCleave || m_animation == AnimationNovaCombo) &&
+               m_animationTime > m_creature->anticipationTime() && m_animationTime < m_creature->attackDuration()) ||
+               // Patch 749: the Hamstring cut leaves the blade's trail too, from the end of its draw-back through
+               // the sweep and the hold (its own clock: the case above in the switch).
+               (m_animation == AnimationHamstring && m_animationTime > 100 && m_animationTime < 430)) {
         // Both weapons swing: every point follows the one before it.
         float share = 0.0f;
         blend(share, 1.0f, milliseconds, 0.05f);
@@ -2927,28 +4550,41 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     if (m_handsSprite) {
         if (!(hiddenParts & (1 << HiddenCreatureLeftHand))) {
             m_leftHandMatrix = m_handsMatrix;
-            if (m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped))
+            // Patch 725 (MeadowGait.h): a long leg hangs from its top, which stays where it stands.
+            const bool hipLeg = meadow_gait::jointed(m_creature->m_entityData.appearance);
+            const float hipRise = hipLeg ? m_handsSprite->sizeZ() * 0.5f * handsScale : 0.0f;
+            if (!hipLeg && (m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped)))
                 m_leftHandMatrix.rotate(rightFootSwing, 1.0f, 0.0f, 0.0f);
-            m_leftHandMatrix.translate(leftHandPosition[0], leftHandPosition[1], leftHandPosition[2]);
+            m_leftHandMatrix.translate(leftHandPosition[0], leftHandPosition[1], leftHandPosition[2] + hipRise);
             m_leftHandMatrix.rotateZ(leftHandAngles[2]);
             m_leftHandMatrix.rotateY(leftHandAngles[1]);
             if (m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped))
-                m_leftHandMatrix.rotate(rightFootSwing, 1.0f, 0.0f, 0.0f);
+                m_leftHandMatrix.rotate(hipLeg ? meadow_gait::swing(rightFootSwing) : rightFootSwing, 1.0f, 0.0f, 0.0f);
             m_leftHandMatrix.rotateX(leftHandAngles[0]);
             m_leftHandMatrix.scale(handsScale, handsScale, handsScale);
             m_leftHandMatrix.translate(m_handsSprite->sizeX() * -0.5f, m_handsSprite->sizeY() * -0.5f,
-                                       m_handsSprite->sizeZ() * -0.5f);
+                                       m_handsSprite->sizeZ() * (hipLeg ? -1.0f : -0.5f));
+            crown_footing::settle(*m_creature,m_leftHandMatrix,m_handsSprite,originX,originY,1.f);
             shader->setMatrices(m_leftHandMatrix, view, projection);
             shader->setShininess(m_creature->m_entityData.equipment.hands.shininess());
-            m_handsSprite->draw();
+            drawGarment(m_handsSprite,m_creature->m_entityData.equipment.hands,m_creature->m_ecoWet);
             if (m_creature->m_entityData.binaryToggles.lampOn) {
                 Sprite *lamp = spriteManager->itemSprite(&m_creature->m_entityData.equipment.lamp);
                 if (lamp) {
                     plasma::Matrix<float> lampMatrix = m_handsMatrix;
+                    if (starter::stub(m_creature->m_entityData.equipment.lamp)) {
+                        // 2.2.15: a candle in its dish stands upright on the palm. Alpha's lantern
+                        // below hangs from the hand by its ring (its top at the hand).
+                        lampMatrix.translate(leftHandPosition[0], leftHandPosition[1] + 1.0f,
+                                             leftHandPosition[2] + 1.5f * handsScale);
+                        lampMatrix.scale(0.8f, 0.8f, 0.8f);
+                        lampMatrix.translate(lamp->sizeX() * -0.5f, lamp->sizeY() * -0.5f, 0.0f);
+                    } else {
                     lampMatrix.translate(leftHandPosition[0], leftHandPosition[1] + 2.0f, leftHandPosition[2] - 2.0f);
                     lampMatrix.scale(0.8f, 0.8f, 0.8f);
                     lampMatrix.translate(lamp->sizeX() * -0.5f, 1.0f - lamp->sizeY() * 0.5f,
                                          (float)(2 - lamp->sizeZ()));
+                    }
                     shader->setMatrices(lampMatrix, view, projection);
                     shader->setShininess(0.0f);
                     shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
@@ -2959,33 +4595,72 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
         if (!(hiddenParts & (1 << HiddenCreatureRightHand))) {
             m_rightHandMatrix = m_handsMatrix;
-            if (m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped))
+            const bool hipLeg = meadow_gait::jointed(m_creature->m_entityData.appearance);
+            const float hipRise = hipLeg ? m_handsSprite->sizeZ() * 0.5f * handsScale : 0.0f;
+            if (!hipLeg && (m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped)))
                 m_rightHandMatrix.rotate(leftFootSwing, 1.0f, 0.0f, 0.0f);
-            m_rightHandMatrix.translate(rightHandPosition[0], rightHandPosition[1], rightHandPosition[2]);
+            m_rightHandMatrix.translate(rightHandPosition[0], rightHandPosition[1], rightHandPosition[2] + hipRise);
             m_rightHandMatrix.rotateZ(rightHandAngles[2]);
             m_rightHandMatrix.rotateY(rightHandAngles[1]);
             if (m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped))
-                m_rightHandMatrix.rotate(leftFootSwing, 1.0f, 0.0f, 0.0f);
+                m_rightHandMatrix.rotate(hipLeg ? meadow_gait::swing(leftFootSwing) : leftFootSwing, 1.0f, 0.0f, 0.0f);
             m_rightHandMatrix.rotateX(rightHandAngles[0]);
             m_rightHandMatrix.scale(-handsScale, handsScale, handsScale);
             m_rightHandMatrix.translate(m_handsSprite->sizeX() * -0.5f, m_handsSprite->sizeY() * -0.5f,
-                                        m_handsSprite->sizeZ() * -0.5f);
+                                        m_handsSprite->sizeZ() * (hipLeg ? -1.0f : -0.5f));
             shader->getDevice()->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
+            crown_footing::settle(*m_creature,m_rightHandMatrix,m_handsSprite,originX,originY,-1.f);
             shader->setMatrices(m_rightHandMatrix, view, projection);
-            m_handsSprite->draw();
+            drawGarment(m_handsSprite,m_creature->m_entityData.equipment.hands,m_creature->m_ecoWet);
             shader->getDevice()->SetRenderState(D3DRS_CULLMODE, D3DCULL_CW);
         }
         shader->setShininess(0.0f);
     }
 
+    if(m_bookOpening>0.f && m_handsSprite && !(hiddenParts&((1<<HiddenCreatureLeftHand)|(1<<HiddenCreatureRightHand)))) {
+        static const int left=nova::modelSlot("wollay-quests","chronicle-left-gathering.cub",-1);
+        static const int right=nova::modelSlot("wollay-quests","chronicle-right-gathering.cub",-1);
+        const float lift=m_bookOpening*m_bookOpening*(3.f-2.f*m_bookOpening);
+        const float angle=82.f-74.f*lift;
+        auto spine=m_handsMatrix;
+        spine.translate((leftHandPosition+rightHandPosition)*.5f);
+        spine.translate(0.f,0.f,1.1f);
+        spine.rotateX(29.f);
+        spine.scale(.54f,.54f,.54f);
+        shader->setMaterialColor(color);
+        for(int side=0;side<2;++side) {
+            const int slot=side?right:left;
+            auto *leaf=slot>=0?spriteManager->sprite(slot):nullptr;
+            if(!leaf)continue;
+            auto model=spine;
+            model.rotateY(side?-angle:angle);
+            model.translate(side?0.f:-float(leaf->sizeX()),-.5f*leaf->sizeY(),-1.f);
+            shader->setMatrices(model,view,projection);
+            leaf->draw();
+        }
+    }
     // --- The wings --- Flapping with the walk cycle, mirrored by the flap's sign.
-    if (m_wingsSprite) {
-        float flap = cosf(m_creature->m_walkPhase * 0.5f) * (m_creature->m_walkAmplitude * 90.0f) - 45.0f;
-        m_leftWingMatrix = m_handsMatrix;
+    if (canopyOpen) {
+        // The single canopy and its eight cords hang from the troop harness,
+        // independent of the soldier's hair and the pair of animated wing bones.
+        m_leftWingMatrix=creatureMatrix;
+        m_leftWingMatrix.translate(0.f,-1.f,3.5f);
+        m_leftWingMatrix.rotateY(3.5f*std::sin(float(m_animationTime)*.0028f));
+        m_leftWingMatrix.scale(1.22f,1.22f,1.22f);
+        m_leftWingMatrix.translate(-.5f*m_wingsSprite->sizeX(),-.5f*m_wingsSprite->sizeY(),0.f);
+        shader->setMatrices(m_leftWingMatrix,view,projection);
+        m_wingsSprite->draw();
+    } else if (m_wingsSprite) {
+        const float stroke = winged.race==RaceOwl ? .70f : 1.f;
+        const float center = -9.f-78.f*flight.airborne;
+        const float flap = flightPose ? center+(flight.wingOpening-center)*stroke :
+            cosf(m_creature->m_walkPhase * 0.5f) * (m_creature->m_walkAmplitude * 90.0f) - 45.0f;
+        const float sweep = flightPose ? flight.wingSweep : m_creature->m_entityData.appearance.wingsRotation;
+        m_leftWingMatrix = flightPose ? creatureMatrix : m_handsMatrix;
         m_leftWingMatrix.translate(-m_creature->m_entityData.appearance.wingsPosition[0],
                                    m_creature->m_entityData.appearance.wingsPosition[1],
                                    m_creature->m_entityData.appearance.wingsPosition[2]);
-        m_leftWingMatrix.rotateX(m_creature->m_entityData.appearance.wingsRotation);
+        m_leftWingMatrix.rotateX(sweep);
         m_leftWingMatrix.rotateY(flap);
         m_leftWingMatrix.rotateZ(-90.0f);
         m_leftWingMatrix.rotateX(90.0f);
@@ -2995,11 +4670,11 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         m_leftWingMatrix.translate(m_wingsSprite->sizeX() * -0.5f, 0.0f, m_wingsSprite->sizeZ() * -0.5f);
         shader->setMatrices(m_leftWingMatrix, view, projection);
         m_wingsSprite->draw();
-        m_rightWingMatrix = m_handsMatrix;
+        m_rightWingMatrix = flightPose ? creatureMatrix : m_handsMatrix;
         m_rightWingMatrix.translate(m_creature->m_entityData.appearance.wingsPosition[0],
                                     m_creature->m_entityData.appearance.wingsPosition[1],
                                     m_creature->m_entityData.appearance.wingsPosition[2]);
-        m_rightWingMatrix.rotateX(m_creature->m_entityData.appearance.wingsRotation);
+        m_rightWingMatrix.rotateX(sweep);
         m_rightWingMatrix.rotateY(-flap);
         m_rightWingMatrix.rotateZ(-90.0f);
         m_rightWingMatrix.rotateX(90.0f);
@@ -3014,48 +4689,57 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     // --- The feet --- On the creature's matrix (not the body's), turned with the body turn, swung and
     // rolled by the walk cycle and lifted by the stride.
     if (m_feetSprite) {
+        // Patch 725 (MeadowGait.h): a long leg hangs from its top, which stays where it stands.
+        const bool hipLeg = meadow_gait::jointed(m_creature->m_entityData.appearance);
+        const float hipRise = hipLeg ? m_feetSprite->sizeZ() * 0.5f * feetScale : 0.0f;
+        const float hipDrop = m_feetSprite->sizeZ() * (hipLeg ? -1.0f : -0.5f);
         if (!(hiddenParts & (1 << HiddenCreatureLeftFoot))) {
             m_leftFootMatrix = creatureMatrix;
             m_leftFootMatrix.rotateZ(m_bodyTurn);
             float leftSwing = feetTurn + leftFootSwing;
-            m_leftFootMatrix.rotate(m_creature->m_entityData.appearance.feetRotation + leftSwing, 1.0f, 0.0f, 0.0f);
+            if (!hipLeg)
+                m_leftFootMatrix.rotate(m_creature->m_entityData.appearance.feetRotation + leftSwing, 1.0f, 0.0f, 0.0f);
             m_leftFootMatrix.rotateY(footRoll);
             m_leftFootMatrix.translate(leftFootPosition[0], leftFootPosition[1],
-                                       strideSize * 3.0f + leftFootPosition[2] + leftFootLift);
+                                       strideSize * 3.0f + leftFootPosition[2] + leftFootLift + hipRise);
             if (m_creature->m_entityData.currentAbility == AbilitySneak)
                 m_leftFootMatrix.rotateX(leftFootSwing * -1.5f);
             m_leftFootMatrix.scale(feetScale, feetScale, feetScale);
             if (leftFootTurnedOut)
                 m_leftFootMatrix.rotateZ(60.0f);
             else
-                m_leftFootMatrix.rotate(leftSwing, 1.0f, 0.0f, 0.0f);
-            m_leftFootMatrix.translate(m_feetSprite->sizeX() * -0.5f, m_feetSprite->sizeY() * -0.5f,
-                                       m_feetSprite->sizeZ() * -0.5f);
+                m_leftFootMatrix.rotate(hipLeg ? meadow_gait::swing(leftSwing) : leftSwing, 1.0f, 0.0f, 0.0f);
+            m_leftFootMatrix.translate(m_feetSprite->sizeX() * -0.5f, m_feetSprite->sizeY() * -0.5f, hipDrop);
+            crown_footing::settle(*m_creature,m_leftFootMatrix,m_feetSprite,originX,originY,-1.f);
             shader->setMatrices(m_leftFootMatrix, view, projection);
             shader->setShininess(m_creature->m_entityData.equipment.feet.shininess());
-            m_feetSprite->draw();
+            drawGarment(m_feetSprite,m_creature->m_entityData.equipment.feet,m_creature->m_ecoBootWet);
             shader->setShininess(0.0f);
         }
         if (!(hiddenParts & (1 << HiddenCreatureRightFoot))) {
             m_rightFootMatrix = creatureMatrix;
             m_rightFootMatrix.rotateZ(m_bodyTurn);
             float rightSwing = feetTurn + rightFootSwing;
-            m_rightFootMatrix.rotate(rightSwing, 1.0f, 0.0f, 0.0f);
+            if (!hipLeg)
+                m_rightFootMatrix.rotate(rightSwing, 1.0f, 0.0f, 0.0f);
             m_rightFootMatrix.rotateY(-footRoll);
             m_rightFootMatrix.translate(rightFootPosition[0], rightFootPosition[1],
-                                        strideSize * 3.0f + rightFootPosition[2] + rightFootLift);
+                                        strideSize * 3.0f + rightFootPosition[2] + rightFootLift + hipRise);
             if (m_creature->m_entityData.currentAbility == AbilitySneak)
                 m_rightFootMatrix.rotateX(rightFootSwing * -1.5f);
             m_rightFootMatrix.scale(feetScale, feetScale, feetScale);
-            m_rightFootMatrix.rotate(m_creature->m_entityData.appearance.feetRotation + rightSwing, 1.0f, 0.0f, 0.0f);
-            m_rightFootMatrix.translate(m_feetSprite->sizeX() * -0.5f, m_feetSprite->sizeY() * -0.5f,
-                                        m_feetSprite->sizeZ() * -0.5f);
+            m_rightFootMatrix.rotate(hipLeg ? meadow_gait::swing(rightSwing)
+                                            : m_creature->m_entityData.appearance.feetRotation + rightSwing, 1.0f, 0.0f, 0.0f);
+            m_rightFootMatrix.translate(m_feetSprite->sizeX() * -0.5f, m_feetSprite->sizeY() * -0.5f, hipDrop);
+            crown_footing::settle(*m_creature,m_rightFootMatrix,m_feetSprite,originX,originY,1.f);
             shader->setMatrices(m_rightFootMatrix, view, projection);
             shader->setShininess(m_creature->m_entityData.equipment.feet.shininess());
-            m_feetSprite->draw();
+            drawGarment(m_feetSprite,m_creature->m_entityData.equipment.feet,m_creature->m_ecoBootWet);
             shader->setShininess(0.0f);
         }
     }
+    if (frame.afterDraw)
+        frame.afterDraw(frame, m_headSprite, m_headMatrix, m_handsSprite, m_leftHandMatrix, m_rightHandMatrix);
 }
 #endif
 

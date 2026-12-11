@@ -1,3 +1,11 @@
+#include "cube/Fieldcraft.h"
+#include "cube/Mycology.h"
+#include "cube/LootLedger.h"
+#include "cube/TravelRemedies.h"
+#include "cube/WollaySky.h"
+#include "cube/TravelCamp.h"
+#include "cube/WollayAngling.h"
+#include "cube/CookingPot.h"
 // Item operations compute equipment attributes and select item behavior.
 #include "cube/Item.h"
 #include "cube/StatCurves.h"
@@ -44,6 +52,10 @@ float Item::armor() const
     if (category == ItemCategoryChest)
         scale = 1.0f;
     switch (material) {
+    case ItemMaterialSteel: scale *= 1.15f; break;
+    case ItemMaterialFilament: scale *= 0.78f; break;
+    case ItemMaterialRivet: scale *= 0.93f; break;
+    case ItemMaterialMail: scale *= 0.9f; break;
     case ItemMaterialLight:
     case ItemMaterialSilk:
         scale *= 0.75f;
@@ -62,6 +74,8 @@ float Item::armor() const
 
 int Item::cooldown() const
 {
+    const int dose=remedies::index(*this);
+    if(dose>=0)return remedies::doses[dose].drinkMs;
     if (category != ItemCategoryConsumable)
         return 0;
     switch (id) {
@@ -105,23 +119,57 @@ Vector<4, float> Item::effectColor() const
     return result;
 }
 
-float Item::effectValue() const
+// 2.2.5 food balance: the base healing (before level and rarity) grows with how many
+// ingredients a dish takes, how hard they are to get and whether it needs a station. Before
+// this a fieldcraft muffin (a specimen part and a field herb) healed exactly what a one-
+// pumpkin muffin did, a guild broth (a trophy and two herbs) what a one-root soup did, and a
+// glowcap broth (cave shimmer cap and ginseng) less than a pumpkin hash. The cookie, which no
+// recipe makes but bakers sell, healed nothing. Item identities are unchanged, so every dish
+// already in a bag simply heals by the new table. See notes225/vendors-recipes.md.
+static float baseNourishment(const Item &i)
 {
-    if (category == ItemCategoryConsumable) {
-        switch (id) {
-        case ConsumableLifePotion:
-        case ConsumableCactusPotion:
-            return itemPowerScale(level, rarity) * 200.0f;
-        case ConsumableGinsengSoup:
-        case ConsumableSnowBerryMash:
-        case ConsumableMushroomSpit:
-            return itemPowerScale(level, rarity) * 200.0f;
-        case ConsumablePineappleSlice:
-        case ConsumablePumpkinMuffin:
-            return itemPowerScale(level, rarity) * 100.0f;
-        }
+    if (i.category != ItemCategoryConsumable)
+        return 0;
+    // 2.2.223: a cooking pot's dish carries its own heal tier (CookingPot.h).
+    if (cooking::isDish(i)) { cooking::Dish dish; return cooking::unpack(i, dish) ? float(cooking::healOfTier(dish.healTier)) : 0.f; }
+    if (angling::dishId(i.id)) {
+        // Storm, Lantern koi, Abyss, Sky, Leviathan, Perch, Deepwater char.
+        const float fish[]={290,285,310,320,420,245,260};
+        return fish[i.id-angling::FirstDish];
+    }
+    if (const float stew=mycology::nourishment(i); stew>0) return stew; // Mushroom Woods stews
+    const int field=fieldcraft::itemIndex(i);
+    if (field>=fieldcraft::FirstPattern && field<fieldcraft::Pairs && (field-fieldcraft::FirstPattern)%10==5)
+        return 265.0f; // forager's cake: one specimen part, one field herb, campfire
+    if (field>=fieldcraft::Pairs && (field-fieldcraft::Pairs)%5==3)
+        return 340.0f; // pair broth: two specimen parts, two field herbs, campfire
+    constexpr int GuildPattern=0x17610000;
+    if (i.id==ConsumableGinsengSoup && i.material==0 && i.modifier>=GuildPattern && i.modifier<GuildPattern+24)
+        return 290.0f; // guild meal: a trophy and two gathered herbs, campfire
+    switch (i.id) {
+    case ConsumableCookie: return 60.0f;           // bought only
+    case ConsumablePineappleSlice: return 110.0f;  // one pineapple, no station
+    case ConsumablePumpkinMuffin: return 130.0f;   // one pumpkin, campfire
+    case ConsumableSnowBerryMash: return 180.0f;   // one cold-country berry, no station
+    case ConsumableGinsengSoup: return 200.0f;     // one root, campfire
+    case ConsumableMushroomSpit: return 240.0f;    // ground mushroom and onion, campfire
+    case ConsumableSavannaHash: return 240.0f;     // pumpkin and onion, campfire
+    case ConsumableGlowcapBroth: return 300.0f;    // cave shimmer cap and ginseng, campfire
+    case ConsumableVigorTonic: return 260.0f;
+    case ConsumableFocusDraught: return 80.0f;
+    case ConsumableLifePotion:
+    case ConsumableCactusPotion: return 200.0f;
     }
     return 0;
+}
+
+float Item::effectValue() const
+{
+    const int dose=remedies::index(*this);
+    if(dose>=0 && !(category==ItemCategoryConsumable && angling::dishId(id)))
+        return itemPowerScale(level,rarity)*remedies::doses[dose].hp;
+    const float base=baseNourishment(*this);
+    return base>0 ? itemPowerScale(level,rarity)*base : 0;
 }
 
 bool Item::fitsClass(int classType) const
@@ -136,6 +184,8 @@ bool Item::fitsClass(int classType) const
         return result.fitsClass(classType);
     }
     case ItemCategoryWeapon:
+        if (classType == ClassRunekeeper)
+            return id == WeaponMace || id == WeaponStaff;
         switch (id) {
         case WeaponDagger:
         case WeaponFist:
@@ -165,6 +215,10 @@ bool Item::fitsClass(int classType) const
     case ItemCategoryFeet:
     case ItemCategoryShoulder:
         switch (material) {
+        case ItemMaterialSteel: return classType == ClassWarrior;
+        case ItemMaterialFilament: return classType == ClassMage || classType == 5;
+        case ItemMaterialRivet: return classType == ClassRogue;
+        case ItemMaterialMail: return classType == ClassRanger;
         case ItemMaterialIron:
         case ItemMaterialObsidian:
         case ItemMaterialSaurian:
@@ -172,7 +226,7 @@ bool Item::fitsClass(int classType) const
             return classType == ClassWarrior;
         case ItemMaterialParrot:
         case ItemMaterialLinen:
-            return classType == ClassRanger;
+            return classType == ClassRanger || classType == ClassRunekeeper;
         case ItemMaterialLight:
         case ItemMaterialSilk:
             return classType == ClassMage;
@@ -268,13 +322,57 @@ int Item::maxSpiritCount() const
     return SpiritCapacity / 2;
 }
 
-int Item::power() const
-{
-    return (int)(levelBonus(level) * 100.0f + 1.0f);
-}
-
 int Item::price() const
 {
+    if (category==ItemCategoryMaterial && id>=MaterialArtifactSeal && id<=MaterialRestoredArtifact) {
+        const int appraisal[]={6,8,10,28};
+        return appraisal[id-MaterialArtifactSeal];
+    }
+    int star=sky::relicIndex(*this);
+    if(star>=0) return star==sky::Meridian?155:24+star*8;
+    if(const int mushroom=mycology::price(*this);mushroom>0) return mushroom;
+    if(const int potion=elixir::price(*this);potion>0) return potion; // patch 748 (ElixirItems.h)
+    int field=fieldcraft::itemIndex(*this);
+    if(field>=0) {
+        if(field<fieldcraft::Count) return 4+field/10+field%10;
+        if(field<fieldcraft::FirstPattern) return 2+field-fieldcraft::Herb;
+        return (field>=fieldcraft::Pairs?44:19)+int(level)*3;
+    }
+    // Guild goods, trophies, ore and gems used to sell for a copper or two.
+    if(const int found=loot::tradeValue(*this);found>0) return found;
+    if(wollay::campTool(*this,wollay::CampKit))return 64;
+    if(wollay::campTool(*this,wollay::ReedPipe))return 12;
+    if(wollay::campTool(*this,lifeway::LuteItem))return 180; // 2.2.39 (Lifeways.h)
+    if(wollay::campTool(*this,lifeway::DrumItem))return 60;
+    if (category==ItemCategorySpecial && id==angling::ReedRod) return 16;
+    if (category==ItemCategoryMaterial && id==angling::GlowPaste) return 2;
+    if (category==ItemCategoryMaterial && angling::caughtSpecies(id)>=0) {
+        const int premiums[]={4,3,4,5,6,1,2};
+        return (std::max)(2,int((std::min)(modifier,900u))*premiums[angling::caughtSpecies(id)]/5);
+    }
+    // 2.2.6 (recipe-discovery): a written lesson for a dish or remedy (the cook's and apothecary's
+    // Formula items, SettlementCounters.inl) costs ten servings of what it teaches, at least 30
+    // copper. Alpha's own gear formulas keep Alpha's price below.
+    if (category == ItemCategoryFormula && formulaCategory == ItemCategoryConsumable) {
+        Item dish = *this;
+        dish.category = ItemCategoryConsumable;
+        dish.formulaCategory = ItemCategoryNone;
+        return (std::max)(30, dish.price() * 10);
+    }
+    // 2.2.5: food and remedies are priced by what they restore (2 copper per 100 HP at the
+    // item's level and rarity), so a better dish costs and sells for more than a plain one.
+    // Before, every consumable cost the same 0.2 x power (2 copper at level 1).
+    // 2.2.223: a pot dish is worth what it restores and a little for each effect it gives.
+    if (cooking::isDish(*this)) {
+        cooking::Dish dish;
+        if (!cooking::unpack(*this, dish)) return 1;
+        return (std::max)(1, int(effectValue() * 0.02f) + 3 * (dish.potency[0] + dish.potency[1]));
+    }
+    if (category == ItemCategoryConsumable && id != ConsumableBomb) {
+        const float restores = effectValue();
+        if (restores > 0)
+            return (std::max)(1, (int)(restores * 0.02f));
+    }
     float scale = 0.2f;
     switch (category) {
     case ItemCategoryWeapon:
@@ -337,7 +435,10 @@ float Item::regenerationValue() const
 {
     if (category != ItemCategoryConsumable)
         return 0;
+    if (angling::dishId(id)) return itemDamageScale(level,rarity)*(id==angling::FirstDish+angling::Leviathan?3.f:1.5f);
     switch (id) {
+    case ConsumableGlowcapBroth:
+        return itemDamageScale(level, rarity) * 2.5f;
     case ConsumableGinsengSoup:
     case ConsumableMushroomSpit:
         return itemDamageScale(level, rarity) * 1.5f;
@@ -370,6 +471,8 @@ float Item::shininess() const
 {
     if (category == ItemCategoryNone)
         return 0;
+    if (category==ItemCategoryChest && material==ItemMaterialSteel)return .34f;
+    if (category==ItemCategoryChest && material==ItemMaterialMail)return .18f;
     if (material == ItemMaterialIron || material == ItemMaterialGold || material == ItemMaterialSilver ||
         material == ItemMaterialIce)
         return 1;
@@ -403,6 +506,11 @@ Vector<4, float> Item::textColor() const
         return Vector<4, float>(0.5f, 0.1f, 1, 1);
     if (category == ItemCategoryManaCube)
         return Vector<4, float>(0.2f, 0.5f, 1, 1);
+    return rarityColor(rarity);
+}
+
+Vector<4, float> rarityColor(int rarity)
+{
     switch (rarity) {
     case ItemRarityWhite:
         return Vector<4, float>(1, 1, 1, 1);

@@ -1,6 +1,12 @@
 // GameController handles window input and owns the client world, rendering chunks, connection, workers and interface. Destruction stops workers, closes the socket and releases locks and owned members. Unidentified state remains opaque.
 #pragma once
+#include <atomic>
 #include "cube/ParticleIds.h"
+#include "cube/BodyVoxelPose.h"
+#include "cube/FieldAcoustics.h"
+#include "cube/OreGlints.h"
+#include "cube/WeatherBeds.h"
+#include "cube/CampToolPause.h"
 #include <windows.h>
 #include <list>
 #include <map>
@@ -8,6 +14,7 @@
 #include <vector>
 #include "plasma/Matrix.h"
 #include "plasma/Vector.h"
+#include "cube/CameraBookmark.h"
 #include "cube/BuffPacket.h"
 #include "cube/BulletPacket.h"
 #include "cube/Controller.h"
@@ -20,6 +27,12 @@
 #include "cube/Options.h"
 #include "cube/ServerUpdates.h"
 #include "cube/World.h"
+#include "cube/WollayCampMusic.h"
+#include "cube/FieldMusic.h"
+#include "cube/MusicScore.h"
+#include "cube/AdaptiveMusic.h"
+#include "cube/StreamSight.h"
+#include "cube/CountryView.h"
 #include "cube/WorldMap.h"
 
 struct IDirect3DDevice9;
@@ -55,11 +68,12 @@ enum EquipmentButton {
     EquipmentButtonFeet = 8,
     EquipmentButtonLamp = 9,
     EquipmentButtonSpecial = 10,
-    EquipmentButtonPet = 11
+    EquipmentButtonPet = 11,
+    EquipmentButtonHead = 12
 };
 // Number of entries, not an ID.
 enum {
-    EquipmentButtonCount = 12
+    EquipmentButtonCount = 13
 };
 // Ability-bar positions, named by the input each button highlights.
 enum AbilityBarSlot {
@@ -78,11 +92,15 @@ enum GameMenuButton {
     GameMenuCrafting = 2,
     GameMenuInventory = 3,
     GameMenuWorldMap = 4,
-    GameMenuSystem = 5
+    GameMenuSystem = 5,
+    // 2.2.12: Nova's own menus, after Alpha's six (NovaMenuBar.h draws their icons and lays the row out).
+    GameMenuQuestJournal = 6,
+    GameMenuGuildJobs = 7,
+    GameMenuBeaconControl = 8
 };
 // Number of entries, not an ID.
 enum {
-    GameMenuButtonCount = 6
+    GameMenuButtonCount = 9
 };
 
 class Audio;
@@ -128,6 +146,10 @@ struct TextFX {
     int duration;
     float pixelSize;
     int textFlags;
+    // A heal's text gathers the target's further heals for its first moments, so stepped
+    // remedies and pulsing streams read as one rising number instead of a column of ticks.
+    long long healTarget = 0;
+    float healAmount = 0.0f;
 };
 
 // A particle's lifetime unless its maker sets one (milliseconds).
@@ -220,7 +242,13 @@ public:
     // Enter and leave the three critical sections that guard the game state shared with the worker
     // threads (in this order, and the reverse).
     void beginUpdate();
+    // 2.2.15: beginUpdate without waiting; false (nothing held) when a worker holds one of the locks.
+    bool tryBeginUpdate();
     void endUpdate();
+    // 2.2.15: set while the window waits to reset the device; the chunk and map threads then pause
+    // between passes, so the reset gets their locks within one pass and the window never stops
+    // answering Windows (a reset that waited inside WndProc for a long mesh hung the game).
+    std::atomic<bool> m_deviceResetPending{false};
 
     // Plays a sound at a position: its volume falls with the distance from m_cameraPosition.
     void playSound(int sound, const plasma::Vector<3, Fixed> &position, float volume, float speed);
@@ -277,34 +305,40 @@ public:
     // Fills @level, @health and ability-specific text variables.
     void getSkillDetails(int skill, int level, Speech::Context *context);
     void toggleSkillWidget();
-    // Returns the inventory item under the identifier panel’s item frame.
+    // Returns the inventory item under the identifier panelÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s item frame.
     Item *getHoveredEnchantItem();
     // Makes the formula's result, consumes ingredients and plays SoundCraft.
     void craft();
     // Called by update for a mission's creature (restart) and for the creature the player talks to :
     // Starts or advances the creature's conversation in a speech widget.
     void talkTo(Creature *creature, bool restart);
+    bool speakNearby(long long speaker, const std::wstring &line, bool deliberate);
+    void updateNearbySpeech(int elapsed);
+    void clearNearbySpeech();
+    std::wstring livingRumor(int role, const std::wstring &heard = L"");
     // R on a hovered object : advances the player's speech.
     void useObject(Zone::Object *object, bool advance);
     // Meshes a 32-by-32-block chunk into solid and water faces and uploads the buffers. The chunk worker calls this helper.
     void updateChunk(int x, int y);
     // Shades a face corner using neighboring block light and occlusion, with light stored in w. Plain colors are returned unchanged.
     plasma::Vector<4, float> shade(int x, int y, int z, const plasma::Vector<4, float> &color,
-                                   const plasma::Vector<3, int> &normal, bool plain);
+                                   const plasma::Vector<3, int> &normal, bool plain, bool cavernBounce=false);
     Item *getHoveredFormula();
     plasma::Vector<2, int> getHoveredSlot();
     Item *getHoveredVendorItem();
     bool hasHoveredTradeItem();
     // Adds formulas learned at a level to the known-formula list.
     void learnFormulas(int level);
-    // Tells in the chat about an item a creature received.
-    void notifyItem(const Item &item, Creature *creature);
     // Key O: shows or hides the system menu.
     void toggleSystemWidget();
-    void changeWorld(int seed, const std::string &name);
+    bool worldChangePending() const;
+    void changeWorld(int seed, const std::string &name, LayoutSource layout = LayoutSource::LocalSave,
+                     const std::vector<int> &hostTownDepths = {},
+                     const plasma::Vector<3,Fixed> &hostArrival = {Fixed(0),Fixed(0),Fixed(0)}, int obstructedLegacyRoad = -1);
     // Leaves the server: saves the character, closes the socket, waits for the network threads and
     // reloads the local world.
-    void disconnect();
+    void disconnect(bool interrupted=false);
+    void clearChatForEntry();
     // Draws spirit cubes at their item-local positions, as in Renderer::drawCubes; each uses its
     // spirit's material colour.
     void drawCubes(const Item *item, const plasma::Matrix<float> &model, const plasma::Matrix<float> &view,
@@ -318,6 +352,10 @@ public:
                          float depth);
     // Connects to the server whose address is in the connect screen's edit field (the Connect button).
     void connectToServer();
+    void hostGame(); // the world list's Host game toggle (Hosting.h)
+    // Patch 724: the world picked from the list opens as an online lobby (the toggle is on).
+    void hostWorld(int seed, const std::string &name, int difficulty);
+    std::wstring hostCode(); // the join code while this game hosts, else empty (the pause menu shows it)
     void connect(const std::string &address);
     // Draws three colored cubes per step circling along a vector from position, advancing with time.
     void drawImpact(const plasma::Vector<3, Fixed> &position, const plasma::Vector<3, float> &vector,
@@ -325,18 +363,33 @@ public:
                     const plasma::Vector<4, float> &middleColor, const plasma::Vector<4, float> &outerColor, int time,
                     const plasma::Matrix<float> &view, const plasma::Matrix<float> &projection, float width,
                     float scale, float frequency, int count, bool clipped);
+    // Models are owned by the sprite manager and body-part caches for the controller's lifetime.
+    struct VoxelDeath {
+        explicit VoxelDeath(Creature &creature);
+        BodyVoxelPose pose;
+        plasma::Vector<3,Fixed> center, position;
+        float radius;
+        Sprite *hiddenHair;
+        bool bomb;
+        DWORD received;
+    };
+    void retainRemoteVoxelDeath(Creature &creature);
+    void drawVoxelDeath(const VoxelDeath &death,float range);
     // Breaks a sprite into particles: one for every other surface voxel.
-    void createParticles(Sprite *sprite, const plasma::Matrix<float> &matrix,
-                         const plasma::Vector<3, float> &unusedVector, const plasma::Vector<3, float> &velocity,
-                         float unusedFactor, float originX, float originY, const plasma::Vector<4, float> &color,
-                         int particleType);
+    void createParticles(Sprite *sprite, const plasma::Matrix<float> &matrix, Fixed originX, Fixed originY,
+                         const plasma::Vector<4, float> &color, int particleType);
     // Shows the connect screen with empty edit fields.
     void showConnectScreen();
     void saveCharacter(int index, Creature *creature);
+    bool persistCharacter(int index,Creature *creature,bool creating,
+                          const std::string &receiptKey={},class BytesIO *receipt=nullptr);
     // Reads and decompresses a character database slot, preserving the creature position.
-    void loadCharacter(int index, Creature *creature);
+    bool loadCharacter(int index, Creature *creature);
     // Loads a world name, seed, explored area and compressed preview voxels from the database.
     void loadWorldInfo(int index, WorldInfo *world);
+    void refreshWorldPreviews();
+    std::string chartTraveler(bool *oldSlot = nullptr);
+    bool addWorldInfo(WorldInfo *world);
     // The objective text of a region's mission.
     std::wstring missionText(Region::Record *record);
     void saveWorldInfo(int index, WorldInfo *world, bool lockWorld);
@@ -360,6 +413,10 @@ public:
     void onEditWorld();
     // Fills the trade window: the trading creature's stock, or on the second tab what the player sold,
     // newest first.
+    Creature *activeMerchant();
+    int vendorQuote(const Item *item,int index=-1);
+    void closeMerchant();
+    void holdMerchant();
     void updateVendor();
     // Updates the trade window when it is the widget that changed (InventoryWidget calls it;
     // game::onChangeInventoryTab).
@@ -409,6 +466,8 @@ public:
     float m_targetMapZoom;        // 1 at first; the wheel keeps it in 0.01..10
     float m_actualCameraDistance; // camera distance after terrain collision (update); zero puts the camera at its focus
     float m_viewRadius;           // half the view square in blocks (m_viewDistance * 16)
+    bool m_sceneMeshReady = false;
+    plasma::Vector<3, Fixed> m_lastScenePosition;
     float m_loadedMeshRadius;     // Smoothed loaded-mesh radius minus 22.4 blocks; fog adds that distance back.
     // Draw positions relative to the negative camera focus to keep view calculations in small floats.
     Fixed m_drawOriginX;                  // minus m_cameraFocus's x (update): the origin things are drawn relative to
@@ -432,14 +491,15 @@ public:
     Chunk *m_chunks;    // new[]; deleted by the destructor
     World m_world;
     CubeShader *m_shader;   // the constructor's second argument
-    bool m_running;         // the worker threads run while it is set
-    bool m_connected;       // to a server
+    std::atomic<bool> m_running;         // the worker threads run while it is set
+    std::atomic<bool> m_connected;       // read by the two connection workers
+    std::atomic<bool> m_remoteConnectionLost{false};
     HANDLE m_chunkThread;   // started by the constructor
     HANDLE m_mapThread;     // started by the constructor
     HANDLE m_receiveThread; // Connection receiving and sending thread handles.
     HANDLE m_sendThread;
     std::string m_serverAddress;  // the constructor's last argument
-    bool m_zoneGenerationRunning; // the third worker thread runs while it is set
+    std::atomic<bool> m_zoneGenerationRunning; // the third worker thread runs while it is set
     HANDLE m_zoneGenerationThread;
     CRITICAL_SECTION m_charactersLock;
     CRITICAL_SECTION m_streamingLock;
@@ -480,11 +540,15 @@ public:
     Audio *m_audio;                              // the constructor's fourth argument
     std::vector<Sprite *> m_plantSprites;        // sprites of the world's sprite manager
     std::vector<Sprite *> m_staticEntitySprites; // sprites of the world's sprite manager
+    Sprite *m_regionLamps[4]{};
+    Sprite *m_roadGoddess=nullptr;
     Sprite *m_cubeSprite;                        // owned
     Sprite *m_buildCursorSprite;                 // owned
     std::list<TextFX> m_textFx;
     std::list<Particle> m_particles;
+    std::list<VoxelDeath> m_remoteVoxelDeaths; // receive and render both hold the world region lock
     std::list<Light> m_lights;
+    ore_mining::Survey m_oreSurvey;
     plasma::Node *m_textFxNode;
     plasma::Node *m_minimapNode;
     plasma::Node *m_landNameNode; // The landname node in gui.plx.
@@ -525,12 +589,14 @@ public:
     plasma::Node *m_staminaBar;
     plasma::Node *m_staminaBarFill;
     std::vector<plasma::Node *> m_abilityButtons; // six ability buttons and the quick item button
+    unsigned int m_hotbarBindingRevision = 0;
+    std::map<plasma::TextShape *, std::wstring> m_helpLabelTemplates;
     std::vector<plasma::Node *> m_cooldowns;      // the ability buttons' "cooldown" children
     std::vector<int> m_barAbilities;
     std::map<int, plasma::Texture *> m_abilityIcons;                        // by ability id
     std::map<int, plasma::Texture *> m_skillIcons;                          // by skill
     std::map<std::pair<int, int>, plasma::Texture *> m_specializationIcons; // by class and specialization
-    std::vector<plasma::Node *> m_menuButtons;  // skills, crafting, inventory, world map, system, help
+    std::vector<plasma::Node *> m_menuButtons;  // help, skills, crafting, inventory, world map, system, then Nova's (GameMenuButton)
     std::vector<plasma::Node *> m_skillButtons; // the eleven skills of the skill screen
     plasma::Node *m_specializationButtons[PlayerSpecializationCount]; // the skill screen's two specializations
     plasma::Node *m_landscapeNode;      // the name of the landscape the player is in (its shadow)
@@ -616,6 +682,22 @@ public:
     plasma::Node *m_worldListButton; // its text names the other world list
     plasma::Node *m_connectScreenButton;
     plasma::Node *m_connectButton;
+    plasma::Node *m_hostButton;   // on the world list: starts this PC's server and joins it
+    bool m_hostEntry = false;     // connect() is joining the server this game just started
+    bool m_hostToggle = false;    // patch 724: the world list's Host game toggle is on
+    std::atomic<bool> m_hostingOwn{false}; // connected to this game's own server: the world keeps its own name
+    bool m_hostCodePending = false; // the join code is said in the chat when the hosted world appears
+    bool m_hostCodeCopied = false;
+    // A world made with the toggle on whose server never started has no save yet: its first setup,
+    // whoever makes it, still takes the difficulty chosen for it (WorldDifficulty.h).
+    int m_unsavedWorldSeed = 0, m_unsavedWorldDifficulty = -1;
+    std::string m_unsavedWorldName;
+    int unsavedDifficulty(int seed, const std::string &name) const
+    {
+        return m_unsavedWorldDifficulty >= 0 && seed == m_unsavedWorldSeed && name == m_unsavedWorldName
+                   ? m_unsavedWorldDifficulty : -1;
+    }
+    std::wstring m_shownPlace;    // patch 722: the region name on the HUD, for the big map's title tab
     plasma::Node *m_serverAddressNode; // its "edit" child holds the address
     bool m_showMultiplayerWorlds;
     unsigned char unused8009b1[0x8009b4 - 0x8009b1]; // never written or read
@@ -635,6 +717,8 @@ public:
     plasma::Node *m_optionsPanel;        // the options widget's panel
     float m_characterListScrollSpeed;    // 0; the character list's scroll speed (update blends it to 0)
     float m_worldListScrollSpeed;        // 0; the world list's scroll speed
+    std::atomic<unsigned> m_travelerEpoch{0};
+    std::atomic<int> m_loadedCharacterSlot{-1};
     int m_selectedCharacter;             // index into m_characters
     int m_selectedWorld;                 // index into m_worlds
     ChatWidget *m_chatWidget;
@@ -645,7 +729,35 @@ public:
     std::vector<plasma::Widget *> m_equipmentSlots;
     std::vector<plasma::Node *> m_equipmentBoxes; // the slots' frames
     bool m_ringMenuOpen;
-    int m_ringMenuSelection; // Initially zero.
+    bool m_travelHeartLow=false;
+    fieldmusic::Score m_fieldMusic;
+    void updateFieldMusic(int ms,bool danger);
+    campmusic::Player m_campMusic;
+    void updateRestMusic(int ms,bool inCombat);
+    weather_audio::Mix m_weatherBeds;
+    unsigned m_rainTake=0;
+    void updateRainAudio(int ms);
+    // The adaptive soundtrack (2.2.12, MusicScore.h; WollayCampMusic.cpp).
+    struct ScoreState {
+        soundtrack::Manifest manifest;
+        soundtrack::Heat heat;
+        soundtrack::Selector selector;
+        soundtrack::Context sampled;
+        std::string track;                       // the folder cued ("" = silence)
+        std::map<std::string,int> visits;        // per context key: which of its tracks plays next
+        std::map<std::string,bool> folders;      // whether music/<folder>/explore.ogg exists
+        int poll=0;
+        bool loaded=false;
+        int seed=0;
+        int threat=0;
+        AdaptiveMusic::Track cued;               // the cued folder's resolved stems
+    } m_score;
+    void updateScore(int ms);
+    std::string scoreTrack(const soundtrack::Context &context);
+    int m_itemOpenGlint=0;
+    int m_ringMenuSelection; // Cursor on the open quick-item ring.
+    Item m_quickDisplay; // Own the icon while inventory callbacks may move stacks.
+    bool m_quickWasDown=false;
     // The open ring menu blends its radius to 200 and turns to the selected entry in degrees.
     float m_ringRadius;   // 0
     float m_ringRotation; // 0
@@ -663,7 +775,7 @@ public:
     plasma::Node *m_chatNode;                 // the chat widget's node
     Inventory m_craftingInventory;
     Inventory m_tradeInventory;
-    std::list<ItemStack> m_soldItems;
+    std::string m_returnRealm;
     WorldMap m_worldMap;
     // The map-view offset, held by value.
     plasma::Vector<3, float> getMapOffset() { return m_mapOffset; }
@@ -673,6 +785,8 @@ public:
     std::list<Item> m_disenchantSpirits;
     int m_spiritTimer;                                  // 0
     unsigned char unused1000e74[0x1000e78 - 0x1000e74]; // never written or read
+    bool m_dialogueClick = false;
+    unsigned m_craftStreak = 0;
     float m_craftingProgress;                           // -1 when idle
     Formula m_craftingFormula;
     // Six frustum planes extracted from projection times view: left, right, bottom, top, near and far.
@@ -680,6 +794,71 @@ public:
     bool m_showPathSearch;
     Database m_charactersDatabase;
     Database m_worldsDatabase;
+    int m_arrivalCameraYaw = -1;
+    bool m_returnCamera=false, m_fieldCameraObserved=false;
+    std::string m_cameraBookmarkKey;
+    shrine_view::Bookmark m_fieldCamera;
+    country_view::View m_countryView;
+    stream_sight::Street m_firstStreet;   // world lock: only an actual first town arrival
+    stream_sight::Street m_streamStreet;  // worker snapshot, with m_cameraBlock under m_streamingLock
+    unsigned long long m_streetReadySince=0,m_streetAdvancedAt=0;
+    float m_streetLastRange=0;
+    float m_visibleTerrainSight=.0001f;   // current camera, recomputed before its actual render
+    bool m_streetCameraCovered=false;     // last actual arrival-camera render, under the world lock
+    int m_streetReleaseReason=0;          // optional QA: 1 covered, 2 time allowance, 3 left the approach
+    float m_previousStreetTarget=0.f;     // optional frame observation, including the first presentation
+    plasma::Vector<2,int> m_pendingRuneZone{-1,-1};
+    int m_fishingRepeat=0;
+    bool m_journeyPressed=false;
+    int m_livingWitness = -1;
+    int m_witnessRangeX=0,m_witnessRangeY=0;
+    long long m_livingSpeaker = 0;
+    std::wstring m_livingLastLine;
+    int m_livingSpeechScan = 0;
+    bool m_livingDeliberate = false;
+    bool m_livingSpeechAtFind = false;
+    plasma::Vector<3, Fixed> m_livingFindAnchor;
+    std::wstring m_livingInteractionHint;
+    wollay::CampToolPause m_campToolPause;
+    LayoutSource m_requestedLayout = LayoutSource::LocalSave;
+    std::vector<int> m_requestedTownDepths;
+    int m_requestedLegacyRoad = -1;
+    bool m_requestedArchival = true; // the host's archival-story choice (World::m_archivalStories)
+    int m_requestedDifficulty = 1;   // 2.2.20: the host's world difficulty (WorldDifficulty.h), from its seed packet
+    // 2.2.20: the world creation screen's difficulty selector (one button cycling Story, Normal, Hard,
+    // Brutal) and the line under it saying what the choice does.
+    int m_newWorldDifficulty = 1;
+    plasma::Node *m_worldDifficultyButton = nullptr;
+    plasma::Node *m_worldDifficultyNode = nullptr;
+    plasma::Node *m_worldDifficultyTitle = nullptr;
+    void layOutWorldDifficulty();
+    void onWorldDifficulty();
+    // 2.2.39: the creation screen's mortal-journey choice (Lifeways.h).
+    plasma::Node *m_mortalJourneyButton = nullptr;
+    plasma::Node *m_mortalJourneyNote = nullptr;
+    bool m_mortalJourney = false;
+    void onMortalJourney();
+    void showMortalJourney();
+    void showWorldDifficulty();
+    plasma::Vector<3,Fixed> m_requestedArrival{Fixed(0),Fixed(0),Fixed(0)};
+    std::atomic<bool> m_refreshTownDepths{false};
+    std::atomic<int> m_arrivalUnavailable{0}; // 1 reports the damage, 2 waits for the title world.
+    std::string m_chartEndpoint;
+    long long m_boundMerchantId = 0;
+    float m_counterSlide=0.f;
+    long long m_crownShelfSeller=0;
+    int m_crownShelfDay=-1,m_crownShelfCounts=0;
+    unsigned long long m_nextCrownSlip=0;
+    bool m_crownSlipPending=false;
+    std::string m_crownWallet;
+    unsigned long long m_nextMerchantHold = 0;
+    bool m_hostSendsZoneReceipts=false;
+    bool m_remoteLayoutReady=false;
+    bool m_remoteArrivalPending=false;
+    bool m_remoteClockReady=false;
+    std::atomic<bool> m_fieldPresented{false};
+    long long m_creatureBehindPassenger=0;
+    acoustics::Soundscape m_fieldSoundscape;
 };
 
 }

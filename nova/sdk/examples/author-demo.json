@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "name": "Long days and native compass",
+  "mods": [
+    {"id": "long-days", "patches": ["long-days.patch"]},
+    {
+      "id": "native-compass",
+      "path": "../../package/nova/examples/native-compass",
+      "native": [
+        {"side": "client", "source": "compass.cpp", "module": "compass"}
+      ]
+    }
+  ]
+}

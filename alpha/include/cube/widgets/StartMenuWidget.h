@@ -13,6 +13,10 @@ class StartMenuWidget : public plasma::Widget {
 public:
     StartMenuWidget(plasma::Engine *engine, plasma::Node *node, GameController *game);
     virtual void draw();
+    // 2.2.17: sizes and centres the menu for the window at the menus' scale (GameController::update,
+    // while the title screen shows): 2.2.18, Alpha's three entries on panes of frosted glass under
+    // Nova's logo (300 x 180 at 1x).
+    void place(int windowWidth, int windowHeight);
     int m_hoveredButton; // -1 when no entry is under the pointer
     GameController *m_game;
 };

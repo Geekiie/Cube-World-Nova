@@ -1,12 +1,33 @@
+#include "cube/World.h"
+#include "cube/WorldDifficulty.h"
+#include "cube/Fieldcraft.h"
+#include "cube/Mycology.h"
+#include "cube/QuestScenarios.h"
+#include "cube/TravelRemedies.h"
+#include "cube/Venom.h" // patch 748: one poison at a time, and the brewed potions (Elixirs.h)
+#include "cube/TownDepths.h"
+#include "cube/WollayScar.h"
+#include "cube/EndlessTower.h" // KeeperTag (isPeaceful)
+#include "cube/WildCamps.h"    // actor (isPeaceful)
+#include "Nova.h"
+#include "cube/NovaFolk.h"
+#include "cube/OriginStyles.h"
 // Creature statistics, race appearances and equipment-dependent attributes.
 #include <math.h>
 #include <stdlib.h>
 #include "cube/Creature.h"
+#include "cube/LivingCompanions.h"
+#include "cube/CombatCombos.h"
+#include "cube/FoeTelegraph.h"
 #include "cube/Behavior.h"
 #include "cube/CreatureIds.h"
 #include "cube/StatCurves.h"
+#include "cube/SkillTree.h"
+#include "cube/ElementArts.h"
 #include "cube/RaceIds.h"
+#include "cube/WollayFauna.h"
 #include "cube/ServerUpdates.h"
+#include "cube/CookingPot.h"
 
 #include "cube/SpriteIds.h"
 
@@ -118,6 +139,13 @@ int abilitySkillIndex(int ability)
     case AbilityBulwark:
     case AbilityWarFrenzy:
         return SkillClassAbilityThird;
+    case AbilityAssassinate:
+    case AbilityHeroicShout:
+    case AbilityRockFist:
+    case AbilityEntangle:
+    case AbilityArcaneBind:
+    case AbilityShadowBind:
+        return SkillClassAbilityFourth;
     default:
         return -1;
     }
@@ -130,9 +158,37 @@ float levelBonus(float level)
 
 int Creature::anticipationTime(int ability)
 {
+    if (ability < 0 && m_skillPoseMs > 0) // patch 749: also over an attack still current (SkillTreeView.inl pose)
+        return m_skillPoseMs * 3 / 10; // patch 730: a skill ability's pose (Creature.h)
     if (ability < 0)
         ability = m_entityData.currentAbility;
+    // 2.2.18: an enemy's wind-up is held longer, the more the lower its level (FoeTelegraph.h); the hit, the
+    // pose and the parry all read this. tell::natural gives Alpha's own.
+    if (tell::rawDepth() == 0 && tell::candidate(*this, ability)) {
+        const int raw = tell::natural(*this, ability);
+        return tell::windup(*this, ability, raw);
+    }
+    // 2.2.15: a combo move's timing comes from its table (CombatCombos.h), scaled as Alpha's are.
+    if (const combo::Move *move = combo::find(ability))
+        return combo::timing(*this, *move, move->a, combo::PhaseWindup); // 2.2.18: by weapon class and phase
+    // 2.2.19: a charged beat of a ranged tempo (CombatCombos.h tempoBeat) holds this windup a little longer, on
+    // the driving process only (m_combo is local; peers see Alpha's windup and the shot a moment later).
+    if (m_combo.chargeMs > 0 && ability == m_combo.chargeAbility && ability == m_entityData.currentAbility) {
+        static bool inCharge = false;
+        if (!inCharge) {
+            inCharge = true;
+            const int base = anticipationTime(ability);
+            inCharge = false;
+            return base + combo::scaled(*this, m_combo.chargeMs);
+        }
+    }
     switch (ability) {
+    case AbilityAssassinate: return 220;
+    case AbilityHeroicShout: return 180;
+    case AbilityRockFist: return 140;
+    case AbilityEntangle:
+    case AbilityArcaneBind:
+    case AbilityShadowBind: return 320;
     case AbilityTeleportToCity:
         return TeleportToCityAnticipationMs;
     case AbilityIntercept:
@@ -277,11 +333,18 @@ void Creature::applyDodgeBonus(ServerUpdates *updates)
     }
 }
 
+// Depth encounters use their floor budget for a standard attack. Native bite,
+// equipment and explosion multipliers can otherwise reverse the progression.
+static bool hasDepthBudget(const Creature &c) {
+    return c.m_entityData.hostilityType==HostilityEnemy && (town_depths::combatActor(c.m_entityData.questZone[2]) ||
+           wollay::scarCombat(c.m_entityData.questZone[2]));
+}
 float Creature::armor()
 {
     float levelScale = (float)pow(2.0, (double)(levelBonus((float)m_entityData.level) * 3.0f));
     float scale = levelScale * (float)pow(2.0, (double)(m_entityData.rarity * 0.25f));
     float armor = m_entityData.multipliers.armor * scale;
+    if (hasDepthBudget(*this)) return armor;
     if (m_entityData.hostilityType == HostilityPlayer)
         armor = (float)pow(2.0, 1.0) * levelScale * m_entityData.multipliers.armor;
     if (m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagUnarmored))
@@ -295,7 +358,7 @@ float Creature::armor()
         armor += equipment.hands.armor();
     if (equipment.shoulder.category == ItemCategoryShoulder)
         armor += equipment.shoulder.armor();
-    return armor;
+    return armor * elixir::armorScale(*this); // patch 748: the Ironhide Potion
 }
 
 int Creature::attackDuration()
@@ -305,6 +368,11 @@ int Creature::attackDuration()
 
 float Creature::attackPower()
 {
+    if (hasDepthBudget(*this)) {
+        float power=m_entityData.multipliers.damage * itemPowerScale(m_entityData.level,ItemRarityWhite);
+        if (m_entityData.hostilityType == HostilityEnemy) power *= difficulty::enemyDamage(); // 2.2.20
+        return (float)nova::fire(nova::Attack,power,{nullptr,this});
+    }
     float damage = m_entityData.multipliers.damage * itemPowerScale(m_entityData.level, ItemRarityWhite);
     std::list<Item *> weapons = attackWeapons();
     if (weapons.empty()) {
@@ -331,7 +399,8 @@ float Creature::attackPower()
         damage *= 3.0f;
         break;
     }
-    return damage;
+    if (m_entityData.hostilityType == HostilityEnemy) damage *= difficulty::enemyDamage(); // 2.2.20: world difficulty
+    return (float)nova::fire(nova::Attack,damage,{nullptr,this});
 }
 
 std::list<Item *> Creature::attackWeapons()
@@ -403,7 +472,8 @@ float Creature::blockPower()
         if (equipment.weaponRight.category == ItemCategoryWeapon)
             power = equipment.weaponRight.weaponDamage() + power;
     }
-    return m_entityData.multipliers.damage * power;
+    // 2.2.18: the book's steadier guard (Guard Training, Shield Drill...).
+    return m_entityData.multipliers.damage * power * (1.0f + (std::max)(0.0f, skill_tree::fx(*this, skill_tree::FxBlock)));
 }
 
 float bonusFromLevel(int points)
@@ -440,7 +510,8 @@ bool Creature::canCancelAbility()
          ability == AbilityTwoHandedSlam || ability == AbilityShoot || ability == AbilityThrowBoomerang ||
          ability == AbilityFireball || ability == AbilityFireSalvo || ability == AbilityWaterSalvo ||
          ability == AbilityFireVortex || ability == AbilityWaterVortex || ability == AbilityHealingStream ||
-         ability == AbilitySupportRay || ability == Ability29) &&
+         ability == AbilitySupportRay || ability == Ability29 ||
+         (combo::isMove(ability) && !combo::locked(*this))) &&
         m_entityData.charge <= 0.0f)
         return true;
     return false;
@@ -448,32 +519,35 @@ bool Creature::canCancelAbility()
 
 bool Creature::canEquipItem(const Item &item)
 {
-    int maximumPower = (int)(levelBonus((float)m_entityData.level) * 100.0f + 1.0f);
-    if (item.power() > maximumPower)
+    // Patch 752: worn and wielded gear asks its own level; food, potions and the rest ask none.
+    if (item.requiredLevel() > gearLevel())
         return false;
     return item.fitsClass(m_entityData.classType) ? true : false;
 }
 
-bool Creature::canTakeItem(const Item &item)
+bool Creature::canTakeItem(const Item &item,int copies)
 {
-    if (item.category == ItemCategoryConsumable || item.category == ItemCategoryMaterial ||
-        item.category == ItemCategoryPetFood) {
-        int quantity = 0;
-        if (m_inventory.m_cursor.item == item)
-            quantity = m_inventory.m_cursor.quantity;
-        for (std::vector<std::vector<ItemStack>>::iterator tab = m_inventory.m_inventoryTabs.begin();
-             tab != m_inventory.m_inventoryTabs.end(); ++tab) {
-            for (std::vector<ItemStack>::iterator stack = tab->begin(); stack != tab->end(); ++stack) {
-                if (stack->item == item)
-                    quantity += stack->quantity;
-            }
+    if(copies<1 || !m_inventory.fitsPurse(item,copies))return false;
+    return canStowStack(Inventory::unpack(item), copies);
+}
+
+bool Creature::canStowStack(const ItemStack &incoming, int copies) const
+{
+    if (copies <= 0 || incoming.quantity <= 0 || incoming.item.category == ItemCategoryNone) return false;
+    const int category = incoming.item.category;
+    if (category != ItemCategoryConsumable && category != ItemCategoryMaterial && category != ItemCategoryPetFood)
+        return true;
+    const int limit = category == ItemCategoryPetFood ? 1 : MaximumCarriedConsumableOrMaterialQuantity;
+    long long count = static_cast<long long>(incoming.quantity) * copies;
+    if (m_inventory.m_cursor.quantity > 0 && m_inventory.m_cursor.item == incoming.item)
+        count += m_inventory.m_cursor.quantity;
+    for (const auto &tab : m_inventory.m_inventoryTabs) {
+        for (const auto &stack : tab) {
+            if (stack.quantity > 0 && stack.item == incoming.item) count += stack.quantity;
+            if (count > limit) return false;
         }
-        if (item.category == ItemCategoryPetFood && quantity >= 1)
-            return false;
-        if (quantity >= MaximumCarriedConsumableOrMaterialQuantity)
-            return false;
     }
-    return true;
+    return count <= limit;
 }
 
 bool Creature::canUseFormula(const Item &item)
@@ -509,7 +583,20 @@ float climbingSpeed(int points)
 
 int Creature::cooldown(int ability, int points)
 {
+    // 2.2.18: a skill-tree technique's own recovery (SkillTree.h).
+    if (skill_tree::isTechnique(ability))
+        return skill_tree::techniqueCooldown(*this, ability);
+    if (element_arts::isArt(ability)) // 2.2.19: the earth and electric mages' arts (ElementArts.h)
+        return element_arts::cooldownMs(*this, ability);
+    auto vanilla = [&]() -> int {
     switch (ability) {
+    case AbilityAssassinate:
+    case AbilityHeroicShout:
+    case AbilityRockFist:
+    case AbilityEntangle:
+    case AbilityArcaneBind:
+    case AbilityShadowBind:
+        return static_cast<int>(16000.0f - abilitySkillBonus(ability, points) * 8000.0f);
     case AbilityIntercept:
         return (int)(20000.0f - abilitySkillBonus(ability, points) * 12000.0f);
     case AbilityTeleport:
@@ -543,13 +630,22 @@ int Creature::cooldown(int ability, int points)
     default:
         return 0;
     }
+    };
+    int value = (int)nova::fire(nova::Cooldown,vanilla(),{nullptr,this},{{"ability",ability},{"points",points}});
+    // 2.2.18: the book's quicker recovery (every class ability, and the ability's own upgrades).
+    if (value > 0 && m_playerData) {
+        const float less = skill_tree::fx(*this, skill_tree::FxCooldown) +
+                           skill_tree::abilityFx(*this, ability, skill_tree::AbCooldown);
+        value = (int)((float)value * (1.0f - std::clamp(less, 0.0f, 0.6f)));
+    }
+    return value;
 }
 
 float Creature::criticalChance()
 {
     if (findBuff(BuffGuaranteedCritical))
         return 1.0f;
-    return critical() + m_stealth * 0.15f;
+    return critical() + m_stealth * 0.15f + skill_tree::fx(*this, skill_tree::FxCritChance); // 2.2.18
 }
 
 float Creature::critical()
@@ -579,6 +675,8 @@ float Creature::critical()
 
 float Creature::damageScale(int ability)
 {
+    if (const combo::Move *move = combo::find(ability))
+        return combo::damage(*this, *move); // 2.2.17: a Paced move by the weapon family
     switch (ability) {
     case AbilityFireball:
     case AbilityWaterSplash:
@@ -643,8 +741,46 @@ float hangGlidingSpeed(int points)
 // game's sprite table; the flags are Appearance::appearanceFlags bits, mostly not understood. Race
 // appearance table: sprite IDs, model-space part offsets, scales and rotations; each race keeps
 // its authored proportions.
+int wollay::faunaSprite(const char *filename, int fallback)
+{
+    return nova::modelSlot("wollay-fauna",filename,fallback);
+}
+
 void fillAppearance(int &race, Creature::Appearance &appearance, const Creature::PlayerData *playerStyle)
 {
+    using wollay::faunaSprite;
+    if (!playerStyle && race >= RaceMammothCalf && race <= RaceMireOracle) {
+        const int bases[] = {RaceMammoth, RaceHornet, RaceMammoth, RaceWitch};
+        int base = bases[race - RaceMammothCalf];
+        fillAppearance(base, appearance, nullptr);
+        if (race == RaceMammothCalf) {
+            appearance.size = plasma::Vector<3,float>(2.4f,2.4f,2.6f);
+            appearance.headScale *= 1.18f;
+        } else if (race == RaceLumenMoth) {
+            appearance.chestModel = faunaSprite("wr-lumen-body.cub", appearance.chestModel);
+            appearance.headModel = faunaSprite("wr-lumen-head.cub", appearance.headModel);
+            appearance.wingsModel = faunaSprite("wr-lumen-wing.cub", appearance.wingsModel);
+            appearance.chestRotation = -10.f;
+            appearance.wingsRotation = 3.f;
+            // 2.2.11 (the player: "weird butterfly-looking enemies look broken"): the hornet's seats were
+            // set for its body pitched 45 degrees; on the moth's near-level body the head floated a
+            // block over it and the wings rose from above the head. Head on the front of the body,
+            // wings from the middle of its back, swept back a little.
+            appearance.headPosition = plasma::Vector<3,float>(0.f,5.f,3.f);
+            appearance.wingsPosition = plasma::Vector<3,float>(1.f,0.f,-2.f);
+            appearance.wingsRotation = 20.f;
+        } else if (race == RaceCinderHart) {
+            appearance.headModel = faunaSprite("wr-cinder-antlers.cub", appearance.headModel);
+            appearance.chestModel = faunaSprite("wr-cinder-body.cub", appearance.chestModel);
+            appearance.size = plasma::Vector<3,float>(5.f,5.f,6.f);
+        } else {
+            appearance.headModel = faunaSprite("wr-oracle-mask.cub", appearance.headModel);
+            appearance.chestModel = faunaSprite("wr-oracle-mantle.cub", appearance.chestModel);
+            appearance.size = plasma::Vector<3,float>(3.1f,3.1f,4.8f);
+            appearance.appearanceFlags |= (1 << AppearanceFlagHandAttacks);
+        }
+        return;
+    }
     Creature::CharacterStyle randomStyle;
     const Creature::CharacterStyle *style = playerStyle;
     if (!style) {
@@ -652,6 +788,12 @@ void fillAppearance(int &race, Creature::Appearance &appearance, const Creature:
         randomStyle.hairColor = plasma::Vector<3, unsigned char>(rand() % 256, rand() % 256, rand() % 256);
         randomStyle.face = rand() % CharacterStyleChoiceCount;
         randomStyle.haircut = rand() % CharacterStyleChoiceCount;
+        // Patch 712: about one in eight of them wears an added face and one in six an added haircut
+        // (OriginStyles.h; taken from the same two draws, so the random sequence is Alpha's).
+        if (randomStyle.face % 8 == 7)
+            randomStyle.face = origin_styles::NewBase + randomStyle.face % origin_styles::Faces;
+        if (randomStyle.haircut % 6 == 5)
+            randomStyle.haircut = origin_styles::NewBase + randomStyle.haircut % origin_styles::Haircuts;
         style = &randomStyle;
     } else {
         switch (style->race) {
@@ -676,8 +818,15 @@ void fillAppearance(int &race, Creature::Appearance &appearance, const Creature:
         case CharacterRaceChoiceUndead:
             race = style->gender % 2 + RaceUndeadMale;
             break;
+        case CharacterRaceChoiceSylph:
+            race = style->gender % 2 + RaceSylphMale;
+            break;
         case CharacterRaceChoiceFrogman:
             race = style->gender % 2 + RaceFrogmanMale;
+            break;
+        default:
+            if (folk::isChoice(style->race))
+                race = folk::raceOfChoice(style->race, style->gender);
             break;
         }
     }
@@ -708,6 +857,15 @@ void fillAppearance(int &race, Creature::Appearance &appearance, const Creature:
         appearance.chestModel = SpriteBody4Slot1;
         appearance.feetModel = SpriteFoot;
         appearance.handsModel = appearance.headModel > SpriteHumanHeadF03 ? SpriteBrownHand : SpriteHand2;
+        break;
+    // Patch 716: the Sylph and the five folk are drawn from the pack's table (NovaFolk.h): each face's own
+    // head, body, hands, feet, tail and wings on its own frame, and its feature in the hair colour.
+    case RaceSylphMale:
+    case RaceSylphFemale:
+    case RaceVulpinMale: case RaceVulpinFemale: case RaceBarkinMale: case RaceBarkinFemale:
+    case RaceTidekinMale: case RaceTidekinFemale: case RaceEmberkinMale: case RaceEmberkinFemale:
+    case RacePlumekinMale: case RacePlumekinFemale:
+        folk::fill(race, appearance, *style);
         break;
     case RaceFrogmanMale:
         appearance.hairColor = plasma::Vector<3, unsigned char>(255, 255, 255);
@@ -2463,6 +2621,8 @@ void fillAppearance(int &race, Creature::Appearance &appearance, const Creature:
     default:
         break;
     }
+    // Patch 712: an added face or haircut of one of Alpha's own races (OriginStyles.h).
+    origin_styles::apply(race, appearance, *style);
 }
 
 Creature::Buff *Creature::findBuff(int type)
@@ -2649,8 +2809,12 @@ bool Creature::hasTwoHandedWeapon()
 
 int Creature::holdTime(int ability)
 {
+    if (ability < 0 && m_skillPoseMs > 0) // patch 749: also over an attack still current (SkillTreeView.inl pose)
+        return m_skillPoseMs - m_skillPoseMs * 3 / 10 - (std::max)(1, m_skillPoseMs * 4 / 10); // patch 730
     if (ability < 0)
         ability = m_entityData.currentAbility;
+    if (const combo::Move *move = combo::find(ability))
+        return combo::timing(*this, *move, move->h, combo::PhaseHold);
     switch (ability) {
     case AbilityNone:
     case AbilityRetreat:
@@ -2736,7 +2900,8 @@ bool Creature::isAttackingFromRange()
 {
     if (isCaster())
         return true;
-    if (m_entityData.race == RaceSnoutBeetle)
+    if (m_entityData.race == RaceSnoutBeetle || m_entityData.race == RaceDragon ||
+        m_entityData.race == RaceRuneGiant || m_entityData.race == RaceMireOracle)
         return true;
     if (m_entityData.equipment.weaponRight.category == ItemCategoryWeapon &&
         (m_entityData.equipment.weaponRight.id == WeaponBow ||
@@ -2765,7 +2930,8 @@ bool Creature::isBoss()
     int race = m_entityData.race;
     return race == RaceTroll || race == RaceDarkTroll || race == RaceYeti || race == RaceMammoth ||
            race == RaceCyclops || race == RaceRuneGiant || race == RaceSeaCrab || race == RaceLich ||
-           race == RaceDragon || race == RaceSaurian;
+           race == RaceDragon || race == RaceSaurian || race == RaceCinderHart || race == RaceMireOracle ||
+           race == RaceGolem || race == RaceEmberGolem || race == RaceSnowGolem || race == RaceHellDemon;
 }
 
 bool Creature::isCaster()
@@ -2792,6 +2958,20 @@ bool Creature::isGliding()
 // AppearanceFlagMissionLevel never are.
 bool Creature::isPeaceful()
 {
+    // A dungeon encounter can borrow a tame Alpha rig. Its encounter tag determines its allegiance.
+    // Polish pass (the player: a dungeon creature "didn't target me at all"): an Endless Tower guardian (a dungeon boss
+    // on a crab or moth rig) and a wild camp's fighters (the hive's hornets) are enemies too, red bar and all.
+    if (m_entityData.hostilityType == HostilityEnemy &&
+        (town_depths::combatActor(m_entityData.questZone[2]) || wollay::scarCombat(m_entityData.questZone[2]) ||
+         (m_entityData.questZone[2] & ~0xff) == town_depths::SummonMark ||
+         m_entityData.questZone[2] == endless_tower::KeeperTag || wildcamps::actor(m_entityData.questZone[2])))
+        return false;
+    // The Mushroom Woods' sporelings and moths, and a stalker still standing as caps (Mycology.h).
+    if (mycology::kind(m_entityData.questZone[2]) >= 0)
+        return mycology::peaceful(m_entityData.questZone[2]);
+    // 2.2.9: a guild scenario's creatures fight whatever their race (a hornet queen, a giant crab).
+    if (quests::actor(m_entityData.questZone[2]))
+        return m_entityData.hostilityType != HostilityEnemy;
     if (!(m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagTinted)) &&
         !(m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagSummoned)) &&
         !(m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagMissionLevel))) {
@@ -2803,7 +2983,7 @@ bool Creature::isPeaceful()
             race == RaceBrownAlpaca || race == RaceHorse || race == RaceChicken || race == RaceCat ||
             race == RaceBrownCat || race == RaceWhiteCat || race == RaceCollie || race == RaceTerrier ||
             race == RaceScottishTerrier || race == RacePig || race == RaceCow || race == RaceShepherdDog ||
-            race == RaceKoala)
+            race == RaceKoala || race == RaceMammothCalf || race == RaceLumenMoth)
             return true;
     }
     return false;
@@ -2812,6 +2992,7 @@ bool Creature::isPeaceful()
 bool isPet(int race)
 {
     switch (race) {
+    case RaceMammothCalf:
     case RaceCollie:
     case RaceShepherdDog:
     case RaceAlpaca:
@@ -2856,6 +3037,8 @@ float Creature::knockback(int ability)
 {
     if (m_entityData.hostilityType == HostilityPet || m_entityData.hostilityType == HostilityFriendlyNpc)
         return 0.0f;
+    if (const combo::Move *move = combo::find(ability))
+        return combo::knock(*this, *move) / tempo(); // 2.2.18: a heavier weapon throws further
     switch (ability) {
     case AbilityRightStab:
     case AbilityLeftStab:
@@ -2918,6 +3101,12 @@ bool Creature::knowsFormula(const Item &item)
 
 float Creature::manaCost(int ability, int points)
 {
+    // 2.2.18: a technique's own cost, and the book's cheaper abilities (SkillTree.h).
+    if (skill_tree::isTechnique(ability))
+        return skill_tree::techniqueMana(*this, ability);
+    if (element_arts::isArt(ability)) // 2.2.19 (ElementArts.h)
+        return element_arts::mana(*this, ability);
+    auto plain = [&]() -> float {
     switch (ability) {
     case Ability3:
     case Ability4:
@@ -2940,6 +3129,13 @@ float Creature::manaCost(int ability, int points)
         return (1.0f - abilitySkillBonus(AbilityHealingStream, points) * 0.75f) * 0.125f;
     }
     return 0.0f;
+    };
+    const float cost = plain();
+    if (!m_playerData || cost <= 0.0f)
+        return cost;
+    const float less = skill_tree::fx(*this, skill_tree::FxManaCost) +
+                       skill_tree::abilityFx(*this, ability, skill_tree::AbMana);
+    return cost * (1.0f - std::clamp(less, -1.0f, 0.7f));
 }
 
 long long Creature::maxAggroTarget()
@@ -2994,6 +3190,9 @@ float Creature::maxHP()
     case ClassWarrior:
         hp *= 1.3f;
         break;
+    case ClassRunekeeper:
+        hp *= m_entityData.specialization == SpecializationWarden ? 1.25f : 1.05f;
+        break;
     case ClassRogue:
         hp *= 1.2f;
         break;
@@ -3019,6 +3218,17 @@ float Creature::maxHP()
         hp += equipment.hands.hp();
     if (equipment.shoulder.category == ItemCategoryShoulder)
         hp += equipment.shoulder.hp();
+    if (hasDepthBudget(*this))
+        hp = itemPowerScale(m_entityData.level,m_entityData.rarity) * m_entityData.multipliers.hp;
+    hp = (float)nova::fire(nova::HP,hp,{nullptr,this});
+    // 2.2.39: the Abyss's weight (Abyss.h): stage 2 takes a tenth of a traveler's health, 3 a fifth, 4 three tenths.
+    if (m_entityData.hostilityType == HostilityPlayer && m_abyssStage >= 2)
+        hp *= m_abyssStage >= 4 ? .7f : m_abyssStage == 3 ? .8f : .9f;
+    // Patch 722 (the player: "for every extra person that attacks the enemy, it adds 1.25x max health"): a foe's
+    // health is a quarter larger for each traveler beyond the first who has struck it (it was half as much
+    // again per traveler, added on top).
+    if (m_entityData.hostilityType == HostilityEnemy)
+        hp *= std::pow(1.25f, float((std::clamp)(m_entityData.extraAttackers, 0, 9))) * difficulty::enemyHp(); // 2.2.20: world difficulty
     return hp;
 }
 
@@ -3170,9 +3380,10 @@ bool Creature::performSpecialAttack()
     return false;
 }
 
-int Creature::power()
+int Creature::gearLevel() const
 {
-    return (1.0f - 1.0f / ((m_entityData.level - 1.0f) * 0.05f + 1.0f)) * 100.0f + 1.0f;
+    const int own = m_entityData.level > 1 ? int(m_entityData.level) : 1;
+    return m_playerData && m_playerData->provenGearLevel > own ? m_playerData->provenGearLevel : own;
 }
 
 float itemPowerScale(float level, int rarity)
@@ -3229,6 +3440,13 @@ float levelFromBonus(float bonus)
 
 void Creature::reset()
 {
+    m_seatAddress=m_seatRequest={-1,-1,-1};m_seatRequestedAt=0;
+    m_ecoWet=m_ecoBootWet=m_ecoSnow=0.f;m_ecoTracked=m_trackGrounded=false;
+    m_boomerangFlight=0;
+    m_bondReturning=false;
+    m_hasRoadCompanion=false;
+    m_paidGuildCompanion=0;
+    m_guildQuote=0;m_guildVisitor=0;m_guildQuoteAt=0;m_guildInviteDay=-1;m_guildActive=-1;m_guildTimer=0;
     m_entityData.reset();
     if (m_behavior) {
         delete m_behavior;
@@ -3243,6 +3461,9 @@ void Creature::reset()
     m_rollTime = 0;
     m_interactions.clear();
     m_aggro.clear();
+    m_fightingPlayers.clear();
+    m_art = ArtCast{};
+    m_entityData.extraAttackers = 0;
     m_hitCounts.clear();
     m_skillCooldowns.clear();
     m_damageDealtTime = 0;
@@ -3319,6 +3540,7 @@ float Creature::resistance()
     float levelScale = (float)pow(2.0, (double)(levelBonus((float)m_entityData.level) * 3.0f));
     float scale = levelScale * (float)pow(2.0, (double)(m_entityData.rarity * 0.25f));
     float resistance = m_entityData.multipliers.resistance * scale;
+    if (hasDepthBudget(*this)) return resistance;
     if (m_entityData.hostilityType == HostilityPlayer)
         resistance = (float)pow(2.0, 1.0) * levelScale * m_entityData.multipliers.resistance;
     if (m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagUnarmored))
@@ -3332,7 +3554,7 @@ float Creature::resistance()
         resistance += equipment.hands.resistance();
     if (equipment.shoulder.category == ItemCategoryShoulder)
         resistance += equipment.shoulder.resistance();
-    return resistance;
+    return resistance * elixir::resistScale(*this); // patch 748: the Spellward Potion
 }
 
 // Mount-specific rider offsets added to the seated pose; each race has a fixed vertical
@@ -3340,6 +3562,8 @@ float Creature::resistance()
 plasma::Vector<3, float> riderOffset(int race)
 {
     switch (race) {
+    case RaceMammothCalf:
+        return plasma::Vector<3, float>(0.0f, -0.12f, 0.12f);
     case RaceTerrier:
     case RaceCat:
         return plasma::Vector<3, float>(0.0f, 0.0f, -0.9f);
@@ -3364,9 +3588,58 @@ float ridingSpeed(int points)
 }
 
 // Replaces the first buff of these types; other types may stack.
-void Creature::setBuff(const Buff &buff)
+void Creature::setBuff(const Buff &input)
 {
-    if (buff.type == BuffBulwark || buff.type == BuffWarFrenzy || buff.type == BuffCamouflage ||
+    if(input.type==remedies::Status) {
+        if(input.sourceId!=m_id || !(input.strength>=0 && input.strength<remedies::Count))return;
+        const int k=int(input.strength);
+        if(input.strength!=float(k) || input.timeRemaining<0 || input.timeRemaining>remedies::doses[k].seconds*1000)return;
+        m_doseIndex=k;m_doseMs=input.timeRemaining;m_doseDeadline=remedies::steadyMilliseconds()+m_doseMs;return;
+    }
+    // 2.2.223: the cooking pot's meal, published by the host for its own eater (CookingMeal.inl).
+    if(input.type==cooking::MealBuff) {
+        cooking::Dish dish;
+        if(input.sourceId!=m_id || !(input.strength>=0.f && input.strength<float(1<<23)))return;
+        const unsigned bits=unsigned(input.strength);
+        if(input.strength!=float(bits) || !cooking::readEffects(bits,dish))return;
+        if(input.timeRemaining<0 || input.timeRemaining>cooking::secondsOfStep(dish.duration)*1000)return;
+        m_mealBits=int(bits);m_mealMs=input.timeRemaining;m_mealDeadline=remedies::steadyMilliseconds()+m_mealMs;return;
+    }
+    // Patch 748: a brewed potion at work, published by the host for its own drinker (Elixirs.h). One of each
+    // kind: a new one takes the place of the old, and no time (a spent or cancelled one) takes it away.
+    if(const int potion=elixir::buffKind(input.type);potion>=0) {
+        if(input.sourceId!=m_id || input.strength!=1.f || input.timeRemaining<0 || input.timeRemaining>elixir::durationMs(potion))return;
+        auto held=m_buffs.begin();
+        while(held!=m_buffs.end() && held->type!=input.type)++held;
+        if(input.timeRemaining<=0) {if(held!=m_buffs.end())m_buffs.erase(held);return;}
+        if(held!=m_buffs.end())*held=input;else m_buffs.push_back(input);
+        if(potion==elixir::Antidote)venom::drop(*this);
+        return;
+    }
+    if(input.type==wollay::CalledToHeel) {
+        if(m_entityData.hostilityType!=HostilityPet || !input.sourceId || input.sourceId!=m_entityData.ownerId ||
+           input.timeRemaining<=0 || input.timeRemaining>wollay::HeelMs || (input.strength!=0 && input.strength!=1))return;
+        auto *prior=findBuff(input.type);
+        if(!prior)m_buffs.push_back(input);
+        else if(prior->timeRemaining<=0)*prior=input;
+        return;
+    }
+    if(input.type==fieldcraft::PoseSignal) {
+        if(input.sourceId!=m_id || fieldcraft::kind(m_entityData.questZone)<0)return;
+        for(auto it=m_buffs.begin();it!=m_buffs.end();++it) {
+            if(it->type!=input.type)continue;
+            if(input.timeRemaining>0)*it=input;
+            else m_buffs.erase(it);
+            return;
+        }
+        if(input.timeRemaining>0)m_buffs.push_back(input);
+        return;
+    }
+    // Patch 748: no poison takes hold on an Antidote, and a creature carries one poison: a new one renews it.
+    if(input.type==BuffPoisoned && venom::immune(*this))return;
+    Buff buff=input;
+    buff.timeRemaining=(int)nova::fire(nova::Buff,buff.timeRemaining,{nullptr,this},{{"effect",buff.type},{"source",buff.sourceId}});
+    if (buff.type == BuffPoisoned || buff.type == BuffInspired || buff.type == BuffBulwark || buff.type == BuffWarFrenzy || buff.type == BuffCamouflage ||
         buff.type == BuffManashield || buff.type == BuffTameness || buff.type == BuffInstantFire ||
         buff.type == BuffInstantShoot || buff.type == BuffGuaranteedCritical) {
         for (std::list<Buff>::iterator it = m_buffs.begin(); it != m_buffs.end(); ++it) {
@@ -3395,6 +3668,10 @@ plasma::Vector<3, Fixed> Creature::sightPosition()
 
 float Creature::spellPower()
 {
+    // 2.2.20: an enemy's spells follow the world difficulty (WorldDifficulty.h).
+    const float worldScale = m_entityData.hostilityType == HostilityEnemy ? difficulty::enemyDamage() : 1.0f;
+    if (hasDepthBudget(*this))
+        return m_entityData.multipliers.damage * itemPowerScale(m_entityData.level,ItemRarityWhite) * worldScale;
     float damage = m_entityData.multipliers.damage * itemPowerScale(m_entityData.level, ItemRarityWhite);
     std::list<Item *> weapons = attackWeapons();
     if (weapons.empty()) {
@@ -3406,7 +3683,7 @@ float Creature::spellPower()
         for (std::list<Item *>::iterator it = weapons.begin(); it != weapons.end(); ++it)
             damage += (*it)->weaponDamage();
     }
-    return damage;
+    return damage * worldScale;
 }
 
 // Clears motion, the current action and combat counters; keeps HP and the appearance, equipment
@@ -3423,6 +3700,9 @@ void Creature::stopActions()
     m_stealth = 0.0f;
     m_stamina = 1.0f;
     m_aggro.clear();
+    m_fightingPlayers.clear();
+    m_art = ArtCast{};
+    m_entityData.extraAttackers = 0;
     m_hitCounts.clear();
     m_skillCooldowns.clear();
     m_smoothingTime = 0;
@@ -3459,8 +3739,12 @@ void Creature::EntityData::resetMotion()
 
 int Creature::strikeTime(int ability)
 {
+    if (ability < 0 && m_skillPoseMs > 0) // patch 749: also over an attack still current (SkillTreeView.inl pose)
+        return (std::max)(1, m_skillPoseMs * 4 / 10); // patch 730
     if (ability < 0)
         ability = m_entityData.currentAbility;
+    if (const combo::Move *move = combo::find(ability))
+        return combo::timing(*this, *move, move->s, combo::PhaseStrike);
     switch (ability) {
     case AbilityNone:
     case AbilityTeleport:
@@ -3471,6 +3755,12 @@ int Creature::strikeTime(int ability)
     case AbilityDashRight:
     case AbilityShuriken:
         return RetreatGroupStrikeMs;
+    case AbilityAssassinate: return 960;
+    case AbilityHeroicShout: return 520;
+    case AbilityRockFist: return 440;
+    case AbilityEntangle:
+    case AbilityArcaneBind:
+    case AbilityShadowBind: return 380;
     case AbilitySmash:
         return SmashStrikeMs;
     case Ability3:
@@ -3570,7 +3860,7 @@ float swimmingSpeed(int points)
 
 float Creature::tempo()
 {
-    float tempo = 1.0f;
+    float tempo = .78f + .008f*(std::min)(20,(std::max)(0,int(m_entityData.level)-1));
     if (m_entityData.hostilityType != HostilityPlayer)
         tempo = m_entityData.rarity * 0.0625f + 0.75f;
     if (m_entityData.classType == ClassWarrior && m_entityData.specialization == SpecializationBerserker)
@@ -3578,14 +3868,25 @@ float Creature::tempo()
                  0.5f;
     if (m_entityData.classType == ClassMage && m_entityData.specialization == SpecializationWater)
         tempo += (float)m_entityData.hitCombo / maxCombo() > 1.0f ? 1.0f : (float)m_entityData.hitCombo / maxCombo();
+    // 2.2.19: an electric mage's hits build a charge: up to half again as quick at a full combo (the fire mage
+    // has Instant Fire, the water mage the whole tempo, the earth mage its stagger instead).
+    if (m_entityData.classType == ClassMage && m_entityData.specialization == SpecializationElectric)
+        tempo += 0.5f * ((float)m_entityData.hitCombo / maxCombo() > 1.0f ? 1.0f : (float)m_entityData.hitCombo / maxCombo());
     tempo += tempoBonus();
+    if (m_entityData.slowedTime > 0)
+        tempo *= 0.5f;
+    if (m_entityData.sprintTime > 0)
+        tempo *= 1.5f;
     if (findBuff(BuffTempoBoost)) {
         int points = m_entityData.skillLevels[SkillClassAbilityThird];
         if (points == 0 && m_entityData.hostilityType != HostilityPlayer)
             points = m_entityData.level / 2 + m_entityData.rarity + 1;
         tempo *= (1.0f - 1.0f / (points * 0.1f + 1.0f)) + 1.0f;
     }
-    return tempo;
+    // 2.2.18: the book's attack speed (Fury, Swift Strikes, Bloodlust...), never below half.
+    if (m_playerData)
+        tempo *= (std::max)(0.5f, 1.0f + skill_tree::fx(*this, skill_tree::FxAttackSpeed));
+    return m_entityData.hostilityType == HostilityPlayer ? tempo * 1.30f : tempo;
 }
 
 float Creature::tempoBonus()
@@ -3616,10 +3917,15 @@ float Creature::tempoBonus()
 void Creature::applyLevelUps(World *world)
 {
     if (m_entityData.level > 0) {
+        const bool limited=world && world->m_livingGeography && m_playerData &&
+                           m_entityData.hostilityType==HostilityPlayer;
+        const int cap=limited ? m_playerData->explorationCap() : 0;
+        if (limited && m_entityData.level>=cap) { m_entityData.xp=0; return; }
         while (m_entityData.xp >= maxExperience()) {
             m_entityData.xp -= maxExperience();
             ++m_entityData.level;
             m_entityData.hp = maxHP();
+            if (limited && m_entityData.level>=cap) { m_entityData.xp=0; break; }
         }
     }
 }

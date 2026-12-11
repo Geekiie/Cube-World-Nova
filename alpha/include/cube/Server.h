@@ -1,6 +1,7 @@
 #pragma once
 #include <winsock2.h>
 #include <windows.h>
+#include <atomic>
 #include <list>
 #include <string>
 #include <vector>
@@ -27,15 +28,29 @@ enum PacketId {
     PacketRegionRequest =
         12, // client -> server: a region whose mission states the client needs (Server::update answers with its
             // 8 x 8 records)
-    PacketSeed = 15,      // server -> client: the world seed
+    PacketSeed = 15,      // server -> client: seed for the original town layout
     PacketWelcome = 16,   // server -> client: the connection is accepted
     PacketHello = 17,     // client -> server: first packet, then the version
-    PacketServerFull = 18 // server -> client: no room for another player
+    PacketServerFull = 18, // server -> client: no room for another player
+    PacketMarketSeed = 19, // server -> client: same seed payload, market ward layout
+    PacketCompactSeed = 20, // server -> client: compact settlements layout
+    PacketLivingSeed = 21, // centered Crown and outdoor arrivals
+    PacketRegionalSeed = 22, // original spaced market territories
+    PacketHinterlandSeed = 23, // market seats with supporting rural settlements
+    PacketTradingSeed = 24, // supporting markets may have wholesale yards and regional trading routes
+    PacketFoldedSeed = 26, // server -> client: protected fault-country crossings
+    PacketConfluenceSeed = 27, // server -> client: seat confluences, varied deep floors and outlying ruins
+    PacketReliefSeed = 28, // server -> client: relief country, contour cart roads, no region-network roads
+    PacketPolishSeed = 29, // server -> client: terrain-following Crown roads, ended radials, varied starter country
+    PacketTravelerReady = 25 // client -> server, once its first playable field frame is ready
 };
 
 // The version a client must send after PacketHello; a server with another version answers with its
 // own and closes the connection.
-const int ProtocolVersion = 3;
+// Seed messages also carry the host's saved town-depth overrides.
+// 2.2.40 (0x4e56000e): the world update carries the co-op concord sigil (CoopConcord.h SigilPacket) and journey
+// cues for the concord arts (WollayJourneyRules.h ConcordCircle..ConcordRiposte).
+const int ProtocolVersion = 0x4e56000e; // 2.2.20 (0x4e56000d): the revision-7 seed packet carries the world difficulty
 const unsigned short ServerPort = 12345;
 // Creature ids 1..10 are the players'.
 const int MaxPlayers = 10;
@@ -57,6 +72,7 @@ struct Connection {
     };
     std::list<ChatLine> chat;
     CRITICAL_SECTION lock;
+    bool sentZoneReceiptSupport=false;
 };
 struct HitPacket;
 struct BuffPacket;
@@ -86,7 +102,7 @@ public:
     std::list<HitPacket> m_hits;
     std::list<BuffPacket> m_buffs;
     std::list<BulletPacket> m_projectiles;
-    bool m_running;
+    std::atomic<bool> m_running;
     HANDLE m_acceptThread;
 };
 

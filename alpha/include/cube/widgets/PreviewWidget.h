@@ -18,5 +18,12 @@ public:
     int m_specialization;              // -1 when unset
     std::list<Item *> m_equippedItems; // Render's "Currently equipped" list
     GameController *m_game;
+    // The card's regions as last drawn (NovaSkin.h draws the cards to them), in pixels from the
+    // card's top-left corner: the heights of the item card, of its header and of the "Equipped"
+    // card beside it (0: the shape's own), and the model's showcase well (x, y, width, height).
+    float m_cardHeight = 0.f;
+    float m_headerHeight = 0.f;
+    float m_compareHeight = 0.f;
+    float m_showcase[4] = {0.f, 0.f, 0.f, 0.f};
 };
 }

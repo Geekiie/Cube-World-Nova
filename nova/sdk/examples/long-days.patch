@@ -1,0 +1,11 @@
+--- a/src/cube/WorldUpdate.cpp
++++ b/src/cube/WorldUpdate.cpp
+@@ -458,7 +458,7 @@
+     SleepClockAcceleration = 100
+ };
+ enum {
+-    WorldClockRate = 10
++    WorldClockRate = 5
+ };
+ }
+ 

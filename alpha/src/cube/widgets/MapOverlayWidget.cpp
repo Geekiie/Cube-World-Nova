@@ -7,6 +7,7 @@
 #include "cube/Speech.h"
 #include "cube/StatCurves.h"
 #include "cube/WorldMap.h"
+#include "cube/SettlementTier.h"
 #include "plasma/Engine.h"
 #include "plasma/FontEngine.h"
 #include "plasma/Font.h"
@@ -37,7 +38,8 @@ void MapOverlayWidget::draw()
         for (int x = zoneX - 32; x < zoneX + 32; x++) {
             for (int y = zoneY - 32; y < zoneY + 32; y++) {
                 ZoneTile *tile = m_game->m_worldMap.getZoneTile(x, y);
-                if (!tile || !tile->m_cell.kind || !(tile->m_flags & (1 << ZoneTileDiscovered)))
+                if (!tile || !tile->m_cell.kind || !tile->wasVisited() ||
+                    !m_game->m_worldMap.seenOnChart(x*BlocksPerZone+BlocksPerZone/2,y*BlocksPerZone+BlocksPerZone/2))
                     continue;
                 // The zone's centre on the ground, as the map draws it.
                 plasma::Vector<3, Fixed> offset(m_game->getMapOffset());
@@ -68,14 +70,10 @@ void MapOverlayWidget::draw()
                                                                               y * BlocksPerZone + (BlocksPerZone / 2));
                         plasma::Vector<4, float> color(1.0f, 1.0f, 1.0f, 1.0f);
                         unsigned char kind = tile->m_cell.kind;
-                        if (kind != Region::Cell::StructureQuarter && kind != Region::Cell::StructurePortal) {
-                            if (tile->m_cell.level >= m_game->m_player->m_entityData.level - 2) {
-                                // Label palette: white/green/red difficulty, violet/pink/cyan teleporter states.
-                                if (tile->m_cell.level > m_game->m_player->m_entityData.level + 2)
-                                    color = plasma::Vector<4, float>(1.0f, 0.2f, 0.2f, 1.0f);
-                                else
-                                    color = plasma::Vector<4, float>(0.2f, 1.0f, 0.2f, 1.0f);
-                            }
+                        if (kind == Region::Cell::StructureDungeon) {
+                            text << name << L"  Lvl " << int(tile->m_cell.level);
+                            name = text.str();
+                            color = rarityColor(tile->m_cell.rarity);
                         }
                         if (kind == Region::Cell::StructurePortal && m_game->m_worldMap.m_canTeleport) {
                             color = plasma::Vector<4, float>(0.6f, 0.25f, 1.0f, 1.0f);
@@ -109,12 +107,19 @@ void MapOverlayWidget::draw()
     for (int x = zoneX - 32; x < zoneX + 32; x++) {
         for (int y = zoneY - 32; y < zoneY + 32; y++) {
             ZoneTile *tile = m_game->m_worldMap.getZoneTile(x, y);
-            if (!tile || !(tile->m_flags & (1 << ZoneTileDiscovered)))
+            if (!tile || !tile->wasVisited())
                 continue;
             Region::Record *record = m_game->m_worldMap.getRecord(x / ZonesPerSceneryRecord, y / ZonesPerSceneryRecord);
             if (!record || !record->kind || record->kind == Region::Record::SceneryPortal)
                 continue;
             if (labelled.find(record) != labelled.end())
+                continue;
+            // A living town is named once walked into, with its map sign (WorldMap::settlementKnown).
+            if (m_game->m_world.m_livingGeography && record->kind == Region::Record::SceneryCity) {
+                if (!m_game->m_worldMap.settlementKnown(*record))
+                    continue;
+            } else if (!m_game->m_worldMap.seenOnChart(int(record->center[0]),int(record->center[1])) ||
+                       !m_game->m_worldMap.wasVisited(int(record->center[0])/BlocksPerZone, int(record->center[1])/BlocksPerZone))
                 continue;
             if (record->influence(Fixed(x * BlocksPerZone + (BlocksPerZone / 2)),
                                   Fixed(y * BlocksPerZone + (BlocksPerZone / 2))) > 0.0f) {
@@ -140,27 +145,54 @@ void MapOverlayWidget::draw()
 
                         std::wstring name = m_game->m_world.m_speech.regionName(&m_game->m_world, record);
                         plasma::Vector<4, float> color(1.0f, 1.0f, 1.0f, 1.0f);
-                        if (record->kind != Region::Record::SceneryCity &&
-                            record->kind != Region::Record::SceneryPortal &&
-                            levelBonus((float)record->level) >
-                                levelBonus((float)m_game->m_player->m_entityData.level) - 0.1f) {
-                            if (levelBonus((float)record->level) <=
-                                levelBonus((float)m_game->m_player->m_entityData.level) + 0.1f)
-                                color = plasma::Vector<4, float>(0.0f, 1.0f, 1.0f, 1.0f);
-                            else
-                                color = plasma::Vector<4, float>(1.0f, 0.2f, 0.2f, 1.0f);
+                        // 2.2.9 (the player: three villages of plainly different development all had the
+                        // same white name): a living town's name grows with its civilization tier,
+                        // the tier the roads and bridges follow (SettlementTier.h tierOf), and the
+                        // tier's word stands beneath it. The name keeps its colour.
+                        float nameSize = 12.0f;
+                        const wchar_t *tierWord = nullptr;
+                        if (m_game->m_world.m_livingGeography && record->kind == Region::Record::SceneryCity) {
+                            const auto plan = wollay::townPlan(record->seed, int(record->center[0]), int(record->center[1]),
+                                                               record->radius, true);
+                            const auto tier = wollay::settlement::tierOf(plan);
+                            static const float sizes[] = {11.0f, 12.5f, 14.0f, 16.0f, 18.0f};
+                            static const wchar_t *words[] = {L"Hamlet", L"Village", L"Market Town", L"Walled Town",
+                                                             L"Regional Seat"};
+                            nameSize = sizes[tier];
+                            tierWord = words[tier];
+                        }
+                        if (record->kind != Region::Record::SceneryCity && record->kind != Region::Record::SceneryPortal) {
+                            std::wstringstream label;
+                            label << name << L"  Lvl " << int(record->level);
+                            name = label.str();
+                            color = rarityColor(record->rarity);
                         }
                         m_engine->getFontEngine()->renderText(
-                            L"resource1.dat", name, 0.0f, 2.0f, pixel[0], pixel[1], 12.0f, 3.0f,
+                            L"resource1.dat", name, 0.0f, 2.0f, pixel[0], pixel[1], nameSize, 3.0f,
                             plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                             plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
                             plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER),
                             -1.0f, true);
                         m_engine->getFontEngine()->renderText(
-                            L"resource1.dat", name, 0.0f, 2.0f, pixel[0], pixel[1], 12.0f, 0.0f, color.m_elements,
+                            L"resource1.dat", name, 0.0f, 2.0f, pixel[0], pixel[1], nameSize, 0.0f, color.m_elements,
                             plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                             plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER),
                             -1.0f, true);
+                        if (tierWord) {
+                            const float below = pixel[1] + nameSize + 3.0f;
+                            const float cream[] = {0.93f, 0.87f, 0.70f, 1.0f};
+                            m_engine->getFontEngine()->renderText(
+                                L"resource1.dat", tierWord, 0.0f, 2.0f, pixel[0], below, 10.0f, 3.0f,
+                                plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
+                                plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
+                                plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER),
+                                -1.0f, true);
+                            m_engine->getFontEngine()->renderText(
+                                L"resource1.dat", tierWord, 0.0f, 2.0f, pixel[0], below, 10.0f, 0.0f, cream,
+                                plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
+                                plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER),
+                                -1.0f, true);
+                        }
                     }
                 }
             }

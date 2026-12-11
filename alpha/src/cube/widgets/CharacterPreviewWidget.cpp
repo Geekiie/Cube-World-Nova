@@ -1,5 +1,7 @@
 // CharacterPreviewWidget draws a saved-character list entry.
 #include "cube/DefaultBlocks.h"
+#include "cube/MageSchools.h"
+#include "cube/NovaFolk.h"
 #include "cube/widgets/CharacterPreviewWidget.h"
 #include "cube/Animation.h"
 #include "cube/Creature.h"
@@ -7,12 +9,22 @@
 #include "cube/CubeShader.h"
 #include "cube/GameController.h"
 #include "cube/RaceIds.h"
+#include "cube/ItemIds.h"
+#include "cube/Lifeways.h"
+#include "cube/LivingLegacy.h"
+#include "cube/Sprite.h"
+#include "cube/SpriteIds.h"
+#include "cube/SpriteManager.h"
+#include "Nova.h"
 #include "plasma/Engine.h"
 #include "plasma/FontEngine.h"
 #include "plasma/Font.h"
 #include "plasma/Node.h"
 #include "plasma/StringConversion.h"
 #include "plasma/Transformation.h"
+#include <algorithm>
+#include <chrono>
+#include <cstring>
 #include <sstream>
 namespace cube {
 
@@ -35,10 +47,10 @@ CharacterPreviewWidget::CharacterPreviewWidget(plasma::Engine *engine, plasma::N
 // 200, 55 (12) and the specialization at 200, 75 (10), in RGBA colours.
 void CharacterPreviewWidget::draw()
 {
-    if (!m_creature) {
+    if (!m_creature || m_creature->m_slotUnreadable) {
         int x = (int)(viewWidth() * 0.5f);
         std::wstringstream text;
-        text << L"New character";
+        text << (m_creature?L"This character could not be read":L"New character");
         m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 2.0f, (float)x, 30.0f, 14.0f, 3.0f,
                                               plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                                               plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
@@ -75,6 +87,14 @@ void CharacterPreviewWidget::draw()
               m_engine->getFrameTime(), 0.01f);
         blend(m_creature->m_entityData.velocity, plasma::Vector<3, float>(0.0f, 0.0f, 0.0f), m_engine->getFrameTime(),
               0.01f);
+    }
+    // 2.2.39: a mortal journey that has ended stands still, its colour gone a little grey (Lifeways.h).
+    const lifeway::Record *life = lifeway::record(*m_creature);
+    const bool atRest = lifeway::ended(*m_creature);
+    if (atRest) {
+        m_creature->m_walkAmplitude = 0.0f;
+        m_creature->m_entityData.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
+        m_creature->m_entityData.velocity = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
     }
 
     m_game->m_device->SetRenderState(D3DRS_ZENABLE, TRUE);
@@ -120,11 +140,47 @@ void CharacterPreviewWidget::draw()
     placement.translate((pivot[0] + 100.0f - m_engine->viewportWidth() * 0.5f) / m_engine->viewportWidth() * 2.0f,
                         (pivot[1] + 110.0f - m_engine->viewportHeight() * 0.5f) / m_engine->viewportHeight() * -2.0f,
                         0.0f);
+    const plasma::Matrix<float> lens = projection;
     projection = placement * projection;
     m_creature->m_animationState.addSprites(m_game->m_shader, view, projection, &m_game->m_world.m_spriteManager,
-                                            m_engine->getFrameTime(), plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f),
+                                            m_engine->getFrameTime(),
+                                            atRest ? plasma::Vector<4, float>(0.62f, 0.64f, 0.72f, 1.0f)
+                                                   : plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f),
                                             -m_creature->m_entityData.position[0],
                                             -m_creature->m_entityData.position[1], 0, 0);
+    // An ended journey: the traveler's own stone. 2.2.222: a living sworn traveler no longer has the
+    // folded oath (item 212) spinning in front of them - from this camera it floated at mouth height in
+    // front of the face, and the character never shows it in the world.
+    // Patch 716 (the player: "this weird thing behind my dead hardcore character ... looks really weird. If
+    // it's like a grave, put it to the left of that character"): the stone stood behind the figure,
+    // twice their height, so it read as a grey pillar growing out of the head. It now stands on the
+    // same ground at the figure's left (68 pixels left on the card), a little over half their height,
+    // its face to the viewer.
+    if (life && life->oath != lifeway::OathNone && atRest) {
+        static const int stone = nova::modelSlot("zz-nova-fieldcraft", "zzzzz-legacy-waystone.cub", SpriteObelisk);
+        Sprite *mark = m_game->m_world.m_spriteManager.sprite(stone);
+        // The figure's position is at its middle; its feet are 1.09 units lower on this card.
+        const float size = 1.29f;
+        const float z = (float)m_creature->m_entityData.position[2] - 1.09f;
+        if (mark && mark->sizeX() > 0 && mark->sizeZ() > 0) {
+            const float scale = size / (float)mark->sizeZ();
+            plasma::Matrix<float> aside;
+            aside.identity();
+            aside.translate((pivot[0] + 32.0f - m_engine->viewportWidth() * 0.5f) / m_engine->viewportWidth() * 2.0f,
+                            (pivot[1] + 110.0f - m_engine->viewportHeight() * 0.5f) / m_engine->viewportHeight() * -2.0f,
+                            0.0f);
+            plasma::Matrix<float> model;
+            model.identity();
+            model.translate(0.0f, 0.0f, z);
+            model.rotateZ(135.0f);
+            model.scale(scale, scale, scale);
+            model.translate((float)mark->sizeX() * -0.5f, (float)mark->sizeY() * -0.5f, 0.0f);
+            m_game->m_shader->setMaterialColor(plasma::Vector<4, float>(0.78f, 0.80f, 0.86f, 1.0f));
+            m_game->m_shader->setMatrices(model, view, aside * lens);
+            mark->draw();
+            m_game->m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
+        }
+    }
     m_game->m_device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
     m_game->m_device->SetRenderState(D3DRS_ZENABLE, FALSE);
 
@@ -146,6 +202,10 @@ void CharacterPreviewWidget::draw()
     text << L"LVL " << m_creature->m_entityData.level;
     text << " ";
     switch (m_creature->m_entityData.race) {
+    case RaceSylphMale:
+    case RaceSylphFemale:
+        text << "Sylph";
+        break;
     case RaceHumanMale:
     case RaceHumanFemale:
         text << "Human";
@@ -174,6 +234,14 @@ void CharacterPreviewWidget::draw()
     case RaceUndeadFemale:
         text << "Undead";
         break;
+    case RaceFrogmanMale: // 2.2.222: the creator offers frogmen; their cards showed no race
+    case RaceFrogmanFemale:
+        text << "Frogman";
+        break;
+    default:   // 2.2.225: the five folk races (NovaFolk.h)
+        if (folk::isFolk(m_creature->m_entityData.race))
+            text << folk::title(folk::kindOf(m_creature->m_entityData.race));
+        break;
     }
     text << " ";
     switch (m_creature->m_entityData.classType) {
@@ -182,6 +250,9 @@ void CharacterPreviewWidget::draw()
         break;
     case ClassRanger:
         text << "Ranger";
+        break;
+    case ClassRunekeeper:
+        text << "Runekeeper";
         break;
     case ClassRogue:
         text << "Rogue";
@@ -222,6 +293,13 @@ void CharacterPreviewWidget::draw()
             text << "Fire Mage";
         if (m_creature->m_entityData.specialization == SpecializationWater)
             text << "Water Mage";
+        if (m_creature->m_entityData.specialization == SpecializationEarth) // 2.2.19 (MageSchools.h)
+            text << "Earth Mage";
+        if (m_creature->m_entityData.specialization == SpecializationElectric)
+            text << "Lightning Mage";
+        break;
+    case ClassRunekeeper:
+        text << (m_creature->m_entityData.specialization == SpecializationSeer ? "Seer" : "Warden");
         break;
     case ClassRogue:
         if (m_creature->m_entityData.specialization == SpecializationAssassin)
@@ -240,6 +318,47 @@ void CharacterPreviewWidget::draw()
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                           plasma::TEXT_FLAGS_NONE, -1.0f, true);
+
+    // 2.2.39: the epithet, the mortal oath and how the journey ended (Lifeways.h).
+    if (!life) return;
+    float y = 100.0f;
+    auto line = [&](const std::wstring &words, float size, const plasma::Vector<4, float> &ink) {
+        m_engine->getFontEngine()->renderText(L"resource1.dat", words, 0.0f, 2.0f, 200.0f, y, size, 3.0f,
+                                              plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
+                                              plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
+                                              plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
+                                              (1 << plasma::TEXT_WRAP), 180.0f, true);
+        m_engine->getFontEngine()->renderText(L"resource1.dat", words, 0.0f, 2.0f, 200.0f, y, size, 0.0f,
+                                              ink.m_elements,
+                                              plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
+                                              plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
+                                              (1 << plasma::TEXT_WRAP), 180.0f, true);
+        // A rough count of wrapped rows (the card leaves the Select button its corner).
+        const int rows = 1 + int(float(words.size()) * size * 0.95f / 180.0f); // wide pixel letters: never undercount a wrap
+        y += float(rows) * (size + 3.0f) + 5.0f;
+    };
+    auto place = [](const char *world) { return widenString(std::string(world, strnlen(world, 24))); };
+    // 2026-12-06 (the player: "This looks broken ... I also don't need that on the css"): the "Known as
+    // the ..." line is gone from the character card; it wrapped under the line below it.
+    const plasma::Vector<4, float> wax(1.0f, 0.52f, 0.42f, 1.0f), slate(0.72f, 0.76f, 0.86f, 1.0f);
+    if (life->oath == lifeway::OathSworn && life->ending == lifeway::Living)
+        line(L"Hardcore", 10.0f, wax); // 2.2.222: the player asked for the plain label
+    else if (life->oath == lifeway::OathSworn) {
+        std::wstring words = life->ending == lifeway::Fallen ? L"Fell" : L"Settled";
+        if (life->endDay >= 0) words += L" on day " + std::to_wstring(life->endDay + 1); // 2.2.222: days count from 1, as on the world card
+        if (life->endWorld[0]) words += L" in " + place(life->endWorld);
+        line(words, 10.0f, slate);
+        line(life->ending == lifeway::Fallen ? L"Their stone stands where they fell."
+                                             : L"Their journey is complete.",
+             9.0f, slate);
+    } else if (life->oath == lifeway::OathWorld) {
+        std::wstring words = life->endWorld[0] ? L"Fell in " + place(life->endWorld) : std::wstring(L"Hardcore");
+        if (!life->endWorld[0] && life->oathWorld[0]) words += L" in " + place(life->oathWorld);
+        line(words, 10.0f, life->endWorld[0] ? slate : wax);
+    }
+    if (life->heir[0])
+        line(L"Carries " + widenString(std::string(life->heir, strnlen(life->heir, 16))) + L"'s keepsake", 9.0f,
+             plasma::Vector<4, float>(0.80f, 0.86f, 1.0f, 1.0f));
 }
 
 bool CharacterPreviewWidget::contains(const plasma::Vector<2, float> &point)

@@ -1,0 +1,643 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -109,8 +109,9 @@
+ target_compile_definitions(zlibstatic PUBLIC Z_PREFIX)
+ target_compile_definitions(zlibstatic PRIVATE z_errmsg=alpha_z_errmsg)
+ target_include_directories(zlibstatic PUBLIC "${zlib_source_SOURCE_DIR}" "${zlib_source_BINARY_DIR}")
+-include(cmake/FreeImage.cmake)
+-target_include_directories(FreeImage INTERFACE "${FI}/Source")
++add_library(FreeImage INTERFACE)
++target_link_libraries(FreeImage INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/FreeImage.lib")
++target_include_directories(FreeImage INTERFACE "${NOVA_ENGINE}")
+ target_compile_definitions(FreeImage INTERFACE FREEIMAGE_LIB)
+ add_executable(Cube WIN32
+  src/abstr/Machine.cpp
+@@ -260,7 +261,7 @@
+ target_include_directories(Server PRIVATE include plasma/include)
+ target_compile_definitions(Server PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601 _CRT_SECURE_NO_WARNINGS)
+ target_link_libraries(Server PRIVATE pugixml sqlite zlibstatic d3d9 dinput8 dxguid winmm ws2_32 iphlpapi glu32 gdi32 ole32 shell32)
+-target_sources(Cube PRIVATE platform/FreeImageRuntime.cpp)
++
+ target_compile_definitions(Server PRIVATE CUBE_SERVER)
+ target_link_libraries(Cube PRIVATE freetype vorbisfile FreeImage)
+ foreach(app Cube Server)
+@@ -277,6 +278,7 @@
+  endif()
+ endforeach()
+ include(cmake/Shaders.cmake)
++include("${NOVA_ENGINE}/nova.cmake")
+ 
+ 
+ if(MINGW)
+--- a/include/cube/Server.h
++++ b/include/cube/Server.h
+@@ -35,7 +35,7 @@
+ 
+ // The version a client must send after PacketHello; a server with another version answers with its
+ // own and closes the connection.
+-const int ProtocolVersion = 3;
++const int ProtocolVersion = 0x4e560001;
+ const unsigned short ServerPort = 12345;
+ // Creature ids 1..10 are the players'.
+ const int MaxPlayers = 10;
+--- a/plasma/src/plasma/Engine.cpp
++++ b/plasma/src/plasma/Engine.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ // Engine implements scene ownership, font import and PLA/PLX loading.
+ #include "plasma/Engine.h"
+ #include "plasma/FontEngine.h"
+@@ -1009,9 +1010,10 @@
+ 
+ // Reads a.pla (legacy) or.plg,.pld,.plx file into target. The file's directory joins the font
+ // search paths. Logs the path, then dispatches to readPLAFile or readPLXFile.
+-bool Engine::readPlasmaFileIntoNode(const std::wstring &path, Node *target, int flags, Page *page,
++bool Engine::readPlasmaFileIntoNode(const std::wstring &requestedPath, Node *target, int flags, Page *page,
+                                     const std::vector<unsigned __int64> &keys)
+ {
++    const std::wstring path=nova::asset(requestedPath).wstring();
+     std::wcout << "read " << path << std::endl;
+     int slash = (int)path.find_last_of(L'/');
+     int backslash = (int)path.find_last_of(L'\\');
+--- a/src/cube/Animation.cpp
++++ b/src/cube/Animation.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ // Creature animation updates and renders the parts of each creature model.
+ #include <math.h>
+ #include "cube/Animation.h"
+@@ -82,6 +83,7 @@
+                                           int milliseconds, const plasma::Vector<4, float> &color, const Fixed &originX,
+                                           const Fixed &originY, int hiddenParts, Creature *mount)
+ {
++    milliseconds=(int)nova::fire(nova::Animation,milliseconds,{nullptr,m_creature},{{"pose",this}});
+     m_hasSpriteUpdate = true;
+     m_originX = originX;
+     m_originY = originY;
+--- a/src/cube/CreatureStats.cpp
++++ b/src/cube/CreatureStats.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ // Creature statistics, race appearances and equipment-dependent attributes.
+ #include <math.h>
+ #include <stdlib.h>
+@@ -331,7 +332,7 @@
+         damage *= 3.0f;
+         break;
+     }
+-    return damage;
++    return (float)nova::fire(nova::Attack,damage,{nullptr,this});
+ }
+ 
+ std::list<Item *> Creature::attackWeapons()
+@@ -509,6 +510,7 @@
+ 
+ int Creature::cooldown(int ability, int points)
+ {
++    auto vanilla = [&]() -> int {
+     switch (ability) {
+     case AbilityIntercept:
+         return (int)(20000.0f - abilitySkillBonus(ability, points) * 12000.0f);
+@@ -543,6 +545,8 @@
+     default:
+         return 0;
+     }
++    };
++    return (int)nova::fire(nova::Cooldown,vanilla(),{nullptr,this},{{"ability",ability},{"points",points}});
+ }
+ 
+ float Creature::criticalChance()
+@@ -3019,7 +3023,7 @@
+         hp += equipment.hands.hp();
+     if (equipment.shoulder.category == ItemCategoryShoulder)
+         hp += equipment.shoulder.hp();
+-    return hp;
++    return (float)nova::fire(nova::HP,hp,{nullptr,this});
+ }
+ 
+ int Creature::maxStunTime()
+@@ -3364,8 +3368,10 @@
+ }
+ 
+ // Replaces the first buff of these types; other types may stack.
+-void Creature::setBuff(const Buff &buff)
+-{
++void Creature::setBuff(const Buff &input)
++{
++    Buff buff=input;
++    buff.timeRemaining=(int)nova::fire(nova::Buff,buff.timeRemaining,{nullptr,this},{{"effect",buff.type},{"source",buff.sourceId}});
+     if (buff.type == BuffBulwark || buff.type == BuffWarFrenzy || buff.type == BuffCamouflage ||
+         buff.type == BuffManashield || buff.type == BuffTameness || buff.type == BuffInstantFire ||
+         buff.type == BuffInstantShoot || buff.type == BuffGuaranteedCritical) {
+--- a/src/cube/Database.cpp
++++ b/src/cube/Database.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ // Database wraps SQLite storage and compressed, scrambled binary values.
+ #include "cube/Database.h"
+ 
+@@ -155,6 +156,12 @@
+ {
+     data = nullptr;
+     size = 0;
++    if (m_db && nova::databaseAsset(sqlite3_db_filename(m_db,"main"),key,data,size)) {
++        // Vanilla resource readers descramble their input. Apply the inverse to loose assets.
++        for (int i=0;i<size;++i) data[i]=255-data[i];
++        for (int i=0;i<size;++i) std::swap(data[i],data[(i+kScrambleOffsets[i%44])%size]);
++        return true;
++    }
+     sqlite3_stmt *statement;
+     int result;
+     do {
+--- a/src/cube/GameController.cpp
++++ b/src/cube/GameController.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ #include "cube/WorldDimensions.h"
+ // GameController manages the game client, rendering chunks and saved-world previews.
+ #include "cube/GameController.h"
+@@ -2000,6 +2001,7 @@
+     // Stop the threads and close the connection.
+     m_running = false;
+     m_connected = false;
++    if(m_socket) { nova::detach(m_socket); shutdown(m_socket,SD_BOTH); }
+     WaitForSingleObject(m_chunkThread, INFINITE);
+     WaitForSingleObject(m_mapThread, INFINITE);
+     if (m_receiveThread)
+@@ -2162,7 +2164,7 @@
+         return;
+     }
+     int version = ProtocolVersion;
+-    if (send(m_socket, (char *)&version, sizeof(version), 0) == SOCKET_ERROR) {
++    if (send(m_socket, (char *)&version, sizeof(version), 0) != sizeof(version) || !nova::sendFingerprint(m_socket)) {
+         m_connectionErrorNode->setText(L"Connection error.");
+         closesocket(m_socket);
+         m_socket = 0;
+@@ -2249,6 +2251,7 @@
+             }
+             m_world.leaveRegions();
+         }
++        nova::attach(m_socket,0);
+         m_connected = true;
+         m_receiveThread = StartThread([this]() {
+             // The entity data of every creature before a full list arrives, and the ids of the creatures
+@@ -2479,6 +2482,8 @@
+                     }
+                     break;
+                 }
++                case nova::MessagePacket:
++                    disconnected=!nova::receiveMessage(m_socket); break;
+                 case PacketChat: {
+                     ChatMessage message;
+                     if (receiveAll(m_socket, (char *)&message.creatureId, sizeof(message.creatureId), 0) ==
+@@ -2604,6 +2609,7 @@
+             timeBeginPeriod(1);
+             int zoneTime = timeGetTime();
+             while (m_connected && !failed) {
++                if (!nova::sendMessages(m_socket)) break;
+                 int packetId = PacketEntityData;
+                 if (send(m_socket, (char *)&packetId, sizeof(packetId), 0) == SOCKET_ERROR)
+                     break;
+@@ -2720,6 +2726,7 @@
+             }
+         disconnected:
+             if (m_connected) {
++                nova::detach(m_socket);
+                 closesocket(m_socket);
+                 m_socket = 0;
+                 m_world.m_client = false;
+@@ -2727,6 +2734,9 @@
+             timeEndPeriod(1);
+         });
+         SetThreadPriority(m_sendThread, THREAD_PRIORITY_BELOW_NORMAL);
++    } else if (packetId == nova::Mismatch) {
++        m_connectionErrorNode->setText(L"Nova mod pack mismatch. Compare the launchers\x27 pack IDs.");
++        closesocket(m_socket); m_socket=0; m_world.m_client=false; m_connectScreen->setVisible(true);
+     } else if (packetId == PacketServerFull) {
+         m_world.enterRegions();
+         std::wstringstream text;
+@@ -2760,8 +2770,7 @@
+         m_connectScreen->setVisible(true);
+     } else {
+         m_connectionErrorNode->setText(L"Connection error");
+-        // Leaves the world's lock without entering it first.
+-        m_world.leaveRegions();
++        // No world lock is held on a rejected handshake.
+         closesocket(m_socket);
+         m_socket = 0;
+         m_world.m_client = false;
+@@ -2890,6 +2899,7 @@
+ {
+     if (m_connected) {
+         saveCharacter(m_selectedCharacter, m_player);
++        nova::detach(m_socket);
+         m_connected = false;
+         if (m_socket) {
+             closesocket(m_socket);
+@@ -4391,6 +4401,7 @@
+         m_characterListScreen->isVisible() || m_connectScreen->isVisible() || m_worldListScreen->isVisible() ||
+         m_engine->getFocusWidget())
+         return;
++    if (!m_chatWidget->m_typeboxActive && nova::fire(nova::Key,0,{&m_world,m_player,nullptr,this},{{"key",key}})!=0) return;
+     if (m_chatWidget->m_typeboxActive) {
+         if (key == VK_RETURN) {
+             m_chatWidget->m_changed = true;
+@@ -5086,7 +5097,7 @@
+ {
+     m_connectScreen->setVisible(true);
+     m_worldListScreen->setVisible(false);
+-    m_serverAddressNode->setText(L"edit", L"", true);
++    m_serverAddressNode->setText(L"edit", widenString(m_serverAddress), true);
+     m_connectionErrorNode->setText(L"edit", L"", true);
+ }
+ 
+@@ -5576,7 +5587,7 @@
+     while (length > 0) {
+         int received = recv(socket, buffer, length, flags);
+         if (received <= 0)
+-            return received;
++            return SOCKET_ERROR;
+         length -= received;
+         buffer += received;
+     }
+@@ -10223,6 +10234,7 @@
+ 
+ void GameController::useItem(ItemStack *stack)
+ {
++    if (nova::useItem(this,stack)) return;
+     if (stack->item.category == ItemCategoryConsumable && m_player->m_entityData.stunTime <= 0) {
+         if (stack->item.id == ConsumableBomb) {
+             Interaction interaction;
+--- a/src/cube/GameControllerRender.cpp
++++ b/src/cube/GameControllerRender.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ #include <windows.h>
+ #include <mmsystem.h>
+ #include "cube/WorldDimensions.h"
+@@ -239,6 +240,7 @@
+         m_worldCreationScreen->setVisible(false);
+         m_gameScreen->setVisible(false);
+         m_engine->drawWindow();
++        nova::hud(this);
+         m_startScreen->setVisible(startScreenVisible);
+         m_characterCreationScreen->setVisible(characterCreationScreenVisible);
+         m_characterListScreen->setVisible(characterListScreenVisible);
+@@ -342,6 +344,7 @@
+         m_gameScreen->setVisible(false);
+         m_mapScreen->setVisible(true);
+         m_engine->drawWindow();
++        nova::hud(this);
+         m_device->EndScene();
+         m_world.leaveRegions();
+         return;
+@@ -2472,6 +2475,7 @@
+         m_previewRotation[2] += m_frameMilliseconds * 0.002f * 5.0f * 3.0f;
+     }
+ 
++    nova::hud(this);
+     m_device->EndScene();
+     m_world.leaveRegions();
+ }
+--- a/src/cube/Server.cpp
++++ b/src/cube/Server.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ // The client uses Server for local update queues. The dedicated server also manages sockets, connection threads and player sessions.
+ #include "cube/Server.h"
+ #include "cube/HitPacket.h"
+@@ -58,6 +59,7 @@
+     m_running = false;
+     closesocket(m_socket);
+     WaitForSingleObject(m_acceptThread, INFINITE);
++    CloseHandle(m_acceptThread);
+ }
+ 
+ #endif
+@@ -188,7 +190,7 @@
+     while (length > 0) {
+         int received = recv(socket, buffer, length, flags);
+         if (received <= 0)
+-            return received;
++            return SOCKET_ERROR;
+         length -= received;
+         buffer += received;
+     }
+@@ -210,15 +212,16 @@
+     address.sin_port = htons(ServerPort);
+     address.sin_addr.s_addr = INADDR_ANY;
+     if (bind(m_socket, (sockaddr *)&address, sizeof(address)) == SOCKET_ERROR)
+-        std::cout << "Could not bind socket." << std::endl;
++        { std::cerr << "Nova server could not bind TCP 12345." << std::endl; ExitProcess(4); }
+     if (listen(m_socket, ListenBacklog) == SOCKET_ERROR)
+-        std::cout << "Listen failed." << std::endl;
++        { std::cerr << "Nova server could not listen on TCP 12345." << std::endl; ExitProcess(4); }
+     m_running = true;
+     std::cout << "Server started. Enter Q to quit." << std::endl;
+ 
+     // The accept thread waits 200 ms before each accept, refuses a fifth player, and closes a refused
+     // client after 500 ms.
+     m_acceptThread = StartThread([this]() {
++        std::vector<HANDLE> senders;
+         HANDLE receiveThread = 0;
+         HANDLE sendThread = 0;
+         while (m_running) {
+@@ -238,11 +241,12 @@
+             for (int id = 1; id <= MaxPlayers; id++) {
+                 if (world->creatureByID(id) && world->creatureByID(id)->m_entityData.hostilityType == HostilityPlayer) {
+                     players++;
+-                    break;
+                 }
+             }
+             world->leaveRegions();
+ 
++            DWORD helloTimeout=5000;
++            setsockopt(client,SOL_SOCKET,SO_RCVTIMEO,(char*)&helloTimeout,sizeof(helloTimeout));
+             int packetId = 0;
+             if (receiveAll(client, (char *)&packetId, sizeof(packetId), 0) == SOCKET_ERROR) {
+                 closesocket(client);
+@@ -273,6 +277,10 @@
+                 closesocket(client);
+                 std::cout << "Wrong client version. Closing client connection." << std::endl;
+                 continue;
++            }
++            if (!nova::matchesFingerprint(client)) {
++                int reply=nova::Mismatch; send(client,(char*)&reply,sizeof(reply),0);
++                closesocket(client); continue;
+             }
+             packetId = PacketWelcome;
+             send(client, (char *)&packetId, sizeof(packetId), 0);
+@@ -348,6 +356,7 @@
+                 m_connections.push_back(new Connection());
+             m_connections[slot]->socket = client;
+             m_connections[slot]->creatureId = creatureId;
++            nova::attach(client,creatureId);
+             m_world->leaveRegions();
+             std::cout << "Player " << slot << " joined." << std::endl;
+ 
+@@ -417,6 +426,8 @@
+                         world->leaveRegions();
+                         break;
+                     }
++                    case nova::MessagePacket:
++                        disconnected=!nova::receiveMessage(connections[slot]->socket); break;
+                     case PacketChat: {
+                         int length;
+                         if (receiveAll(connections[slot]->socket, (char *)&length, sizeof(length), 0) == SOCKET_ERROR) {
+@@ -436,7 +447,7 @@
+                             Connection::ChatLine line;
+                             line.text = text;
+                             line.creatureId = creatureId;
+-                            connections[i]->chat.push_back(line);
++                            if(connections[i]) connections[i]->chat.push_back(line);
+                         }
+                         world->leaveRegions();
+                         break;
+@@ -499,6 +510,7 @@
+                     }
+                     }
+                 }
++                shutdown(connections[slot]->socket,SD_BOTH);
+             });
+             SetThreadPriority(receiveThread, THREAD_PRIORITY_BELOW_NORMAL);
+             // The sending thread also removes the player when the connection ends.
+@@ -510,6 +522,7 @@
+                 timeBeginPeriod(1);
+                 int startTime = timeGetTime();
+                 while (running && connections[slot]) {
++                    if (!nova::sendMessages(connections[slot]->socket)) break;
+                     visible.clear();
+                     // Collected but never sent.
+                     std::vector<Zone::AirshipState> objects;
+@@ -591,8 +604,7 @@
+                     int time = world->m_time;
+                     int day = world->m_day;
+                     ServerUpdates updates(connections[slot]->updates);
+-                    // The code leaves a critical section it never entered.
+-                    LeaveCriticalSection(&connections[slot]->lock);
++                    // Queued updates are protected by the world region lock.
+                     connections[slot]->updates.blocks.clear();
+                     connections[slot]->updates.hits.clear();
+                     connections[slot]->updates.particles.clear();
+@@ -686,9 +698,12 @@
+                 timeEndPeriod(1);
+ 
+                 // The player has left: remove the creature and the connection.
++                shutdown(connections[slot]->socket,SD_BOTH);
+                 WaitForSingleObject(receiveThread, INFINITE);
++                CloseHandle(receiveThread);
+                 world->enterRegions();
+                 if (connections[slot]) {
++                    nova::detach(connections[slot]->socket);
+                     closesocket(connections[slot]->socket);
+                     delete world->m_creatures[creatureId];
+                     world->m_creatures.erase(creatureId);
+@@ -698,9 +713,16 @@
+                 world->leaveRegions();
+             });
+             SetThreadPriority(sendThread, THREAD_PRIORITY_BELOW_NORMAL);
++            for(auto it=senders.begin(); it!=senders.end();) {
++                if(WaitForSingleObject(*it,0)==WAIT_OBJECT_0) {CloseHandle(*it); it=senders.erase(it);}
++                else ++it;
++            }
++            senders.push_back(sendThread);
+         }
+-        WaitForSingleObject(receiveThread, INFINITE);
+-        WaitForSingleObject(sendThread, INFINITE);
++        m_world->enterRegions();
++        for(auto* connection:m_connections) if(connection) shutdown(connection->socket,SD_BOTH);
++        m_world->leaveRegions();
++        for(auto sender:senders) {WaitForSingleObject(sender,INFINITE); CloseHandle(sender);}
+     });
+ }
+ 
+--- a/src/cube/SpriteManager.cpp
++++ b/src/cube/SpriteManager.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ // SpriteManager loads voxel models and selects models for items and scenery.
+ #include "cube/SpriteManager.h"
+ #include <d3d9.h>
+@@ -71,6 +72,8 @@
+ 
+ Sprite *SpriteManager::itemSprite(const Item *item)
+ {
++    int custom=nova::itemModel(*item);
++    if(custom>=0) return sprite(custom);
+     switch (item->category) {
+     case ItemCategoryConsumable:
+         return sprite(consumableSpriteIndex(item->id));
+@@ -3101,6 +3104,11 @@
+     m_sprites[SpriteManacube]->load(path + "manacube.cub", database, true);
+     m_sprites[SpriteMaptile]->load(path + "maptile.cub", database, true);
+     m_sprites[SpriteCloud02]->load(path + "cloud02.cub", database, true);
++    for(const auto& file:nova::modelFiles()) {
++        auto* model=new Sprite(m_device,false);
++        model->load(file,nullptr,true);
++        m_sprites.push_back(model);
++    }
+ 
+     if (database)
+         delete database;
+--- a/src/cube/World.cpp
++++ b/src/cube/World.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ #include "cube/WorldDimensions.h"
+ // World manages zones, creatures, terrain and shared game state.
+ #include "cube/WorldBlocks.h"
+@@ -731,8 +732,9 @@
+ // the spawn's object disabled, its loot, its companion's death, the mission of its eight-zone
+ // square advanced (a completed one removes the square's extra spawns and rewards each player who
+ // fought), the kill packets and xp, and its spawn's respawn timer.
+-void World::applyHit(const HitPacket &hit, ServerUpdates *updates, std::set<Zone *> *changedZones)
+-{
++void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zone *> *changedZones)
++{
++    HitPacket hit=input;
+     Creature *target = creatureByID(hit.targetId);
+     if (!target || target->m_entityData.hp <= 0.0f)
+         return;
+@@ -740,6 +742,7 @@
+         updates->hits.push_back(hit);
+         return;
+     }
++    hit.damage=(float)nova::fire(nova::Hit,hit.damage,{this,target},{{"attacker",hit.attackerId},{"critical",hit.critical},{"hit_type",(int)hit.hitType}});
+     Creature *attacker = creatureByID(hit.attackerId);
+     if (hit.damage > 0.0f) {
+         target->m_stealth -= hit.damage * 0.25f /
+@@ -1578,6 +1581,7 @@
+ // "@" use their singular form alone.
+ std::wstring World::createItemName(const Item &item)
+ {
++    if (auto* name=nova::itemName(item)) return *name;
+     if (item.category == ItemCategoryFormula) {
+         Item product = item;
+         product.category = (unsigned char)product.formulaCategory;
+--- a/src/cube/WorldGeneration.cpp
++++ b/src/cube/WorldGeneration.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ #include "cube/WorldDimensions.h"
+ // World generation builds regions, terrain, dungeons, buildings, plants and creature spawns.
+ #include "cube/Dungeon.h"
+@@ -561,7 +562,7 @@
+             }
+         }
+     }
+-    return height;
++    return (float)nova::fire(nova::Terrain,height,{this},{{"x",x},{"y",y}});
+ }
+ 
+ // Colors open ground with five noise layers and a vertical shade, blending towards rock in heat, snow in cold and burnt rock in firelands.
+@@ -7064,6 +7065,7 @@
+         }
+     }
+ 
++    nova::fire(nova::Zone,0,{this,nullptr,zone},{{"x",x},{"y",y}});
+     // Keys for the airships and the spawns, then the spawns' looks and gear.
+     for (int i = 0; i < (int)zone->m_airships.size(); i++) {
+         if (zone->m_airships[i]->id == 0)
+--- a/src/cube/WorldUpdate.cpp
++++ b/src/cube/WorldUpdate.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ #include "cube/WorldDimensions.h"
+ // Per-tick world simulation moves creatures and projectiles and handles collisions with terrain and zone objects.
+ #include "cube/WorldBlocks.h"
+@@ -464,6 +465,7 @@
+ 
+ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *incoming)
+ {
++    nova::tick(this,milliseconds);
+     // Sleeping players regenerate 5 % of their maximum hp per second; while anyone sleeps the time of
+     // day runs ten times faster.
+     bool sleeping = false;
+@@ -1271,6 +1273,7 @@
+                 creature->m_summonRaces = spawn->summonRaces;
+                 creature->m_inventory = spawn->inventory;
+                 creature->m_entityData.hp = creature->maxHP();
++                nova::fire(nova::Spawn,0,{this,creature});
+                 if (spawn->appearance.appearanceFlags & (1 << AppearanceFlagTinted))
+                     creature->m_entityData.appearance.size *= 2.0f;
+                 creature->m_entityData.position[2] += Fixed(creature->m_entityData.appearance.size[2] * 0.5f + 0.1f);
+@@ -1283,6 +1286,7 @@
+         Creature *creature = it->second;
+         if (!creature)
+             continue;
++        nova::fire(nova::Step,milliseconds,{this,creature});
+         // The interactions the creature asked for since the last step.
+         for (std::list<Interaction>::iterator it2 = creature->m_interactions.begin();
+              it2 != creature->m_interactions.end(); it2++) {
+--- a/src/cube/XAudio2Engine.cpp
++++ b/src/cube/XAudio2Engine.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ // XAudio2Engine plays sounds and music. The RIFF chunk helpers read either files or database blobs.
+ #include <windows.h>
+ #include "XAudio2_7.h"
+@@ -201,6 +202,7 @@
+ 
+ void XAudio2Engine::play(int sound, float volume, float pan, float frequencyRatio, bool flag)
+ {
++    volume=(float)nova::fire(nova::Sound,volume,{},{{"sound_id",sound}});
+     if (volume <= 0.0f)
+         return;
+     Sound *cachedSound = m_sounds[sound];
+@@ -223,7 +225,7 @@
+         m_voice->DestroyVoice();
+     }
+ 
+-    FILE *file = fopen(fileName.c_str(), "rb");
++    FILE *file = _wfopen(nova::asset(fileName).c_str(), L"rb");
+     if (!file)
+         return false;
+ 
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ // WinMain opens the window, Direct3D 9, XAudio2 and DirectInput 8, creates the game and runs the message loop. each frame copies input, updates and renders the game, and waits for the configured minimum frame time.
+ #include <winsock2.h>
+ #include <windows.h>
+@@ -239,6 +240,8 @@
+ // Command line: "server" hosts, any other first argument is a server address to join.
+ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
+ {
++    if (!nova::start()) return 2;
++    if (nova::checking()) return 0;
+     g_instance = instance;
+     WSADATA winsock;
+     WSAStartup(MAKEWORD(2, 2), &winsock);
+--- a/src/server/main.cpp
++++ b/src/server/main.cpp
+@@ -1,3 +1,4 @@
++#include "Nova.h"
+ #include "cube/WorldDimensions.h"
+ // The dedicated server initializes Winsock, the world and the socket server, then runs fixed-paced updates until q is entered. A worker generates nearby zones and unloads unused ones.
+ #include "cube/Server.h"
+@@ -24,6 +25,8 @@
+ 
+ int main()
+ {
++    if (!nova::start()) return 2;
++    if (nova::checking()) return 0;
+     WSADATA wsaData;
+     WSAStartup(MAKEWORD(2, 2), &wsaData);
+ 
+@@ -172,12 +175,12 @@
+     int lastTime = timeGetTime();
+     bool running = true;
+     StartThread([&running]() {
+-        char key;
++        char key=0;
+         // The console is read once a second.
+         do {
+             Sleep(1000);
+-            std::cin >> key;
+-        } while (key != 'q');
++            if (!(std::cin >> key)) return;
++        } while (key != 'q' && key != 'Q');
+         running = false;
+     });
+ 

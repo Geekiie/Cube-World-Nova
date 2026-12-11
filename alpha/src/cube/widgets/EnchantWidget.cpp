@@ -1,5 +1,6 @@
 // EnchantWidget shows identification controls.
 #include "cube/widgets/EnchantWidget.h"
+#include "cube/Gamepad.h" // 2.2.224
 #include "cube/Item.h"
 #include "cube/GameController.h"
 #include "cube/Creature.h"
@@ -84,7 +85,8 @@ void EnchantWidget::draw()
                                           plasma::TEXT_FLAGS_NONE, -1.0f, true);
 
     text.str(L"");
-    text << "Identify";
+    const bool canReclaim=isUnidentifiedItem() && item->material!=0;
+    text << (canReclaim && m_game->m_inputs[InputKeyShift] ? L"Reclaim spirits" : L"Identify");
     m_engine->getFontEngine()->renderText(
         L"resource1.dat", text.str(), 0.0f, 0.0f, getContentWidth() / 3.0f, getContentHeight() - 20.0f, 12.0f, 3.0f,
         plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
@@ -100,6 +102,19 @@ void EnchantWidget::draw()
         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER), -1.0f, true);
 
     text.str(L"");
+    if (canReclaim) {
+        m_engine->getFontEngine()->renderText(L"resource1.dat",gamepad::hint(L"Shift + click to recover 5-10 spirit cubes",L"LB + A to recover 5-10 spirit cubes"),
+            0.0f,0.0f,getContentWidth()/2.0f,getContentHeight()-71.0f,7.0f,1.0f,
+            plasma::Vector<4,float>(0.94f,0.86f,0.68f,1.0f).m_elements,
+            plasma::Vector<4,float>(0.0f,0.0f,0.0f,1.0f).m_elements,
+            plasma::Vector<4,float>(0.0f,0.0f,0.0f,0.0f).m_elements,(1<<plasma::TEXT_CENTER),-1.0f,true);
+        // The fill on top, unstroked: a lone stroked pass leaves the letters solid black.
+        m_engine->getFontEngine()->renderText(L"resource1.dat",gamepad::hint(L"Shift + click to recover 5-10 spirit cubes",L"LB + A to recover 5-10 spirit cubes"),
+            0.0f,0.0f,getContentWidth()/2.0f,getContentHeight()-71.0f,7.0f,0.0f,
+            plasma::Vector<4,float>(0.94f,0.86f,0.68f,1.0f).m_elements,
+            plasma::Vector<4,float>(0.0f,0.0f,0.0f,0.0f).m_elements,
+            plasma::Vector<4,float>(0.0f,0.0f,0.0f,0.0f).m_elements,(1<<plasma::TEXT_CENTER),-1.0f,true);
+    }
     text << "Goodbye!";
     m_engine->getFontEngine()->renderText(
         L"resource1.dat", text.str(), 0.0f, 0.0f, getContentWidth() * 2.0f / 3.0f, getContentHeight() - 20.0f, 12.0f,

@@ -1,3 +1,4 @@
+#include "plasma/TextDrawAudit.h"
 // ScalableFont rasterizes outline glyphs and caches them for text rendering.
 #include "plasma/ScalableFont.h"
 #include "plasma/Engine.h"
@@ -14,6 +15,9 @@
 
 #include "plasma/StringConversion.h"
 #include "plasma/PLXStreamReader.h"
+#include FT_ADVANCES_H
+// The player's language: what text to show, and the fonts for letters this font lacks.
+#include "Language.inl"
 
 // Limit applied to the requested stroke radius.
 float g_maxFontStroke = 500.0f;
@@ -182,13 +186,19 @@ void ScalableFont::clear()
     unlock();
 }
 
-void ScalableFont::renderText(const std::wstring &text, float x, float y, float size, float stroke, float spacing,
+void ScalableFont::renderText(const std::wstring &source, float x, float y, float size, float stroke, float spacing,
                               float leading, float width, const float *fill, const float *outline,
                               const float *extrusion, int flags, bool hinted)
 {
     lock();
+    // The player's language (plasma/Language.h): text is the translation, or source itself.
+    std::wstring translated;
+    bool changed = false;
+    const std::wstring &text = inPlayersLanguage(source, translated, changed);
     Matrix<float> previous;
     m_engine->getModelViewMatrix(previous);
+    if (text_audit::current)
+        text_audit::current->draw('S', text, x, y, previous.m_elements, fill, outline, extrusion);
     prepare(size, stroke, spacing, leading, previous, hinted);
     if (!m_plasmaRoot) {
         Matrix<float> matrix;
@@ -213,6 +223,8 @@ void ScalableFont::renderText(const std::wstring &text, float x, float y, float 
         wrapText(wrapped, width);
         drawGlyphs(wrapped, x, y, fill, outline, extrusion, flags);
     } else {
+        if (changed && hinted)
+            narrow(source, text);
         drawGlyphs(text, x, y, fill, outline, extrusion, flags);
     }
     m_engine->loadMatrix(previous);
@@ -556,12 +568,23 @@ ScalableGlyph *ScalableFont::getBitmapGlyph(ScalableGlyphMap *glyphs, unsigned s
         found->second->m_used = true;
         return found->second;
     }
-    if (FT_Set_Char_Size(m_face, (long)(64.0f * m_width + 0.5f), (long)(m_height * 64.0f + 0.5f), 0, 0))
+    FT_Face face = m_face;
+    float faceScale = 1.0f, faceRise = 0.0f;
+    lang::Fallback other;
+    if (character > 0x7F && !FT_Get_Char_Index(m_face, character) &&
+        lang::fallback(m_face->glyph->library, character, other)) {
+        face = other.face;
+        faceScale = other.scale;
+        faceRise = other.rise * m_height;
+        FT_Set_Transform(face, 0, 0);
+    }
+    if (FT_Set_Char_Size(face, (long)(64.0f * m_width * faceScale + 0.5f), (long)(m_height * faceScale * 64.0f + 0.5f),
+                         0, 0))
         return 0;
-    if (FT_Load_Char(m_face, character, FT_LOAD_NO_BITMAP))
+    if (FT_Load_Char(face, character, FT_LOAD_NO_BITMAP))
         return 0;
     FT_Glyph glyph;
-    FT_Get_Glyph(m_face->glyph, &glyph);
+    FT_Get_Glyph(face->glyph, &glyph);
     if (stroke)
         FT_Glyph_Stroke(&glyph, m_stroker, 1);
     FT_Glyph_To_Bitmap(&glyph, FT_RENDER_MODE_NORMAL, 0, 1);
@@ -593,7 +616,8 @@ ScalableGlyph *ScalableFont::getBitmapGlyph(ScalableGlyphMap *glyphs, unsigned s
     ScalableGlyph *result = new ScalableGlyph;
     (*glyphs)[character] = result;
     // The metric arithmetic can overflow signed int before the conversion to float.
-    result->m_position = Vector<2, int>(((FT_BitmapGlyph)glyph)->left - 1, -1 - ((FT_BitmapGlyph)glyph)->top);
+    result->m_position = Vector<2, int>(((FT_BitmapGlyph)glyph)->left - 1,
+                                        -1 - ((FT_BitmapGlyph)glyph)->top - (int)std::floor(faceRise + 0.5f));
     result->m_size = Vector<2, int>(width, height);
     result->m_node = 0;
     result->m_advance =
@@ -604,11 +628,16 @@ ScalableGlyph *ScalableFont::getBitmapGlyph(ScalableGlyphMap *glyphs, unsigned s
     return result;
 }
 
-void ScalableFont::measure(const std::wstring &text, const Matrix<float> &matrix, float size, float stroke,
+void ScalableFont::measure(const std::wstring &source, const Matrix<float> &matrix, float size, float stroke,
                            float spacing, float leading, float width, Vector<2, float> &minimum,
                            Vector<2, float> &maximum, int flags, bool hinted, int lineStart, bool advancesOnly)
 {
     lock();
+    std::wstring translated;
+    bool changed = false;
+    const std::wstring &text = inPlayersLanguage(source, translated, changed);
+    if (lineStart > (int)text.size())
+        lineStart = (int)text.size();
     prepare(size, stroke, spacing, leading, matrix, hinted);
     Vector<2, float> scale(size / m_width, size / m_height);
     if (hinted)
@@ -618,6 +647,8 @@ void ScalableFont::measure(const std::wstring &text, const Matrix<float> &matrix
         wrapText(wrapped, width);
         getBounds(wrapped, minimum, maximum, flags, lineStart, advancesOnly);
     } else {
+        if (changed && hinted)
+            narrow(source, text);
         getBounds(text, minimum, maximum, flags, lineStart, advancesOnly);
     }
     minimum *= scale;
@@ -630,16 +661,20 @@ void ScalableFont::getCaret(const std::wstring &text, int index, const Matrix<fl
                             Vector<2, float> &extent, int flags, bool hinted)
 {
     lock();
+    std::wstring unmarkedText;
+    if (text.find(lang::Mark) != std::wstring::npos)
+        unmarkedText = lang::unmarked(text);
+    const std::wstring &shownText = unmarkedText.empty() ? text : unmarkedText;
     prepare(size, stroke, spacing, leading, matrix, hinted);
     Vector<2, float> scale(size / m_width, size / m_height);
     if (hinted)
         width = width / scale[0];
     if (flags & (1 << TEXT_WRAP)) {
-        std::wstring wrapped = text;
+        std::wstring wrapped = shownText;
         wrapText(wrapped, width);
         getCaret(wrapped, index, position, extent, flags);
     } else {
-        getCaret(text, index, position, extent, flags);
+        getCaret(shownText, index, position, extent, flags);
     }
     position *= scale;
     extent *= scale;
@@ -655,14 +690,24 @@ ScalableGlyph *ScalableFont::getTransformedGlyph(ScalableGlyphMap *glyphs, unsig
         found->second->m_used = true;
         return found->second;
     }
-    int error = FT_Set_Char_Size(m_face, (long)(64.0f * m_width + 0.5f), (long)(m_height * 64.0f + 0.5f), 0, 0);
-    FT_Set_Transform(m_face, &m_ftTransform, 0);
+    FT_Face face = m_face;
+    float faceScale = 1.0f, faceRise = 0.0f;
+    lang::Fallback other;
+    if (character > 0x7F && !FT_Get_Char_Index(m_face, character) &&
+        lang::fallback(m_face->glyph->library, character, other)) {
+        face = other.face;
+        faceScale = other.scale;
+        faceRise = other.rise * m_height * (float)m_ftTransform.yy * 0.0000152587890625f;
+    }
+    int error = FT_Set_Char_Size(face, (long)(64.0f * m_width * faceScale + 0.5f),
+                                 (long)(m_height * faceScale * 64.0f + 0.5f), 0, 0);
+    FT_Set_Transform(face, &m_ftTransform, 0);
     if (error)
         return 0;
-    if (FT_Load_Char(m_face, character, FT_LOAD_NO_BITMAP | FT_LOAD_NO_HINTING))
+    if (FT_Load_Char(face, character, FT_LOAD_NO_BITMAP | FT_LOAD_NO_HINTING))
         return 0;
-    Vector<2, float> dimensions((float)m_face->glyph->metrics.width * 0.015625f,
-                                0.015625f * (float)m_face->glyph->metrics.height);
+    Vector<2, float> dimensions((float)face->glyph->metrics.width * 0.015625f,
+                                0.015625f * (float)face->glyph->metrics.height);
     Matrix<float> matrix;
     matrix.identity();
     matrix.m_elements[0] = (float)m_ftTransform.xx * 0.0000152587890625f;
@@ -705,12 +750,12 @@ ScalableGlyph *ScalableFont::getTransformedGlyph(ScalableGlyphMap *glyphs, unsig
         transform.yy = toFreeTypeFixed(matrix.m_elements[5]);
         long xy = toFreeTypeFixed(matrix.m_elements[4]);
         transform.xy = -xy;
-        FT_Set_Transform(m_face, &transform, 0);
-        if (FT_Load_Char(m_face, character, FT_LOAD_NO_BITMAP | FT_LOAD_NO_HINTING))
+        FT_Set_Transform(face, &transform, 0);
+        if (FT_Load_Char(face, character, FT_LOAD_NO_BITMAP | FT_LOAD_NO_HINTING))
             return 0;
     }
     FT_Glyph glyph;
-    FT_Get_Glyph(m_face->glyph, &glyph);
+    FT_Get_Glyph(face->glyph, &glyph);
     if (stroke) {
         FT_Stroker_Set(m_stroker, (long)(m_stroke * 64.0f * scale + 0.5f), FT_STROKER_LINECAP_ROUND,
                        FT_STROKER_LINEJOIN_ROUND, 0);
@@ -744,14 +789,14 @@ ScalableGlyph *ScalableFont::getTransformedGlyph(ScalableGlyphMap *glyphs, unsig
     (*glyphs)[character] = result;
     Vector<2, float> position((float)(((FT_BitmapGlyph)glyph)->left - 1), (float)(-1 - ((FT_BitmapGlyph)glyph)->top));
     position.m_elements[0] = position.m_elements[0] / scale;
-    position.m_elements[1] = position.m_elements[1] / scale;
+    position.m_elements[1] = position.m_elements[1] / scale - faceRise;
     result->m_position = position;
     Vector<2, float> size((float)width, (float)height);
     size.m_elements[0] = size.m_elements[0] / scale;
     size.m_elements[1] = size.m_elements[1] / scale;
     result->m_size = size;
     result->m_node = 0;
-    result->m_advance = Vector<2, float>((float)m_face->glyph->metrics.horiAdvance * 0.015625f, 0.0f);
+    result->m_advance = Vector<2, float>((float)face->glyph->metrics.horiAdvance * 0.015625f, 0.0f);
     result->m_texture = texture;
     result->m_used = true;
     FT_Done_Glyph(glyph);
@@ -1044,8 +1089,135 @@ void ScalableFont::calculateSize(const Matrix<float> &matrix, float requestedSiz
     }
 }
 
+// The text for source in the player's language: source itself (no copy) while English is chosen.
+const std::wstring &ScalableFont::inPlayersLanguage(const std::wstring &source, std::wstring &translated, bool &changed)
+{
+    changed = false;
+    if (!lang::watching() && source.find(lang::Mark) == std::wstring::npos)
+        return source;
+    translated = lang::shown(source, &changed);
+    return translated;
+}
+
+// Narrows the letters (after prepare, hinted text only) when a translation is much wider than the
+// English the layout was made for: the widest line of each is compared in letter sizes, from the
+// fonts' own advances. The factor depends on the two texts only, so it is kept per source text.
+void ScalableFont::narrow(const std::wstring &source, const std::wstring &shown)
+{
+    if (!m_face || m_plasmaRoot || !m_hinted)
+        return;
+    const unsigned epoch = lang::epoch();
+    if (epoch != m_fitEpoch || m_fits.size() > 8192) {
+        m_fits.clear();
+        m_fitEpoch = epoch;
+    }
+    float factor = 1.0f;
+    std::unordered_map<std::wstring, float>::iterator known = m_fits.find(source);
+    if (known != m_fits.end()) {
+        factor = known->second;
+    } else {
+        float widths[2] = {0.0f, 0.0f};
+        const std::wstring *texts[2] = {&source, &shown};
+        for (int which = 0; which < 2; ++which) {
+            float line = 0.0f;
+            for (size_t i = 0; i < texts[which]->size(); ++i) {
+                const unsigned character = (unsigned short)(*texts[which])[i];
+                if (character == L'\n') {
+                    line = 0.0f;
+                    continue;
+                }
+                if (character == lang::Mark)
+                    continue;
+                FT_Face face = m_face;
+                float faceScale = 1.0f;
+                FT_UInt glyph = FT_Get_Char_Index(m_face, character);
+                lang::Fallback other;
+                if (!glyph && character > 0x7F && lang::fallback(m_face->glyph->library, character, other)) {
+                    face = other.face;
+                    faceScale = other.scale;
+                    glyph = FT_Get_Char_Index(face, character);
+                }
+                FT_Fixed units = 0;
+                if (!FT_Get_Advance(face, glyph, FT_LOAD_NO_SCALE, &units) && face->units_per_EM)
+                    line += (float)units / (float)face->units_per_EM * faceScale;
+                widths[which] = (std::max)(widths[which], line);
+            }
+        }
+        const lang::Fit fit = lang::fit();
+        if (widths[0] > 0.0f && widths[1] > 0.0f) {
+            const float allowed = (std::max)(widths[0] * fit.wide, widths[0] + fit.grow);
+            if (widths[1] > allowed)
+                factor = (std::max)(fit.least, std::floor(allowed / widths[1] * 16.0f) / 16.0f);
+        }
+        m_fits[source] = factor;
+    }
+    if (factor < 1.0f) {
+        const float spacing = m_spacing, leading = m_leading;
+        setSize(m_width * factor, m_height, m_stroke);
+        m_spacing = spacing * factor;
+        m_leading = leading;
+    }
+}
+
+// Text with characters that break without spaces (Chinese, Japanese): a new line wherever the next
+// character would pass the width, at the last place a break is allowed.
+void ScalableFont::wrapUnspaced(std::wstring &text, float width)
+{
+    std::wstring out;
+    out.reserve(text.size() + 8);
+    float advance = 0.0f, breakAdvance = 0.0f;
+    int lastBreak = -1;     // index in out where a line may start (a space there is replaced)
+    bool breakIsSpace = false;
+    for (size_t i = 0; i < text.size(); ++i) {
+        const wchar_t character = text[i];
+        if (character == L'\n' || character == L'\r') {
+            out += character;
+            advance = breakAdvance = 0.0f;
+            lastBreak = -1;
+            continue;
+        }
+        if (character == L' ') {
+            lastBreak = (int)out.size();
+            breakIsSpace = true;
+            breakAdvance = advance;
+        } else if (!out.empty() && out[out.size() - 1] != L'\n' && lang::breakable(out[out.size() - 1], character)) {
+            lastBreak = (int)out.size();
+            breakIsSpace = false;
+            breakAdvance = advance;
+        }
+        ScalableGlyph *glyph = getGlyph(character);
+        float glyphAdvance = glyph ? glyph->m_advance.m_elements[0] : 0.0f;
+        if (m_hinted)
+            glyphAdvance = (float)(int)glyphAdvance;
+        glyphAdvance += m_spacing;
+        if (advance + glyphAdvance > width && lastBreak > 0 && character != L' ') {
+            if (breakIsSpace) {
+                out[lastBreak] = L'\n';
+                advance -= breakAdvance;
+                // the space itself no longer takes room
+                ScalableGlyph *space = getGlyph(L' ');
+                if (space)
+                    advance -= space->m_advance.m_elements[0] + m_spacing;
+            } else {
+                out.insert(out.begin() + lastBreak, L'\n');
+                advance -= breakAdvance;
+            }
+            if (advance < 0.0f)
+                advance = 0.0f;
+            lastBreak = -1;
+        }
+        out += character;
+        advance += glyphAdvance;
+    }
+    text.swap(out);
+}
+
 void ScalableFont::wrapText(std::wstring &text, float width)
 {
+    if (lang::unspaced(text)) {
+        wrapUnspaced(text, width);
+        return;
+    }
     float advance = 0.0f;
     int length = (int)text.size();
     float lastBreakAdvance = 0.0f;

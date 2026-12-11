@@ -4,6 +4,7 @@
 #include "cube/GameController.h"
 #include "cube/Creature.h"
 #include "cube/StatCurves.h"
+#include "cube/TravelLessons.h"
 #include "plasma/FontEngine.h"
 #include "plasma/Font.h"
 #include "plasma/Engine.h"
@@ -55,8 +56,10 @@ void SkillWidget::draw()
     int spent = 0;
     for (int i = 0; i < SkillCount; i++)
         spent += m_skillLevels[i];
-    text << "Points: " << spent << "/"
-         << m_game->m_player->m_entityData.level * SkillPointsPerLevel - SkillPointsPerLevel;
+    const auto &student=m_game->m_player->m_entityData;
+    text << L"Points " << spent << L"/" << lessons::availablePoints(student.level,student.manaCubeCount);
+    if(m_game->m_world.m_livingGeography && m_game->m_player->m_playerData)
+        text << L"    Max level " << m_game->m_player->m_playerData->explorationCap() << L" (explore new lands to raise)";
     m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, 15.0f, 45.0f, 10.0f, 2.0f,
                                           plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
@@ -102,7 +105,12 @@ void SkillWidget::draw()
                                                   plasma::TEXT_FLAGS_NONE, -1.0f, true);
         } else if (!m_game->isClassMasterNearby()) {
             text.str(L"");
-            text << "Requires class trainer.";
+            switch(student.classType) {
+            case ClassWarrior:text << L"Find a guard or warrior master.";break;
+            case ClassRanger:text << L"Find a scout or ranger master.";break;
+            case ClassRogue:text << L"Find a wayfarer or rogue master.";break;
+            default:text << L"Find a mage master or retired mentor.";break;
+            }
             m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, 15.0f, (float)y, 10.0f,
                                                   2.0f, plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                                                   plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,

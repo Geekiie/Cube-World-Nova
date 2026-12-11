@@ -5,6 +5,7 @@
 #include "plasma/FontEngine.h"
 #include "plasma/ScalableFont.h"
 #include "plasma/Geometry.h"
+#include "plasma/Language.h"
 
 namespace plasma {
 
@@ -69,7 +70,18 @@ void TextShape::draw(Node *node)
 {
     lock();
     if (m_font) {
+        lang::Raw typed(m_raw);
         m_engine->getFontEngine()->lock();
+        // Text measured once (unhinted) has another width in another language.
+        if (m_tongue != lang::epoch()) {
+            m_tongue = lang::epoch();
+            if (!(m_hintingFlags & (1 << TEXT_HINTED))) {
+                Matrix<float> flat;
+                flat.identity();
+                m_font->measure(m_string.value(), flat, m_pixelSize, m_strokeRadius, m_spacing, m_lineSpacing,
+                                m_wrapWidth, m_minimum, m_maximum, m_flags, false, -1, false);
+            }
+        }
         m_engine->beginTextDrawing(node);
         m_font->renderText(m_string.value(), 0.0f, 0.0f, m_pixelSize, m_strokeRadius, m_spacing, m_lineSpacing,
                            m_wrapWidth, m_color.value().m_elements, m_strokeColor.value().m_elements,
@@ -136,6 +148,8 @@ void TextShape::attributesChanged(int reason)
         if (!(m_hintingFlags & (1 << TEXT_HINTED))) {
             Matrix<float> matrix;
             matrix.identity();
+            lang::Raw typed(m_raw);
+            m_tongue = lang::epoch();
             m_engine->getFontEngine()->lock();
             m_font->measure(m_string.value(), matrix, m_pixelSize, m_strokeRadius, m_spacing, m_lineSpacing,
                             m_wrapWidth, m_minimum, m_maximum, m_flags, m_hintingFlags & (1 << TEXT_HINTED), -1, false);
@@ -149,6 +163,7 @@ void TextShape::updateBounds(const Matrix<float> &matrix)
 {
     lock();
     if (m_font && (m_hintingFlags & (1 << TEXT_HINTED))) {
+        lang::Raw typed(m_raw);
         m_engine->getFontEngine()->lock();
         m_font->measure(m_string.value(), matrix, m_pixelSize, m_strokeRadius, m_spacing, m_lineSpacing, m_wrapWidth,
                         m_minimum, m_maximum, m_flags, m_hintingFlags & (1 << TEXT_HINTED), -1, false);

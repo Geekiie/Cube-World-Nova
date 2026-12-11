@@ -1,0 +1,255 @@
+# The folk of NovaFolk.h (patches 718 and 719), written by .nova-work/races/build_718.py. Tab separated.
+# kind <kind> <key> <title> <unused> [eyeUp=] [browUp=]
+# look <kind> <m|f> <note> <shape> <part and rig fields as name=value>; what a row leaves out is Alpha's human frame
+# feat <kind> <shape> <m|f> <note> <file or ->
+kind	0	vulpin	Vulpine	Haircut	eyeUp=2
+look	0	m	face 1	fox	head=vulpin-m0.cub	hand=vulpin-hand0.cub	tail=vulpin-tail0.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	m	face 2	fox	head=vulpin-m1.cub	hand=vulpin-hand1.cub	tail=vulpin-tail1.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	m	face 3	fox	head=vulpin-m2.cub	hand=vulpin-hand2.cub	tail=vulpin-tail2.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	m	silver	fox	head=vulpin-m3.cub	hand=vulpin-hand3.cub	tail=vulpin-tail3.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	m	fennec	fox	head=vulpin-m4.cub	hand=vulpin-hand4.cub	tail=vulpin-tail4.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	m	cross	fox	head=vulpin-m5.cub	hand=vulpin-hand5.cub	tail=vulpin-tail5.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	m	marble	fox	head=vulpin-m6.cub	hand=vulpin-hand6.cub	tail=vulpin-tail6.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	m	grey	fox	head=vulpin-m7.cub	hand=vulpin-hand7.cub	tail=vulpin-tail7.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	f	face 1	fox	head=vulpin-f0.cub	hand=vulpin-hand0.cub	tail=vulpin-tail0.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	f	face 2	fox	head=vulpin-f1.cub	hand=vulpin-hand1.cub	tail=vulpin-tail1.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	f	face 3	fox	head=vulpin-f2.cub	hand=vulpin-hand2.cub	tail=vulpin-tail2.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	f	silver	fox	head=vulpin-f3.cub	hand=vulpin-hand3.cub	tail=vulpin-tail3.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	f	fennec	fox	head=vulpin-f4.cub	hand=vulpin-hand4.cub	tail=vulpin-tail4.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	f	cross	fox	head=vulpin-f5.cub	hand=vulpin-hand5.cub	tail=vulpin-tail5.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	f	marble	fox	head=vulpin-f6.cub	hand=vulpin-hand6.cub	tail=vulpin-tail6.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	0	f	grey	fox	head=vulpin-f7.cub	hand=vulpin-hand7.cub	tail=vulpin-tail7.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+feat	0	fox	m	vulpin-m-cut1	vulpin-m-cut1.cub
+feat	0	fox	m	vulpin-m-cut2	vulpin-m-cut2.cub
+feat	0	fox	m	vulpin-m-cut3	vulpin-m-cut3.cub
+feat	0	fox	m	vulpin-m-cut4	vulpin-m-cut4.cub
+feat	0	fox	m	vulpin-m-cut5	vulpin-m-cut5.cub
+feat	0	fox	m	vulpin-m-cut6	vulpin-m-cut6.cub
+feat	0	fox	m	vulpin-m-cut7	vulpin-m-cut7.cub
+feat	0	fox	m	vulpin-m-cut8	vulpin-m-cut8.cub
+feat	0	fox	m	none	-
+feat	0	fox	f	vulpin-f-cut1	vulpin-f-cut1.cub
+feat	0	fox	f	vulpin-f-cut2	vulpin-f-cut2.cub
+feat	0	fox	f	vulpin-f-cut3	vulpin-f-cut3.cub
+feat	0	fox	f	vulpin-f-cut4	vulpin-f-cut4.cub
+feat	0	fox	f	vulpin-f-cut5	vulpin-f-cut5.cub
+feat	0	fox	f	vulpin-f-cut6	vulpin-f-cut6.cub
+feat	0	fox	f	vulpin-f-cut7	vulpin-f-cut7.cub
+feat	0	fox	f	vulpin-f-cut8	vulpin-f-cut8.cub
+feat	0	fox	f	none	-
+kind	1	barkin	Treant	Haircut	eyeUp=2
+look	1	m	face 1	tree	head=barkin-m0.cub	hand=barkin-hand0.cub
+look	1	m	face 2	tree	head=barkin-m1.cub	hand=barkin-hand1.cub
+look	1	m	face 3	tree	head=barkin-m2.cub	hand=barkin-hand2.cub
+look	1	m	pine	tree	head=barkin-m3.cub	hand=barkin-hand3.cub
+look	1	m	cherry	tree	head=barkin-m4.cub	hand=barkin-hand4.cub
+look	1	m	maple	tree	head=barkin-m5.cub	hand=barkin-hand5.cub
+look	1	m	willow	tree	head=barkin-m6.cub	hand=barkin-hand6.cub
+look	1	m	redwood	tree	head=barkin-m7.cub	hand=barkin-hand7.cub
+look	1	m	ebony	tree	head=barkin-m8.cub	hand=barkin-hand8.cub
+look	1	m	frostwood	tree	head=barkin-m9.cub	hand=barkin-hand9.cub
+look	1	f	face 1	tree	head=barkin-f0.cub	hand=barkin-hand0.cub
+look	1	f	face 2	tree	head=barkin-f1.cub	hand=barkin-hand1.cub
+look	1	f	face 3	tree	head=barkin-f2.cub	hand=barkin-hand2.cub
+look	1	f	pine	tree	head=barkin-f3.cub	hand=barkin-hand3.cub
+look	1	f	cherry	tree	head=barkin-f4.cub	hand=barkin-hand4.cub
+look	1	f	maple	tree	head=barkin-f5.cub	hand=barkin-hand5.cub
+look	1	f	willow	tree	head=barkin-f6.cub	hand=barkin-hand6.cub
+look	1	f	redwood	tree	head=barkin-f7.cub	hand=barkin-hand7.cub
+look	1	f	ebony	tree	head=barkin-f8.cub	hand=barkin-hand8.cub
+look	1	f	frostwood	tree	head=barkin-f9.cub	hand=barkin-hand9.cub
+feat	1	tree	m	barkin-m-cut1	barkin-m-cut1.cub
+feat	1	tree	m	barkin-m-cut2	barkin-m-cut2.cub
+feat	1	tree	m	barkin-m-cut3	barkin-m-cut3.cub
+feat	1	tree	m	barkin-m-cut4	barkin-m-cut4.cub
+feat	1	tree	m	barkin-m-cut5	barkin-m-cut5.cub
+feat	1	tree	m	barkin-m-cut6	barkin-m-cut6.cub
+feat	1	tree	m	barkin-m-cut7	barkin-m-cut7.cub
+feat	1	tree	m	barkin-m-cut8	barkin-m-cut8.cub
+feat	1	tree	m	none	-
+feat	1	tree	f	barkin-f-cut1	barkin-f-cut1.cub
+feat	1	tree	f	barkin-f-cut2	barkin-f-cut2.cub
+feat	1	tree	f	barkin-f-cut3	barkin-f-cut3.cub
+feat	1	tree	f	barkin-f-cut4	barkin-f-cut4.cub
+feat	1	tree	f	barkin-f-cut5	barkin-f-cut5.cub
+feat	1	tree	f	barkin-f-cut6	barkin-f-cut6.cub
+feat	1	tree	f	barkin-f-cut7	barkin-f-cut7.cub
+feat	1	tree	f	barkin-f-cut8	barkin-f-cut8.cub
+feat	1	tree	f	none	-
+kind	2	tidekin	Tideborn	Haircut	eyeUp=2
+look	2	m	face 1	fish	head=tidekin-m0.cub	hand=tidekin-hand0.cub	tail=tidekin-tail0.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	m	face 2	fish	head=tidekin-m1.cub	hand=tidekin-hand1.cub	tail=tidekin-tail1.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	m	face 3	fish	head=tidekin-m2.cub	hand=tidekin-hand2.cub	tail=tidekin-tail2.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	m	clown	fish	head=tidekin-m3.cub	hand=tidekin-hand3.cub	tail=tidekin-tail3.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	m	koi	fish	head=tidekin-m4.cub	hand=tidekin-hand4.cub	tail=tidekin-tail4.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	m	betta	fish	head=tidekin-m5.cub	hand=tidekin-hand5.cub	tail=tidekin-tail5.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	m	gold	fish	head=tidekin-m6.cub	hand=tidekin-hand6.cub	tail=tidekin-tail6.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	m	shark	fish	head=tidekin-m7.cub	hand=tidekin-hand7.cub	tail=tidekin-tail7.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	m	seafoam	fish	head=tidekin-m8.cub	hand=tidekin-hand8.cub	tail=tidekin-tail8.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	m	deep	fish	head=tidekin-m9.cub	hand=tidekin-hand9.cub	tail=tidekin-tail9.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	f	face 1	fish	head=tidekin-f0.cub	hand=tidekin-hand0.cub	tail=tidekin-tail0.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	f	face 2	fish	head=tidekin-f1.cub	hand=tidekin-hand1.cub	tail=tidekin-tail1.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	f	face 3	fish	head=tidekin-f2.cub	hand=tidekin-hand2.cub	tail=tidekin-tail2.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	f	clown	fish	head=tidekin-f3.cub	hand=tidekin-hand3.cub	tail=tidekin-tail3.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	f	koi	fish	head=tidekin-f4.cub	hand=tidekin-hand4.cub	tail=tidekin-tail4.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	f	betta	fish	head=tidekin-f5.cub	hand=tidekin-hand5.cub	tail=tidekin-tail5.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	f	gold	fish	head=tidekin-f6.cub	hand=tidekin-hand6.cub	tail=tidekin-tail6.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	f	shark	fish	head=tidekin-f7.cub	hand=tidekin-hand7.cub	tail=tidekin-tail7.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	f	seafoam	fish	head=tidekin-f8.cub	hand=tidekin-hand8.cub	tail=tidekin-tail8.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+look	2	f	deep	fish	head=tidekin-f9.cub	hand=tidekin-hand9.cub	tail=tidekin-tail9.cub	tailPos=0,-3,-3.5	tailRot=-18	tailScale=0.85
+feat	2	fish	m	tidekin-m-cut1	tidekin-m-cut1.cub
+feat	2	fish	m	tidekin-m-cut2	tidekin-m-cut2.cub
+feat	2	fish	m	tidekin-m-cut3	tidekin-m-cut3.cub
+feat	2	fish	m	tidekin-m-cut4	tidekin-m-cut4.cub
+feat	2	fish	m	tidekin-m-cut5	tidekin-m-cut5.cub
+feat	2	fish	m	tidekin-m-cut6	tidekin-m-cut6.cub
+feat	2	fish	m	tidekin-m-cut7	tidekin-m-cut7.cub
+feat	2	fish	m	tidekin-m-cut8	tidekin-m-cut8.cub
+feat	2	fish	m	none	-
+feat	2	fish	f	tidekin-f-cut1	tidekin-f-cut1.cub
+feat	2	fish	f	tidekin-f-cut2	tidekin-f-cut2.cub
+feat	2	fish	f	tidekin-f-cut3	tidekin-f-cut3.cub
+feat	2	fish	f	tidekin-f-cut4	tidekin-f-cut4.cub
+feat	2	fish	f	tidekin-f-cut5	tidekin-f-cut5.cub
+feat	2	fish	f	tidekin-f-cut6	tidekin-f-cut6.cub
+feat	2	fish	f	tidekin-f-cut7	tidekin-f-cut7.cub
+feat	2	fish	f	tidekin-f-cut8	tidekin-f-cut8.cub
+feat	2	fish	f	none	-
+kind	4	plumekin	Avian	Haircut	eyeUp=2
+look	4	m	face 1	bird	head=plumekin-m0.cub	hand=plumekin-hand0.cub	tail=plumekin-tail0.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	face 2	bird	head=plumekin-m1.cub	hand=plumekin-hand1.cub	tail=plumekin-tail1.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	face 3	bird	head=plumekin-m2.cub	hand=plumekin-hand2.cub	tail=plumekin-tail2.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	peach lovebird	bird	head=plumekin-m3.cub	hand=plumekin-hand3.cub	tail=plumekin-tail3.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	fischer's lovebird	bird	head=plumekin-m4.cub	hand=plumekin-hand4.cub	tail=plumekin-tail4.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	blue lovebird	bird	head=plumekin-m5.cub	hand=plumekin-hand5.cub	tail=plumekin-tail5.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	african grey	bird	head=plumekin-m6.cub	hand=plumekin-hand6.cub	tail=plumekin-tail6.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	cockatoo	bird	head=plumekin-m7.cub	hand=plumekin-hand7.cub	tail=plumekin-tail7.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	ringneck	bird	head=plumekin-m8.cub	hand=plumekin-hand8.cub	tail=plumekin-tail8.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	blue and gold macaw	bird	head=plumekin-m9.cub	hand=plumekin-hand9.cub	tail=plumekin-tail9.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	budgerigar	bird	head=plumekin-m10.cub	hand=plumekin-hand10.cub	tail=plumekin-tail10.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	m	cockatiel	bird	head=plumekin-m11.cub	hand=plumekin-hand11.cub	tail=plumekin-tail11.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	face 1	bird	head=plumekin-f0.cub	hand=plumekin-hand0.cub	tail=plumekin-tail0.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	face 2	bird	head=plumekin-f1.cub	hand=plumekin-hand1.cub	tail=plumekin-tail1.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	face 3	bird	head=plumekin-f2.cub	hand=plumekin-hand2.cub	tail=plumekin-tail2.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	peach lovebird	bird	head=plumekin-f3.cub	hand=plumekin-hand3.cub	tail=plumekin-tail3.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	fischer's lovebird	bird	head=plumekin-f4.cub	hand=plumekin-hand4.cub	tail=plumekin-tail4.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	blue lovebird	bird	head=plumekin-f5.cub	hand=plumekin-hand5.cub	tail=plumekin-tail5.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	african grey	bird	head=plumekin-f6.cub	hand=plumekin-hand6.cub	tail=plumekin-tail6.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	cockatoo	bird	head=plumekin-f7.cub	hand=plumekin-hand7.cub	tail=plumekin-tail7.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	ringneck	bird	head=plumekin-f8.cub	hand=plumekin-hand8.cub	tail=plumekin-tail8.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	blue and gold macaw	bird	head=plumekin-f9.cub	hand=plumekin-hand9.cub	tail=plumekin-tail9.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	budgerigar	bird	head=plumekin-f10.cub	hand=plumekin-hand10.cub	tail=plumekin-tail10.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+look	4	f	cockatiel	bird	head=plumekin-f11.cub	hand=plumekin-hand11.cub	tail=plumekin-tail11.cub	tailPos=0,-2,-2.5	tailRot=32	tailScale=0.9
+feat	4	bird	m	plumekin-m-cut1	plumekin-m-cut1.cub
+feat	4	bird	m	plumekin-m-cut2	plumekin-m-cut2.cub
+feat	4	bird	m	plumekin-m-cut3	plumekin-m-cut3.cub
+feat	4	bird	m	plumekin-m-cut4	plumekin-m-cut4.cub
+feat	4	bird	m	plumekin-m-cut5	plumekin-m-cut5.cub
+feat	4	bird	m	plumekin-m-cut6	plumekin-m-cut6.cub
+feat	4	bird	m	plumekin-m-cut7	plumekin-m-cut7.cub
+feat	4	bird	m	plumekin-m-cut8	plumekin-m-cut8.cub
+feat	4	bird	m	none	-
+feat	4	bird	f	plumekin-f-cut1	plumekin-f-cut1.cub
+feat	4	bird	f	plumekin-f-cut2	plumekin-f-cut2.cub
+feat	4	bird	f	plumekin-f-cut3	plumekin-f-cut3.cub
+feat	4	bird	f	plumekin-f-cut4	plumekin-f-cut4.cub
+feat	4	bird	f	plumekin-f-cut5	plumekin-f-cut5.cub
+feat	4	bird	f	plumekin-f-cut6	plumekin-f-cut6.cub
+feat	4	bird	f	plumekin-f-cut7	plumekin-f-cut7.cub
+feat	4	bird	f	plumekin-f-cut8	plumekin-f-cut8.cub
+feat	4	bird	f	none	-
+kind	3	emberkin	Feline	Feature	eyeUp=3	browUp=6
+look	3	m	Tabby	cat	head=emberkin-m0.cub	body=emberkin-body0.cub	hand=emberkin-hand0.cub	foot=emberkin-foot0.cub	tail=emberkin-tail0.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Ginger	cat	head=emberkin-m1.cub	body=emberkin-body1.cub	hand=emberkin-hand1.cub	foot=emberkin-foot1.cub	tail=emberkin-tail1.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Black Cat	cat	head=emberkin-m2.cub	body=emberkin-body2.cub	hand=emberkin-hand2.cub	foot=emberkin-foot2.cub	tail=emberkin-tail2.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	White Cat	cat	head=emberkin-m3.cub	body=emberkin-body3.cub	hand=emberkin-hand3.cub	foot=emberkin-foot3.cub	tail=emberkin-tail3.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Tuxedo	cat	head=emberkin-m4.cub	body=emberkin-body4.cub	hand=emberkin-hand4.cub	foot=emberkin-foot4.cub	tail=emberkin-tail4.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Calico	cat	head=emberkin-m5.cub	body=emberkin-body5.cub	hand=emberkin-hand5.cub	foot=emberkin-foot5.cub	tail=emberkin-tail5.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Siamese	cat	head=emberkin-m6.cub	body=emberkin-body6.cub	hand=emberkin-hand6.cub	foot=emberkin-foot6.cub	tail=emberkin-tail6.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Russian Blue	cat	head=emberkin-m7.cub	body=emberkin-body7.cub	hand=emberkin-hand7.cub	foot=emberkin-foot7.cub	tail=emberkin-tail7.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Persian	cat	head=emberkin-m8.cub	body=emberkin-body8.cub	hand=emberkin-hand8.cub	foot=emberkin-foot8.cub	tail=emberkin-tail8.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3.5,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Maine Coon	cat	head=emberkin-m9.cub	body=emberkin-body9.cub	hand=emberkin-hand9.cub	foot=emberkin-foot9.cub	tail=emberkin-tail9.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3.5,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Bengal	cat	head=emberkin-m10.cub	body=emberkin-body10.cub	hand=emberkin-hand10.cub	foot=emberkin-foot10.cub	tail=emberkin-tail10.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Sphynx	cat	head=emberkin-m11.cub	body=emberkin-body11.cub	hand=emberkin-hand11.cub	foot=emberkin-foot11.cub	tail=emberkin-tail11.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Lion	cat	head=emberkin-m12.cub	body=emberkin-body12.cub	hand=emberkin-hand12.cub	foot=emberkin-foot12.cub	tail=emberkin-tail12.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,8	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Tiger	cat	head=emberkin-m13.cub	body=emberkin-body13.cub	hand=emberkin-hand13.cub	foot=emberkin-foot13.cub	tail=emberkin-tail13.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	White Tiger	cat	head=emberkin-m14.cub	body=emberkin-body14.cub	hand=emberkin-hand14.cub	foot=emberkin-foot14.cub	tail=emberkin-tail14.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Leopard	cat	head=emberkin-m15.cub	body=emberkin-body15.cub	hand=emberkin-hand15.cub	foot=emberkin-foot15.cub	tail=emberkin-tail15.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Snow Leopard	cat	head=emberkin-m16.cub	body=emberkin-body16.cub	hand=emberkin-hand16.cub	foot=emberkin-foot16.cub	tail=emberkin-tail16.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Panther	cat	head=emberkin-m17.cub	body=emberkin-body17.cub	hand=emberkin-hand17.cub	foot=emberkin-foot17.cub	tail=emberkin-tail17.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Cheetah	cat	head=emberkin-m18.cub	body=emberkin-body18.cub	hand=emberkin-hand18.cub	foot=emberkin-foot18.cub	tail=emberkin-tail18.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	m	Lynx	cat	head=emberkin-m19.cub	body=emberkin-body19.cub	hand=emberkin-hand19.cub	foot=emberkin-foot19.cub	tail=emberkin-tail19.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3.5,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Tabby	cat	head=emberkin-f0.cub	body=emberkin-body0f.cub	hand=emberkin-hand0.cub	foot=emberkin-foot0.cub	tail=emberkin-tail0.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Ginger	cat	head=emberkin-f1.cub	body=emberkin-body1f.cub	hand=emberkin-hand1.cub	foot=emberkin-foot1.cub	tail=emberkin-tail1.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Black Cat	cat	head=emberkin-f2.cub	body=emberkin-body2f.cub	hand=emberkin-hand2.cub	foot=emberkin-foot2.cub	tail=emberkin-tail2.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	White Cat	cat	head=emberkin-f3.cub	body=emberkin-body3f.cub	hand=emberkin-hand3.cub	foot=emberkin-foot3.cub	tail=emberkin-tail3.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Tuxedo	cat	head=emberkin-f4.cub	body=emberkin-body4f.cub	hand=emberkin-hand4.cub	foot=emberkin-foot4.cub	tail=emberkin-tail4.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Calico	cat	head=emberkin-f5.cub	body=emberkin-body5f.cub	hand=emberkin-hand5.cub	foot=emberkin-foot5.cub	tail=emberkin-tail5.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Siamese	cat	head=emberkin-f6.cub	body=emberkin-body6f.cub	hand=emberkin-hand6.cub	foot=emberkin-foot6.cub	tail=emberkin-tail6.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Russian Blue	cat	head=emberkin-f7.cub	body=emberkin-body7f.cub	hand=emberkin-hand7.cub	foot=emberkin-foot7.cub	tail=emberkin-tail7.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Persian	cat	head=emberkin-f8.cub	body=emberkin-body8f.cub	hand=emberkin-hand8.cub	foot=emberkin-foot8.cub	tail=emberkin-tail8.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3.5,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Maine Coon	cat	head=emberkin-f9.cub	body=emberkin-body9f.cub	hand=emberkin-hand9.cub	foot=emberkin-foot9.cub	tail=emberkin-tail9.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3.5,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Bengal	cat	head=emberkin-f10.cub	body=emberkin-body10f.cub	hand=emberkin-hand10.cub	foot=emberkin-foot10.cub	tail=emberkin-tail10.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Sphynx	cat	head=emberkin-f11.cub	body=emberkin-body11f.cub	hand=emberkin-hand11.cub	foot=emberkin-foot11.cub	tail=emberkin-tail11.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Lion	cat	head=emberkin-f12.cub	body=emberkin-body12f.cub	hand=emberkin-hand12.cub	foot=emberkin-foot12.cub	tail=emberkin-tail12.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Tiger	cat	head=emberkin-f13.cub	body=emberkin-body13f.cub	hand=emberkin-hand13.cub	foot=emberkin-foot13.cub	tail=emberkin-tail13.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	White Tiger	cat	head=emberkin-f14.cub	body=emberkin-body14f.cub	hand=emberkin-hand14.cub	foot=emberkin-foot14.cub	tail=emberkin-tail14.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Leopard	cat	head=emberkin-f15.cub	body=emberkin-body15f.cub	hand=emberkin-hand15.cub	foot=emberkin-foot15.cub	tail=emberkin-tail15.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Snow Leopard	cat	head=emberkin-f16.cub	body=emberkin-body16f.cub	hand=emberkin-hand16.cub	foot=emberkin-foot16.cub	tail=emberkin-tail16.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Panther	cat	head=emberkin-f17.cub	body=emberkin-body17f.cub	hand=emberkin-hand17.cub	foot=emberkin-foot17.cub	tail=emberkin-tail17.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Cheetah	cat	head=emberkin-f18.cub	body=emberkin-body18f.cub	hand=emberkin-hand18.cub	foot=emberkin-foot18.cub	tail=emberkin-tail18.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3,-3.5	tailRot=-14	tailScale=0.8
+look	3	f	Lynx	cat	head=emberkin-f19.cub	body=emberkin-body19f.cub	hand=emberkin-hand19.cub	foot=emberkin-foot19.cub	tail=emberkin-tail19.cub	size=0.96	chestPos=0,0,-5	headPos=0,0.5,5	handsPos=6,0,0	feetPos=3,1,-10.5	weaponScale=0.99	tailPos=0,-3.5,-3.5	tailRot=-14	tailScale=0.8
+feat	3	cat	m	Mane	emberkin-cat-m-feat1.cub
+feat	3	cat	m	Crest	emberkin-cat-m-feat2.cub
+feat	3	cat	m	Cheek tufts	emberkin-cat-m-feat3.cub
+feat	3	cat	m	Forelock	emberkin-cat-m-feat4.cub
+feat	3	cat	m	Neck ruff	emberkin-cat-m-feat5.cub
+feat	3	cat	m	Scruff	emberkin-cat-m-feat6.cub
+feat	3	cat	m	None	-
+feat	3	cat	f	Bow	emberkin-cat-f-feat1.cub
+feat	3	cat	f	Swept fringe	emberkin-cat-f-feat2.cub
+feat	3	cat	f	Belled collar	emberkin-cat-f-feat3.cub
+feat	3	cat	f	Twin tails	emberkin-cat-f-feat4.cub
+feat	3	cat	f	Flower	emberkin-cat-f-feat5.cub
+feat	3	cat	f	Ponytail	emberkin-cat-f-feat6.cub
+feat	3	cat	f	Curls	emberkin-cat-f-feat7.cub
+feat	3	cat	f	None	-
+kind	5	sylph	Sylph	Haircut	eyeUp=2	browUp=6
+look	5	m	Sky	sylph	head=sylph-m0.cub	body=sylph-body0.cub	hand=sylph-hand0.cub	foot=sylph-foot0.cub	wing=sylph-wing0.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=6,0,-1	feetPos=3,1,-10.5	weaponScale=1.03	wingsPos=1,-5,-3	wingScale=1	wingsRot=12
+look	5	m	Dawn	sylph	head=sylph-m1.cub	body=sylph-body1.cub	hand=sylph-hand1.cub	foot=sylph-foot1.cub	wing=sylph-wing1.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=6,0,-1	feetPos=3,1,-10.5	weaponScale=1.03	wingsPos=1,-5,-3	wingScale=1	wingsRot=12
+look	5	m	Meadow	sylph	head=sylph-m2.cub	body=sylph-body2.cub	hand=sylph-hand2.cub	foot=sylph-foot2.cub	wing=sylph-wing2.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=6,0,-1	feetPos=3,1,-10.5	weaponScale=1.03	wingsPos=1,-5,-3	wingScale=1	wingsRot=12
+look	5	m	Dusk	sylph	head=sylph-m3.cub	body=sylph-body3.cub	hand=sylph-hand3.cub	foot=sylph-foot3.cub	wing=sylph-wing3.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=6,0,-1	feetPos=3,1,-10.5	weaponScale=1.03	wingsPos=1,-5,-3	wingScale=1	wingsRot=12
+look	5	m	Sun	sylph	head=sylph-m4.cub	body=sylph-body4.cub	hand=sylph-hand4.cub	foot=sylph-foot4.cub	wing=sylph-wing4.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=6,0,-1	feetPos=3,1,-10.5	weaponScale=1.03	wingsPos=1,-5,-3	wingScale=1	wingsRot=12
+look	5	m	Frost	sylph	head=sylph-m5.cub	body=sylph-body5.cub	hand=sylph-hand5.cub	foot=sylph-foot5.cub	wing=sylph-wing5.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=6,0,-1	feetPos=3,1,-10.5	weaponScale=1.03	wingsPos=1,-5,-3	wingScale=1	wingsRot=12
+look	5	m	Storm	sylph	head=sylph-m6.cub	body=sylph-body6.cub	hand=sylph-hand6.cub	foot=sylph-foot6.cub	wing=sylph-wing6.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=6,0,-1	feetPos=3,1,-10.5	weaponScale=1.03	wingsPos=1,-5,-3	wingScale=1	wingsRot=12
+look	5	m	Blossom	sylph	head=sylph-m7.cub	body=sylph-body7.cub	hand=sylph-hand7.cub	foot=sylph-foot7.cub	wing=sylph-wing7.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=6,0,-1	feetPos=3,1,-10.5	weaponScale=1.03	wingsPos=1,-5,-3	wingScale=1	wingsRot=12
+look	5	f	Sky	sylph	head=sylph-f0.cub	body=sylph-body0f.cub	hand=sylph-hand0.cub	foot=sylph-foot0.cub	wing=sylph-wing0.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=7,0,-1	feetPos=3.6,1,-10.5	weaponScale=1.03	wingsPos=1,-5.5,-3	wingScale=1	wingsRot=12
+look	5	f	Dawn	sylph	head=sylph-f1.cub	body=sylph-body1f.cub	hand=sylph-hand1.cub	foot=sylph-foot1.cub	wing=sylph-wing1.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=7,0,-1	feetPos=3.6,1,-10.5	weaponScale=1.03	wingsPos=1,-5.5,-3	wingScale=1	wingsRot=12
+look	5	f	Meadow	sylph	head=sylph-f2.cub	body=sylph-body2f.cub	hand=sylph-hand2.cub	foot=sylph-foot2.cub	wing=sylph-wing2.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=7,0,-1	feetPos=3.6,1,-10.5	weaponScale=1.03	wingsPos=1,-5.5,-3	wingScale=1	wingsRot=12
+look	5	f	Dusk	sylph	head=sylph-f3.cub	body=sylph-body3f.cub	hand=sylph-hand3.cub	foot=sylph-foot3.cub	wing=sylph-wing3.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=7,0,-1	feetPos=3.6,1,-10.5	weaponScale=1.03	wingsPos=1,-5.5,-3	wingScale=1	wingsRot=12
+look	5	f	Sun	sylph	head=sylph-f4.cub	body=sylph-body4f.cub	hand=sylph-hand4.cub	foot=sylph-foot4.cub	wing=sylph-wing4.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=7,0,-1	feetPos=3.6,1,-10.5	weaponScale=1.03	wingsPos=1,-5.5,-3	wingScale=1	wingsRot=12
+look	5	f	Frost	sylph	head=sylph-f5.cub	body=sylph-body5f.cub	hand=sylph-hand5.cub	foot=sylph-foot5.cub	wing=sylph-wing5.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=7,0,-1	feetPos=3.6,1,-10.5	weaponScale=1.03	wingsPos=1,-5.5,-3	wingScale=1	wingsRot=12
+look	5	f	Storm	sylph	head=sylph-f6.cub	body=sylph-body6f.cub	hand=sylph-hand6.cub	foot=sylph-foot6.cub	wing=sylph-wing6.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=7,0,-1	feetPos=3.6,1,-10.5	weaponScale=1.03	wingsPos=1,-5.5,-3	wingScale=1	wingsRot=12
+look	5	f	Blossom	sylph	head=sylph-f7.cub	body=sylph-body7f.cub	hand=sylph-hand7.cub	foot=sylph-foot7.cub	wing=sylph-wing7.cub	size=0.92	chestPos=0,0,-6	headPos=0,0.5,4	handsPos=7,0,-1	feetPos=3.6,1,-10.5	weaponScale=1.03	wingsPos=1,-5.5,-3	wingScale=1	wingsRot=12
+feat	5	sylph	m	Top knot	sylph-sylph-m-feat0.cub
+feat	5	sylph	m	Warrior's tail	sylph-sylph-m-feat1.cub
+feat	5	sylph	m	Crest	sylph-sylph-m-feat2.cub
+feat	5	sylph	m	Spikes	sylph-sylph-m-feat3.cub
+feat	5	sylph	m	Undercut	sylph-sylph-m-feat4.cub
+feat	5	sylph	m	Bandana	sylph-sylph-m-feat5.cub
+feat	5	sylph	m	Long and loose	sylph-sylph-m-feat6.cub
+feat	5	sylph	m	Braids	sylph-sylph-m-feat7.cub
+feat	5	sylph	m	Flat top	sylph-sylph-m-feat8.cub
+feat	5	sylph	m	Quiff	sylph-sylph-m-feat9.cub
+feat	5	sylph	m	No hair	-
+feat	5	sylph	f	Twin buns	sylph-sylph-f-feat0.cub
+feat	5	sylph	f	High pony tail	sylph-sylph-f-feat1.cub
+feat	5	sylph	f	Twin tails	sylph-sylph-f-feat2.cub
+feat	5	sylph	f	Long braid	sylph-sylph-f-feat3.cub
+feat	5	sylph	f	Long and straight	sylph-sylph-f-feat4.cub
+feat	5	sylph	f	Bob and band	sylph-sylph-f-feat5.cub
+feat	5	sylph	f	Side tail	sylph-sylph-f-feat6.cub
+feat	5	sylph	f	Ringlets	sylph-sylph-f-feat7.cub
+feat	5	sylph	f	Crown bun	sylph-sylph-f-feat8.cub
+feat	5	sylph	f	Curls and bow	sylph-sylph-f-feat9.cub
+feat	5	sylph	f	No hair	-

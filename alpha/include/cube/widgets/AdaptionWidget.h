@@ -1,6 +1,7 @@
 // AdaptionWidget displays equipment adaptation controls.
 #pragma once
 #include "plasma/Widget.h"
+#include "cube/BenchPiece.h"
 namespace cube {
 class GameController;
 struct Item;
@@ -10,19 +11,12 @@ public:
                    plasma::Node *rightArrow);
     virtual void draw();
     virtual void resized();
-    int getCost();
+    bool fit();
     Item *getItem();
     bool isPointerOverGoodbye();
     bool isPointerOverUpgrade();
-    // Selects an inventory item by tab and stack index.
-    void SetInventoryItem(int tabIndex, int itemIndex)
-    {
-        m_inventoryTabIndex = tabIndex;
-        m_inventoryItemIndex = itemIndex;
-    }
-    Item *m_item; // direct item, or null to use the inventory indices
-    int m_inventoryTabIndex;
-    int m_inventoryItemIndex;
+    void offer(int tab,int index,Item *worn=nullptr);
+    bench::Piece m_piece;
     GameController *m_game;
     plasma::Node *m_itemFrame;
     plasma::Node *m_rightArrow;

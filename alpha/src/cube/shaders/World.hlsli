@@ -20,6 +20,13 @@ struct PixelInput {
     float3 normal : TEXCOORD1;          // the view-space normal, doubled
     float3 lightDirection : TEXCOORD2;  // lightDirection, unchanged
     float3 cameraDirection : TEXCOORD3; // from the vertex to cameraPosition, world space
+    // 2.2.16 (NovaShadows.inl; read by WorldPixelShader only): the shadowed point light's and the
+    // sun's (or moon's) shares of the colour (a: the world pass casts shadows), the sun map's u, v
+    // and depth, and the ray from the shadowed point light.
+    float4 pointShare : TEXCOORD4;
+    float3 bodyShare : TEXCOORD5;
+    float3 sunMap : TEXCOORD6;
+    float3 pointRay : TEXCOORD7;
 };
 
 // 3x² - 2x³, smoothstep's curve on [0, 1].

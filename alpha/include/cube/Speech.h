@@ -22,9 +22,13 @@ public:
         {}
         std::wstring text;
         plasma::Vector<4, float> color;
+        // Follows the phrase before without a space (languages written without spaces; SpokenTongue.h).
+        bool glued = false;
     };
     void write(std::wstring text, const plasma::Vector<4, float> &color);
     std::list<Phrase> phrases;
+    // Already put into the player's language (SpokenTongue.h); the words are no longer English.
+    bool spoken = false;
 };
 
 class Speech {

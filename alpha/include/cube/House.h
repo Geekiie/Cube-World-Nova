@@ -59,6 +59,7 @@ enum HousePlotKind {
     HousePlotWell = 5,
     HousePlotField = 6,
     HousePlotType11Ground = 7,
+    HousePlotCivicWorks = 100,
     HousePlotPyramid = 8,
     HousePlotMarket = 9,
     HousePlotWarriorHall = 10,

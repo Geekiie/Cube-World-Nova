@@ -1,30 +1,709 @@
+#include "cube/StaticFit.h"   // patch 729
+#include "cube/WollayLegends.h"
+#include "cube/PlaytestSlay.h"
+#include "cube/FallingStars.h"
+#include "cube/CaravanEscort.h"
+#include "cube/CavernWorksites.h"
+#include "cube/DragonFlight.h"
+#include "cube/ReefResidents.h"
+#include "cube/FoeBolt.h"
+#include "cube/FoeSpawns.h"
+#include "cube/FoeRest.h" // 2.2.222: a traveler's kills stay down a day and until the traveler leaves
+#include "cube/BodyReach.h"
+#include "cube/BodyFit.h" // patch 753: a big body's round, fitted footprint
+#include "cube/MountTravel.h"
+#include "cube/BoomerangFlight.h"
+#include "cube/GalleryAttention.h"
+#include "cube/TownWorkTiming.h"
+#include "cube/StillwaterFerry.h"
+#include "cube/AnglersBook.h"
+#include "cube/RedWatch.h"
+#include "cube/ParticleIds.h"
+#include "cube/Fieldcraft.h"
+#include "cube/Mycology.h"
+#include "cube/QuestScenarios.h"
+#include "cube/TravelRemedies.h"
+#include "cube/CookingMeal.h" // 2.2.223
+#include "cube/Venom.h"       // patch 748: poison that hurts, and the brewed potions (Elixirs.h)
+#include "cube/WollayLands.h"
+#include "cube/WollayCrown.h"
+#include "cube/TownGuild.h"
+#include "cube/ArenaGames.h"
+#include "cube/SettlementVoices.h" // patch 731: an audience with a capital's king or queen
+#include "cube/GuildSurveyFinds.h"
+#include "cube/WollayOldVoices.h"
+#include "cube/AncientLayers.h"
+#include "cube/TravelCamp.h"
+#include "cube/TravelerIdentity.h"
+#include "cube/RegionalFreight.h"
+#include "Nova.h"
+#include "cube/LivingCompanions.h"
+#include "cube/BankAndHearth.h" // 2.2.39: the pet mat's supper deepens the bond
+#include "cube/CoopConcord.h" // 2.2.40: co-op concords
+#include "cube/LivingLegacy.h"
+#include "cube/PartyDowned.h"
+#include "cube/Lifeways.h"
+#include <filesystem>
+#include <fstream>
+#include "cube/CompanionBite.h"
+#include "cube/RaidPost.h"
+#include "cube/WollayEcology.h"
+#include "cube/WollayPilgrims.h"
+#include "cube/TravelingCanvas.h"
+#include "cube/WollayResidents.h"
+#include "cube/WollayWard.h"
+#include "cube/WollayLandGeneration.h"
+#include "cube/TownDepths.h"
+#include "cube/WollayScar.h"
+#include "cube/Abyss.h" // 2.2.39 the Abyss
+#include "cube/EndlessTower.h" // 2.2.40 the Endless Tower
+#include "cube/WollayHeights.h"
+#include "cube/ChoirBird.h"
+#include "cube/IslandRookery.h"
+#include "cube/AirWays.h"
+#include "cube/WollayHome.h"
 #include "cube/WorldDimensions.h"
+#include "cube/WollayFishArt.h"
+#include "cube/GroundItemSurvey.h"
+#include "cube/WonderNights.h"
+#include "cube/NightRoster.h"
+#include "cube/NightTrace.h"
+#include "cube/WorldStepTiming.h"
+#include "cube/Field.h"
 // Per-tick world simulation moves creatures and projectiles and handles collisions with terrain and zone objects.
 #include "cube/WorldBlocks.h"
+#include "cube/WollayCaves.h"
+#include "cube/CinderCrossing.h"
+#include "cube/WollayDungeonState.h"
 #include "cube/Animation.h"
 #include "cube/Noise.h"
 #include "cube/BuffPacket.h"
 #include "cube/BytesIO.h"
+#include "cube/CampTents.h"
+#include "cube/FurnitureModels.h"
 #include "cube/CombatBehavior.h"
 #include "cube/CompanionBehavior.h"
 #include "cube/LookAtPlayerBehavior.h"
+#include "cube/MeadowFeeding.h"
 #include "cube/RandomWalkBehavior.h"
 #include "cube/RaceIds.h"
 #include "cube/SequentialBehavior.h"
 #include "cube/HitPacket.h"
 #include "cube/Interaction.h"
+#include "cube/TalkHold.h"
+#include "cube/TownRumors.h" // 2.2.15
+#include "cube/ShoreSense.h"
+#include "cube/MerchantBrowse.h"
+#include "cube/NightService.h"
+#include "cube/IdleWatch.h" // 2.2.18
+#include "cube/RestSeat.h"
+#include "cube/DropSelection.h"
+#include "cube/ReachableDrops.h" // 2.2.18
+#include "cube/SpellCraft.h" // 2.2.18
+#include "cube/MageSchools.h" // 2.2.19
+#include "cube/SpellSounds.h"
+#include "cube/CrownShop.h"
 #include "cube/Region.h"
 #include "cube/ServerUpdates.h"
 #include "cube/SoundIds.h"
 #include "cube/StatCurves.h"
+#include "cube/ImpactFracture.h"
 #include "cube/Spawn.h"
 #include "cube/Zone.h"
 #include "cube/Creature.h"
+#include "cube/CombatCombos.h"
 #include "cube/Sprite.h"
 #include "cube/SpriteIds.h"
 #include <math.h>
+#include <chrono>
+
+#include "cube/CountryLedger.h"
+#include "CountrySurvey.inl"
+#include "StreetWatch.inl"
+#include "cube/SmithTempers.h"
+#include "cube/StormWeather.h"
+#include "cube/BombScenery.h"   // patch 712: a bomb clears trees, rocks and a layer of ground
+#include "cube/OreMining.h"
+#include "cube/CrackedWalls.h"
+#include "cube/SpiritFolio.h"
+#include "cube/InnRegister.h"
+#include "cube/CavernRefrain.h"
+#include "cube/HouseDoors.h"
+#include "cube/WindowPane.h"   // patch 732: lattice windows stop bodies and shots
+#include "cube/WindowRule.h"   // patch 737: what counts as a window (WindowPanes.inl)
+#include "cube/NpcCalm.h"      // patch 732: a townsperson who cannot get through stands instead of shuffling
+#include "cube/CookOrders.h"
+#include "cube/SupplyRuns.h"
+#include "cube/KitchenSlip.h"
+#include "cube/CombatMoves.h"
+#include "cube/SkillTreeFx.h" // 2.2.18 skill trees
+#include "cube/FarmPlots.h"
+#include "cube/CropRipening.h"
+#include "cube/FoeTactics.h"   // 2.2.18: foe::pendingStagger for the telegraphed strikes
+#include "cube/FoeTelegraph.h"
+#include "cube/FoeCries.h"
+#include "cube/FoeSpeed.h"     // 2.2.18b: each enemy's own pace
+#include "cube/FleePace.h"     // patch 714: what runs away runs slower than a traveler walks
+#include "cube/TravelWays.h"   // 2.2.40: river boats, portage, wagon rides, hidden ways
+#include "SeaShips.inl"
 
 namespace cube {
+plasma::Vector<2,float> World::riverCurrent(const plasma::Vector<3,Fixed> &position) {
+    const int wx=int(position[0]),wy=int(position[1]);
+    auto *waterZone=zone(wx/256,wy/256);
+    if(!m_livingGeography || !waterZone)return {0.f,0.f};
+    float dx=0.f,dy=0.f;int tx,ty,floor;
+    if(waterZone->m_cavernLandscape && town_depths::locate(*this,position,tx,ty,floor)) {
+        const auto water=town_depths::environmentAt(*waterZone,floor,wx,wy);
+        if(water.flow) {dx=water.currentX;dy=water.currentY;}
+    } else if(waterZone->riverWater(wx,wy)) {
+        auto grade=[&](int x,int y){auto *f=getField(x,y);return f?float(f->m_groundZ):float(position[2]);};
+        dx=grade(wx-5,wy)-grade(wx+5,wy);dy=grade(wx,wy-5)-grade(wx,wy+5);
+        // Follow the long axis of the wet footprint. A steep bank can
+        // dominate the raw terrain gradient and push a swimmer ashore.
+        float xx=0.f,xy=0.f,yy=0.f;
+        for(int b=-9;b<=9;b+=3)for(int a=-9;a<=9;a+=3) {
+            auto *bankZone=zone((wx+a)/256,(wy+b)/256);
+            if(!bankZone || !bankZone->riverWater(wx+a,wy+b))continue;
+            xx+=a*a;xy+=a*b;yy+=b*b;
+        }
+        if(std::fabs(xx-yy)+std::fabs(xy)>1.f) {
+            const float angle=.5f*std::atan2(2.f*xy,xx-yy);
+            float tx=std::cos(angle),ty=std::sin(angle);
+            if(dx*tx+dy*ty<0.f){tx=-tx;ty=-ty;}
+            dx=tx;dy=ty;
+        } else {
+            const float length=std::hypot(dx,dy);
+            if(length>.01f){dx/=length;dy/=length;}
+        }
+    }
+    return {dx,dy};
+}
+
+#include "WindowPanes.inl"   // patch 732: finds the window openings of loaded zones
+#include "CookingMeal.inl" // 2.2.223: the cooking pot's meal (before the remedies, which read its bits)
+#include "Elixirs.inl"        // patch 748: the brewed potions at work (before the remedies, which grant them)
+#include "TravelRemedies.inl"
+#include "FoeTelegraph.inl" // 2.2.18: enemy telegraphs, strikes and stun windows (host)
+namespace wollay {
+bool atCompanionFire(World &world, const Creature &owner)
+{
+    return fireWithin(world,owner.m_entityData.position,5.f,nullptr);
+}
+bool fireWithin(World &world, const plasma::Vector<3,Fixed> &p, float radius, plasma::Vector<3,Fixed> *fire)
+{
+    const int cx = int(p[0]) / 8, cy = int(p[1]) / 8, reach = int(radius) / 8 + 1;
+    float nearest = radius * radius + .01f;
+    bool found = false;
+    for (int x = cx - reach; x <= cx + reach; ++x)
+        for (int y = cy - reach; y <= cy + reach; ++y)
+            if (auto *objects = world.getCellObjects(x, y))
+                for (const auto &entry : *objects) {
+                    if (!entry.object || entry.object->type != StaticObjectCampfire) continue;
+                    const float d = plasma::Vector<3,float>(entry.object->position - p).squaredLength();
+                    if (d < nearest && world.canTouch(p,*entry.object,radius+.1f)) { nearest = d; found = true; if (fire) *fire = entry.object->position; }
+                }
+    return found;
+}
+bool sharesHearth(World &world,Creature &guest,const plasma::Vector<3,Fixed> &where,float reach) {
+    auto *objects=world.getCellObjects(int(where[0])/8,int(where[1])/8);
+    if(!objects)return false;
+    for(const auto &entry:*objects)
+        if(entry.object && entry.object->type==StaticObjectCampfire && entry.object->position==where)
+            return world.canTouch(guest.sightPosition(),*entry.object,reach);
+    return false;
+}
+bool companionFire(World &world, const Creature &owner, plasma::Vector<3,Fixed> &fire)
+{
+    return fireWithin(world, owner.m_entityData.position, 5.f, &fire);
+}
+
+// 2.2.39: where the companion is walking now, for its bond's tallies and its memory of places.
+// The same tests as a slime's journey (a real hollow under rock, the firelands or a lava rim, rain
+// in the open, a night ridge), plus the country itself. Sampled every five seconds, never more.
+static SlimeForm trailPlace(World &world, Creature &pet, int &places, bool sailing)
+{
+    places = 0;
+    const auto &p = pet.m_entityData.position;
+    const int x = int(p[0]), y = int(p[1]), z = int(p[2]);
+    Field *field = world.getField(x, y);
+    if (!field) return SlimeForm::Young;
+    const float surface = world.terrainHeight(x, y, nullptr);
+    const auto land = landAt(world.m_generationSeed, x, y, world.m_compactSettlements, world.m_livingGeography);
+    const int country = int(night::countryOf(int(land.biome), field->temperature, field->humidity, field->firelands));
+    static const int seen[] = {SeenMeadow, SeenDesert, SeenJungle, SeenCold, SeenSavanna, SeenDeadlands, SeenMarsh, SeenSpores};
+    if (country >= 0 && country < 8 && z + 5 >= surface) places |= seen[country];
+    if (sailing) places |= SeenSea;
+    if (z + 5 < surface && world.getBlock(x, y, z, nullptr).blockType() == BlockAir) {
+        for (int dz = 1; dz <= 40; ++dz) {
+            const int roof = world.getBlock(x, y, z + dz, nullptr).blockType();
+            if (roof == BlockAir) continue;
+            if (roof == BlockRock || roof == BlockGround || roof == BlockSolid || roof == BlockGrass ||
+                roof == BlockSand || roof == BlockSnow) { places |= SeenDeep; return SlimeForm::Crystal; }
+            break;
+        }
+        return SlimeForm::Young;
+    }
+    if (field->firelands > .4f) { places |= SeenFirelands; return SlimeForm::Volcanic; }
+    const bool night = world.getTime() >= 20 * MarketHour || world.getTime() < 5 * MarketHour;
+    const bool open = !ecology::sheltered(world, x, y, z) && !wagonCover(world, p);
+    if (open && wardRaining(world.m_generationSeed, world.m_day, world.getTime(), x, y)) return SlimeForm::Storm;
+    if (open && night && z >= 56) {
+        constexpr int bearings[][2] = {{48,0},{0,48},{-48,0},{0,-48},{34,34},{-34,-34}};
+        int lower = 0;
+        for (const auto &d : bearings)
+            if (z - world.terrainHeight(x + d[0], y + d[1], nullptr) >= 12.f && ++lower >= 3) {
+                places |= SeenRidge; return SlimeForm::Celestial;
+            }
+    }
+    // The country's own weather and ground lean a little too: snow and ice toward geode,
+    // desert and ash toward cinder, the open grass and the marsh toward storm.
+    if (country == night::Cold) return SlimeForm::Crystal;
+    if (country == night::Desert || country == night::Dead) return SlimeForm::Volcanic;
+    if (country == night::Savanna || country == night::Marsh) return SlimeForm::Storm;
+    return SlimeForm::Young;
+}
+
+static void observeJourney(World &world, Creature &pet, Item &item)
+{
+    const auto &p = pet.m_entityData.position;
+    const int x = int(p[0]), y = int(p[1]), z = int(p[2]);
+    Field *field = world.getField(x, y);
+    if (!field) return;
+    const float surface = world.terrainHeight(x, y, nullptr);
+    const bool below=z+5<surface;
+    if(below && !(item.formulaCategory & memoryBit(SlimeForm::Crystal,SlimeMemory::Journey)) &&
+       world.getBlock(x,y,z,nullptr).blockType()==BlockAir) {
+        // A hollow beneath rock or soil counts. A shop cellar and a roofed
+        // town counter do not teach the same memory.
+        for(int dz=1;dz<=40;++dz) {
+            const int roof=world.getBlock(x,y,z+dz,nullptr).blockType();
+            if(roof==BlockAir)continue;
+            if(roof==BlockRock || roof==BlockGround || roof==BlockSolid || roof==BlockGrass ||
+               roof==BlockSand || roof==BlockSnow)
+                rememberSlime(item,SlimeForm::Crystal,SlimeMemory::Journey);
+            break;
+        }
+    }
+    if(!(item.formulaCategory & memoryBit(SlimeForm::Volcanic,SlimeMemory::Journey))) {
+        bool hot=field->firelands>.4f;
+        if(below && !hot) {
+            // A pet can learn at the dry rim of a real lava pool. Scan the
+            // bank at paw height, keeping decorative walls and buried ore out.
+            constexpr int bearings[][2]={{0,0},{2,0},{0,2},{-2,0},{0,-2}};
+            for(const auto &d:bearings) {
+                for(int dz=-2;dz<=0;++dz) {
+                    const int sx=x+d[0],sy=y+d[1],sz=z+dz;
+                    if(isCaveLava(world.getBlock(sx,sy,sz,nullptr)) &&
+                       world.getBlock(sx,sy,sz+1,nullptr).blockType()==BlockAir &&
+                       world.interactionLine(pet.sightPosition(),{Fixed(sx)+.5f,Fixed(sy)+.5f,Fixed(sz)+1.16f},5.f)){
+                        hot=true;break;
+                    }
+                }
+                if(hot)break;
+            }
+        }
+        if(hot)rememberSlime(item,SlimeForm::Volcanic,SlimeMemory::Journey);
+    }
+    if(z+3<surface) return;
+    const bool stormMissing=!(item.formulaCategory&memoryBit(SlimeForm::Storm,SlimeMemory::Journey));
+    const bool night=world.getTime()>=20*MarketHour || world.getTime()<5*MarketHour;
+    const bool starsMissing=night && !(item.formulaCategory&memoryBit(SlimeForm::Celestial,SlimeMemory::Journey));
+    const bool wet=stormMissing && wardRaining(world.m_generationSeed,world.m_day,world.getTime(),x,y);
+    if((!wet && !starsMissing) || ecology::sheltered(world,x,y,z) || wagonCover(world,p)) return;
+    if(wet) rememberSlime(item,SlimeForm::Storm,SlimeMemory::Journey);
+    if(!starsMissing || z<56) return;
+
+    // A ridge overlooks land to either side. Check several bearings so an
+    // open valley at a high world Z isn't mistaken for a hilltop. A sky
+    // island above the natural landscape shares the same unobstructed view.
+    constexpr int bearings[][2]={{48,0},{34,34},{0,48},{-34,34},{-48,0},{-34,-34},{0,-48},{34,-34}};
+    int lower=0;
+    for(const auto &d:bearings) {
+        if(z-world.terrainHeight(x+d[0],y+d[1],nullptr)>=12.f && ++lower>=3) {
+            rememberSlime(item,SlimeForm::Celestial,SlimeMemory::Journey);
+            break;
+        }
+    }
+}
+
+// The original body, face and bounce are retained. These are Alpha sprite IDs,
+// identical in the client and headless server catalogues.
+static int fittedCrest(SlimeForm form)
+{
+    static const int crests[]={-1,
+        nova::modelSlot("wollay-quests","zz-travel-facet.cub",SpriteIceCrystal),
+        nova::modelSlot("wollay-quests","zz-travel-coal.cub",SpriteGolemEmberHand),
+        nova::modelSlot("wollay-quests","zz-travel-storm.cub",SpriteCloud02),
+        nova::modelSlot("wollay-quests","zz-travel-star.cub",SpriteStars)};
+    return crests[int(form)];
+}
+
+SlimeForm fittedSlimeForm(const Creature &pet)
+{
+    const auto &animal=pet.m_entityData;
+    if(animal.hostilityType!=HostilityPet || !animal.ownerId || !slimeRace(animal.race))return SlimeForm::Young;
+    for(int i=1;i<=int(SlimeForm::Celestial);++i)
+        if(animal.appearance.tailModel==fittedCrest(SlimeForm(i)))return SlimeForm(i);
+    return SlimeForm::Young;
+}
+
+static void dressSlime(Creature &pet, SlimeForm form)
+{
+    auto &look=pet.m_entityData.appearance;
+    look.tailModel=fittedCrest(form);
+    if (form!=SlimeForm::Young) {
+        const auto &crest=slimeCrest(form);
+        look.tailScale=crest.scale;
+        look.tailPosition={0.f,crest.forward,crest.height};
+        look.tailRotation=pet.m_bondReturning?-14.f:0.f;
+    }
+}
+
+SlimeForm companionForm(World &world,const Creature &pet) {
+    const auto &animal=pet.m_entityData;
+    if (animal.hostilityType!=HostilityPet) return SlimeForm::Young;
+    if (!slimeRace(animal.race)) {
+        // 2.2.39: a trail pet's variant lives only in its owner's replicated pet item.
+        const auto *keeper=world.creatureByID(animal.ownerId);
+        if (!keeper || keeper->m_companionId!=pet.m_id) return SlimeForm::Young;
+        const auto &item=keeper->m_entityData.equipment.pet;
+        return item.id==animal.race ? trailVariant(item) : SlimeForm::Young;
+    }
+    const auto *owner=world.creatureByID(animal.ownerId);
+    // During streaming a guest can receive the fitted pet before its owner.
+    // Its replicated crest suffices to light the model, never to grant a buff.
+    if (!owner || owner->m_companionId!=pet.m_id)
+        return world.m_client?fittedSlimeForm(pet):SlimeForm::Young;
+    const auto &item=owner->m_entityData.equipment.pet;
+    return item.id==animal.race ? slimeForm(item) : SlimeForm::Young;
+}
+
+// Both partners must have engaged the same nearby enemy. The existing hit and
+// buff paths deliver the effects to both clients on a dedicated world.
+static void showBond(World &world,Creature &owner, Creature &pet, Creature &foe, SlimeForm form, ServerUpdates &out)
+{
+    using Point=plasma::Vector<3,Fixed>;
+    using Vec=plasma::Vector<3,float>;
+    using Color=plasma::Vector<4,float>;
+    const Color colors[]={Color(.86f,.71f,.41f,.9f),Color(.49f,.85f,.97f,1),Color(1,.39f,.12f,1),
+                          Color(.63f,.63f,1,1),Color(.95f,.83f,.47f,1)};
+    const Color tint=colors[int(form)];
+    const Point start=pet.sightPosition();
+    auto emit=[&](Point position,int type,float size,Color color,Vec drift,int count){
+        ServerUpdates::ParticlePacket p;
+        p.position=position;p.type=type;p.size=size;p.spread=.09f;p.count=count;
+        p.color=color;p.acceleration=drift;out.particles.push_back(p);
+    };
+    Vec toward(foe.sightPosition()-start);toward[2]=0;
+    toward=toward.squaredLength()>.01f?toward/toward.length():Vec(0,1,0);
+    const Vec side(-toward[1],toward[0],0);
+    if(form==SlimeForm::Crystal || form==SlimeForm::Young) {
+        // Facets close on the threatened side of the two bodies. A trained
+        // ordinary pet gives its shield to the owner only.
+        for(Creature *ally:{&owner,&pet}) {
+            if(ally==&pet && form==SlimeForm::Young)continue;
+            for(int i=-1;i<=1;++i) {
+                const Vec rib=toward*(i==0?.84f:.55f)+side*(i*.55f);
+                emit(ally->sightPosition()+Point(rib),ParticleLitCube,i==0?.22f:.15f,
+                     tint,rib*.35f+Vec(0,0,.9f),3);
+            }
+        }
+    } else if(form==SlimeForm::Volcanic) {
+        const Point impact=foe.sightPosition();
+        const Vec path(impact-start);
+        for(int i=0;i<6;++i) {
+            const float t=i/6.f;
+            emit(start+Point(path*t+Vec(0,0,1.8f*4*t*(1-t))),ParticleFire,.10f+.11f*t,tint,{0,0,.6f},2);
+        }
+        emit(impact,ParticleFire,.27f,tint,toward*1.3f+Vec(0,0,1.4f),6);
+        emit(impact,ParticleLitCube,.13f,{.24f,.13f,.10f,1},side*.8f+Vec(0,0,1.1f),5);
+    } else if(form==SlimeForm::Storm) {
+        for(Creature *ally:{&owner,&pet}) {
+            const Point finish=ally->m_entityData.position+Point(0,0,.26f);
+            const Vec path(finish-start);
+            for(int i=1;i<=4;++i) {
+                const float kick=(i==4?0.f:(i%2?.56f:-.29f));
+                emit(start+Point(path*(i*.25f)+side*kick),ParticleGlow,i==4?.17f:.11f,
+                     tint,toward*(i==4?2.f:.25f),2);
+            }
+            emit(finish+Point(side*.42f),ParticleGlow,.085f,{.81f,.88f,1,1},toward*-1.6f,3);
+        }
+    } else if(form==SlimeForm::Celestial) {
+        for(Creature *ally:{&owner,&pet}) {
+            if(ally->m_entityData.hp>=ally->maxHP())continue;
+            const Point crown=ally->sightPosition();
+            for(const Vec &ray:{side,side*-1.f,toward,toward*-1.f})
+                emit(crown+Point(ray*.62f+Vec(0,0,.65f)),ParticleGlow,.13f,tint,
+                     ray*-.58f+Vec(0,0,-.75f),2);
+            emit(crown,ParticleLitCube,.085f,{1,.91f,.65f,1},{0,0,.52f},4);
+        }
+    }
+    // A real ford can answer a crest, but a foot on dry rock cannot splash.
+    // Crystal leaves fragments, ember steams, storm gives the wet edge a
+    // brief fork, and starlight settles over its healed companion.
+    if(form!=SlimeForm::Young) {
+        const Point foot=pet.m_entityData.position-Point(0,0,pet.m_entityData.appearance.size[2]*.5f);
+        const auto b=toBlock(foot);
+        for(int down=-1;down<=3;++down) {
+            const int height=b[2]-down;
+            const auto &ground=world.getBlock(b[0],b[1],height,nullptr);
+            if(ground.blockType()==BlockAir)continue;
+            if(world.getBlock(b[0],b[1],height+1,nullptr).blockType()!=BlockAir)break;
+            const bool wet=ground.blockType()==BlockWater;
+            ServerUpdates::ParticlePacket effect;
+            effect.position={Fixed(b[0])+.5f,Fixed(b[1])+.5f,Fixed(height)+1.08f};
+            effect.color=tint;effect.count=4;effect.spread=.50f;effect.size=.11f;
+            effect.type=ParticleLitCube;effect.acceleration={.08f,0,1.22f};
+            if(form==SlimeForm::Volcanic) {
+                effect.type=wet?ParticleLeaf:ParticleFire;
+                if(wet)effect.color={.76f,.78f,.75f,.66f};
+                effect.acceleration={.12f,.06f,1.3f};effect.count=6;
+            } else if(form==SlimeForm::Storm || form==SlimeForm::Celestial) {
+                effect.type=ParticleGlow;effect.size=.075f;
+                effect.acceleration={.03f,0,form==SlimeForm::Celestial?.38f:1.05f};
+            }
+            out.particles.push_back(effect);
+            if(wet) {
+                auto circle=effect;circle.type=ParticleFishingRipple;circle.count=1;
+                circle.spread=0;circle.size=form==SlimeForm::Crystal?.86f:.56f;
+                circle.acceleration={0,0,0};circle.color={.63f,.83f,.87f,.72f};
+                out.particles.push_back(circle);
+            }
+            break;
+        }
+    }
+    ServerUpdates::SoundPacket call;
+    call.position=Vec(start); call.sound=form==SlimeForm::Volcanic?SoundFireball:
+        form==SlimeForm::Young?SoundShieldSwing:form==SlimeForm::Crystal?SoundManashield:
+        form==SlimeForm::Storm?SoundChannelHit:SoundMagic02;
+    call.pitch=form==SlimeForm::Crystal?1.48f:form==SlimeForm::Storm?1.28f:form==SlimeForm::Volcanic?.76f:1.f;
+    call.volume=.33f; out.sounds.push_back(call);
+}
+static Creature *sharedOpponent(World &world,Creature &owner,Creature &pet)
+{
+    if(calledPet(pet) || pet.m_bondReturning || pet.m_entityData.hp<pet.maxHP()*.28f || owner.m_entityData.currentAbility==AbilityRidePet ||
+       legacy::phase(owner)==legacy::Wounded)return nullptr;
+    auto eligible=[&](long long id)->Creature* {
+        auto *foe=id?world.creatureByID(id):nullptr;
+        if(!foe || foe->m_entityData.hostilityType!=HostilityEnemy || foe->m_entityData.hp<=0 ||
+           !world.isHostile(&owner,foe))return nullptr;
+        const bool foughtOwner=foe->m_aggro.count(owner.m_id) ||
+            (foe->m_opponentId==owner.m_id && owner.m_aggro.count(id));
+        if(!foughtOwner || !world.interactionLine(pet.sightPosition(),foe->sightPosition(),8.f))return nullptr;
+        return foe;
+    };
+    if(auto *foe=eligible(pet.m_opponentId))return foe;
+    // A pet which has just reached the fight has no prior contact of its own.
+    if(auto *foe=eligible(owner.m_opponentId))return foe;
+    for(const auto &contact:owner.m_hitCounts)
+        if(auto *foe=eligible(contact.first))return foe;
+    for(const auto &contact:owner.m_aggro)
+        if(auto *foe=eligible(contact.first))return foe;
+    return nullptr;
+}
+
+static void observeBond(World &world, Creature &owner, Creature &pet, Creature *foe, SlimeForm form,
+                        float ownerBefore,float petBefore,float foeBefore)
+{
+    static const wchar_t *path=_wgetenv(L"NOVA_FIELD_SURVEY");
+    static unsigned rows=0;
+    if(!path || !*path || rows>=12000)return;
+    static std::ofstream log;
+    if(!log.is_open()) {
+        log.open(std::filesystem::path(std::wstring(path)+L".companion-actions.tsv"),std::ios::app);
+        if(!log)return;
+        log.seekp(0,std::ios::end);
+        if(log.tellp()==0)log<<"tick_ms\tsim_ms\tform\towner\tpet\tfoe\towner_before\towner_after\tpet_before\tpet_after\tfoe_before\tfoe_after\towner_tempo\tpet_tempo\towner_ward\tpet_ward\n";
+    }
+    auto active=[&](Creature &actor,int type) {
+        const auto *buff=actor.findBuff(type);
+        return buff && buff->sourceId==pet.m_id && buff->timeRemaining>0?buff->timeRemaining:0;
+    };
+    log<<GetTickCount64()<<'\t'<<world.getClock()<<'\t'<<int(form)<<'\t'<<owner.m_id<<'\t'<<pet.m_id
+       <<'\t'<<(foe?foe->m_id:0)<<'\t'<<ownerBefore<<'\t'<<owner.m_entityData.hp<<'\t'<<petBefore
+       <<'\t'<<pet.m_entityData.hp<<'\t'<<foeBefore<<'\t'<<(foe?foe->m_entityData.hp:0)
+       <<'\t'<<active(owner,BuffTempoBoost)<<'\t'<<active(pet,BuffTempoBoost)
+       <<'\t'<<active(owner,BuffBulwark)<<'\t'<<active(pet,BuffBulwark)<<'\n';
+    log.flush();
+    ++rows;
+}
+
+static void bondedAction(World &world, Creature &owner, Creature &pet, SlimeForm form,
+                         ServerUpdates *out, std::set<Zone *> &changed)
+{
+    Creature *foe=sharedOpponent(world,owner,pet);
+    const float ownerBefore=owner.m_entityData.hp,petBefore=pet.m_entityData.hp;
+    if(!foe || (form==SlimeForm::Celestial && ownerBefore>=owner.maxHP() && petBefore>=pet.maxHP())) {
+        observeBond(world,owner,pet,nullptr,form,ownerBefore,petBefore,0);
+        return;
+    }
+    const float foeBefore=foe->m_entityData.hp;
+    if(out) showBond(world,owner,pet,*foe,form,*out);
+    if (form == SlimeForm::Crystal || form == SlimeForm::Storm) {
+        Creature::Buff buff;
+        buff.sourceId = pet.m_id;
+        buff.type = form == SlimeForm::Crystal ? BuffBulwark : BuffTempoBoost;
+        buff.strength = form == SlimeForm::Crystal ? .75f : 1.25f;
+        buff.timeRemaining = 2400;
+        world.applyBuff(&owner, buff, out);
+        world.applyBuff(&pet, buff, out);
+    } else {
+        HitPacket hit;
+        hit.attackerId = pet.m_id;
+        if (form == SlimeForm::Volcanic) {
+            hit.targetId = foe->m_id;
+            hit.position = foe->m_entityData.position;
+            hit.damage = (std::max)(1.f, pet.attackPower() * .7f);
+            world.applyHit(hit, out, &changed);
+        } else if (form == SlimeForm::Celestial) {
+            for (Creature *ally : {&pet, &owner}) {
+                if (ally->m_entityData.hp >= ally->maxHP()) continue;
+                hit.targetId = ally->m_id;
+                hit.position = ally->m_entityData.position;
+                hit.damage = -ally->maxHP() * .045f;
+                world.applyHit(hit, out, &changed);
+            }
+        }
+    }
+    observeBond(world,owner,pet,foe,form,ownerBefore,petBefore,foeBefore);
+}
+
+// Character equipment is written by its owning client. The server supplies the
+// meal, day and animal at the kettle; the original hearth uses this same path.
+// False means that the realm handshake is still in flight and can be retried.
+bool recordCompanionMeal(World &world,Creature &owner,long long animal,int race,int food,
+                         const plasma::Vector<3,Fixed> &feet,int day)
+{
+    if (&owner!=world.m_localPlayer || owner.m_companionId!=animal || !animal) return true;
+    auto &item=owner.m_entityData.equipment.pet;
+    if (item.id!=race || (!trailPet(item) && !recordsSlime(item))) return true;
+    // 2.2.39: a supper shared at the fire deepens the bond (once a night counts in full) and
+    // the dish leans a trail pet toward the matching way of life.
+    {
+        const bool first=openBond(item) && item.spirits[BondMealSlot].level!=day+1;
+        if(first) item.spirits[BondMealSlot].level=day+1;
+        if(first) {
+            addBond(item,15);
+            if(trailPet(item) && trailVariant(item)==SlimeForm::Young) tallyPath(item,slimeMeal(food),12);
+        }
+    }
+    if (trailPet(item)) {item.formulaCategory|=TrailMark|SharedMeal;return true;}
+    const int history=item.formulaCategory;
+    const auto oldForm=slimeForm(item);
+    rememberSlime(item, slimeMeal(food), SlimeMemory::Meal);
+#ifndef CUBE_SERVER
+    if (oldForm==SlimeForm::Young && slimeForm(item)!=oldForm && nova::active(nova::FieldRecord)) {
+        // Wait for the owning character's world handshake before stamping a new bond.
+        // The owning client can retry a delivered kettle portion when its seal is ready.
+        unsigned realm[4]{},traveler[4]{};
+        bool bound=true;
+        // Nova's callback result is numeric. A 32-bit word plus one fits
+        // exactly; zero means the character/world handshake is outstanding.
+        for (int part=0;part<8 && bound;++part) {
+            double word=nova::fire(nova::FieldRecord,0,{&world,&owner,nullptr,nullptr},
+                {{"record","bond-origin"},{"layer",part}});
+            bound=word>=1.0 && word<=4294967296.0 && word==std::floor(word);
+            if (bound) (part<4?realm:traveler)[part%4]=static_cast<unsigned>(word-1.0);
+        }
+
+        if (!bound) {
+            item.formulaCategory=history;
+            return false;
+        }
+        if (!rememberOrigin(item,realm,traveler,int(feet[0]),int(feet[1]),int(feet[2]),day))
+            item.formulaCategory=history;
+    }
+#endif
+    return true;
+}
+
+void updateCompanionBond(World &world, Creature &pet, int elapsed, ServerUpdates *out, std::set<Zone *> &changed)
+{
+    if (pet.m_entityData.hostilityType != HostilityPet ||
+        pet.m_entityData.hp <= 0 || elapsed <= 0) return;
+    Creature *owner = world.creatureByID(pet.m_entityData.ownerId);
+    if (!owner || owner->m_companionId != pet.m_id || owner->m_entityData.hp <= 0) return;
+    Item &item = owner->m_entityData.equipment.pet;
+    if ((!recordsSlime(item) && !trailPet(item)) || item.id != pet.m_entityData.race) return;
+    const int clock = world.getClock();
+    const float distance = plasma::Vector<3,float>(pet.m_entityData.position - owner->m_entityData.position).squaredLength();
+    // 2.2.39: the bond grows with plain time spent together on the road (a point every half
+    // minute in company), a pet-mat supper, and records the country the two have seen. Only the
+    // owner's client writes its own pet item; the rare replicated changes follow its equipment.
+    if (owner == world.m_localPlayer && distance <= 144.f) {
+        if (clock / 30000 != (clock - elapsed) / 30000 && owner->m_entityData.currentAbility != AbilitySleep)
+            addBond(item, 1);
+        if (clock / 5000 != (clock - elapsed) / 5000) {
+            int places = 0;
+            const SlimeForm path = trailPlace(world, pet, places, owner->m_entityData.currentAbility == AbilitySailBoat);
+            notePlace(item, places);
+            if (trailPet(item) && trailVariant(item) == SlimeForm::Young) tallyPath(item, path, 1);
+        }
+        static long long matPet = 0;
+        static int matClock = 0;
+        for (const auto &buff : pet.m_buffs)
+            if (buff.type == EatingAtMat && buff.timeRemaining > MatMealMs - 700 &&
+                (matPet != pet.m_id || clock - matClock > 6000 || clock < matClock)) {
+                matPet = pet.m_id; matClock = clock;
+                addBond(item, 10);
+            }
+    }
+    if(trailPet(item)) {
+        if(owner==world.m_localPlayer && distance<=144.f && clock/500!=(clock-elapsed)/500) {
+            const auto &p=pet.m_entityData.position;
+            followTracks(item,int(p[0]),int(p[1]));
+            const auto &a=owner->m_entityData;
+            if(distance<=16.f && a.currentAbility==AbilityEat && a.timeSinceAbility>=400 &&
+               a.actionItem.category==ItemCategoryConsumable && atCompanionFire(world,*owner))
+                recordCompanionMeal(world,*owner,pet.m_id,pet.m_entityData.race,a.actionItem.id,pet.m_entityData.position,world.m_day);
+        }
+        // 2.2.39: a settled variant has its own small part in a shared fight, the same four
+        // gifts a bonded slime gives (facets close, an ember nip, quick steps, starlight mending).
+        const SlimeForm variant=trailVariant(item);
+        if(!world.m_client && variant!=SlimeForm::Young) {
+            if(distance<=144.f && clock/7000!=(clock-elapsed)/7000)
+                bondedAction(world,*owner,pet,variant,out,changed);
+            return;
+        }
+        if(!world.m_client && learnedGuard(item) && !calledPet(pet) && !pet.m_bondReturning && pet.m_entityData.hp>=pet.maxHP()*.28f &&
+           legacy::phase(*owner)!=legacy::Wounded && distance<=64.f && clock/7500!=(clock-elapsed)/7500) {
+            auto *enemy=world.creatureByID(pet.m_opponentId);
+            if(enemy && enemy->m_entityData.hp>0 && enemy->m_entityData.hostilityType==HostilityEnemy &&
+               enemy->m_aggro.count(owner->m_id) && world.isHostile(owner,enemy) &&
+               world.interactionLine(pet.sightPosition(),enemy->sightPosition(),8.f)) {
+                Creature::Buff guard;
+                guard.type=BuffBulwark; guard.sourceId=pet.m_id; guard.strength=(item.formulaCategory&GreatBeast)?.85f:.65f;
+                guard.timeRemaining=(item.formulaCategory&GreatBeast)?2600:1800;
+                world.applyBuff(owner,guard,out);
+                if(out) showBond(world,*owner,pet,*enemy,SlimeForm::Young,*out);
+            }
+        }
+        return;
+    }
+    // Alpha keeps each character's equipped and bagged pets in its character
+    // save. Only their owner records observations. Normal equipment replication
+    // gives the authority the same item when handling party abilities.
+    if (owner == world.m_localPlayer && distance <= 144.f && clock / 500 != (clock - elapsed) / 500) {
+        observeJourney(world, pet, item);
+        const auto &data = owner->m_entityData;
+        if (distance <= 16.f && data.currentAbility == AbilityEat && data.timeSinceAbility >= 400 &&
+            data.actionItem.category == ItemCategoryConsumable && atCompanionFire(world, *owner)) {
+            recordCompanionMeal(world,*owner,pet.m_id,pet.m_entityData.race,data.actionItem.id,
+                                pet.m_entityData.position,world.m_day);
+        }
+    }
+    if (!world.m_client) {
+        const auto form = slimeForm(item);
+        dressSlime(pet, form);
+        if (form != SlimeForm::Young && distance <= 144.f && clock / 7000 != (clock - elapsed) / 7000)
+            bondedAction(world, *owner, pet, form, out, changed);
+    }
+}
+} // namespace wollay
+
+
+
 
 // A zone's buildings for the clients: its coordinates and a copy of its building list.
 ServerUpdates::BuildingListPacket::BuildingListPacket(const Zone &zone)
@@ -95,7 +774,9 @@ bool World::canWalkStraight(Creature *creature, const plasma::Vector<3, Fixed> &
                                      type == StaticObjectGate) &&
                                     !object->active)
                                     continue;
-                                plasma::Vector<3, float> size = object->size;
+                                // Patch 729: no deeper or taller than it is drawn (StaticFit.h).
+                                plasma::Vector<3, float> size =
+                                    static_fit::fitted(*static_cast<const Zone::ObjectState *>(object));
                                 if (object->rotation % 2 != 0) {
                                     float swap = size[0];
                                     size[0] = size[1];
@@ -165,6 +846,27 @@ bool World::canWalkStraight(Creature *creature, const plasma::Vector<3, Fixed> &
     return moved.squaredLength() > 625.0f;
 }
 
+bool World::chargeMeetsHostile(Creature &attacker)
+{
+    const auto &body=attacker.m_entityData;
+    for(const auto &entry:m_creatures) {
+        Creature *other=entry.second;
+        if(!other || other==&attacker || !(other->m_entityData.hp>0.f))continue;
+        const auto &target=other->m_entityData;
+        // Positions are body centers. Keep the original one-block allowance so
+        // feet on the next stair and low-flying bodies remain within reach.
+        const auto delta=target.position-body.position;
+        const float verticalReach=.5f*(target.appearance.size[2]+body.appearance.size[2])+1.f;
+        if(std::abs(float(delta[2]))>=verticalReach)continue;
+        const float lateralReach=target.appearance.size[0]*.7f+body.appearance.size[0]+1.f;
+        // Subtract in fixed-point at world coordinates, square only the local
+        // difference. A faraway peer can otherwise overflow a fixed product.
+        const float dx=float(delta[0]),dy=float(delta[1]);
+        if(dx*dx+dy*dy<lateralReach*lateralReach && isHostile(&attacker,other))return true;
+    }
+    return false;
+}
+
 void World::resolveCollisions(Creature *creature)
 {
     if (creature->m_entityData.hp < 0.0f)
@@ -192,6 +894,16 @@ void World::resolveCollisions(Creature *creature)
         }
         if (!solid)
             break;
+        // Stacked mine floors have a solid ceiling. A tall sentinel embedded in
+        // its flank must return to open rock below that ceiling rather than rise through it.
+        if(m_livingGeography && town_depths::confinedGuardian(creature->m_entityData.questZone)) {
+            plasma::Vector<3,Fixed> settled;
+            if(town_depths::sentinelLanding(*this,creature->m_entityData.questZone,size,position,settled)) {
+                creature->m_entityData.position=settled;creature->m_stepOffset=0;
+                creature->m_entityData.velocity[2]=0;creature->m_entityData.retreat[2]=0;
+            }
+            break;
+        }
         Fixed halfHeight(creature->m_entityData.appearance.size[2] * 0.5f);
         creature->m_entityData.position[2] =
             Fixed(toBlock(creature->m_entityData.position[2] - halfHeight)) + halfHeight;
@@ -207,7 +919,7 @@ void World::resolveCollisions(Creature *creature)
         plasma::Vector<3, Fixed> position = creature->m_entityData.position;
         if (plasma::Vector<3, float>(position - airship->currentPosition).squaredLength() > 4096.0f)
             continue;
-        Sprite *sprite = m_spriteManager.sprite(SpriteAirship);
+        Sprite *sprite = m_spriteManager.sprite(omen::shipSprite(airship->unused08));
         if (!sprite)
             continue;
 
@@ -422,12 +1134,6 @@ enum {
     RollSoundRemainingTimeMs = 500
 };
 enum {
-    BoomerangLifetimeMs = 1200
-};
-enum {
-    BoomerangReturnStartMs = 800
-};
-enum {
     BoomerangDamageStartMs = 300
 };
 enum {
@@ -452,18 +1158,51 @@ enum {
     ForwardLeapStrikeWindowDenominator = 4
 };
 enum {
-    BoomerangFinalReturnStartMs = 1100
-};
-enum {
     SleepClockAcceleration = 100
 };
 enum {
-    WorldClockRate = 10
+    // 2.2.9: Alpha's 10 made a day last 2.4 real hours; 24 makes it one real hour.
+    WorldClockRate = NormalWorldClockRate
 };
+}
+
+void World::releaseUnwornPet(Creature &creature) {
+    if(creature.m_entityData.hostilityType!=HostilityPet)return;
+    const Creature *owner=creatureByID(creature.m_entityData.ownerId);
+    if(!owner || owner->m_companionId==creature.m_id ||
+       (owner->m_paidGuildCompanion!=0 && owner->m_paidGuildCompanion==creature.m_id))return;
+    creature.reset();
+    creature.m_entityData.hp=0.f;
+    creature.m_entityData.hostilityType=HostilityFriendlyNpc;
+    creature.m_entityData.timeSinceAbility=DismissedPetDeathAgeMs;
+    creature.m_entityData.ownerId=0;
+}
+
+// 2.2.9: the client plays Alpha's step and landing sounds for every creature it moves. Nova towns
+// hold many residents behind walls and floors, and a remote walker pressed into a wall (or held by a
+// server correction) kept its walking velocity, so steps sounded where nobody was seen walking; on
+// approach the resident stopped to face the traveler and the steps stopped. Another creature's step
+// is heard only from a body that is drawn (a head, chest or feet model), on loaded ground, within 48
+// blocks of the local player, and (for the walk cycle) only while it really covers ground.
+static bool audibleStep(World &w, const Creature *creature, const Creature *listener)
+{
+    if (!creature || !listener || creature == listener)
+        return true;
+    const auto &look = creature->m_entityData.appearance;
+    if (look.headModel < 0 && look.chestModel < 0 && look.feetModel < 0)
+        return false;
+    const auto &at = creature->m_entityData.position;
+    if (!w.zone(int(at[0]) / BlocksPerZone, int(at[1]) / BlocksPerZone))
+        return false;
+    const plasma::Vector<3, float> gap(at - listener->m_entityData.position);
+    return gap.squaredLength() < 48.0f * 48.0f;
 }
 
 void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *incoming)
 {
+    field_timing::WorldStep timing(m_clock,milliseconds);
+    nova::tick(this,milliseconds,outgoing);
+    timing.mark(0);
     // Sleeping players regenerate 5 % of their maximum hp per second; while anyone sleeps the time of
     // day runs ten times faster.
     bool sleeping = false;
@@ -471,15 +1210,20 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (it->second && it->second->m_entityData.hostilityType == HostilityPlayer &&
             it->second->m_entityData.currentAbility == AbilitySleep && it->second->m_entityData.hp > 0.0f) {
             if (it->second == m_localPlayer) {
-                m_localPlayer->m_entityData.hp += m_localPlayer->maxHP() * ((float)milliseconds * 0.001f * 0.05f);
+                // 2.2.18: Deep Sleeper heals faster (SkillTreeFx.h).
+                m_localPlayer->m_entityData.hp += m_localPlayer->maxHP() * ((float)milliseconds * 0.001f * 0.05f) *
+                                                  (1.0f + (std::max)(0.0f, skill_tree::fx(*m_localPlayer, skill_tree::FxSleep)));
                 if (m_localPlayer->m_entityData.hp > m_localPlayer->maxHP())
                     m_localPlayer->m_entityData.hp = m_localPlayer->maxHP();
             }
             sleeping = true;
         }
     }
+    // 2.2.40: while a traveler rides a carter's wagon the day runs twice as fast (TravelWays.h).
+    const bool wagonDay = !sleeping && m_hasMarketWard && travelways::hastenClock(*this);
+    const int weatherDay=m_day,weatherTime=m_time;
     m_clock += milliseconds;
-    m_time += sleeping ? milliseconds * SleepClockAcceleration : milliseconds * WorldClockRate;
+    m_time += sleeping ? milliseconds * SleepClockAcceleration : milliseconds * WorldClockRate * (wagonDay ? 2 : 1);
     // A world without a name (the start menu's) stays at nine in the morning.
     if (m_name.size() == 0)
         m_time = 9 * MillisecondsPerHour;
@@ -489,16 +1233,13 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         clearRegionPopulationState(outgoing);
     }
     // Every ten seconds of the clock the day and the time are saved.
-    if ((m_clock + milliseconds) / 10000 != m_clock / 10000 && m_database.isOpen() && m_name.size() != 0) {
-        BytesIO time;
-        time.write(&m_day, 4);
-        time.write(&m_time, 4);
-        m_database.write(std::string("time"), time);
-    }
+    if((m_clock-milliseconds)/10000!=m_clock/10000)saveClock(false);
 
     float elapsed = (float)milliseconds;
     float seconds = elapsed * 0.001f;
     std::list<Creature *> players;
+    std::vector<long long> huntingAnimals;
+    m_fieldTravelers.clear();
     std::set<Zone *> playerZones;
     // A level-2 pet egg (pet item 24) hatches (25).
     if (m_localPlayer && m_localPlayer->m_entityData.equipment.pet.category == ItemCategoryPet &&
@@ -509,6 +1250,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
     for (std::map<long long, Creature *>::iterator it = m_creatures.begin(); it != m_creatures.end(); ++it) {
         if (!it->second)
             continue;
+        const auto &animal=it->second->m_entityData;
+        if(m_livingGeography && !m_client && animal.hp>0 &&
+           ecology::fieldHunter(animal.race,animal.hostilityType,animal.questZone[2]))
+            huntingAnimals.push_back(it->first);
         // A friendly character with an empty inventory takes its spawn's (spawnSlot: zone x, zone y and
         // spawn index).
         if (it->second->m_entityData.hostilityType == HostilityFriendlyNpc &&
@@ -519,13 +1264,47 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 it->second->m_inventory = zone->m_spawns[home[2]]->inventory;
         }
         Creature *&creature = it->second;
+        if (m_livingGeography && creature->m_entityData.hostilityType==HostilityPlayer &&
+            creature->m_entityData.level<80) {
+            auto &e=creature->m_entityData;
+            const int x=surveyCoordinate(int(e.position[0]));
+            const int y=surveyCoordinate(int(e.position[1]));
+            if (std::max(std::abs(x),std::abs(y))<wollay::CrownWallRadius+crownentry::Rear) {
+                // The interlocked grilles handle ordinary passage. An airborne crossing
+                // or an old save inside the wall returns to the inhabited entrance.
+                const int face=crownentry::edge(x,y);
+                const int rim=((face&1)?-1:1)*(wollay::CrownWallRadius+8);
+                const int lane=face==0 || face==3?5:-5;
+                const auto plan=wollay::crownPlan(m_generationSeed,true);
+                const auto post=wollay::crownWorld(plan,face<2?rim:lane,face<2?lane:rim);
+                e.position={Fixed(post.u)+.5f,Fixed(post.v)+.5f,
+                    Fixed(wollay::crownGrade(plan,post.u,post.v)+1)+Fixed(e.appearance.size[2]*.5f)};
+                e.velocity[0]=e.velocity[1]=0;e.acceleration[0]=e.acceleration[1]=0;
+            }
+        }
+        if (!m_client && m_livingGeography && outgoing && creature->m_entityData.hostilityType == HostilityPlayer &&
+            (m_clock - milliseconds) / 200 != m_clock / 200)
+            country_walk::sample(*this, *creature, *outgoing);
+        if (!m_client && outgoing && creature->m_entityData.hostilityType==HostilityPlayer &&
+            creature->m_legacySeal!=traveler::Seal{} && m_clock/30000!=(m_clock-milliseconds)/30000) {
+            mineral_book::restore(*this,*creature,*outgoing);
+            spirit_folio::restore(*this,*creature,*outgoing);
+            angler_book::offerOnJoin(*this,*creature,*outgoing);
+            legends::restoreMoonwake(*this,*creature,*outgoing);
+            heights::restoreChoir(*this,*creature,*outgoing); // patch 726
+            companion_bite::remind(*this,*creature,*outgoing);
+        }
         // A mission resident dies when nobody fights it and its mission (the zone square's record) is
         // completed.
-        if ((creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagMissionResident)) &&
-            creature->m_aggro.empty()) {
+        unsigned int residentFlags = creature->m_entityData.appearance.appearanceFlags;
+        bool missionResident = (residentFlags & (1 << AppearanceFlagMissionResident)) != 0;
+        bool dungeonFighter = creature->m_entityData.hostilityType == HostilityEnemy &&
+                              (residentFlags & (1 << AppearanceFlagMissionLevel));
+        if (dungeonFighter || (missionResident && creature->m_aggro.empty())) {
             Region::Record *record = getRecord(creature->m_entityData.spawnSlot[0] / ZonesPerSceneryRecord,
                                                creature->m_entityData.spawnSlot[1] / ZonesPerSceneryRecord);
-            if (record && record->mission.kind != MissionNone && record->mission.progress == MissionCompleted) {
+            if (record && record->mission.kind != MissionNone && record->mission.progress == MissionCompleted &&
+                (missionResident || record->mission.kind == MissionDungeon) && creature->m_entityData.hp > 0) {
                 creature->m_entityData.hp = 0.0f;
                 creature->m_entityData.timeSinceAbility = 0;
             }
@@ -533,6 +1312,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (creature->m_entityData.hostilityType != HostilityPlayer)
             continue;
         players.push_back(creature);
+        m_fieldTravelers.push_back(creature->m_id);
         // The zones around each player stay active.
         int zoneX = (int)creature->m_entityData.position[0] / BlocksPerZone;
         int zoneY = (int)creature->m_entityData.position[1] / BlocksPerZone;
@@ -550,8 +1330,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         plasma::Vector<2, int> region =
             findNearestRegion((int)creature->m_entityData.position[0], (int)creature->m_entityData.position[1]);
         Region *loaded = getRegion(region[0], region[1]);
-        if (loaded && !loaded->m_populated)
+        if (loaded && !loaded->m_populated) {
+            NOVA_SCOPE(PopulateRegion);
             populateRegion(region[0], region[1], outgoing);
+        }
+        if (!populationQueue().empty()) {
+            NOVA_SCOPE(PopulateRegion);
+            continuePopulation(); // 2.2.17: the region's zones, a few a step
+        }
         plasma::Vector<2, int> square((int)creature->m_entityData.position[0] / BlocksPerZone / 8,
                                       (int)creature->m_entityData.position[1] / BlocksPerZone / 8);
         Region::Record *record = getRecord(square[0], square[1]);
@@ -565,11 +1351,162 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         }
     }
 
+    timing.mark(1);
+    town_depths::watchDepths(*this,players);
+    window_panes::tend(*this,players);   // patch 732
+    if (!m_client) npc_calm::clock() += milliseconds;   // patch 732 (NpcCalm.h)
     // The clients' hits and buffs. While the world saves nothing (a client's copy) the outgoing lists
     // are cleared first and last.
     std::set<Zone *> changedZones;
+    if (!m_client && m_clock/5000 != (m_clock-milliseconds)/5000) {
+        for (auto *zone : playerZones)
+            if (zone->m_homeRestorePending) wollay::restoreHome(*this, *zone, outgoing);
+    }
+    if (!m_client && m_livingGeography && m_clock/105 != (m_clock-milliseconds)/105)
+        wollay::moveCrownGates(*this,players,playerZones,*outgoing);
+    const auto sign=m_hasMarketWard?omen::window(m_generationSeed,m_day,m_time):omen::Window{};
+    if (NOVA_ON(Omen) && m_hasMarketWard && m_clock/500!=(m_clock-milliseconds)/500) {
+        NOVA_SCOPE(Omen);
+        for (auto *zone:playerZones) {
+            const auto &f=zone->m_omen;
+            if (f.kind==omen::Quiet) continue;
+            bool inside=false,nearbyOmen=false,returning=false;
+            for (auto *p:players) {
+                const auto &pos=p->m_entityData.position;
+                inside|=omen::inside(f,pos);
+                if(!m_client && f.kind==omen::Fracture) {
+                    if(omen::keepWindglassExit(*this,f,sign,*p))returning=true;
+                }
+                nearbyOmen|=(std::abs(int(pos[0])-f.x)<260 && std::abs(int(pos[1])-f.y)<260);
+            }
+            omen::board(*this,*zone,sign,nearbyOmen);
+            if (!m_client) {
+                omen::tick(*this,*zone,sign,inside,outgoing,returning);
+                if (nearbyOmen) omen::particles(*zone,sign,m_clock,*outgoing);
+            }
+        }
+    }
+    const auto skyState=m_hasMarketWard ? sky::at(m_generationSeed,m_day,m_time) : sky::Sky{};
+    // Rare wonders: their walkers, hearts, site keepsakes and the star-vault hum (WonderNights.inl).
+    if (!m_client && m_hasMarketWard && m_clock/500!=(m_clock-milliseconds)/500)
+        wonders::step(*this,players,playerZones,sign,skyState,*outgoing);
+    // 2.2.9 guild scenarios: the sites, creatures and captives of posted work near travelers (QuestScenarios.inl).
+    if (!m_client && m_livingGeography && m_clock/500!=(m_clock-milliseconds)/500)
+        guild::scenarioStep(*this,players,*outgoing);
+    // Patch 740: the colosseum's bouts and duels (ArenaGames.cpp).
+    if (!m_client && m_livingGeography && m_clock/500!=(m_clock-milliseconds)/500)
+        arena::step(*this,players,*outgoing);
+    // 2.2.15: townspeople who know of real places out there, and their markers (TownRumors.inl).
+    if (!m_client && m_livingGeography && m_clock/1000!=(m_clock-milliseconds)/1000)
+        rumors::step(*this,players,*outgoing);
+    // 2.2.17 (freezes): Scar lifts waiting for the zone thread to build their destination (WollayScar.cpp).
+    if (!m_client)
+        wollay::serviceScarPassages(*this,*outgoing);
+    // 2.2.39 the Abyss: the weight below the Hush and a fallen traveler's waking (AbyssRules.inl).
+    if (!m_client && m_clock/1000!=(m_clock-milliseconds)/1000)
+        wollay::abyss::step(*this,players,*outgoing);
+    // 2.2.40: the Endless Tower's stairs waiting for the zone thread to build their floor (EndlessTower.cpp).
+    if (!m_client)
+        endless_tower::step(*this,players,*outgoing);
+    // 2.2.40: the hidden ways under their own skies, and the old boats on river banks (TravelWays.h).
+    if (!m_client && m_hasMarketWard && m_clock/1000!=(m_clock-milliseconds)/1000)
+        travelways::host(*this,players,*outgoing);
+    if(!m_client && m_refrains && outgoing)town_depths::soundRefrains(*this,*outgoing);
+    if (NOVA_ON(Ecology) && m_hasMarketWard && m_clock/500!=(m_clock-milliseconds)/500) {
+        NOVA_SCOPE(Ecology);
+        for (auto *walker:players) ecology::ambient(*this,*walker,skyState,500,*outgoing);
+        if (!m_client) for (auto *z:playerZones) {
+            ecology::step(*this,*z,players,skyState,*outgoing);
+            if(z->m_voiceWatcher>=0)voices::turnWatcher(*this,*z,players,*outgoing);
+            if(z->m_redWatch.count)redwatch::tick(*this,*z,players,skyState,*outgoing);
+        }
+        // 2.2.39: the deep floors' false hoards and false stairs (DepthMimics.inl).
+        if (!m_client) ecology::depthMimics(*this,players,skyState,*outgoing);
+    }
+    if (NOVA_ON(SkySites) && !m_client && m_hasMarketWard && m_clock/500!=(m_clock-milliseconds)/500) {
+        NOVA_SCOPE(SkySites);
+        for (auto *siteZone:playerZones) {
+            const auto &site=siteZone->m_skyFeature;
+            if (site.kind==sky::Site::None) continue;
+            bool occupied=false,nearby=false;
+            for (const auto *traveler:players) {
+                const auto &p=traveler->m_entityData.position;
+                int dx=std::abs(int(p[0])-site.x),dy=int(p[1])-site.y,dz=int(p[2])-site.z;
+                if (sky::nearFallVault(p,site)) {
+                    nearby=true;
+                    if (sky::pendulum(*this,site,skyState,*traveler,*outgoing)) occupied=true;
+                    if (sky::songOpens(*this,site,skyState,*traveler,*outgoing)) occupied=true;
+                }
+                if(site.fracture && sky::fracture::occupies(site,int(p[0]),int(p[1]),int(p[2])))occupied=true;
+                if ((site.kind==sky::Site::StarVault || site.kind==sky::Site::FallVault) &&
+                    dx<=3 && dy>=-3 && dy<=2 && dz>=1 && dz<=5 && site.last>=0 && (site.last&1))occupied=true;
+            }
+            sky::moveWeather(*this,*siteZone,skyState,outgoing,occupied);
+            if (nearby) sky::weatherParticles(*this,*siteZone,skyState,m_time,m_clock,*outgoing);
+        }
+    }
+    if (!m_client && m_clock / 500 != (m_clock - milliseconds) / 500) {
+        for (Creature *walker : players) {
+            const auto &position = walker->m_entityData.position;
+            int x = (int)position[0], y = (int)position[1];
+            const Fixed sole=position[2]-Fixed(.5f*walker->m_entityData.appearance.size[2]);
+            const int support=toBlock(sole-Fixed(.18f));
+            auto &cooldowns=walker->m_skillCooldowns;
+            auto previous=cooldowns.find(cinder_crossing::heatMemory);
+            if (!wollay::isCaveLava(getBlock(x,y,support,nullptr))) {
+                if(previous!=cooldowns.end())cooldowns.erase(previous);
+                continue;
+            }
+            const bool scorching=previous!=cooldowns.end() && previous->second>0;
+            cooldowns[cinder_crossing::heatMemory]=1200;
+            HitPacket burn;
+            burn.attackerId = 0;
+            burn.targetId = walker->m_id;
+            burn.position = position;
+            // The first solid contact hisses. Remaining on the same hot bed
+            // burns at the sustained rate until the traveler gets onto rock.
+            burn.damage = walker->maxHP() * (scorching?.195f:.10f) * (remedies::active(*walker,remedies::Ember)?.65f:1.f) *
+                          smithy::burn(walker->m_entityData.equipment) * elixir::groundWard(*walker); // patch 748
+            applyHit(burn, outgoing, &changedZones);
+            ServerUpdates::ParticlePacket sparks;
+            sparks.position=position;
+            sparks.position[2]=sole+Fixed(.10f);
+            sparks.acceleration={0.f,0.f,2.8f};
+            sparks.color={1.f,.42f,.075f,.85f};
+            sparks.count=3;
+            sparks.size=.14f;
+            sparks.spread=.75f;
+            outgoing->particles.push_back(sparks);
+            if(m_clock/1500!=(m_clock-milliseconds)/1500) {
+                ServerUpdates::SoundPacket sizzle;
+                sizzle.position=sparks.position;
+                sizzle.sound=SoundFireHit;
+                sizzle.volume=.29f;
+                sizzle.pitch=1.23f;
+                outgoing->sounds.push_back(sizzle);
+            }
+        }
+    }
+    // Rare thunderstorm strikes (StormWeather.h); the clients draw them from the same schedule.
+    if (!m_client && !sleeping) sky::lightning(*this,weatherDay,weatherTime,players,&changedZones,*outgoing);
+    timing.mark(2);
     // The zones whose buildings changed (the build interaction).
     std::set<Zone *> buildingZones;
+    // 2.2.9: the host's ore strikes (OreMining.h): a guest's queued by the local server among
+    // this frame's hits, or a dedicated server's received ones, are resolved and taken out.
+    if (!m_client) {
+        ore_mining::take(*this, outgoing->hits, *outgoing);
+        if (incoming) ore_mining::take(*this, incoming->hits, *outgoing);
+        // Patch 754: and the blows on cracked walls (CrackedWalls.h).
+        cracked_walls::take(*this, outgoing->hits, *outgoing);
+        if (incoming) cracked_walls::take(*this, incoming->hits, *outgoing);
+    }
+    // (Test harness only, PlaytestSlay.h: the blows a route test asked for. Empty in play.)
+    if (!m_client)
+        for (const HitPacket &asked : playtest_slay::take()) {
+            outgoing->hits.push_back(asked);
+            applyHit(asked, outgoing, &changedZones);
+        }
     if (incoming) {
         if (!incoming->hits.empty()) {
             if (m_client)
@@ -580,6 +1517,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         std::list<BuffPacket> &buffs = incoming->buffs;
         if (!buffs.empty()) {
             for (std::list<BuffPacket>::iterator buff = buffs.begin(); buff != buffs.end(); buff++) {
+                if (buff->buff.type==legacy::Signal || (!m_client && buff->buff.type==wollay::CalledToHeel)) continue;
                 if (creatureByID(buff->targetId))
                     creatureByID(buff->targetId)->setBuff(buff->buff);
             }
@@ -587,13 +1525,40 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 outgoing->buffs.clear();
         }
     }
+    // 2.2.40: the co-op concords this step's blows and parries found, and the beats of those running (CoopConcord.h).
+    if (!m_client && outgoing)
+        concord::step(*this, milliseconds, *outgoing, changedZones);
 
     // The items and objects of the zones around the players.
     for (std::set<Zone *>::iterator it = playerZones.begin(); it != playerZones.end(); it++) {
         std::list<std::vector<Zone::ZoneItem>::iterator> removedItems;
         Zone *zone = *it;
+        if (NOVA_ON(ZoneSites)) {
+            NOVA_SCOPE(ZoneSites);
+            if (zone->m_alderBath) { local::updateSite(*this,*zone); local::tune(*this,*zone,*outgoing); }
+            wollay::updatePilgrimZone(*this,*zone,*outgoing);
+            wollay::turnScarShutters(*this,*zone,outgoing);
+        }
+        if(NOVA_ON(RoadParties) && !m_client && !zone->m_countryRoads.empty() && m_clock/900!=(m_clock-milliseconds)/900) {
+            NOVA_SCOPE(RoadParties);
+            country::stream(*this,*zone,outgoing);
+        }
+        if (NOVA_ON(ZoneSites)) {
+            NOVA_SCOPE(ZoneSites);
+            if(zone->m_scarVoiceFitted)wollay::soundScarWork(*this,*zone,milliseconds,*outgoing);
+            town_depths::retry(*this,*zone,*outgoing);
+            hill::tick(*this,*zone,milliseconds,*outgoing,changedZones);
+        }
         for (std::vector<Zone::ZoneItem>::iterator item = zone->m_items.begin(); item != zone->m_items.end(); item++) {
             Zone::ZoneItem &dropped = *item;
+            if (!m_client && dropped.reservationMs > 0) {
+                Creature *owner=creatureByID(dropped.reservedId);
+                if (!owner || strncmp(owner->m_entityData.name,dropped.reservedName,sizeof(dropped.reservedName)) ||
+                    (dropped.reservationMs-=milliseconds)<=0) {
+                    dropped.reservationMs=0; dropped.reservedId=0; dropped.reservedName[0]=0;
+                    changedZones.insert(zone);
+                }
+            }
             // A wall item (category 16) clings to the first solid block beside it and faces away from it.
             if (dropped.item.category == ItemCategoryPainting) {
                 plasma::Vector<3, Fixed> &position = dropped.position;
@@ -617,7 +1582,11 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     dropped.rotation = 270.0f;
                 }
             }
-            if (dropped.hiddenTimeRemaining > 0) {
+            if(dropped.hiddenTimeRemaining>0 && m_livingGeography && wollay::farm::growingCrop(dropped)) {
+                const bool legacy=dropped.dropDay>=-1;
+                wollay::farm::advance(dropped,*this,milliseconds);
+                if(!m_client && ((legacy && dropped.dropDay< -1) || !dropped.hiddenTimeRemaining)){zone->m_modified=true;changedZones.insert(zone);}
+            } else if (dropped.hiddenTimeRemaining > 0) {
                 dropped.hiddenTimeRemaining -= milliseconds;
                 if (dropped.hiddenTimeRemaining < 0)
                     dropped.hiddenTimeRemaining = 0;
@@ -646,76 +1615,65 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         for (std::vector<Zone::Object>::iterator it2 = zone->m_objects.begin(); it2 != zone->m_objects.end();
              index++, it2++) {
             Zone::Object &object = *it2;
+            if(object.unused38==wollay::FoundryPump) {
+                if(object.transitionTime<wollay::PumpRunMs)
+                    object.transitionTime=(std::min)(wollay::PumpRunMs,object.transitionTime+milliseconds);
+                if(!m_client && outgoing)wollay::stepFoundryPump(*this,*zone,object,*outgoing);
+                continue;
+            }
             object.transitionTime += milliseconds;
-            if (object.occupantId != 0) {
-                Creature *occupant = creatureByID(object.occupantId);
-                bool release = !occupant || occupant->m_entityData.stunTime > 0;
+            if (object.occupantId && rest_seat::usable(object) && !wollay::isHome(object) && !wollay::roadOffice(object.unused38)) {
+                const rest_seat::Address address(zone->m_position[0],zone->m_position[1],index);
+                Creature *occupant=creatureByID(object.occupantId);
+                const bool release=!rest_seat::staying(*this,object,address,occupant);
                 if (!release) {
-                    // A seat holds its occupant sitting, a bed lying, on top of the object and facing its way.
-                    switch (object.type) {
-                    case StaticObjectStool:
-                    case StaticObjectBench:
-                        occupant->m_entityData.position =
-                            object.position +
-                            plasma::Vector<3, Fixed>(plasma::Vector<3, float>(
-                                0.0f, 0.0f, occupant->m_entityData.appearance.size[2] * 0.5f + object.size[2]));
-                        occupant->m_entityData.velocity = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
-                        occupant->m_entityData.rotation[2] = (float)((object.rotation + 2) * 90);
-                        occupant->m_entityData.currentAbility = AbilitySit;
-                        break;
-                    case StaticObjectBed:
-                    case StaticObjectBeachTowel:
-                    case StaticObjectSleepingMat:
-                        occupant->m_entityData.position =
-                            object.position +
-                            plasma::Vector<3, Fixed>(plasma::Vector<3, float>(
-                                0.0f, 0.0f, occupant->m_entityData.appearance.size[2] * 0.5f + object.size[2]));
-                        occupant->m_entityData.velocity = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
-                        occupant->m_entityData.rotation[2] = (float)(object.rotation * 90);
-                        occupant->m_entityData.currentAbility = AbilitySleep;
-                        break;
-                    }
-                    // It stays while it rests within four blocks.
-                    release =
-                        plasma::Vector<3, float>(occupant->m_entityData.position - object.position).squaredLength() >
-                            16.0f ||
-                        occupant->m_entityData.acceleration.squaredLength() > 0.0f ||
-                        (occupant->m_entityData.currentAbility != AbilitySit &&
-                         occupant->m_entityData.currentAbility != AbilitySleep);
-                    if (!release) {
-                        switch (object.type) {
-                        case StaticObjectStool:
-                        case StaticObjectBench:
-                            occupant->m_entityData.position =
-                                object.position +
-                                plasma::Vector<3, Fixed>(plasma::Vector<3, float>(
-                                    0.0f, 0.0f, occupant->m_entityData.appearance.size[2] * 0.5f + object.size[2]));
-                            occupant->m_entityData.velocity = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
-                            occupant->m_entityData.rotation[2] = (float)((object.rotation + 2) * 90);
-                            break;
-                        case StaticObjectBed:
-                        case StaticObjectBeachTowel:
-                        case StaticObjectSleepingMat:
-                            occupant->m_entityData.position =
-                                object.position +
-                                plasma::Vector<3, Fixed>(plasma::Vector<3, float>(
-                                    0.0f, 0.0f, occupant->m_entityData.appearance.size[2] * 0.5f + object.size[2]));
-                            occupant->m_entityData.velocity = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
-                            occupant->m_entityData.rotation[2] = (float)(object.rotation * 90);
-                            break;
+                    rest_seat::settle(*this,object,address,*occupant);
+                    // 2.2.11 (InnRooms.h): a guest who lies down in the room they rented sleeps the
+                    // night out. After a few seconds in the bed the clock moves on to seven in the
+                    // morning (the next day's, unless it is already early morning) and the guest
+                    // wakes rested, at full health. Between seven and ten (just woken) it only rests.
+                    const bool waiting=(object.unused38&wollay::inns::WaitingForParty)!=0;
+                    if (!m_client && outgoing && wollay::inns::resting(object.unused38) && object.transitionTime >= 3200 &&
+                        (!waiting || object.transitionTime/500!=(object.transitionTime-milliseconds)/500)) {
+                        const int hour = m_time / MillisecondsPerHour;
+                        const bool night=hour<7 || hour>=10;
+                        const bool morning=!night || wollay::inns::allSettled(*this);
+                        if (night && morning) {
+                            if (hour >= 7) m_day++;
+                            m_time = 7 * MillisecondsPerHour;
+                            clearRegionPopulationState(outgoing);
+                            saveClock(false);
+                        }
+                        if(!waiting || morning) {
+                            if(!waiting)occupant->m_entityData.hp=occupant->maxHP();
+                            if(morning) {
+                                ServerUpdates::SoundPacket waking;
+                                waking.sound=SoundLevelUp2;waking.pitch=1.f;waking.position=occupant->m_entityData.position;
+                                waking.volume=.55f;outgoing->sounds.push_back(waking);
+                                object.unused38&=~(wollay::inns::Resting|wollay::inns::WaitingForParty);
+                            } else object.unused38|=wollay::inns::WaitingForParty;
+                            outgoing->objects.push_back(ServerUpdates::ZoneObjectPacket(
+                                plasma::Vector<3,int>(zone->m_position[0],zone->m_position[1],index),object));
                         }
                     }
-                }
-                if (release) {
-                    if (m_client)
-                        continue;
+                } else {
+                    if(occupant && occupant->m_seatAddress==address)occupant->m_seatAddress={-1,-1,-1};
+                    if (m_client)continue;
                     object.occupantId = 0;
+                    if (wollay::inns::guestBed(object.unused38)) object.unused38 &= ~(wollay::inns::Resting|wollay::inns::WaitingForParty);
                     outgoing->objects.push_back(ServerUpdates::ZoneObjectPacket(
                         plasma::Vector<3, int>(zone->m_position[0], zone->m_position[1], index), object));
                 }
             }
             if (m_client)
                 continue;
+            // 2.2.16 (HouseDoors.h): a town door opens for the townsfolk coming through it and closes
+            // behind them, looked at every quarter second of the clock.
+            if (house_doors::is(object)) {
+                if (outgoing && (m_clock + milliseconds) / 250 != m_clock / 250)
+                    house_doors::tend(*this, *zone, index, *outgoing);
+                continue;
+            }
             int type = object.type;
             if (type != StaticObjectFireTrap && type != StaticObjectSpikeTrap && type != StaticObjectStompTrap)
                 continue;
@@ -778,7 +1736,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         // A client's copy only links each pet to its owner.
         for (std::map<long long, Creature *>::iterator it = m_creatures.begin(); it != m_creatures.end(); it++) {
             if (it->second && it->second->m_entityData.hostilityType == HostilityPet &&
-                creatureByID(it->second->m_entityData.ownerId))
+                !guild::contractedId(it->second->m_id) && creatureByID(it->second->m_entityData.ownerId))
                 creatureByID(it->second->m_entityData.ownerId)->m_companionId = it->second->m_id;
         }
     } else {
@@ -791,7 +1749,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     if (getTime() >= schedule[j].time)
                         spawn->position = schedule[j].position;
                 }
-                spawn->respawnTimeRemaining -= milliseconds;
+                if (!foe_rest::sealed(*spawn)) // 2.2.222: a sealed rest is a date, not a timer (FoeRest.h)
+                    spawn->respawnTimeRemaining -= milliseconds;
             }
         }
 
@@ -815,7 +1774,26 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     break;
                 }
             }
-            if (fighting)
+            int tag=creature->m_entityData.questZone[2];
+            bool ended=m_hasMarketWard && (!sky::mineralPresent(*this,tag,int(creature->m_entityData.position[0]),int(creature->m_entityData.position[1]),skyState) || !omen::actors(tag,sign.kind));
+            if (m_hasMarketWard && m_clock/800!=(m_clock-milliseconds)/800 &&
+                !angling::stay(*this,*creature)) ended=true;
+            if(tag==guild::RavenGone)ended=true;
+            if(tag==(legends::Tag|legends::Whale)) {
+                const auto &home=creature->m_entityData.questZone;
+                ended=ended || !legends::whalePassage(legends::whaleTrack(m_generationSeed,home[0],home[1]),m_day,m_time).present();
+            }
+            if (ecology::roostSpirit(ecology::role(tag))) {
+                const auto &home=creature->m_entityData.questZone;
+                auto *wood=zone(home[0],home[1]);
+                if(!wood || !ecology::present(*this,*wood,tag))ended=true;
+            }
+            if (redwatch::role(tag)>=0 && creature->m_entityData.hp>0) {
+                const auto &home=creature->m_entityData.questZone;
+                auto *post=zone(home[0],home[1]);
+                if(post && !post->m_redWatch.open)ended=true;
+            }
+            if (fighting && !ended)
                 continue;
             float nearest = -1.0f;
             for (std::list<Creature *>::iterator player = players.begin(); player != players.end(); player++) {
@@ -825,7 +1803,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 if (nearest < 0.0f || distance < nearest)
                     nearest = distance;
             }
-            if (nearest > (creature->m_despawnDistance + 20.0f) * (creature->m_despawnDistance + 20.0f)) {
+            if (ended || nearest > (creature->m_despawnDistance + 20.0f) * (creature->m_despawnDistance + 20.0f)) {
                 despawned.push_back(it);
                 for (std::map<long long, Creature *>::iterator other = m_creatures.begin(); other != m_creatures.end();
                      other++) {
@@ -847,18 +1825,30 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (!m_name.empty()) {
             for (std::list<Creature *>::iterator it = players.begin(); it != players.end(); it++) {
                 Creature *&player = *it;
+                if (legacy::phase(*player)==legacy::Dead || legacy::phase(*player)==legacy::Retired) {
+                    // The journal supplies one free-roaming witness at the memorial.
+                    // Retain the original item and let the ordinary orphan cleanup dismiss its duplicate.
+                    player->m_companionId=0;
+                    continue;
+                }
                 if (player->m_entityData.equipment.pet.category == ItemCategoryPet) {
                     if (player->m_companionId == 0 || !creatureByID(player->m_companionId)) {
                         player->m_companionId = 0;
                         for (std::map<long long, Creature *>::iterator pet = m_creatures.begin();
                              pet != m_creatures.end(); pet++) {
                             if (pet->second && pet->second->m_entityData.hostilityType == HostilityPet &&
-                                pet->second->m_entityData.ownerId == player->m_id) {
+                                !guild::contractedId(pet->second->m_id) && pet->second->m_entityData.ownerId == player->m_id) {
                                 player->m_companionId = pet->second->m_id;
                                 break;
                             }
                         }
                     }
+                    // Discoveries change the same item's history without dismissing and healing its actor.
+                    const Item &worn = player->m_entityData.equipment.pet;
+                    if (((wollay::recordsSlime(worn) && wollay::recordsSlime(player->m_lastPetItem)) ||
+                         (wollay::trailPet(worn) && wollay::trailPet(player->m_lastPetItem))) &&
+                        worn.id == player->m_lastPetItem.id)
+                        player->m_lastPetItem.formulaCategory = worn.formulaCategory;
                     bool rebuilt = false;
                     Creature *companion;
                     if (player->m_companionId != 0 && (companion = creatureByID(player->m_companionId)) != 0 &&
@@ -871,7 +1861,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         companion->m_entityData.level = player->m_entityData.equipment.pet.level;
                         companion->m_entityData.xp = player->m_entityData.equipment.pet.modifier;
                         // The pet's name is kept in its item's spirit materials.
-                        if (player->m_entityData.equipment.pet.spiritCount < 16) {
+                        if (player->m_entityData.equipment.pet.spiritCount >= 0 && player->m_entityData.equipment.pet.spiritCount < 16) {
                             for (int i = 0; i < player->m_entityData.equipment.pet.spiritCount; i++)
                                 companion->m_entityData.name[i] =
                                     player->m_entityData.equipment.pet.spirits[i].material;
@@ -906,7 +1896,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     pet->m_entityData.xp = player->m_entityData.equipment.pet.modifier;
                     pet->m_entityData.position = player->m_entityData.position;
                     pet->m_entityData.hp = pet->maxHP();
-                    if (player->m_entityData.equipment.pet.spiritCount < 16) {
+                    if (player->m_entityData.equipment.pet.spiritCount >= 0 && player->m_entityData.equipment.pet.spiritCount < 16) {
                         for (int i = 0; i < player->m_entityData.equipment.pet.spiritCount; i++)
                             pet->m_entityData.name[i] = player->m_entityData.equipment.pet.spirits[i].material;
                         pet->m_entityData.name[player->m_entityData.equipment.pet.spiritCount] = 0;
@@ -947,16 +1937,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 creature->m_entityData.equipment.pet.level = (short)companion->m_entityData.level;
                 creature->m_entityData.equipment.pet.modifier = companion->m_entityData.xp;
             }
-            if (creature->m_entityData.hostilityType != HostilityPet)
-                continue;
-            Creature *owner = creatureByID(creature->m_entityData.ownerId);
-            if (owner && owner->m_companionId != creature->m_id) {
-                creature->reset();
-                creature->m_entityData.hp = 0.0f;
-                creature->m_entityData.hostilityType = HostilityFriendlyNpc;
-                creature->m_entityData.timeSinceAbility = DismissedPetDeathAgeMs;
-                creature->m_entityData.ownerId = 0;
-            }
+            releaseUnwornPet(*creature);
         }
         despawned.clear();
 
@@ -968,6 +1949,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             if (!dead || !(0.0f >= dead->m_entityData.hp) || dead->m_entityData.hostilityType == HostilityPlayer)
                 continue;
             if (dead->m_entityData.timeSinceAbility == 0 && dead->m_entityData.race == RaceBomb) {
+                mycology::burstBomb(*this,*dead,*outgoing,changedZones); // a spore bomb's cloud (Mycology.h)
                 plasma::Vector<3, Fixed> &center = dead->m_entityData.position;
                 ServerUpdates::ParticlePacket smoke;
                 smoke.position = center;
@@ -980,6 +1962,9 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 outgoing->particles.push_back(smoke);
                 // Every destructible block within eight blocks is blown away in a burst of its colour.
                 bool exploded = false;
+                std::vector<ore_mining::Blasted> blastedOre; // 2.2.9: ore blocks it takes out (OreMining.h)
+                std::vector<ore_mining::Blasted> heldOre;    // 2.2.222: ore too hard for this bomb (MiningStrike.h)
+                const int bombTier = mining::litBombTier(dead->m_id);
                 for (int x = -8; x <= 8; x++) {
                     for (int y = -8; y <= 8; y++) {
                         for (int z = -8; z <= 8; z++) {
@@ -991,8 +1976,13 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                             Fixed &blockY = position[1];
                             Fixed &blockX = position[0];
                             const Block &block = getBlock(blockX, blockY, blockZ, 0);
-                            if (!block.isDestructible())
+                            if (!block.isDestructible() || window_panes::pane(block))
                                 continue;
+                            const int ore = ore_blocks::kind(block);
+                            if (ore >= 0 && !mining::bombBreaks(bombTier, ore_blocks::race(ore))) {
+                                heldOre.push_back({(int)blockX, (int)blockY, toBlock(blockZ), ore});
+                                continue;
+                            }
                             ServerUpdates::ParticlePacket debris;
                             debris.position = position;
                             debris.size = 0.5f;
@@ -1001,16 +1991,26 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                             debris.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 10.0f);
                             debris.count = BlockDebrisParticleCount;
                             outgoing->particles.push_back(debris);
-                            destroyBlock((int)blockX, (int)blockY, toBlock(blockZ));
+                            const bool openedCave = wollay::isCaveSeal(block) || cracked_walls::is(block);
+                            const bool drySecret = openedCave && block.isInterior();
+                            if (ore >= 0)
+                                blastedOre.push_back({(int)blockX, (int)blockY, toBlock(blockZ), ore});
                             ServerUpdates::BlockPacket change;
                             change.position = toBlock(position);
-                            change.day = m_day;
-                            change.block = airCube;
+                            change.day = openedCave ? -1 : m_day;
+                            change.block = drySecret ? Block(airCube.color,BlockAir|(1<<BlockFlagInterior)) : airCube;
+                            if(drySecret)
+                                setBlock(change.position[0],change.position[1],change.position[2],change.block,nullptr);
+                            else destroyBlock(change.position[0],change.position[1],change.position[2]);
                             outgoing->blocks.push_back(change);
                             exploded = true;
                         }
                     }
                 }
+                // Patch 712: trees, loose rock and the top layer of natural ground go too (BombScenery.h).
+                if (bomb_scenery::clear(*this, toBlock(center), *outgoing, m_day, airCube)) exploded = true;
+                if (!blastedOre.empty()) ore_mining::blastYields(*this, blastedOre, &changedZones);
+                if (!heldOre.empty()) ore_mining::blastHeld(*this, heldOre, *outgoing);
                 if (exploded) {
                     ServerUpdates::SoundPacket sound;
                     sound.position = center;
@@ -1063,8 +2063,12 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     attackCreature(victim, dead, damage, critical, true, 0.0f, center, push, outgoing, &changedZones,
                                    true, 0, 0, true);
                 }
+                mining::spendBomb(dead->m_id); // its strength is no longer needed (MiningStrike.h)
             }
-            dead->m_entityData.timeSinceAbility += milliseconds;
+            // 2.2.15: a downed animal or hired companion waits for its revive (PartyDowned.h); the
+            // native 20 s return starts only once the bleed has run out.
+            if (!downed::isDowned(*dead))
+                dead->m_entityData.timeSinceAbility += milliseconds;
             if (dead->m_entityData.hostilityType == HostilityPet) {
                 long long &ownerId = dead->m_entityData.ownerId;
                 if (creatureByID(ownerId) && dead->m_entityData.timeSinceAbility >= 20000 &&
@@ -1121,13 +2125,23 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         }
     }
 
+    timing.mark(3);
     // A named world's server side brings the zones around the players to life: their moving objects
     // get a world entry, and their spawns whose hours have come and that a player is near create their
     // creatures.
-    if (!m_client && !m_name.empty()) {
-        for (std::set<Zone *>::iterator it = playerZones.begin(); it != playerZones.end(); it++) {
-            Zone *const &zone = *it;
-            for (int i = 0; i < (int)zone->m_airships.size(); i++) {
+    if (!m_client && shownWorld()) { // 2.2.222: the menu world's living backdrop is peopled too
+        // 2.2.222: who just arrived, and the area each traveler is in (FoeSpawns.h, FoeRest.h); past the 3 x 3
+        // zones around each traveler, the zones within the drawn creature range hold only wide spawns.
+        foe_spawn::watch(*this, players);
+        foe_rest::watch(*this, players);
+        std::vector<Zone *> spawnZones(playerZones.begin(), playerZones.end());
+        const size_t innerZones = spawnZones.size();
+        foe_spawn::outerZones(*this, players, playerZones, spawnZones);
+        for (size_t zoneAt = 0; zoneAt < spawnZones.size(); zoneAt++) {
+            Zone *const &zone = spawnZones[zoneAt];
+            const bool outerZone = zoneAt >= innerZones;
+            if (!outerZone && m_clock/1000!=(m_clock-milliseconds)/1000) legacy::stream(*this,*zone);
+            for (int i = 0; !outerZone && i < (int)zone->m_airships.size(); i++) {
                 Zone::Airship *record = zone->m_airships[i];
                 if (m_airships.find(record->id) != m_airships.end())
                     continue;
@@ -1145,27 +2159,99 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             Region::Record *square = getRecord(zone->m_position[0] / 8, zone->m_position[1] / 8);
             for (int index = 0; index < (int)zone->m_spawns.size(); index++) {
                 Spawn *spawn = zone->m_spawns[index];
+                // 2.2.222 (FoeSpawns.h): the wide spawns, the open country's wild and night creatures and a
+                // dungeon floor's beasts, are made out to the drawn creature range; only they are looked at
+                // in the outer zones.
+                const int wideTag = spawn->questZone[2];
+                const bool floorFoe = town_depths::combatActor(wideTag) && town_depths::roleOf(wideTag) == town_depths::Wanderer;
+                const bool wide = m_livingGeography && spawn->hostilityType == HostilityEnemy && spawn->spawnRadius >= 24.f &&
+                                  (floorFoe || ((wideTag == 0 || night::actor(wideTag)) &&
+                                                !(spawn->appearance.appearanceFlags & (1 << AppearanceFlagMissionLevel)) &&
+                                                foe_spawn::openAir(*this, *spawn)));
+                if (outerZone && !wide)
+                    continue;
+                const int watchMember=redwatch::role(spawn->questZone[2]);
+                if(watchMember>=0 && !redwatch::called(zone->m_redWatch,watchMember))continue;
+                if (ecology::role(spawn->questZone[2])!=ecology::None && !ecology::present(*this,*zone,spawn->questZone[2])) continue;
+                if (wollay::pilgrim(spawn->questZone[2]) && !wollay::preparePilgrimSpawn(*this,*zone,*spawn)) continue;
+                if (square && square->mission.kind == MissionDungeon && square->mission.progress == MissionCompleted &&
+                    spawn->hostilityType == HostilityEnemy &&
+                    (spawn->missionResident || (spawn->appearance.appearanceFlags & (1 << AppearanceFlagMissionLevel))))
+                    continue;
                 if (spawn->activeFrom != spawn->activeUntil &&
                     (getTime() < spawn->activeFrom || getTime() > spawn->activeUntil))
                     continue;
+                if (m_hasMarketWard && (!sky::mineralPresent(*this,spawn->questZone[2],int(spawn->position[0]),int(spawn->position[1]),skyState) || !omen::actors(spawn->questZone[2],sign.kind))) continue;
                 if (creatureByID(spawn->creatureId))
                     continue;
-                // A killed spawn waits for its timer, or for the next day.
+                if (!hill::allowed(*zone,*spawn)) continue;
+                // A killed spawn waits for its timer, or for the next day. A rest
+                // dated to a later day (a landed leviathan) also covers that day.
                 if (spawn->respawnTimeRemaining < 0)
                     spawn->respawnTimeRemaining = 0;
-                if (spawn->respawnTimeRemaining != 0 && spawn->deathDay == m_day)
+                if (spawn->respawnTimeRemaining != 0 && spawn->deathDay >= m_day)
                     continue;
+                // 2.2.222: a traveler's kill stands again only after a full day and once a traveler has left its
+                // biome or floor since (FoeRest.h).
+                if (foe_rest::sealed(*spawn) && !foe_rest::release(*this, *zone, *spawn))
+                    continue;
+                if((spawn->questZone[2]==(legends::Tag|legends::Dragon) || spawn->questZone[2]==(legends::Tag|legends::Castle) ||
+                    spawn->questZone[2]==(legends::Tag|legends::Fox) || spawn->questZone[2]==(legends::Tag|legends::Whale)) && !legends::presentWalker(*this,*spawn))continue;
                 bool nearby = false;
+                // 2.2.11: a starter-meadow night hostile (NightRoster.h) waits while any traveler
+                // below level 3 is within its spawn radius.
+                const bool starterNight = night::starterHostile(spawn->questZone[2]);
+                bool heldBack = false;
+                float nearestTraveler = -1.f;
+                const float wideReach = wide ? foe_spawn::reach(*spawn, floorFoe) : spawn->spawnRadius;
                 for (std::list<Creature *>::iterator player = players.begin(); player != players.end(); player++) {
-                    float radius = spawn->spawnRadius;
-                    if (radius * radius >
-                        plasma::Vector<3, float>((*player)->m_entityData.position - spawn->position).squaredLength()) {
+                    if (!town_depths::allowed(*zone,*spawn,(*player)->m_entityData.position)) continue;
+                    float radius = wideReach;
+                    const float gap =
+                        plasma::Vector<3, float>((*player)->m_entityData.position - spawn->position).squaredLength();
+                    if (radius * radius > gap) {
+                        if (starterNight && (*player)->m_entityData.level < night::StarterNightLevel) {
+                            heldBack = true;
+                            continue;
+                        }
                         nearby = true;
-                        break;
+                        nearestTraveler = std::sqrt(gap);
+                        if (!starterNight) break;
                     }
+                }
+                if (heldBack) {
+                    if (night::tracing() && m_clock/5000!=(m_clock-milliseconds)/5000)
+                        night::trace("held\t%d\t%d\t%lld\t%d", m_day, getTime(), spawn->creatureId, spawn->race);
+                    continue;
                 }
                 if (!nearby)
                     continue;
+                // 2.2.16: a wild creature never appears where a traveler could watch it (FoeSpawns.h). 2.2.222:
+                // a wide one of the open country is made only beyond every traveler's drawn creature range (it
+                // is simply there when they come near), and a tick makes only a few beyond the old radius.
+                if (wide ? (!floorFoe && foe_spawn::heldInSight(*this, players, *spawn))
+                         : foe_spawn::heldInView(*this, players, *spawn))
+                    continue;
+                if (wide && !(nearestTraveler >= 0.f && nearestTraveler < spawn->spawnRadius) && !foe_spawn::spendFar(*this))
+                    continue;
+                if (m_hasMarketWard && !angling::admit(*this,*spawn)) {
+                    spawn->respawnTimeRemaining=1800;
+                    spawn->deathDay=m_day;
+                    continue;
+                }
+                const auto habitatHome=spawn->position;
+                const int depthMark=spawn->questZone[2];
+                const bool cavernPatrol=zone->m_cavernLandscape && town_depths::marked(depthMark) &&
+                                        town_depths::roleOf(depthMark)==town_depths::Wanderer;
+                if(!town_depths::rollPosition(*this,*zone,*spawn) || (!cavernPatrol && shore::drowned(*this,*spawn))) {
+                    spawn->deathDay=m_day;spawn->respawnTimeRemaining=1900;continue;
+                }
+                // 2.2.16: on walkable open ground, never in a tree, a wall or mid-air (FoeSpawns.h).
+                if(!cavernPatrol)foe_spawn::seat(*this, *spawn);
+                if (guild::contractedId(spawn->creatureId) && guild::onPayroll(*this,spawn->creatureId)) {
+                    spawn->deathDay=m_day;spawn->respawnTimeRemaining=30000;
+                    continue;
+                }
                 // The residents of a square with a mission of kind 5 take the mission's level and equipment
                 // rarity.
                 if (square && square->mission.kind == MissionDungeon &&
@@ -1214,6 +2300,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         }
                     }
                 }
+                if (night::actor(spawn->questZone[2]) && night::tracing())
+                    night::trace("spawn\t%d\t%d\t%lld\t%d\t%d\t0x%08x\t%.1f\t%.1f\t%.1f\t%.1f", m_day, getTime(),
+                                 spawn->creatureId, spawn->race, spawn->level, unsigned(spawn->questZone[2]),
+                                 float(spawn->position[0]), float(spawn->position[1]), float(spawn->position[2]), nearestTraveler);
                 Creature *creature = new Creature(spawn->creatureId);
                 m_creatures[spawn->creatureId] = creature;
                 creature->m_entityData.position = spawn->position;
@@ -1228,16 +2318,22 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 creature->m_entityData.equipment = spawn->equipment;
                 creature->m_entityData.multipliers = spawn->multipliers;
                 creature->m_entityData.origin = spawn->position;
+                if(cavernPatrol)spawn->position=habitatHome; // Regenerating the slot returns to the same territory.
                 creature->m_entityData.setToggles((1 << CreatureToggle3), spawn->unknown050 != 0);
                 creature->m_entityData.spawnSlot =
                     plasma::Vector<3, int>(zone->m_position[0], zone->m_position[1], index);
+                creature->m_streetDuty=street_watch::duty(*spawn,square);
                 creature->m_entityData.speechExpression = spawn->speechExpression;
                 creature->m_entityData.questZone = spawn->questZone;
-                creature->m_entityData.unused19c = spawn->unused10c8;
-                strcpy(creature->m_entityData.name, spawn->name);
+                angling::dressSchool(*creature);
+                angling::dressSpectral(*creature,m_livingGeography &&
+                    omen::window(unsigned(m_generationSeed),m_day,m_time).kind==omen::Veil);
+                wollay::restoreWardCart(*this,*creature,*zone,*spawn);
+                creature->m_entityData.extraAttackers = 0;
+                strncpy_s(creature->m_entityData.name,spawn->name,_TRUNCATE);
                 std::vector<Creature::ScheduleEntry> &schedule = spawn->schedule;
                 creature->m_schedule = schedule;
-                creature->m_despawnDistance = spawn->spawnRadius;
+                creature->m_despawnDistance = wideReach; // 2.2.222: a wide one goes 20 blocks past its reach, unseen
                 creature->generationKey = spawn->generationKey;
                 creature->m_dungeonMissionTarget = spawn->missionResident;
                 for (int entry = 0; entry < (int)schedule.size(); entry++) {
@@ -1270,24 +2366,287 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 creature->m_summonAppearanceMode = spawn->summonAppearanceMode;
                 creature->m_summonRaces = spawn->summonRaces;
                 creature->m_inventory = spawn->inventory;
+                reef::dress(creature->m_entityData);
                 creature->m_entityData.hp = creature->maxHP();
+                if (spawn->questZone[2]==hill::BossTag)
+                    creature->m_entityData.hp*=zone->m_sleepingHill.hpPermille/1000.f;
+                nova::fire(nova::Spawn,0,{this,creature});
                 if (spawn->appearance.appearanceFlags & (1 << AppearanceFlagTinted))
                     creature->m_entityData.appearance.size *= 2.0f;
-                creature->m_entityData.position[2] += Fixed(creature->m_entityData.appearance.size[2] * 0.5f + 0.1f);
+                if ((spawn->questZone[2]&~255)!=angling::FishTag && spawn->questZone[2]!=(legends::Tag|legends::Whale))
+                    creature->m_entityData.position[2] += Fixed(creature->m_entityData.appearance.size[2] * 0.5f + 0.1f);
             }
         }
     }
 
+    timing.mark(4);
+    static thread_local gallery_attention::Receipt galleryReport;
+    if(!m_client)gallery_attention::beat();
+    int visibleLevel=0,otherLevel=0;
+    // Patch 731 (the player, 2026-12-09: "the frame rate in grand cities is absolutely garbage"): to push apart,
+    // every creature opened every other one, some seventy thousand cold reads a tick in a capital's crowd.
+    // The bodies' places are gathered once here, in the same order, and only those within reach are opened.
+    struct PushBody { long long id; float x, y, reach; };
+    static thread_local std::vector<PushBody> pushBodies;
+    pushBodies.clear();
+    for (const auto &entry : m_creatures) {
+        if (!entry.second) continue;
+        const auto &body = entry.second->m_entityData;
+        pushBodies.push_back({entry.first, float(body.position[0]), float(body.position[1]),
+                              (std::max)(body.appearance.size[0], body.appearance.size[1]) * .5f + 1.f});
+    }
     // Every creature's step.
     for (std::map<long long, Creature *>::iterator it = m_creatures.begin(); it != m_creatures.end(); it++) {
         Creature *creature = it->second;
         if (!creature)
             continue;
+        // Keep the same creature, health and encounter when the party descends.
+        // A surface traveler in co-op immediately keeps that side of the fight active.
+        const auto &layerBody = creature->m_entityData;
+        if (m_livingGeography && m_marketTerritories >= 7 && layerBody.hp > 0.f &&
+            (layerBody.hostilityType == HostilityEnemy ||
+             (layerBody.hostilityType == HostilityFriendlyNpc && !creature->m_aggro.empty()))) {
+            creature->m_combatLayerMs -= milliseconds;
+            if (creature->m_combatLayerMs <= 0) {
+                creature->m_combatLayerMs = 230 + int(unsigned(creature->m_id) % 97u);
+                creature->m_combatAboveTravelers = fightAboveTravelers(*creature, players);
+            }
+            if (creature->m_combatAboveTravelers) continue;
+        } else {
+            creature->m_combatAboveTravelers = false;
+            creature->m_combatLayerMs = 0;
+        }
+        if (NOVA_ON(CreatureLua)) {
+            NOVA_SCOPE(CreatureLua);
+            // Frame rate (the player, 2026-12-06): the content packs' step hook ran for every creature on
+            // every tick, about a tenth of the frame at the full render distance. A creature more
+            // than 96 blocks from every player is now stepped about every 60 ms with the whole time
+            // that passed, so nothing it counts by the clock changes; near ones step as before.
+            int stepMs = milliseconds + creature->m_farStepMs;
+            creature->m_farStepMs = 0;
+            if (stepMs < 60 && creature->m_entityData.hostilityType != HostilityPlayer) {
+                float nearest = 1e30f;
+                for (const Creature *traveler : players)
+                    nearest = (std::min)(nearest, plasma::Vector<3, float>(traveler->m_entityData.position -
+                                                                         creature->m_entityData.position).squaredLength());
+                if (nearest > 96.f * 96.f) {
+                    creature->m_farStepMs = stepMs;
+                    stepMs = 0;
+                }
+            }
+            if (stepMs > 0)
+                nova::fire(nova::Step,stepMs,{this,creature});
+        }
+        if(legacy::memorial(*creature)==legacy::Dead) {
+            // Human bones carry the model, but current, gravity, swimmers and
+            // passing creatures must never push the stone down the bank.
+            auto &e=creature->m_entityData;
+            if(!m_client)e.position=e.origin;
+            creature->m_hitFlash=0.f; // patch 715: this branch never reaches the flash's fade below
+            e.velocity={0,0,0};e.acceleration={0,0,0};
+            creature->m_drawnPosition=e.position;creature->m_drawnRotation=e.rotation;
+            if(e.questZone[1]&legacy::FloatingMarker) {
+                const float wave=m_clock*.00155f+float(creature->m_id&15);
+                creature->m_drawnPosition[2]+=Fixed(.07f*std::sin(wave));
+                creature->m_drawnRotation[0]+=.9f*std::sin(wave*.8f);
+            }
+            continue;
+        }
+        NOVA_SPAN(CreatureNova);
+        // 2.2.15: down and revive first, so a sworn traveler with a party goes down before the oath wounds.
+        downed::tick(*this,*creature,milliseconds,*outgoing);
+        legacy::tick(*this,*creature,milliseconds,*outgoing);
+        wollay::campTick(*this, *creature, milliseconds, *outgoing);
+        lifeway::tick(*this, *creature, milliseconds, *outgoing); // 2.2.39: a musician's set (Lifeways.h)
+        town_depths::step(*this,*creature,milliseconds,*outgoing,changedZones);
+        if(creature->m_entityData.questZone[0]==foundry::sector)
+            wollay::foundryStep(*this,*creature,milliseconds,*outgoing,changedZones);
+        const int archiveSector=creature->m_entityData.questZone[0];
+        const bool committedToCourt=(archiveSector==pitchcourt::Sector &&
+            wollay::pipeCourtStep(*this,*creature,milliseconds,*outgoing,changedZones)) ||
+            (archiveSector==bellcasting::Sector &&
+            wollay::bellCourtStep(*this,*creature,milliseconds,*outgoing,changedZones)) ||
+            (archiveSector==-ash::Rooms && wollay::witnessStep(*this,*creature,milliseconds,*outgoing));
+        if(!(committedToCourt && archiveSector==-ash::Rooms))
+            fieldcraft::encounter(*this,*creature,milliseconds,*outgoing,changedZones);
+        mycology::step(*this,*creature,milliseconds,*outgoing,changedZones);
+        wollay::updateCompanionBond(*this, *creature, milliseconds, outgoing, changedZones);
+        NOVA_SPAN_END(CreatureNova);
+        NOVA_SPAN(CreatureEarly);
+        // The moth's glow pulse travels through the existing healing hit protocol. Only
+        // the authority creates a pulse, including for player-owned pets on a server.
+        if (!m_client && creature->m_entityData.race == RaceLumenMoth &&
+            creature->m_entityData.hostilityType == HostilityPet && creature->m_entityData.hp > 0 &&
+            m_clock / 4000 != (m_clock - milliseconds) / 4000) {
+            Creature *owner = creatureByID(creature->m_entityData.ownerId);
+            if (owner && owner->m_entityData.hp > 0 && owner->m_entityData.hp < owner->maxHP() &&
+                (owner->m_entityData.position-creature->m_entityData.position).squaredLength() < 144.f) {
+                HitPacket pulse;
+                pulse.attackerId = creature->m_id;
+                pulse.targetId = owner->m_id;
+                pulse.position = owner->m_entityData.position;
+                pulse.damage = -owner->maxHP() * 0.045f;
+                applyHit(pulse,outgoing,&changedZones);
+            }
+        }
         // The interactions the creature asked for since the last step.
         for (std::list<Interaction>::iterator it2 = creature->m_interactions.begin();
              it2 != creature->m_interactions.end(); it2++) {
             Interaction &interaction = *it2;
+            if (!m_client && creature->m_entityData.hostilityType==HostilityPlayer) {
+                traveler::Seal seal{};
+                std::memcpy(seal.data(),interaction.homeOwner,seal.size());
+                if (seal!=traveler::Seal{}) {
+                    if(creature->m_legacySeal!=traveler::Seal{} && creature->m_legacySeal!=seal)continue;
+                    const bool first=creature->m_legacySeal==traveler::Seal{};
+                    creature->m_legacySeal=seal;
+                    if (first) {
+                        mineral_book::restore(*this,*creature,*outgoing);
+                        spirit_folio::restore(*this,*creature,*outgoing);
+                        angler_book::offerOnJoin(*this,*creature,*outgoing);
+                        legends::restoreMoonwake(*this,*creature,*outgoing);
+                        heights::restoreChoir(*this,*creature,*outgoing); // patch 726
+                        companion_bite::remind(*this,*creature,*outgoing);
+                    }
+                }
+            }
+            if (interaction.type==static_cast<InteractionType>(downed::ReviveHold) ||
+                interaction.type==static_cast<InteractionType>(downed::GiveIn)) {
+                // 2.2.15: a held revive, or a downed traveler giving in (PartyDowned.h).
+                if (!m_client && creature->m_entityData.hostilityType==HostilityPlayer)
+                    downed::command(*this,*creature,interaction,*outgoing);
+                continue;
+            }
+            if (interaction.type>=legacy::Sync && interaction.type<=legacy::Yield) {
+                legacy::command(*this,*creature,interaction,*outgoing);
+                continue;
+            }
+            if (interaction.type==static_cast<InteractionType>(lifeway::PerformBegin) ||
+                interaction.type==static_cast<InteractionType>(lifeway::PerformEnd)) {
+                // 2.2.39: a set played for townsfolk (Lifeways.h).
+                if (!m_client && creature->m_entityData.hostilityType==HostilityPlayer)
+                    lifeway::command(*this,*creature,interaction,*outgoing);
+                continue;
+            }
+            if(interaction.type==InteractionTalk && interaction.homeRevision==raids::ReadWord) {
+                if(!m_client)raids::receive(*this,*creature,interaction);
+                continue;
+            }
+            if(interaction.type==InteractionTalk && interaction.homeRevision==companion_bite::Received) {
+                if(!m_client)companion_bite::acceptReceipt(*this,*creature,interaction);
+                continue;
+            }
+            if(interaction.type==InteractionUseObject && interaction.homeRevision==wonders::LiftPrism) {
+                if(!m_client)wonders::touchPrism(*this,*creature,interaction,*outgoing,changedZones);
+                continue;
+            }
+            if(interaction.type==InteractionTalk && interaction.homeRevision==wollay::inns::RequestRoom) {
+                if(!m_client)wollay::inns::request(*this,*creature,interaction,*outgoing);
+                continue;
+            }
+            if(interaction.type==InteractionTalk && (interaction.homeRevision==country::CompanyAsk || interaction.homeRevision==country::CompanyAccept)) {
+                if(!m_client)country::companyTalk(*this,*creature,interaction,*outgoing);
+                continue;
+            }
+            if(interaction.type==InteractionTalk && interaction.homeRevision==roadstory::BraceOffer) {
+                if(!m_client)roadstory::offerBrace(*this,*creature,interaction,*outgoing);
+                continue;
+            }
+            if (interaction.type==InteractionTalk && interaction.homeRevision==roadstory::CompanyOffer) {
+                if(!m_client)roadstory::answerCompany(*this,*creature,interaction);
+                continue;
+            }
+            if (interaction.type==InteractionTalk && interaction.homeRevision==roadstory::EscortOffer) {
+                if(!m_client)roadstory::acceptWalk(*this,*creature,interaction);
+                continue;
+            }
+            if (interaction.type==InteractionTalkHold) {
+                // A chosen topic in a conversation: the townsperson keeps facing the traveler.
+                if (!m_client && creature->m_entityData.hostilityType==HostilityPlayer)
+                    for (auto &entry:m_creatures) {
+                        Creature *npc=entry.second;
+                        if (npc && npc->m_entityData.spawnSlot==interaction.position &&
+                            interactionLine(creature->sightPosition(),npc->sightPosition(),8.f)) {
+                            talkhold::begin(*npc,*creature,true);break;
+                        }
+                    }
+                continue;
+            }
+            if (interaction.type==rumors::InteractionRumor) {
+                // 2.2.15: "Heard of anything out there?" asked of a townsperson (TownRumors.inl).
+                if (!m_client && creature->m_entityData.hostilityType==HostilityPlayer)
+                    rumors::ask(*this,*creature,interaction,*outgoing);
+                continue;
+            }
+            if (interaction.type==InteractionGuildMenu) {
+                // 2.2.11: a choice in a guild hall's talk menu or the guild journal (TownGuild.cpp).
+                // Patch 740: the colosseum's choices travel the same way under their own code (ArenaGames.cpp).
+                if (!m_client && creature->m_entityData.hostilityType==HostilityPlayer &&
+                    !arena::menu(*this,*creature,interaction,*outgoing))
+                    guild::menu(*this,*creature,interaction,*outgoing);
+                continue;
+            }
+            if (interaction.type==static_cast<InteractionType>(sea_ships::InteractionHelmType) ||
+                interaction.type==static_cast<InteractionType>(sea_ships::InteractionShipyardType)) {
+                // 2.2.12 (SeaShips.inl): the wheel of a traveler's ship, and the shipwright's yard.
+                if (!m_client && creature->m_entityData.hostilityType==HostilityPlayer) {
+                    if (interaction.type==static_cast<InteractionType>(sea_ships::InteractionHelmType))
+                        sea_ships::helm(*this,*creature,interaction,*outgoing);
+                    else sea_ships::yard(*this,*creature,interaction,*outgoing);
+                }
+                continue;
+            }
+            if (interaction.type==InteractionGiveItem) {
+                // Patch 733 (SupplyRuns.h): a cook's supply run (asked, taken on, the crate set down or handed in).
+                if(interaction.item.modifier==ambush::supply::RequestMark) {
+                    if(!m_client) ambush::supply::request(*this,*creature,interaction,*outgoing);
+                    continue;
+                }
+                if(interaction.homeRevision>0) {
+                    wollay::cookorders::receiveOrder(*this,*creature,interaction,*outgoing);continue;
+                }
+                // 2.2.11 (CookOrders.inl): an ingredient handed to a village cook through the give slot.
+                if (!m_client && creature->m_entityData.hostilityType==HostilityPlayer)
+                    for (auto &entry:m_creatures) {
+                        Creature *npc=entry.second;
+                        if (npc && npc->m_entityData.spawnSlot==interaction.position &&
+                            interactionLine(creature->sightPosition(),npc->sightPosition(),8.f)) {
+                            wollay::cookorders::take(*this,*creature,*npc,interaction.item,*outgoing);break;
+                        }
+                    }
+                continue;
+            }
+            if (interaction.type==InteractionReadCatch) {
+                if (!m_client && creature->m_entityData.hostilityType==HostilityPlayer)
+                    angler_book::sendPage(*this,*creature,interaction,*outgoing);
+                continue;
+            }
+            if (legacy::immobilized(*creature)) continue;
             switch (interaction.type) {
+            case static_cast<InteractionType>(wollay::CampPitch):
+            case static_cast<InteractionType>(wollay::CampPlay):
+            case static_cast<InteractionType>(wollay::CampLesson):
+                wollay::operateCamp(*this,*creature,interaction,*outgoing,changedZones);
+                break;
+            case InteractionCrownOrder:
+                crownshop::fulfill(*this,*creature,interaction,*outgoing);
+                break;
+            case InteractionBrowseShop: {
+                if (!m_client) {
+                    Creature *seller = creatureByID(shopping::sellerId(interaction));
+                    if(seller && !interactionLine(creature->sightPosition(),seller->sightPosition(),6.f))break;
+                    // Patch 727 (NightService.h shutForNight): a seller at home for the night keeps it shut.
+                    if(seller && night_service::shutForNight(*this,*seller))break;
+                    // 2.2.17 (NightService.h): a closed seller (at supper, a stall cook) opens the counter for the customer.
+                    if(seller && night_service::serve(*this,*seller,*creature,*outgoing))break;
+                    if(seller && wollay::knockPortCounter(*this,*creature,*seller,*outgoing))break;
+                    if (seller && shopping::canServe(*creature, *seller) && !seller->m_opponentId) {
+                        seller->m_shopServiceMs = 1600;
+                        crownshop::view(*this,*creature,*seller,*outgoing);
+                    }
+                }
+                break;
+            }
             case InteractionTalk:
                 // An innkeeper lets the player sleep from six in the evening to seven in the morning of the next
                 // day.
@@ -1296,9 +2655,56 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 for (std::map<long long, Creature *>::iterator other = m_creatures.begin(); other != m_creatures.end();
                      other++) {
                     Creature *npc = other->second;
-                    if (!npc || !(npc->m_entityData.spawnSlot == interaction.position))
-                        continue;
-                    if (npc->m_entityData.classType == ClassInnkeeper &&
+                    if (!npc || !(npc->m_entityData.spawnSlot == interaction.position))continue;
+                    if(!interactionLine(creature->sightPosition(),npc->sightPosition(),6.f))continue;
+                    // Patch 726: the Cloud Parrot's song (ChoirBird.h). Every other island bird is an animal.
+                    if (choir::request(interaction.homeRevision) &&
+                        choir::bird(npc->m_entityData.race,npc->m_entityData.questZone[2],npc->m_entityData.hostilityType,npc->m_entityData.name)) {
+                        heights::choirTalk(*this,*creature,interaction,*outgoing);
+                        break;
+                    }
+                    // A walker stops, turns and stays for the conversation (TalkHold.h).
+                    // 2.2.17: a sleeper spoken to gets out of bed and turns to the traveler (NightService.h).
+                    if(creature->m_entityData.hostilityType==HostilityPlayer)night_service::wake(*this,*npc,*creature,*outgoing);
+                    if(creature->m_entityData.hostilityType==HostilityPlayer)talkhold::begin(*npc,*creature);
+                    if(npc->m_entityData.questZone[2]==wollay::CrownTravelerTag && wollay::greetIria(*this,*creature,*npc,*outgoing))break;
+                    if (quests::actor(npc->m_entityData.questZone[2])) {
+                        guild::scenarioTalk(*this,*creature,*npc,*outgoing);
+                        break;
+                    }
+                    // Patch 731: the king or queen of a grand capital (QuestScenarios.inl royalAudience).
+                    if (settlement_voices::monarch(npc->m_entityData.questZone[2]) &&
+                        guild::royalAudience(*this,*creature,*npc,*outgoing))
+                        break;
+                    if (guild::actor(npc->m_entityData.questZone[2])) {
+                        guild::talk(*this,*creature,*npc,*outgoing);
+                        break;
+                    }
+                    // Scripted quest people and props have their own validated verbs.
+                    if ((npc->m_entityData.questZone[2] & 0xffff0000) == 0x51540000) break;
+                    if (local::resident(npc->m_entityData.questZone[2])) {
+                        local::talk(*this,*creature,*npc,interaction,*outgoing);
+                        break;
+                    }
+                    if (wollay::pilgrim(npc->m_entityData.questZone[2])) {
+                        wollay::meetPilgrim(*this,*creature,*npc,*outgoing);
+                        break;
+                    }
+                    const int wardJob=wollay::wardRole(*npc);
+                    if(wardJob==wollay::Wayfarer && wollay::hearWayfarersVigil(*this,*creature,*npc,*outgoing))break;
+                    if(wardJob==wollay::Guard && wollay::greetRoadGuard(*this,*creature,*npc,*outgoing))break;
+                    if (wardJob==wollay::PitPorter || wardJob==wollay::Lampwright) {
+                        wollay::settleWardDispute(*this,*creature,*npc,*outgoing,interaction);
+                        break;
+                    }
+                    if (wardJob==wollay::Merchant || wardJob==wollay::Baker || wardJob==wollay::Keeper) {
+                        // Guests can use the furnished bed to sleep. Talking over supper leaves the clock alone.
+                        wollay::wardBarter(*this,*creature,*npc,*outgoing);
+                        break;
+                    }
+                    // 2.2.11: no instant pay-to-make-it-day in new worlds; a night is a rented room's
+                    // bed (InnRooms.h).
+                    if (npc->m_entityData.classType == ClassInnkeeper && !(m_livingGeography && m_marketTerritories >= 7) &&
                         (m_time >= 18 * MillisecondsPerHour || m_time <= 6 * MillisecondsPerHour)) {
                         m_day++;
                         m_time = 7 * MillisecondsPerHour;
@@ -1316,21 +2722,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 }
                 break;
             case InteractionCallCompanion:
-                // The companion forgets its enemies and comes back when it is more than 200 blocks away.
-                if (m_client)
-                    break;
-                {
-                    Creature *companion = creatureByID(creature->m_companionId);
-                    if (companion) {
-                        companion->m_aggro.clear();
-                        plasma::Vector<3, Fixed> &position = creature->m_entityData.position;
-                        if (plasma::Vector<3, float>(companion->m_entityData.position - position).squaredLength() >
-                            40000.0f)
-                            companion->m_entityData.position = position;
-                    }
-                    creature->m_hitCounts.clear();
-                    creature->m_opponentId = 0;
-                }
+                if(!m_client)wollay::callPet(*this,*creature,*outgoing);
                 break;
             case InteractionPickUp: {
                 // A dropped item of the zone within four blocks.
@@ -1340,27 +2732,88 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 Zone *zone = this->zone(id[0], id[1]);
                 if (!zone)
                     break;
-                int &index = id[2];
-                if (index < 0 || index >= (int)zone->m_items.size())
+                const int index=drop_selection::resolve(*zone,interaction);
+                if (index < 0)
                     break;
-                Zone::ZoneItem &dropped = zone->m_items[index];
-                if (!creature->canUseFormula(dropped.item) ||
+                const auto dropped = zone->m_items[index];
+                if (dropped.hiddenTimeRemaining>0 ||
+                    !dropped.availableTo(creature->m_id, creature->m_entityData.name))
+                    break;
+                // 2.2.18 (ReachableDrops.h): within reach, a thin obstacle in the sight line does not refuse it.
+                if(!reachable_drops::reachable(*this,creature->sightPosition(),creature->m_entityData.position,dropped.position))break;
+                const bool homeDelivery = (dropped.flags & wollay::HomeDeliveryFlag) != 0;
+                if (!creature->canUseFormula(dropped.item) || (creature==m_localPlayer && !creature->canTakeItem(dropped.item)) ||
+                    (homeDelivery && (interaction.homeRevision != int(dropped.rotation) ||
+                                      !wollay::privateDelivery(*this,interaction))) ||
+                    (!homeDelivery && interaction.homeRevision != 0) ||
                     !(16.0f >=
                       plasma::Vector<3, float>(dropped.position - creature->m_entityData.position).squaredLength()))
                     break;
+                // Patch 733 (SupplyRuns.h): a crate of ingredients is lifted into the arms, never put in the bag.
+                if (ambush::supply::crate(dropped.item)) {
+                    if (ambush::supply::lift(*this,*creature,*zone,index,*outgoing)) changedZones.insert(zone);
+                    break;
+                }
+                if (dropped.flags&(1<<ZoneItemFlagGeneratedMaterial))
+                    voices::takeGuardedRelic(*this,interaction,int(dropped.position[0]),int(dropped.position[1]),*outgoing);
+                const bool treasury=(dropped.flags&town_depths::CacheFlag)!=0;
+                if(!bank_catch::collect(m_database,*zone,dropped))break;
+                if(homeDelivery && !wollay::takeHomeDelivery(*this,*zone,index))break;
+                // The town's single cache receipt is the last check before the grant,
+                // so a refused pickup leaves the cache claimable on a retry.
+                if(treasury && !town_depths::claimCache(*this,*zone,creature->m_entityData.position)) break;
                 changedZones.insert(zone);
                 ServerUpdates::ItemPickupPacket pickup;
                 pickup.creatureId = creature->m_id;
                 pickup.item = dropped.item;
                 outgoing->pickedUpItems.push_back(pickup);
+                playtest::acceptedGroundItem(*this,*creature,*zone,index,dropped);
                 if (creature == m_localPlayer && dropped.item.category != ItemCategoryManaCube)
                     creature->m_inventory.add(dropped.item, -1);
+                // 2.2.19: a picked plant or mineral is Crafting & Gathering practice (SkillTreeFx.h).
+                if (guild::renewable(dropped) && dropped.item.category == ItemCategoryMaterial)
+                    skill_tree::practice(*creature, skill_tree::PracticeCraft, skill_tree::pace::Gather); // 2.2.20: pace
+                // 2.2.18: Forager and Bountiful (SkillTreeFx.h): a picked plant or mineral now and then gives one more.
+                if (guild::renewable(dropped) && dropped.item.category == ItemCategoryMaterial &&
+                    (float)rand() / float(RAND_MAX) < std::clamp(skill_tree::fx(*creature, skill_tree::FxForage), 0.f, .9f)) {
+                    const bool room=interaction.unused12a>=0 && (creature!=m_localPlayer || creature->canTakeItem(dropped.item));
+                    if(room) {
+                        outgoing->pickedUpItems.push_back(pickup);
+                        if(creature==m_localPlayer)creature->m_inventory.add(dropped.item,-1);
+                    } else {
+                        dropReservedItem(dropped.item,dropped.position,dropped.rotation,1.f,&changedZones,creature);
+                    }
+                }
                 ServerUpdates::SoundPacket sound;
                 sound.sound = SoundPickup;
                 sound.pitch = (float)rand() * 0.1f / float(RAND_MAX) + 1.0f;
                 sound.position = creature->m_entityData.position;
                 outgoing->sounds.push_back(sound);
-                zone->m_items.erase(zone->m_items.begin() + index);
+                if (guild::renewable(dropped) || treasury) {
+                    // Picking a plant sheds a few leaves, a mineral a little grit, and an
+                    // opened cache a short glint of coin. Kept to one small burst.
+                    const int g=dropped.item.category==ItemCategoryMaterial?dropped.item.id-guild::FirstGather:-1;
+                    const bool mineral=g==6 || g==9 || g==10 || g==15 || g==17;
+                    ServerUpdates::ParticlePacket burst;
+                    burst.position=dropped.position+plasma::Vector<3,Fixed>(0,0,.25f);
+                    burst.type=treasury || mineral?ParticleGlow:ParticleLeaf;
+                    burst.color=treasury?plasma::Vector<4,float>(1.f,.84f,.42f,.9f):
+                                mineral?plasma::Vector<4,float>(.84f,.82f,.78f,.8f):plasma::Vector<4,float>(.52f,.76f,.40f,1.f);
+                    burst.count=treasury?7:4;burst.size=treasury?.09f:.1f;burst.spread=.3f;
+                    burst.acceleration={0,0,treasury?1.1f:.55f};
+                    outgoing->particles.push_back(burst);
+                }
+                if (!homeDelivery) {
+                    // 2.2.17: field and wild produce ripens again a third of a day later (FarmPlots.h).
+                    if(m_livingGeography && wollay::farm::growingCrop(dropped)) {
+                        wollay::farm::harvest(zone->m_items[index],*this);zone->m_modified=true;
+                    } else if(guild::renewable(dropped)) zone->m_items[index].hiddenTimeRemaining=wollay::farm::produce(dropped)?wollay::farm::RegrowMs:300000;
+                    else zone->m_items.erase(zone->m_items.begin() + index);
+                }
+                if (treasury) {
+                    zone->m_modified = true;
+                    saveZone(zone);
+                }
                 break;
             }
             case InteractionUseObject: {
@@ -1377,6 +2830,100 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 if (id[2] >= (int)objects.size())
                     break;
                 Zone::Object &object = objects[id[2]];
+                if(creature->m_entityData.hostilityType==HostilityPlayer && !wollay::scarTagged(object.unused38) &&
+                   !canTouch(creature->sightPosition(),object,5.f))break;
+                // Patch 712: the traveler's choice at a woken waystone (Waystones.inl).
+                if (interaction.homeRevision==town_depths::WaystoneTravel && town_depths::expeditionFixture(object.unused38)) {
+                    if (!m_client) town_depths::waystoneTravel(*this,*zone,*creature,id[2],int(interaction.pickupKey),*outgoing);
+                    break;
+                }
+                if (town_depths::worksite(object.unused38) || town_depths::expeditionFixture(object.unused38) ||
+                    town_depths::poiFixture(object.unused38)) {
+                    if (m_client || town_depths::operateWorksite(*this,*zone,*creature,id[2],*outgoing,changedZones))break;
+                    zone->m_modified=true; // unlocked chest proceeds through the native loot transaction
+                    changedZones.insert(zone);
+                }
+                if (object.unused38==wollay::FoundryPump) {
+                    wollay::useFoundryPump(*this,*zone,*creature,interaction,*outgoing);
+                    break;
+                }
+                if (object.unused38==wollay::WardBellRope) {
+                    auto hand=object.position;
+                    hand[2]+=Fixed(1);
+                    auto ear=creature->m_entityData.position;
+                    ear[2]+=Fixed(1);
+                    if (m_client || creature->m_entityData.hp<=0 || !inRange(ear,hand,false,5.f) ||
+                        (object.active==StaticObjectActive && object.transitionTime<1900)) break;
+                    object.active=StaticObjectActive;
+                    object.transitionTime=0;
+                    outgoing->objects.push_back(ServerUpdates::ZoneObjectPacket(id,object));
+                    ServerUpdates::SoundPacket toll;
+                    toll.sound=wollay::WardBellPeal;toll.position=object.position;toll.position[2]+=10.f;
+                    toll.pitch=1.f;toll.volume=.88f;outgoing->sounds.push_back(toll);
+                    break;
+                }
+                if(country::fitting(object.unused38)) {
+                    country::use(*this,*zone,*creature,interaction.position[2],interaction.homeRevision<0,*outgoing);
+                    break;
+                }
+                if(freight::fixture(object.unused38)) {
+                    if(!m_client)freight::operate(*this,*zone,*creature,interaction,*outgoing);
+                    break;
+                }
+                if(object.unused38==guild::ArchiveDesk)break; // patch 725: the atlas desk answers nothing now
+                if(guild::notice(object.unused38) || guild::guildPost(object.unused38)) {
+                    // 2.2.8: a notice taken from the guild board (the card's Accept).
+                    if(!m_client && guild::notice(object.unused38))
+                        guild::readNotice(*this,*creature,object,interaction.homeRevision,*outgoing);
+                    break;
+                }
+                if (guild::surveyFind(object.unused38)) {
+                    if(!m_client)guild::inspectSurvey(*this,*zone,*creature,object,*outgoing);
+                    break;
+                }
+                if(heights::reachMarked(object.unused38)) {
+                    if(!m_client && (object.unused38&0xffff)==heights::BoneWords)legends::readWhaleRest(*this,*zone,*creature,interaction,*outgoing);
+                    break;
+                }
+                if (hill::heart(object.unused38) || hill::shell(object.unused38)) {
+                    if (!m_client) hill::use(*this,*zone,*creature,interaction,*outgoing);
+                    break;
+                }
+                if (local::tagged(object.unused38)) {
+                    if (!m_client) local::use(*this,*zone,*creature,interaction,*outgoing);
+                    break;
+                }
+                if (voices::marked(object.unused38)) {
+                    if (!m_client) voices::operate(*this,*zone,*creature,interaction,*outgoing);
+                    break;
+                }
+                if (ancients::marked(object.unused38)) {
+                    if (!m_client) ancients::operate(*this,*zone,*creature,interaction,*outgoing);
+                    break;
+                }
+                if (wollay::roadOffice(object.unused38)) {
+                    if (!m_client) wollay::useRoadOffice(*this,*zone,*creature,interaction,*outgoing);
+                    break;
+                }
+                // 2.2.40: the Endless Tower's stairs and crystals (EndlessTower.h).
+                if (endless_tower::tagged(object.unused38)) {
+                    if (!m_client) endless_tower::operate(*this,*zone,*creature,interaction,*outgoing,&changedZones);
+                    break;
+                }
+                if (wollay::scarTagged(object.unused38)) {
+                    if (!m_client) wollay::operateScar(*this,*zone,*creature,interaction,*outgoing);
+                    break;
+                }
+                if (wollay::isTravelCamp(object) && wollay::campRole(object)!=wollay::Hearth &&
+                    wollay::campRole(object)!=wollay::FirstBed && wollay::campRole(object)!=wollay::SecondBed) {
+                    wollay::operateCamp(*this,*creature,interaction,*outgoing,changedZones);
+                    break;
+                }
+                if (wollay::isHome(object)) {
+                    if (!m_client)
+                        wollay::operateHome(*this,*zone,*creature,interaction,*outgoing,changedZones);
+                    break;
+                }
                 if (object.type == StaticObjectRuneStone) {
                     // A rune stone takes the local player to the stone it is linked with (linkedObjectIndex) in the
                     // nearest object's zone.
@@ -1397,39 +2944,29 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                                plasma::Vector<3, Fixed>(Fixed(2), Fixed(0), Fixed(0));
                     break;
                 }
-                if ((object.type == StaticObjectStool || object.type == StaticObjectBench ||
-                     object.type == StaticObjectBed || object.type == StaticObjectSleepingMat ||
-                     object.type == StaticObjectBeachTowel) &&
-                    object.occupantId == 0 &&
-                    (creature->m_entityData.currentAbility == AbilityNone ||
-                     creature->m_entityData.currentAbility == AbilitySit ||
-                     creature->m_entityData.currentAbility == AbilitySleep)) {
+                // 2.2.11 (InnRooms.h): an inn's guest bed is only for the traveler who rented that room
+                // (the client proves it with the room's token); the keeper's own bed is not offered.
+                // A guest who lies down there sleeps the night out (the seat loop above).
+                if (object.type == StaticObjectBed && wollay::inns::bed(object.unused38)) {
+                    const int room = wollay::inns::room(object.unused38);
+                    if (!room || object.occupantId != 0 || (!m_client && !wollay::inns::admitted(*this,*creature,object)) ||
+                        interaction.homeRevision != (wollay::inns::RentToken | room) ||
+                        creature->m_entityData.hostilityType != HostilityPlayer)
+                        break;
+                    if (!m_client) {
+                        object.unused38 |= wollay::inns::Resting;
+                        object.transitionTime = 0;
+                    }
+                }
+                if (rest_seat::free(object,*creature)) {
                     // Sitting down or lying down on it.
                     if (!m_client) {
                         object.occupantId = creature->m_id;
-                        switch (object.type) {
-                        case StaticObjectStool:
-                        case StaticObjectBench:
-                            creature->m_entityData.position =
-                                object.position +
-                                plasma::Vector<3, Fixed>(plasma::Vector<3, float>(
-                                    0.0f, 0.0f, creature->m_entityData.appearance.size[2] * 0.5f + object.size[2]));
-                            creature->m_entityData.velocity = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
-                            creature->m_entityData.rotation[2] = (float)((object.rotation + 2) * 90);
-                            creature->m_entityData.currentAbility = AbilitySit;
-                            break;
-                        case StaticObjectBed:
-                        case StaticObjectBeachTowel:
-                        case StaticObjectSleepingMat:
-                            creature->m_entityData.position =
-                                object.position +
-                                plasma::Vector<3, Fixed>(plasma::Vector<3, float>(
-                                    0.0f, 0.0f, creature->m_entityData.appearance.size[2] * 0.5f + object.size[2]));
-                            creature->m_entityData.velocity = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
-                            creature->m_entityData.rotation[2] = (float)(object.rotation * 90);
-                            creature->m_entityData.currentAbility = AbilitySleep;
-                            break;
-                        }
+                        // Each mat starts its own shared-rest clock on the host.
+                        // The seat update sends the same elapsed time to every guest.
+                        if (object.type==StaticObjectSleepingMat && wollay::isTravelCamp(object))
+                            object.transitionTime=0;
+                        rest_seat::settle(*this,object,id,*creature);
                         outgoing->objects.push_back(ServerUpdates::ZoneObjectPacket(id, object));
                     }
                     creature->m_entityData.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
@@ -1439,6 +2976,72 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     break;
                 // A stocked chest (state 2) spills its inventory on first use.
                 if (object.type == StaticObjectChest && object.active == StaticObjectStockedChest) {
+                    zone->m_modified = true; // A spill can land in a neighboring zone.
+                    // 2.2.17 (the player: "opened a chest and couldn't pick up the item it dropped"): Alpha
+                    // scattered the stock up to two blocks round the chest's foot at the chest's height.
+                    // Against a house wall, in a camp tent, a falls cave or a cave pocket, pieces landed
+                    // inside the wall or the rock, where the pickup's sight line (interactionLine, host
+                    // and client) never reaches them, or past the four-block pickup reach. Each piece
+                    // now lands on open floor on the opener's side of the chest, outside the chest's
+                    // box, within reach and in sight of the opener; failing every spot, at the
+                    // opener's feet. The same three rand() draws are taken per piece.
+                    const auto &opener = creature->m_entityData;
+                    const plasma::Vector<3, Fixed> openerEye = creature->sightPosition();
+                    plasma::Vector<3, float> chestHalf = object.size * 0.5f;
+                    if (object.rotation % 2 != 0)
+                        std::swap(chestHalf[0], chestHalf[1]);
+                    float towardX = (float)(opener.position[0] - object.position[0]);
+                    float towardY = (float)(opener.position[1] - object.position[1]);
+                    const float towardLength = std::sqrt(towardX * towardX + towardY * towardY);
+                    if (towardLength > 0.05f) {
+                        towardX /= towardLength;
+                        towardY /= towardLength;
+                    } else {
+                        towardX = 0.0f;
+                        towardY = -1.0f;
+                    }
+                    const int chestFloor = toBlock(object.position[2]);
+                    auto openCell = [&](int bx, int by, int bz) { return !getBlock(bx, by, bz, 0).isSolid(); };
+                    auto spillSpot = [&](float jitterTurn, float jitterReach, plasma::Vector<3, Fixed> &spot) {
+                        static const float turns[] = {0.0f, 28.0f, -28.0f, 55.0f, -55.0f, 85.0f, -85.0f, 120.0f, -120.0f};
+                        static const float reaches[] = {1.3f, 1.8f, 0.9f, 2.4f};
+                        for (float reach : reaches) {
+                            for (float turn : turns) {
+                                const float angle = (turn + jitterTurn) * 0.0174533f;
+                                const float dx = towardX * std::cos(angle) - towardY * std::sin(angle);
+                                const float dy = towardX * std::sin(angle) + towardY * std::cos(angle);
+                                const float r = reach + jitterReach;
+                                const float sx = (float)object.position[0] + dx * (chestHalf[0] + r);
+                                const float sy = (float)object.position[1] + dy * (chestHalf[1] + r);
+                                const int bx = (int)std::floor(sx), by = (int)std::floor(sy);
+                                if (bx < 0 || by < 0 || !this->zone(bx / BlocksPerZone, by / BlocksPerZone))
+                                    continue;
+                                int floor = chestFloor - 4;
+                                for (int z = chestFloor + 1; z >= chestFloor - 3; --z) {
+                                    if (!getBlock(bx, by, z - 1, 0).isSolid() || !openCell(bx, by, z) ||
+                                        !openCell(bx, by, z + 1))
+                                        continue;
+                                    floor = z;
+                                    break;
+                                }
+                                if (floor < chestFloor - 3)
+                                    continue;
+                                // Off the chest's own box (and its lid), with a little room.
+                                const float ox = sx - (float)object.position[0], oy = sy - (float)object.position[1];
+                                if (std::fabs(ox) < chestHalf[0] + 0.35f && std::fabs(oy) < chestHalf[1] + 0.35f)
+                                    continue;
+                                const plasma::Vector<3, Fixed> floorAt =
+                                    plasma::Vector<3, Fixed>(Fixed(sx), Fixed(sy), Fixed(floor));
+                                if (plasma::Vector<3, float>(floorAt - opener.position).squaredLength() > 14.5f)
+                                    continue;
+                                if (!interactionLine(openerEye, floorAt + plasma::Vector<3, Fixed>(0, 0, .18f), 5.f))
+                                    continue;
+                                spot = floorAt;
+                                return true;
+                            }
+                        }
+                        return false;
+                    };
                     std::vector<std::vector<ItemStack>> &tabs = object.inventory.m_inventoryTabs;
                     for (int tab = 0; tab < (int)tabs.size(); tab++) {
                         for (std::vector<ItemStack>::iterator stack = tabs[tab].begin(); stack != tabs[tab].end();
@@ -1449,19 +3052,58 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                                 plasma::Vector<3, Fixed> offset(
                                     plasma::Vector<3, float>(2.0f - (float)rand() * 4.0f / float(RAND_MAX),
                                                              2.0f - (float)rand() * 4.0f / float(RAND_MAX), 0.0f));
-                                dropItem(entry.item, object.position + offset, (float)rand() * 360.0f / float(RAND_MAX),
-                                         1.0f, &changedZones);
+                                const float spin = (float)rand() * 360.0f / float(RAND_MAX);
+                                // The old offset (-2..2 a side) only spreads the pieces: up to 20 degrees
+                                // round and a quarter block out along the chosen spot.
+                                plasma::Vector<3, Fixed> landing;
+                                // 2.2.18 (ReachableDrops.h): a spot the opener's body fits on, near and in
+                                // reach; else straight into the traveller's bag; else on their own footing.
+                                if (reachable_drops::applies(*this)) {
+                                    if (reachable_drops::spill(*this, object, *creature, (float)offset[0] * 10.0f,
+                                                               ((float)offset[1] + 2.0f) * 0.0625f, landing)) {
+                                        dropItem(entry.item, landing, spin, 1.0f, &changedZones);
+                                    } else if (creature->m_entityData.hostilityType == HostilityPlayer &&
+                                               entry.item.category != ItemCategoryManaCube && creature->canTakeItem(entry.item)) {
+                                        ServerUpdates::ItemPickupPacket straight;
+                                        straight.creatureId = creature->m_id;
+                                        straight.item = entry.item;
+                                        outgoing->pickedUpItems.push_back(straight);
+                                        if (creature == m_localPlayer)
+                                            creature->m_inventory.add(entry.item, -1);
+                                    } else {
+                                        landing = plasma::Vector<3, Fixed>(
+                                            opener.position[0], opener.position[1],
+                                            opener.position[2] - Fixed(opener.appearance.size[2] * 0.5f));
+                                        dropReservedItem(entry.item, landing, spin, 1.0f, &changedZones, nullptr, false);
+                                    }
+                                    entry.removeOne();
+                                    continue;
+                                }
+                                if (!spillSpot((float)offset[0] * 10.0f, ((float)offset[1] + 2.0f) * 0.0625f, landing))
+                                    landing = plasma::Vector<3, Fixed>(
+                                        opener.position[0], opener.position[1],
+                                        opener.position[2] - Fixed(opener.appearance.size[2] * 0.5f));
+                                dropItem(entry.item, landing, spin, 1.0f, &changedZones);
                                 entry.removeOne();
                             }
                         }
                     }
                 }
                 // Doors, windows, levers and chests toggle.
+                // Patch 737 (InnRegister.h lockedTo): an inn's guest room door opens only for the guest who rented
+                // the room (or for anyone letting themselves out of it).
+                if (!m_client && object.type == StaticObjectDoor && (object.unused38 & house_doors::GuestRoom) &&
+                    house_doors::is(object) && creature->m_entityData.hostilityType == HostilityPlayer &&
+                    wollay::inns::lockedTo(*this, *creature, object))
+                    break;
                 if (object.type == StaticObjectLever || object.type == StaticObjectDoor ||
                     object.type == StaticObjectBigDoor || object.type == StaticObjectWindow ||
                     object.type == StaticObjectChest) {
                     setObjectActive(&object, outgoing, object.active == StaticObjectInactive);
                     outgoing->objects.push_back(ServerUpdates::ZoneObjectPacket(id, object));
+                    // 2.2.16: a town door keeps what the traveller did with it; a pair moves together.
+                    if (house_doors::is(object) && creature->m_entityData.hostilityType == HostilityPlayer)
+                        house_doors::used(*this, *zone, id[2], *outgoing);
                 }
                 // A lever sets its linked object (linkedObjectIndex) to its own state; the packet sent is the
                 // lever's.
@@ -1477,6 +3119,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             case InteractionUseConsumable:
                 if (m_client)
                     break;
+                // Drinking is timed by the visible action; a button packet alone cannot give a second dose.
+                if(remedies::index(interaction.item)>=0)break;
                 if (interaction.item.category == ItemCategoryConsumable && interaction.item.id == ConsumableBomb) {
                     // A bomb: a creature of race 144 at the player's place, with the item's level.
                     long long id = 0;
@@ -1492,6 +3136,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     bomb->m_entityData.level = interaction.item.level;
                     int &race = bomb->m_entityData.race;
                     race = RaceBomb;
+                    if (mycology::sporeBomb(interaction.item)) mycology::armBomb(*bomb, *creature);
+                    mining::lightBomb(id, interaction.item); // 2.2.222: its strength against ore (MiningStrike.h)
                     bomb->m_entityData.hostilityType = HostilityAttackableObject;
                     fillAppearance(race, bomb->m_entityData.appearance, 0);
                 } else {
@@ -1585,11 +3231,25 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 leaveZones();
                 break;
             }
+            case InteractionJourneyArt:
+                journey::input(*this,*creature,interaction,*outgoing,changedZones);
+                break;
+            case InteractionFish:
+                if (!m_client) angling::input(*this,*creature,interaction,*outgoing,changedZones);
+                break;
             case InteractionDrop:
                 // Dropping the interaction's item at the creature's feet.
                 if (m_client)
                     break;
-                dropItem(interaction.item, creature->m_entityData.position, 0.0f, 1.0f, &changedZones);
+                {
+                    Item remainder=interaction.item;
+                    const int used=guild::consignUnits(*this,*creature,remainder);
+                    if(!used)dropItem(remainder,creature->m_entityData.position,0.f,1.f,&changedZones);
+                    else if(remainder.category==ItemCategoryMaterial && remainder.level>used) {
+                        remainder.level-=static_cast<short>(used);
+                        dropItem(remainder,creature->m_entityData.position,0.f,1.f,&changedZones);
+                    }
+                }
                 {
                     ServerUpdates::SoundPacket sound;
                     sound.sound = SoundDrop;
@@ -1599,18 +3259,103 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 break;
             }
         }
-        if (!m_client)
+        if (!m_client) {
             creature->m_interactions.clear();
+        }
         if (creature->m_entityData.hp > creature->maxHP())
             creature->m_entityData.hp = creature->maxHP();
+        {
+            NOVA_SCOPE(CreatureRoute);
+            wollay::greetRoadCompanion(*this,*creature,milliseconds);
+            guild::tick(*this,*creature,milliseconds,*outgoing);
+            journey::tick(*this,*creature,milliseconds,*outgoing,changedZones);
+        }
         if (0.0f >= creature->m_entityData.hp)
             continue;
+        NOVA_SPAN_END(CreatureEarly);
+        NOVA_SPAN(CreatureThink);
         // A computer-controlled creature thinks every 32 ms (not while stunned).
         if (creature->m_entityData.hostilityType != HostilityPlayer && !m_client) {
+            if (creature->m_shoalFedMs>0)
+                creature->m_shoalFedMs=(std::max)(0,creature->m_shoalFedMs-milliseconds);
+            if (creature->m_shopServiceMs > 0) {
+                creature->m_shopServiceMs = (std::max)(0, creature->m_shopServiceMs - milliseconds);
+                creature->m_entityData.acceleration[0] = creature->m_entityData.acceleration[1] = 0.f;
+                creature->m_entityData.velocity[0] = creature->m_entityData.velocity[1] = 0.f;
+                // 2.2.17 (NightService.h): a counter opened out of hours for one customer closes again.
+                if (creature->m_shopServiceMs == 0 && creature->m_serveRestore >= 0) {
+                    creature->m_entityData.classType = static_cast<unsigned char>(creature->m_serveRestore);
+                    creature->m_serveRestore = -1;
+                }
+            }
+            if (creature->m_awakeMs > 0)
+                creature->m_awakeMs = (std::max)(0, creature->m_awakeMs - milliseconds);
+            if (creature->m_travelCalmMs > 0) {
+                creature->m_travelCalmMs=(std::max)(0,creature->m_travelCalmMs-milliseconds);
+                creature->m_entityData.acceleration=plasma::Vector<3,float>(0.f,0.f,0.f);
+            }
             creature->m_behaviorTime += milliseconds;
-            if (creature->m_entityData.stunTime <= 0 && creature->m_behaviorTime >= 32) {
-                if (creature->m_behavior)
-                    creature->m_behavior->Update(creature, this, creature->m_behaviorTime, outgoing);
+            const bool midExchange=creature->m_talkWithNeighbour && creature->m_talkHoldMs>900;
+            const bool heldInTalk=talkhold::tick(*this,*creature,milliseconds);
+            if(midExchange && !heldInTalk) rumors::breakExchange(*this,*creature,players,*outgoing);
+            if (committedToCourt)creature->m_behaviorTime=0;
+            const auto &self=creature->m_entityData;
+            bool separate=false;
+            if(m_livingGeography && self.hostilityType==HostilityFriendlyNpc && creature->m_behavior &&
+               !creature->m_opponentId && creature->m_aggro.empty() && !creature->m_shopServiceMs &&
+               !creature->m_streetActive && self.currentAbility==AbilityNone && !players.empty()) {
+                NOVA_SCOPE(ResidentAttention);
+                // A second traveler in the same district or floor keeps its residents at
+                // full cadence. Distant and vertically separated workers still simulate.
+                const int sx=int(self.position[0]),sy=int(self.position[1]);
+                bool inReach=false,nearbyOnPlan=false;
+                const auto *home=getRecord(self.questZone[0]/BlocksPerSceneryRecord,self.questZone[1]/BlocksPerSceneryRecord);
+                const int reach=gallery_attention::occupiedReach(
+                    home && home->kind==Region::Record::SceneryCity ? home->radius : 0.f);
+                for(const auto *traveler:players) {
+                    const auto &at=traveler->m_entityData.position;
+                    const int dx=int(at[0])-sx,dy=int(at[1])-sy;
+                    if(std::abs(dx)>reach || std::abs(dy)>reach)continue;
+                    nearbyOnPlan=true;
+                    if(std::abs(float(at[2]-self.position[2]))<32.f){inReach=true;break;}
+                }
+                separate=!inReach;
+                if(inReach)++visibleLevel;else if(nearbyOnPlan)++otherLevel;
+            }
+            // 2.2.222: a fighting creature with nobody to fight, 128 blocks or more from every traveler (the
+            // wide spawns now stand out to the drawn range), thinks at the off-screen cadence (FoeSpawns.h).
+            const bool idleFar=!m_client && m_livingGeography && self.hostilityType==HostilityEnemy && self.hp>0.f &&
+                !creature->m_opponentId && creature->m_aggro.empty() && foe_spawn::beyond(self.position,players,128.f);
+            const unsigned frequency=gallery_attention::interval(separate || idleFar,creature->m_id);
+            if(galleryReport.path && separate && creature->m_behaviorTime>=32 && creature->m_behaviorTime<frequency)
+                ++galleryReport.deferred;
+            if (!committedToCourt && creature->m_entityData.stunTime <= 0 && creature->m_behaviorTime >=frequency) {
+                if(!m_client && !creature->m_streetDuty && self.hostilityType==HostilityFriendlyNpc &&
+                   street_watch::civicFamily(self.questZone[2]))
+                    creature->m_streetDuty=street_watch::classify(self.classType);
+                NOVA_SPAN(StreetAlarms);
+                const bool reacting=NOVA_ON(StreetAlarms) && !m_client && creature->m_streetDuty &&
+                    self.hostilityType==HostilityFriendlyNpc &&
+                    !creature->m_travelCalmMs && street_watch::respond(*this,*creature,creature->m_behaviorTime,*outgoing);
+                NOVA_SPAN_END(StreetAlarms);
+                if(reacting && heldInTalk)talkhold::release(*creature);
+                if (!reacting && !heldInTalk && creature->m_travelCalmMs==0 && creature->m_shopServiceMs==0) {
+                    NOVA_SCOPE(CreatureBehavior);
+                    gallery_attention::Receipt::Clock::time_point began;
+                    if(galleryReport.path)began=gallery_attention::Receipt::Clock::now();
+                    bool tending=m_livingGeography &&
+                        ecology::wildRoutine(*this,*creature,players,skyState,creature->m_behaviorTime,*outgoing,&huntingAnimals);
+                    // 2.2.18 (IdleWatch.h): a townsperson left on one spot takes a few steps and comes back.
+                    const bool idling=!tending && idle_watch::drive(*this,*creature,players,creature->m_behaviorTime,outgoing);
+                    // 2.2.39: a townsperson listening to a traveler's set stands round them (Lifeways.h).
+                    const bool listening=!tending && !idling && creature->m_listenTo &&
+                        lifeway::listen(*this,*creature,creature->m_behaviorTime,outgoing);
+                    if (!tending && !idling && !listening && creature->m_behavior)
+                        creature->m_behavior->Update(creature,this,creature->m_behaviorTime,outgoing);
+                    if (creature->m_awakeMs > 0) night_service::stayAwake(*this,*creature); // 2.2.17
+                    if(galleryReport.path)galleryReport.visit(separate,std::chrono::duration<double,std::milli>(
+                        gallery_attention::Receipt::Clock::now()-began).count(),creature->m_id);
+                }
                 creature->m_behaviorTime = 0;
             }
             if (creature->m_entityData.stunTime > 0)
@@ -1626,7 +3371,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (!m_client) {
             Creature::EntityData &entity = creature->m_entityData;
             entity.setToggles((1 << CreatureToggleDodge), false);
-            if (!creature->m_path.empty() && entity.stunTime <= 0) {
+            if (!creature->m_path.empty() && entity.stunTime <= 0 && creature->m_shopServiceMs==0 && creature->m_talkHoldMs<=0) {
                 entity.setToggles((1 << CreatureToggleFaceAim), false);
                 if (followPath(creature, milliseconds)) {
                     finishPathSearch(creature);
@@ -1640,7 +3385,41 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     entity.setToggles((1 << CreatureToggleDodge), true);
                 }
             }
+            // 2.2.20 (the player: NPCs "do animations in place for no reason", "wandering into walls"): a friendly
+            // NPC pushing along its path without getting anywhere for 1.6 s (a walk cycle on the spot
+            // against a wall, a post, a table or a closed door) stops there and searches afresh from where
+            // it stands; stopped three times in 20 s on one walk, it gives the goal up (WalkPathBehavior::
+            // blocked, 40 s), so its routine picks another place instead of walking on the spot.
+            if (m_livingGeography && entity.hostilityType == HostilityFriendlyNpc && entity.hp > 0 &&
+                !creature->m_opponentId && creature->m_aggro.empty()) {
+                const unsigned now = unsigned(getClock());
+                const bool pushing = !creature->m_path.empty() &&
+                    entity.acceleration[0] * entity.acceleration[0] + entity.acceleration[1] * entity.acceleration[1] > 0.0f;
+                const plasma::Vector<3, float> moved(entity.position - creature->m_pressAt);
+                if (!pushing || moved.squaredLength() > 0.35f * 0.35f) {
+                    creature->m_pressAt = entity.position;
+                    creature->m_pressSince = now;
+                } else if (now - creature->m_pressSince > 1600u) {
+                    creature->clearPath();
+                    entity.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
+                    entity.velocity[0] = entity.velocity[1] = 0.0f;
+                    if (now - creature->m_pressStopAt > 20000u) creature->m_pressCount = 0;
+                    creature->m_pressStopAt = now;
+                    creature->m_pressSince = now;
+                    if (++creature->m_pressCount >= 3) {
+                        creature->m_pressCount = 0;
+                        if (now - creature->m_walkLast < 3000u) {
+                            creature->m_walkBlocked = creature->m_walkGoal;
+                            creature->m_walkBlockedUntil = now + 40000u;
+                            ++creature->m_walkGiveUps;
+                        }
+                    }
+                }
+            }
+            shore::hold(*this, *creature); // land creatures stop at the shore (ShoreSense.h)
         }
+        NOVA_SPAN_END(CreatureThink);
+        NOVA_SPAN(CreatureAct);
         // The ability timers.
         creature->m_entityData.actionLockTime -= milliseconds;
         if (creature->m_entityData.actionLockTime > 0)
@@ -1660,6 +3439,11 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 recovery = 0.0f;
         }
 
+        updateCombatArt(creature, milliseconds, outgoing, &changedZones);
+        // 2.2.18: an enemy's wind-up is shown (glint, ground mark, charge glow, flash), its strikes and stun
+        // windows run (FoeTelegraph.inl).
+        if (!m_client && m_livingGeography && outgoing && creature->m_entityData.hostilityType == HostilityEnemy)
+            tell::native(*this, *creature, milliseconds, outgoing);
         // The ability in progress.
         switch (creature->m_entityData.currentAbility) {
         case AbilityTeleportToCity:
@@ -1718,6 +3502,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 outgoing->sounds.push_back(sound);
             }
             break;
+        // 2.2.15: the combo moves (CombatCombos.h) strike through this block like Alpha's slashes.
+        NOVA_COMBO_CASES:
         case AbilityRightSlash:
         case AbilityLeftSlash:
         case Ability3:
@@ -1823,6 +3609,12 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     if (creature->m_entityData.specialization == SpecializationWater) {
                         burst.color = plasma::Vector<4, float>(0.0f, 0.2f, 1.0f, 1.0f);
                         burst.type = ParticleGlow;
+                    } else if (mage::earth(creature->m_entityData)) { // 2.2.19: grit, or sparks
+                        burst.color = plasma::Vector<4, float>(0.55f, 0.43f, 0.28f, 1.0f);
+                        burst.type = ParticleLitCube;
+                    } else if (mage::electric(creature->m_entityData)) {
+                        burst.color = plasma::Vector<4, float>(0.7f, 0.82f, 1.0f, 1.0f);
+                        burst.type = ParticleGlow;
                     } else {
                         burst.type = ParticleFire;
                     }
@@ -1833,6 +3625,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     sound.position = creature->m_entityData.position;
                     sound.sound =
                         creature->m_entityData.specialization == SpecializationWater ? SoundWatersplash : SoundFireball;
+                    if (const int own = spellsound::castOf(mage::elementOf(creature->m_entityData)))
+                        sound.sound = own; // 2.2.19
                     sound.pitch = 1.0f;
                     outgoing->sounds.push_back(sound);
                     outgoing->particles.push_back(burst);
@@ -1900,7 +3694,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             ability = creature->m_entityData.currentAbility;
             if (ability == AbilityShellSpin || ability == AbilityCyclone || ability == AbilityFireSwirl ||
                 ability == AbilityFireVortex || ability == AbilityWaterSwirl || ability == AbilityWaterVortex ||
-                ability == AbilitySwirlStrike || ability == AbilityPerforate || ability == AbilityQuake) {
+                ability == AbilitySwirlStrike || ability == AbilityPerforate || ability == AbilityQuake ||
+                combo::hits(ability) > 1) {
                 if (time >= creature->anticipationTime() &&
                     time < creature->anticipationTime() + creature->strikeTime()) {
                     int period = creature->m_entityData.currentAbility == AbilityQuake ? QuakePulseMs
@@ -1909,6 +3704,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         period = creature->strikeTime() / SwirlStrikeAndPerforateHitsPerStrike;
                     if (creature->m_entityData.currentAbility == AbilityPerforate)
                         period = creature->strikeTime() / 3;
+                    if (combo::hits(creature->m_entityData.currentAbility) > 1)
+                        period = (std::max)(1, creature->strikeTime() / combo::hits(creature->m_entityData.currentAbility));
                     ability = creature->m_entityData.currentAbility;
                     if (ability == AbilityFireSwirl || ability == AbilityWaterSwirl)
                         period = creature->strikeTime() / CloseSwirlHitsPerStrike;
@@ -2087,6 +3884,16 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 forwardShare = 1.0f;
                 reach = width * 2.0f;
             }
+            // Patch 712 (the player: "the tortoise's basic attack has a really large hitbox, I wasn't super close to him,
+            // but he still hit me"): Alpha's strike grows with the striker's width on both counts, how far ahead it
+            // lands and how wide it is, so a beast two blocks wide struck everything out to seven blocks ahead. A
+            // wide beast's strike is now drawn in to about its own body and a short lunge (foe_strike::trim; the
+            // same figure shapes its warning, FoeTelegraph.inl).
+            {
+                const float trim = foe_strike::trim(creature->m_entityData.hostilityType, width);
+                reach *= trim;
+                forwardShare *= trim;
+            }
             if (strikeAbility == AbilityKick || strikeAbility == AbilityRangerKick)
                 reach *= 2.0f;
             if (strikeAbility == AbilityHeadbutt || strikeAbility == AbilityTailStrike)
@@ -2116,6 +3923,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 reach *= 1.2f;
                 forwardShare = 0.0f;
             }
+            combo::strikeShape(*creature, width, reach, forwardShare);
             plasma::Vector<3, Fixed> &position = creature->m_entityData.position;
             plasma::Vector<3, Fixed> center =
                 position + plasma::Vector<3, Fixed>(
@@ -2152,7 +3960,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                             Fixed &spotY = spot[1];
                             Fixed &spotX = spot[0];
                             const Block &block = getBlock(spotX, spotY, spotZ, 0);
-                            if (!block.isDestructible())
+                            if (!block.isDestructible() || window_panes::pane(block) || wollay::isCaveSeal(block) || ore_blocks::kind(block) >= 0 ||
+                                cracked_walls::is(block))
                                 continue;
                             ServerUpdates::ParticlePacket debris;
                             debris.position = spot;
@@ -2229,8 +4038,18 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 float height = fabsf((float)(center[2] - targetPosition[2]));
                 if (!(targetSize[2] * 0.5f + creature->m_entityData.appearance.size[2] + reach > height))
                     continue;
-                if (!inRange(origin, targetPosition, true, 200.0f))
-                    continue;
+                if (!inRange(origin, targetPosition, true, 200.0f)) {
+                    // Patch 753: a tall body's middle is far over the head of a striker standing against it (six
+                    // blocks up on a keeper twelve tall), and a ledge or a low roof between cut the blow off. The
+                    // blow lands with a clear line to the body at the striker's own height instead.
+                    if (!(targetSize[2] > 4.0f))
+                        continue;
+                    plasma::Vector<3, Fixed> level = targetPosition;
+                    const float half = targetSize[2] * 0.5f;
+                    level[2] += Fixed(std::clamp((float)(origin[2] - targetPosition[2]), -half, half));
+                    if (!inRange(origin, level, true, 200.0f))
+                        continue;
+                }
                 if (isHostile(creature, target)) {
                     if (target->m_entityData.rollTime != 0) {
                         creature->m_dodgingCreatures.insert(targetId);
@@ -2242,10 +4061,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     if (push.squaredLength() > 0.01f)
                         push.normalize();
                     up = 0.25f;
-                    bool critical = creature->m_criticalStrike || creature->rollCritical();
+                    bool critical = creature->m_criticalStrike || creature->rollCritical() ||
+                                    combo::forcedCritical(*creature, *target);
                     float knockback = creature->knockback(creature->m_entityData.currentAbility);
                     push *= sqrtf(width / targetSize[0]);
                     push *= knockback;
+                    // 2.2.17: a sweep throws the foe the way it travels; a foe in the air is juggled or
+                    // spiked (CombatCombos.h airLift; the launch as before).
+                    combo::airPush(*creature, *target, width, targetSize[0], push);
                     float damage;
                     float variance = 0.0f;
                     strikeAbility = creature->m_entityData.currentAbility;
@@ -2260,6 +4083,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         damage = creature->damageScale(creature->m_entityData.currentAbility) * creature->spellPower();
                         damage = (1.25f - (float)rand() * 0.5f / float(RAND_MAX)) * damage * (variance + 1.0f);
                     }
+                    // 2.2.15: a player's backstab, chain follow-up or spell step (CombatCombos.h).
+                    damage *= combo::strikeFactor(*creature, *target);
                     if (critical)
                         damage *= 2.0f;
                     bool firstHit = creature->m_struckCreatures.empty() && creature->m_entityData.stunTime <= 0;
@@ -2268,7 +4093,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     strikeAbility = creature->m_entityData.currentAbility;
                     bool magical = strikeAbility == AbilityFireSwirl || strikeAbility == AbilityFireVortex ||
                                    strikeAbility == AbilityWaterSwirl || strikeAbility == AbilityWaterVortex;
-                    if (attackCreature(target, creature, damage, critical, powered, power,
+                    if (attackCreature(target, creature, damage, critical, powered, combo::stunChance(*creature, power),
                                        creature->m_entityData.position, push, outgoing, &changedZones, magical,
                                        creature->m_entityData.currentAbility, 0, true)) {
                         // A fire mage's fire spell (30) may give buff 9.
@@ -2307,6 +4132,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                             strikeAbility != AbilityFireSwirl && strikeAbility != AbilityWaterSwirl) {
                             float gain = (1.0f - (float)rand() * 2.0f / float(RAND_MAX)) * 0.05f + 0.1f;
                             gain = (float)creature->attackDuration() / 500.0f * gain;
+                            gain *= combo::manaScale(*creature); // 2.2.15: shorter combo swings, same mana a second
                             if (rand() % ManaBonusChanceDenominator == 0)
                                 gain *= 1.5f;
                             mana += gain;
@@ -2324,7 +4150,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     heal.position = targetPosition;
                     float variance2 = 0.0f;
                     float roll = 1.25f - (float)rand() * 0.5f / float(RAND_MAX);
-                    heal.damage = creature->spellPower() * roll * (variance2 + 1.0f) * -0.1f;
+                    heal.damage = creature->spellPower() * roll * (variance2 + 1.0f) * -0.1f * spellcraft::mend(creature);
                     heal.critical = creature->rollCritical();
                     heal.attackerId = creature->m_id;
                     heal.targetId = targetId;
@@ -2338,6 +4164,13 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         applyHit(heal, outgoing, &changedZones);
                 }
             }
+            // 2.2.9: a swing that struck no creature may strike ore (OreMining.h); the striker's own
+            // process finds the voxel, the host resolves it.
+            if (!hitAny && creature == m_localPlayer)
+                ore_mining::swing(*this, *creature, center, reach, *outgoing);
+            // Patch 754: or a cracked wall of the floors below a town (CrackedWalls.h).
+            if (!hitAny && creature == m_localPlayer)
+                cracked_walls::swing(*this, *creature, center, reach, powered, *outgoing);
             if (!hitAny)
                 break;
             // (the code reads the attack duration here and ignores it.)
@@ -2348,6 +4181,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             break;
         }
         case AbilityHealingStream: {
+            if (creature->m_entityData.hostilityType == HostilityPlayer) break;
+            // NPCs use the original focus-based beam.
             // A healing beam: a rumble while gathering, then eight heals of the focused creature (or itself)
             // over the strike, each costing mana.
             int &time = creature->m_entityData.timeSinceAbility;
@@ -2468,6 +4303,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             cloud.damage = creature->damageScale(creature->m_entityData.currentAbility) * creature->spellPower() * 2.0f;
             cloud.ownerId = creature->m_id;
             cloud.element = creature->m_entityData.currentAbility == AbilityWaterCloud ? ElementWater : ElementFire;
+            cloud.unused38 = foe::bolt::source(*this,*creature);
             cloud.position = position;
             cloud.sizeInBlocks = 8.0f;
             cloud.visualSize = 1.0f;
@@ -2487,6 +4323,16 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 break;
             plasma::Vector<3, Fixed> &position = creature->m_entityData.position;
             plasma::Vector<3, Fixed> aim = position + plasma::Vector<3, Fixed>(creature->m_entityData.attackRotation);
+            if(m_livingGeography && town_depths::confinedGuardian(creature->m_entityData.questZone)) {
+                // The Notary folds across its own floor. A player above the roof or
+                // on the next stair cannot draw it onto the street or into another fight.
+                plasma::Vector<3,Fixed> settled;
+                if(town_depths::sentinelLanding(*this,creature->m_entityData.questZone,
+                                               creature->m_entityData.appearance.size,aim,settled)) {
+                    position=settled;creature->m_fallStartHeight=float(settled[2]);
+                }
+                break;
+            }
             float nearest = 400.0f;
             plasma::Vector<3, Fixed> best = aim;
             plasma::Vector<3, float> &size = creature->m_entityData.appearance.size;
@@ -2628,7 +4474,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     mana -= elapsed * 0.0002f;
                 } else if (time <= creature->anticipationTime() && time + milliseconds > creature->anticipationTime()) {
                     mana -= creature->manaCost(creature->m_entityData.currentAbility, -1);
-                    if (creature->findBuff(BuffInstantFire)) {
+                    // 2.2.18: the bangles' short beam is a basic step; it leaves the buff for a skill.
+                    if (creature->findBuff(BuffInstantFire) && !spellcraft::shortBeam(*creature)) {
                         Creature::Buff buff;
                         buff.type = BuffInstantFire;
                         buff.timeRemaining = 0;
@@ -2668,6 +4515,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             float length = rayLength(origin, aim.normalized(), 200.0f, false, true);
             if (creature->m_entityData.currentAbility == AbilityBlockStrike)
                 length = 10.0f;
+            if (spellcraft::shortBeam(*creature)) // 2.2.18: the bangles' short beam
+                length = (std::min)(length, spellcraft::BeamReach);
             std::set<long long> &struck = creature->m_struckCreatures;
             struck.clear();
             creature->m_dodgingCreatures.clear();
@@ -2685,6 +4534,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 cloud.ownerId = creature->m_id;
                 cloud.sizeInBlocks = 4.0f;
                 cloud.element = ElementWater;
+                cloud.unused38 = foe::bolt::source(*this,*creature);
                 cloud.position = origin + plasma::Vector<3, Fixed>(length * aim.normalized());
                 cloud.visualSize = 1.0f;
                 cloud.currentTime = 0;
@@ -2723,6 +4573,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         up = 0.25f;
                         float roll = (float)rand() * 0.05f / float(RAND_MAX) + 1.0f;
                         float damage = creature->spellPower() * 1.5f * roll;
+                        if (spellcraft::shortBeam(*creature))
+                            damage *= combo::shotFactor(*creature); // 2.2.18: the bangles' beam step
                         if (creature->m_entityData.currentAbility == AbilityBlockStrike) {
                             float strength = creature->m_attackPower;
                             float variance = 0.0f;
@@ -2748,7 +4600,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         bool powered = kind == AbilityFireRay || kind == AbilityBlockStrike;
                         if (attackCreature(target, creature, damage, critical, powered, stun, origin, knock, outgoing,
                                            &changedZones, magical, 0, 0, true) &&
-                            creature->m_entityData.specialization == Specialization2) {
+                            creature->m_entityData.specialization == Specialization2 &&
+                            creature->m_entityData.classType != ClassMage) { // 2.2.19: an earth mage is 2 too
                             // Specialization 2 drains the damage as hp.
                             HitPacket drain;
                             drain.position = creature->m_entityData.position;
@@ -2778,6 +4631,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                             cloud.ownerId = creature->m_id;
                             cloud.sizeInBlocks = 4.0f;
                             cloud.element = ElementWater;
+                            cloud.unused38 = foe::bolt::source(*this,*creature);
                             cloud.position = origin;
                             cloud.visualSize = 1.0f;
                             cloud.currentTime = 0;
@@ -2802,8 +4656,16 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 spark.count = RayMissParticleCount;
                 spark.size = 0.1f;
                 // Particle RGBA palette for this effect; channels and alpha stay together.
-                spark.type = ParticleFire;
-                spark.color = plasma::Vector<4, float>(1.0f, 0.2f, 0.5f);
+                const int pigment=foe::bolt::source(*this,*creature);
+                if (foe::bolt::colored(pigment)) {
+                    spark.type=foe::bolt::surface(pigment)==foe::bolt::Magic ? ParticleGlow : ParticleLitCube;
+                    spark.color=foe::bolt::tone(pigment);
+                } else {
+                    plasma::Vector<4,float> core,edge;
+                    const auto &caster=creature->m_entityData;
+                    mage::palette(mage::elementOfSpec(caster.classType,caster.specialization),core,spark.color,edge);
+                    spark.type=ParticleGlow;
+                }
                 spark.acceleration = -direction;
                 outgoing->particles.push_back(spark);
                 float tempo = creature->tempo();
@@ -2851,6 +4713,11 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 sound.position = creature->m_entityData.position;
                 sound.sound = SoundLichScream;
                 sound.pitch = (float)rand() * 0.25f / float(RAND_MAX) + 0.6f;
+                // 2.2.18 (the player: "Make sure that roar sound effect is only used for REALLY big monster enemies"):
+                // the big roar for giants, trolls, dragons and huge bosses; every other kind its own cry
+                // (FoeCries.h). The rand() draw above stays.
+                if (m_livingGeography && creature->m_entityData.hostilityType == HostilityEnemy)
+                    sound.sound = cries::roarOf(*creature, sound.pitch);
                 outgoing->sounds.push_back(sound);
             }
             break;
@@ -2863,9 +4730,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 creature->m_entityData.timeSinceAbility + milliseconds < creature->anticipationTime())
                 break;
             Creature *feeder = creatureByID(creature->m_opponentId);
-            if (!feeder || feeder->m_entityData.equipment.pet.category != ItemCategoryPetFood ||
-                feeder->m_entityData.equipment.pet.id != creature->m_entityData.race)
-                break;
+            if (!feeder || !companion_bite::inReach(*this,*creature,*feeder))break;
+            const int bites=companion_bite::nextBite(*creature,*feeder);
+            const bool registered=companion_bite::registered(*this,*feeder);
+            if(bites==5 && registered && !companion_bite::promise(*this,*feeder,*creature,*outgoing))break;
             ServerUpdates::SoundPacket sound;
             sound.position = creature->m_entityData.position;
             sound.sound = SoundDrink2;
@@ -2878,26 +4746,20 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             bite.hitType = HitTypeTameness;
             bite.critical = 0;
             bite.position = creature->m_entityData.position;
-            outgoing->hits.push_back(bite);
-            float tameness = 0.0f;
-            for (std::list<Creature::Buff>::iterator buff = creature->m_buffs.begin(); buff != creature->m_buffs.end();
-                 buff++) {
-                if (buff->type == BuffTameness)
-                    tameness = buff->strength;
-            }
-            tameness += 0.2f;
-            creature->m_entityData.hitCombo++;
+            // Hearts follow the buff. Unsigned Alpha sessions use the final hit to exchange the food.
+            if(!registered && bites==5)outgoing->hits.push_back(bite);
+            const float tameness=bites*.2f;
+            creature->m_entityData.hitCombo=bites;
             creature->m_entityData.timeSinceHit = 0;
-            if (tameness >= 1.0f) {
+            if (bites==5) {
                 creature->m_entityData.hostilityType = HostilityPet;
-                tameness = 1.0f;
                 initCompanion(feeder->m_id, creature);
             }
             Creature::Buff buff;
             buff.type = BuffTameness;
             buff.timeRemaining = TamenessBuffDurationMs;
             buff.strength = tameness;
-            buff.sourceId = creature->m_entityData.ownerId;
+            buff.sourceId = feeder->m_id;
             applyBuff(creature, buff, outgoing);
             break;
         }
@@ -2905,9 +4767,11 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         case AbilityChargedShotRelease:
         case AbilityThrowBoomerang: {
             // Shots: an arrow (22, 23) or the thrown weapon (26, a boomerang), as the anticipation ends. The
-            // charge is spent then and powers the shot; a charged throw (26) flies again 300 ms later.
+            // charge is spent at release. Each boomerang stays away until the returning model reaches its owner.
             if ((m_client || creature->m_entityData.hostilityType == HostilityPlayer) && creature != m_localPlayer)
                 break;
+            const bool throwing=creature->m_entityData.currentAbility==AbilityThrowBoomerang;
+            if(throwing && (creature->m_boomerangFlight || !boomerang::equipped(*creature)))break;
             int &time = creature->m_entityData.timeSinceAbility;
             float &mana = creature->m_entityData.mp;
             if (time <= creature->anticipationTime() && time + milliseconds > creature->anticipationTime()) {
@@ -2920,13 +4784,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 creature->m_attackPower = creature->m_entityData.charge;
                 creature->m_entityData.charge = 0.0f;
             }
-            if (time > creature->anticipationTime() || time + milliseconds <= creature->anticipationTime()) {
-                if (creature->m_entityData.currentAbility != AbilityThrowBoomerang || !(creature->m_attackPower > 0.0f))
-                    break;
-                if (time > creature->anticipationTime() + 300 ||
-                    time + milliseconds <= creature->anticipationTime() + 300)
-                    break;
-            }
+            if (time > creature->anticipationTime() || time + milliseconds <= creature->anticipationTime())break;
             BulletPacket shot;
             shot.velocity = 100.0f * creature->m_entityData.attackRotation.normalized();
             shot.currentTime = 0;
@@ -2978,7 +4836,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                            (charge * charge * growth + base);
             float variance = 0.0f;
             shot.damage = (1.25f - (float)rand() * 0.5f / float(RAND_MAX) + variance) * damage;
-            m_projectiles.push_back(shot);
+            shot.damage *= combo::shotFactor(*creature); // 2.2.15: a chain's quick draw, a follow-up
+            if(throwing) {
+                creature->m_boomerangSequence=boomerang::nextFlight(creature->m_boomerangSequence);
+                boomerang::launch(shot,*creature,creature->m_boomerangSequence);
+                if(m_client)shot.unused30=boomerang::Requested;
+            }
+            // A guest waits for its host to admit the throw. Only that flight may deal damage.
+            if(!throwing || !m_client)m_projectiles.push_back(shot);
             outgoing->projectiles.push_back(shot);
             ServerUpdates::SoundPacket sound;
             sound.position = position;
@@ -3128,12 +4993,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             // Charge widens the bolt and increases its push.
             spell.knockback = charge;
             spell.visualSize = charge + 0.5f;
-            // Race 101 casts from its front, half its height up.
-            if (creature->m_entityData.race == RaceDragon) {
-                plasma::Vector<3, float> &size = creature->m_entityData.appearance.size;
-                spell.position[1] += Fixed(size[1]);
-                spell.position[2] += Fixed(size[2] * 0.5f);
-            }
+            if(creature->m_entityData.race==RaceDragon)
+                spell.position=ridge_dragon::castPoint(*this,*creature);
             spell.ownerId = creature->m_id;
             spell.home = creature->m_entityData.spawnSlot;
             float variance = 0.0f;
@@ -3168,12 +5029,33 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     spell.visualSize += 1.0f;
                 }
             }
-            if (creature->m_entityData.classType == ClassMage)
-                spell.element =
-                    creature->m_entityData.specialization == SpecializationWater ? ElementWater : ElementFire;
+            spell.damage *= combo::shotFactor(*creature); // 2.2.15: a spell chain's step
+            // 2.2.19: the caster's school (MageSchools.h): fire, water, earth or electric.
+            if (creature->m_entityData.classType == ClassMage || creature->m_entityData.classType == ClassRunekeeper)
+                spell.element = (unsigned char)mage::elementOf(creature->m_entityData);
             int ability = creature->m_entityData.currentAbility;
             spell.powered = ability == AbilityFireSalvo || ability == AbilityWaterSalvo || ability == AbilityFireball ||
                             ability == AbilityWaterSplash;
+            // 2.2.18: a caster step's own kind of spell (SpellCraft.h): its flight, burst and look; the
+            // bangles' spread casts two more pellets beside it.
+            if (spell.projectileType == ProjectileMagic && creature->m_entityData.hostilityType == HostilityEnemy) {
+                spell.unused38 = foe::bolt::source(*this,*creature);
+                // Alpha leaves non-mage spell damage untyped. Carry the cast's
+                // colours separately so water-looking species keep their damage rules.
+                if (!spell.unused38 && !spell.element)
+                    spell.unused38 = foe::bolt::NativeSchool | (foe::bolt::waterCast(ability) ? ElementWater : ElementFire);
+            }
+            BulletPacket spread[2];
+            const int spreadCount = spellcraft::shapeCast(*creature, spell, spread);
+            if(spell.projectileType==ProjectileMagic && spell.powered && !spellcraft::falls(spell)) {
+                spell.velocity*=.84f;
+                spell.velocity[2]+=4.8f;
+            }
+            if(spell.element==ElementElectric) spell.visualSize*=.59f;
+            for (int i = 0; i < spreadCount; ++i) {
+                m_projectiles.push_back(spread[i]);
+                outgoing->projectiles.push_back(spread[i]);
+            }
             m_projectiles.push_back(spell);
             if (charge > 0.0f) {
                 mana -= charge;
@@ -3181,8 +5063,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     mana = 0.0f;
                 charge = 0.0f;
             }
-            // A powered spell uses up buff 9.
-            if (spell.powered && creature->findBuff(BuffInstantFire)) {
+            // A powered spell uses up buff 9 (2.2.18: not a basic step's own orb or burst).
+            if (spell.powered && !spellcraft::kindOf(spell) && creature->findBuff(BuffInstantFire)) {
                 Creature::Buff buff;
                 buff.type = BuffInstantFire;
                 buff.timeRemaining = 0;
@@ -3199,11 +5081,20 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             sound.pitch = 1.0f;
             sound.volume = 0.9f;
             ability = creature->m_entityData.currentAbility;
-            if (spell.element == ElementWater) {
+            if (foe::bolt::colored(spell.unused38)) {
+                const auto body=foe::bolt::surface(spell.unused38);
+                sound.sound=body==foe::bolt::Mineral?SoundArrowDestroy:body==foe::bolt::Liquid?SoundDrop:SoundMagic02;
+                sound.pitch=body==foe::bolt::Mineral?.78f:body==foe::bolt::Liquid?.70f:1.05f;
+            } else if (foe::bolt::visualElement(spell) == ElementWater) {
                 sound.sound = SoundWatersplash;
                 if (ability == AbilityWandWaterDrop || ability == AbilityWaterDrop ||
                     ability == AbilityBraceletWaterDrop)
                     sound.pitch = 1.25f;
+            } else if (spell.element == ElementEarth || spell.element == ElementElectric) {
+                // 2.2.19: a stone scrape, a crackle (SpellSounds.h); the light bolts higher and shorter.
+                sound.sound = spellsound::castOf(spell.element);
+                if (ability == AbilityWandFirebolt || ability == AbilityFirebolt || ability == AbilityBraceletFirebolt)
+                    sound.pitch = 1.6f;
             } else {
                 sound.sound = SoundFireball;
                 if (ability == AbilityWandFirebolt || ability == AbilityFirebolt || ability == AbilityBraceletFirebolt)
@@ -3240,7 +5131,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     cooldown->second = 0;
             }
         }
-        // The buffs run out; a bulwark ends a stun, poison hurts every 400 ms.
+        // The buffs run out; a bulwark ends a stun, poison hurts every 800 ms (Venom.h).
         std::list<std::list<Creature::Buff>::iterator> expired;
         for (std::list<Creature::Buff>::iterator it2 = creature->m_buffs.begin(); it2 != creature->m_buffs.end();
              it2++) {
@@ -3255,12 +5146,41 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 if (creature->m_entityData.stunTime > 0)
                     creature->m_entityData.stunTime = 0;
                 break;
+            case BuffInspired: {
+                // Keep healing authoritative even when the beneficiary is a remote player.
+                int pulses = (buff.timeRemaining + milliseconds) / 1000 - buff.timeRemaining / 1000;
+                Creature *source = creatureByID(buff.sourceId);
+                if (!m_client && source && pulses && creature->m_entityData.hp < creature->maxHP()) {
+                    HitPacket heal;
+                    heal.attackerId = buff.sourceId;
+                    heal.targetId = creature->m_id;
+                    heal.position = creature->m_entityData.position;
+                    heal.damage = -buff.strength * pulses;
+                    if (m_localPlayer || creature->m_entityData.hostilityType != HostilityPlayer)
+                        outgoing->hits.push_back(heal);
+                    applyHit(heal, outgoing, &changedZones);
+                }
+                break;
+            }
             case BuffPoisoned:
-                if (!m_client && (buff.timeRemaining + milliseconds) / 400 != buff.timeRemaining / 400) {
+                // Patch 748 (Venom.h): a tick is a hit of its own, so no armour, resistance, block or roll
+                // stands between the poison and the health it eats (it went through attackCreature as its
+                // source's magical blow, and a tick that small always came to nothing). The Antidote ends it.
+                if (venom::immune(*creature)) {
+                    buff.timeRemaining = 0;
+                    expired.push_back(it2);
+                    break;
+                }
+                if (!m_client && creature->m_entityData.hp > 0.0f &&
+                    m_clock / venom::TickMs != (m_clock - milliseconds) / venom::TickMs) {
                     Creature *source = creatureByID(buff.sourceId);
-                    attackCreature(creature, source, buff.strength, false, false, 0.0f, creature->m_abilityTarget,
-                                   plasma::Vector<3, float>(0.0f, 0.0f, 0.0f), outgoing, &changedZones, true, 0, 0,
-                                   false);
+                    if (source && source->m_entityData.hp <= 0.0f)
+                        source = 0;
+                    const HitPacket sting = venom::sting(*creature, buff, source);
+                    // A remote traveler's health is its own client's: applyHit passes the hit on.
+                    if (creature == m_localPlayer || creature->m_entityData.hostilityType != HostilityPlayer)
+                        outgoing->hits.push_back(sting);
+                    applyHit(sting, outgoing, &changedZones);
                 }
                 break;
             }
@@ -3286,9 +5206,21 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             if (creature->m_entityData.currentAbility == AbilitySmash &&
                 creature->m_entityData.timeSinceAbility > creature->anticipationTime() &&
                 creature->m_entityData.timeSinceAbility < creature->attackDuration() &&
-                creature->m_entityData.timeSinceAbility < creature->anticipationTime() + creature->strikeTime())
-                creature->m_entityData.velocity[2] = -60.0f;
+                creature->m_entityData.timeSinceAbility < creature->anticipationTime() + creature->strikeTime()) {
+                // 2.2.20 (the player: "I also dont want attacks that pull you to the ground really fast"): a player's
+                // smash eases down to at most 10 blocks a second (a gentle descent) and never
+                // speeds up a faster natural fall; enemies keep Alpha's 60 blocks a second slam.
+                if (creature->m_entityData.hostilityType == HostilityPlayer) {
+                    float &fall = creature->m_entityData.velocity[2];
+                    if (fall > -10.0f)
+                        fall = (std::max)(-10.0f, fall - 0.05f * (float)milliseconds);
+                } else {
+                    creature->m_entityData.velocity[2] = -60.0f;
+                }
+            }
         }
+        // 2.2.15: the dash cooldown, the air dash and a parry that caught nothing (CombatMoves.h).
+        combat_moves::tick(*this, *creature, milliseconds);
         // When an attack is over, the creatures that dodged it without being struck get their reward and a
         // dodge hit.
         if (creature->m_entityData.currentAbility == AbilityNone) {
@@ -3333,16 +5265,17 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             mana = 0.0f;
         if (mana > 1.0f)
             mana = 1.0f;
-        // Blocking spends block power (half as fast with a shield), which otherwise recovers in two
-        // seconds.
         float &blockPower = creature->m_entityData.blockPower;
-        if (creature->isBlocking()) {
+        if (combat_moves::guardRest(*this, *creature, elapsed, creature->isBlocking())) {
+        } else if (creature->isBlocking()) {
             if (blockPower > 0.0f) {
                 Item &shield = creature->m_entityData.equipment.weaponLeft;
-                if (shield.category == ItemCategoryWeapon && shield.id == WeaponShield)
-                    blockPower -= elapsed / 1200.0f;
-                else
-                    blockPower -= elapsed / 600.0f;
+                const float steady = (remedies::active(*creature, remedies::Guard) ? 0.65f : 1.0f) *
+                                     smithy::guard(creature->m_entityData.equipment);
+                const bool shieldRaised = shield.category == ItemCategoryWeapon && shield.id == WeaponShield;
+                const float holdMs = combat_moves::guarding(*creature) ? (shieldRaised ? 8000.f : 5500.f)
+                                                                       : (shieldRaised ? 1200.f : 600.f);
+                blockPower -= elapsed * steady / holdMs;
                 if (0.0f > blockPower)
                     blockPower = 0.0f;
             }
@@ -3360,6 +5293,12 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
              creature->m_entityData.currentAbility == AbilitySleep) &&
             creature->m_entityData.acceleration.squaredLength() > 0.0f)
             creature->m_entityData.currentAbility = AbilityNone;
+        {
+            NOVA_SCOPE(Remedies);
+            elixir::advance(*this,*creature,milliseconds,*outgoing); // patch 748 (before the remedies restore)
+            remedies::advance(*this,*creature,milliseconds,*outgoing);
+            cooking::advanceMeal(*this,*creature,milliseconds,*outgoing); // 2.2.223
+        }
         // Drinking or eating heals and regenerates in 200 ms steps over the item's cooldown (half as much
         // for computer creatures).
         if (((!m_client && creature->m_entityData.hostilityType != HostilityPlayer) || creature == m_localPlayer) &&
@@ -3369,10 +5308,36 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             int time = creature->m_entityData.timeSinceAbility;
             int before = time - milliseconds;
             if (before < item.cooldown() && before / 200 != time / 200) {
-                float share = 200.0f / (float)item.cooldown();
+                const int completed=(std::min)(item.cooldown(),time)/200;
+                const int earlier=(std::max)(0,before)/200;
+                float share = 200.f*(completed-earlier)/float(item.cooldown());
                 if (creature->m_entityData.hostilityType != HostilityPlayer)
                     share *= 0.5f;
-                float healing = item.effectValue() * share;
+                const int dose=remedies::index(item);
+                const float missing=(std::max)(0.f,creature->maxHP()-creature->m_entityData.hp);
+                // 2.2.18: Iron Gut, Field Medic, Camp Cook (SkillTreeFx.h): drinks and food do more.
+                const float potency=1.f+(std::max)(0.f,skill_tree::fx(*creature,creature->m_entityData.currentAbility==AbilityDrink?skill_tree::FxPotion:skill_tree::FxFood));
+                const float healing=(std::min)(missing,remedies::healing(item,creature->m_entityData.level)*share*potency);
+                if(dose>=0) {
+                    const auto &recipe=remedies::doses[dose];
+                    creature->m_entityData.mp=(std::min)(1.f,creature->m_entityData.mp+recipe.mp*.01f*share*potency);
+                    creature->m_stamina=(std::min)(1.f,creature->m_stamina+recipe.stamina*.01f*share*potency);
+                    // A remedy shows what it restores: a few motes rising round the drinker,
+                    // blue for mana, amber for breath, green for mending, every 400 ms.
+                    if(time/400!=before/400) {
+                        ServerUpdates::ParticlePacket motes;
+                        motes.position=creature->m_entityData.position;
+                        motes.color=recipe.mp>=recipe.stamina && recipe.mp>0?plasma::Vector<4,float>(.46f,.66f,1.f,.85f):
+                                    recipe.stamina>0?plasma::Vector<4,float>(1.f,.78f,.38f,.85f):
+                                    plasma::Vector<4,float>(.58f,.92f,.52f,.85f);
+                        // Patch 748: a brewed potion's motes are the colour of its draught (ElixirItems.h).
+                        if(const int potion=elixir::kind(item);potion>=0)
+                            motes.color={elixir::sorts[potion].r,elixir::sorts[potion].g,elixir::sorts[potion].b,.85f};
+                        motes.acceleration={0,0,.9f};motes.count=2;motes.size=.075f;
+                        motes.spread=creature->m_entityData.appearance.size[0]*.35f;motes.type=ParticleGlow;
+                        outgoing->particles.push_back(motes);
+                    }
+                }
                 if (healing > 0.0f) {
                     HitPacket heal;
                     heal.position = creature->m_entityData.position;
@@ -3386,7 +5351,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         creature->m_entityData.hp = creature->maxHP();
                 }
                 float regeneration =
-                    item.regenerationValue() / powf(2.0f, (float)creature->m_entityData.level * 0.25f) * share;
+                    item.regenerationValue() / powf(2.0f, (float)creature->m_entityData.level * 0.25f) * share * potency;
                 float &recovering = creature->m_entityData.revivalPenalty;
                 recovering += regeneration;
                 if (recovering >= 0.0f) {
@@ -3398,7 +5363,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     }
                     recovering = 0.0f;
                 }
-                if ((creature->m_entityData.timeSinceAbility - milliseconds) / ConsumptionSoundPeriodMs !=
+                if (dose!=25 && (creature->m_entityData.timeSinceAbility - milliseconds) / ConsumptionSoundPeriodMs !=
                     creature->m_entityData.timeSinceAbility / ConsumptionSoundPeriodMs) {
                     ServerUpdates::SoundPacket sound;
                     sound.position = creature->m_entityData.position;
@@ -3439,17 +5404,47 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         }
         for (std::list<std::map<long long, float>::iterator>::iterator it2 = faded.begin(); it2 != faded.end(); it2++)
             creature->m_hitCounts.erase(*it2);
-        // An enemy nobody fights is healed at once.
-        if (!m_client && creature->m_entityData.hostilityType == HostilityEnemy && creature->m_entityData.hp > 0.0f &&
-            creature->m_aggro.empty())
-            creature->m_entityData.hp = creature->maxHP();
+        // An enemy nobody fights is healed at once. 2.2.18 (the player: "If an enemy loses aggro, instead of instantly
+        // getting full health, it should start slowly regenerating health"): in a living world it mends 2 % a
+        // second after 5 s out of combat (tell::mend); a shrinking co-op pool keeps its share; the hill keeps
+        // its wounds as before.
+        if (!m_client && m_livingGeography && creature->m_entityData.hostilityType == HostilityEnemy &&
+            creature->m_entityData.hp > 0.0f) {
+            auto &body=creature->m_entityData;
+            // Patch 722 (the player: "this shouldn't go away if it loses aggro on your friend, the added max
+            // health buff is permanent for that enemy"): the party's share of a foe's health and the
+            // travelers who earned it stay for the foe's whole life (they went when nobody held its eye).
+            if (body.questZone[2]!=hill::BossTag)
+                tell::mend(*creature, milliseconds);
+        } else if (!m_client && creature->m_entityData.hostilityType == HostilityEnemy && creature->m_entityData.hp > 0.0f &&
+            creature->m_aggro.empty()) {
+            // The hill retains its wounds after a party falls or leaves; any other foe is whole again.
+            auto &body=creature->m_entityData;
+            if (body.questZone[2]!=hill::BossTag)
+                body.hp=creature->maxHP();
+        }
 
+        NOVA_SPAN_END(CreatureAct);
+        NOVA_SPAN(CreatureMove);
         // Movement: this step's share of the acceleration, none while stunned, no rising under
         // CreatureFlagPartlyAboveWater unless climbing.
         bool canStepUp = true;
         plasma::Vector<3, float> step = seconds * creature->m_entityData.acceleration;
         if (creature->m_entityData.stunTime > 0)
             step = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
+        // Patch 732 (NpcCalm.h): a townsperson pushing against something without getting anywhere rests.
+        if (!m_client && creature->m_entityData.hostilityType == HostilityFriendlyNpc && creature->m_entityData.hp > 0.0f &&
+            creature->m_aggro.empty() && !creature->m_entityData.binaryToggles.climbing) {
+            const auto &push = creature->m_entityData.acceleration;
+            if (npc_calm::rests(creature->m_id, float(creature->m_entityData.position[0]),
+                                float(creature->m_entityData.position[1]),
+                                push[0] * push[0] + push[1] * push[1] > 0.04f, npc_calm::clock())) {
+                step[0] = 0.0f;
+                step[1] = 0.0f;
+                creature->m_entityData.velocity[0] = 0.0f;
+                creature->m_entityData.velocity[1] = 0.0f;
+            }
+        }
         if (!creature->m_entityData.binaryToggles.climbing &&
             (creature->m_entityData.flags & (1 << CreatureFlagPartlyAboveWater))) {
             float &rise = step[2];
@@ -3497,11 +5492,52 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             speed = 8.0f;
         if (creature->m_entityData.hostilityType == HostilityPet)
             speed = 12.0f;
+        // 2.2.18b (the player: "give every single enemy in the game a different speed stat ... a wolf is gonna be faster
+        // than a crab"): a hostile creature walks at its own kind's pace, a touch quicker with level up to a
+        // ceiling (FoeSpeed.h; synced data only, so the host and the clients agree).
+        if (creature->m_entityData.hostilityType == HostilityEnemy && foe_speed::applies())
+            speed = foe_speed::walk(*creature, speed);
+        const auto &sail=creature->m_entityData;
+        if(sail.classType==ClassMage && sail.hostilityType==HostilityPlayer &&
+           (sail.currentAbility==AbilityFireSwirl || sail.currentAbility==AbilityWaterSwirl ||
+            sail.currentAbility==AbilityFireVortex || sail.currentAbility==AbilityWaterVortex ||
+            sail.currentAbility==AbilityFireball || sail.currentAbility==AbilityWaterSplash ||
+            sail.currentAbility==AbilityFireSalvo || sail.currentAbility==AbilityWaterSalvo ||
+            sail.currentAbility==AbilityWandFirebolt || sail.currentAbility==AbilityWandWaterDrop ||
+            sail.currentAbility==AbilityBraceletFirebolt || sail.currentAbility==AbilityBraceletWaterDrop)) speed*=.80f;
+        // 2.2.39 (charge attacks): a traveler gathering a grounded weapon art's charge walks at half pace (the
+        // synced windup cue, so every client moves the charger alike).
+        if(sail.hostilityType==HostilityPlayer && creature->m_journey.pose==journey::Windup && creature->m_journey.poseMs>0 &&
+           creature->m_journey.windupArt!=journey::None) speed*=.5f;
+        if(remedies::active(*creature,remedies::Stride) && (sail.flags&(1<<CreatureFlagOnGround)) &&
+           !(sail.flags&(1<<CreatureFlagInWater)) && !sail.binaryToggles.gliding &&
+           sail.currentAbility!=AbilityRidePet && sail.currentAbility!=AbilitySailBoat) speed*=1.12f;
+        if((sail.flags&(1<<CreatureFlagOnGround)) && !(sail.flags&(1<<CreatureFlagInWater)) && !sail.binaryToggles.gliding &&
+           sail.currentAbility!=AbilityRidePet && sail.currentAbility!=AbilitySailBoat) {
+            speed*=smithy::stride(sail.equipment);
+            speed*=(std::max)(.4f,1.f+skill_tree::fx(*creature,skill_tree::FxRunSpeed)); // 2.2.18: Fleet Foot, Wayfarer's Pace...
+            if(creature==m_localPlayer && travelways::portaging(*creature)) speed*=.86f; // 2.2.40: a boat on the shoulders
+        }
+        const bool afloat=sail.currentAbility==AbilitySailBoat && (sail.flags&(1<<CreatureFlagInWater));
+        const bool anchored=afloat && m_hasMarketWard && sail.binaryToggles.moored;
+        const bool looseHelm=afloat && !anchored && m_hasMarketWard &&
+            std::hypot(sail.acceleration[0],sail.acceleration[1])<.1f &&
+            getBlock(int(sail.position[0]),int(sail.position[1]),-10,nullptr).blockType()==BlockWater;
         if (creature->m_entityData.currentAbility == AbilitySailBoat) {
-            if (creature->m_entityData.flags & (1 << CreatureFlagInWater))
-                speed *= bonusFromLevel(creature->m_entityData.skillLevels[SkillBoatDriving]);
+            if (afloat) {
+                speed *= anchored?0.f:bonusFromLevel(sail.skillLevels[SkillBoatDriving]);
+                speed *= 1.f+(std::max)(0.f,skill_tree::fx(*creature,skill_tree::FxBoatSpeed)); // 2.2.18
+                // An untrained helmsman cannot propel the boat. A loose hull
+                // retains its actual current velocity through the speed cap.
+                if(looseHelm) speed=(std::max)(speed,.8f);
+                // 2.2.40: a river's current runs past the helm's own pace, trained or not (TravelWays.h).
+                if(creature==m_localPlayer) speed=travelways::riverCap(*creature,speed);
+            }
         } else if (creature->m_entityData.flags & (1 << CreatureFlagInWater)) {
             speed *= swimmingSpeed(creature->m_entityData.skillLevels[SkillSwimming]);
+            if(remedies::active(*creature,remedies::Swim))speed*=1.25f;
+            speed*=smithy::swim(creature->m_entityData.equipment);
+            speed*=1.f+(std::max)(0.f,skill_tree::fx(*creature,skill_tree::FxSwimSpeed)); // 2.2.18: Strong Stroke
         }
         if (creature == m_localPlayer) {
             if (creature->m_entityData.currentAbility == AbilitySailBoat &&
@@ -3511,50 +5547,41 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             // Riding the companion (ability 106) needs a living pet and the riding skill, and costs riding
             // stamina while moving.
             if (creature == m_localPlayer && creature->m_entityData.currentAbility == AbilityRidePet) {
-                long long &companionId = creature->m_companionId;
-                if (creatureByID(companionId) && creatureByID(companionId)->m_entityData.hp >= 0.0f &&
-                    isPet(creatureByID(companionId)->m_entityData.race)) {
-                    float riding = ridingSpeed(creature->m_entityData.skillLevels[SkillPetRiding]);
-                    if (riding == 0.0f)
-                        creature->m_entityData.currentAbility = AbilityNone;
-                    else
-                        speed *= riding;
-                    if (!creatureByID(companionId))
-                        creature->m_entityData.currentAbility = AbilityNone;
-                } else if (creature == m_localPlayer) {
-                    creature->m_entityData.currentAbility = AbilityNone;
+                const float riding=ridingSpeed(creature->m_entityData.skillLevels[SkillPetRiding]);
+                if(!mount_travel::mount(*creature,creatureByID(creature->m_companionId)) || riding<=0.f ||
+                   creature->m_ridingStamina<=0.f || creature->m_entityData.binaryToggles.climbing) {
+                    creature->m_entityData.currentAbility=AbilityNone;
+                } else {
+                    speed*=riding*(1.f+(std::max)(0.f,skill_tree::fx(*creature,skill_tree::FxRideSpeed)));
                 }
-                if (m_localPlayer->m_entityData.acceleration.squaredLength() > 0.0f)
-                    creature->m_ridingStamina -= seconds * 0.002f;
-                if (0.0f >= creature->m_ridingStamina) {
-                    creature->m_ridingStamina = 0.0f;
-                    creature->m_entityData.currentAbility = AbilityNone;
-                }
-                if (creature->m_entityData.binaryToggles.climbing)
-                    creature->m_entityData.currentAbility = AbilityNone;
             }
         }
         // A debugging switch of the world (m_debugFlags bit 0) makes the local player fast.
         if (creature == m_localPlayer && (m_debugFlags & (1 << WorldDebugFastMovement)))
             speed = 20.0f;
         if (creature->m_entityData.binaryToggles.gliding) {
-            float gliding = hangGlidingSpeed(creature->m_entityData.skillLevels[SkillHangGliding]);
+            int skill=creature->m_entityData.skillLevels[SkillHangGliding];
+            if(creature->m_campLaunchMs>0 && skill<1)skill=1;
+            float gliding = hangGlidingSpeed(skill);
             if (gliding > 0.0f) {
                 if (!(creature->m_entityData.flags & (1 << CreatureFlagOnGround)))
-                    speed *= gliding;
+                    speed *= gliding * smithy::glide(creature->m_entityData.equipment) *
+                             (1.f + (std::max)(0.f, skill_tree::fx(*creature,skill_tree::FxGlideSpeed))); // 2.2.18: Updraft, Sky Sailor
             } else {
                 creature->m_entityData.binaryToggles.gliding = 0;
             }
         }
         // Climbing costs stamina by the lack of climbing skill; at 1 % the creature lets go.
         if (creature->m_entityData.binaryToggles.climbing &&
-            creature->m_entityData.acceleration.squaredLength() > 0.0f) {
+            creature->m_entityData.acceleration.squaredLength() > 0.0f && !airways::hanging(*creature)) { // 2.2.39: a rope ladder or a line costs none
             float climbing = climbingSpeed(creature->m_entityData.skillLevels[SkillClimbing]);
             if (climbing > 0.0f) {
                 if (!creature->m_entityData.binaryToggles.gliding &&
                     (creature->m_entityData.flags & (1 << CreatureFlagAtWall)) &&
                     !(creature->m_entityData.flags & (1 << CreatureFlagOnGround))) {
-                    creature->m_stamina -= (1.0f - climbing) * 0.0005f * elapsed;
+                    creature->m_stamina -= (1.0f - climbing) * 0.0005f * elapsed * (remedies::active(*creature,remedies::Grip)?.55f:1.f) *
+                                         smithy::climbCost(creature->m_entityData.equipment) *
+                                         (1.f - std::clamp(skill_tree::fx(*creature,skill_tree::FxClimbCost), 0.f, .8f)); // 2.2.18: Strong Grip
                     if (0.0f > creature->m_stamina)
                         creature->m_stamina = 0.0f;
                     if (0.01f > creature->m_stamina)
@@ -3569,7 +5596,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         // by moving; sneaking (toggle bit 10) builds it, anything else loses it.
         float &stealth = creature->m_stealth;
         if (creature->m_entityData.currentAbility == AbilitySneak) {
-            speed *= creature->abilitySkillBonus(AbilitySneak, -1) * 0.4f + 0.5f;
+            // 2.2.15: every class sneaks (the sneak key); the skill is the class's and the level's,
+            // a rogue's Sneak skill points included (combat_moves::sneakSkill).
+            const float sneakBonus = combat_moves::sneakSkill(*creature);
+            // 2.2.16: the crawl (Alt + Ctrl, always at the walking pace) is very slow: about 2.5-3.4
+            // blocks a second against the sneak's 6-10.
+            const bool crawl = combat_moves::crawling(*creature);
+            speed *= crawl ? sneakBonus * 0.14f + 0.42f : sneakBonus * 0.4f + 0.5f;
+            speed *= 1.f + (std::max)(0.f, skill_tree::fx(*creature,skill_tree::FxSneakSpeed)); // 2.2.18: Silent Step
             float daytime = powf((float)getTime() * 2.0f / float(24 * World::MillisecondsPerHour) - 1.0f, 2.0f);
             float darkness = powf(1.0f - daytime, 2.0f);
             plasma::Vector<3, Fixed> &position = creature->m_entityData.position;
@@ -3578,7 +5612,9 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 Zone *const &zone = *it2;
                 for (std::list<Zone::Plant>::iterator source = zone->m_plants.begin(); source != zone->m_plants.end();
                      source++) {
-                    if (!(source->flags & (1 << PlantFlagEmissive)))
+                    if (!(source->flags & (1 << PlantFlagEmissive)) ||
+                        ((source->flags & (1<<PlantFlagNeedsLitBracket)) &&
+                         !wollay::lampFitted(*this,*zone,int(source->position[0]),int(source->position[1]),int(source->position[2]))))
                         continue;
                     float distance = plasma::Vector<3, float>(source->position - position).squaredLength();
                     if (256.0f > distance)
@@ -3612,8 +5648,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 if (100.0f > distance)
                     light += (1.0f - distance / 100.0f) * (1.0f - distance / 100.0f);
             }
-            float exposure = 1.0f - (0.9f - creature->abilitySkillBonus(AbilitySneak, -1) * 0.5f) * light;
-            float moving = 0.5f - creature->abilitySkillBonus(AbilitySneak, -1) * 0.5f;
+            float exposure = 1.0f - (0.9f - sneakBonus * 0.5f) * light * (crawl ? 0.8f : 1.0f);
+            // A crawl drains the stealth bar far less while moving (the player: "even more sneaky where it
+            // doesnt make your bar go down as fast").
+            float moving = (0.5f - sneakBonus * 0.5f) * (crawl ? 0.35f : 1.0f);
             stealth += (exposure - moving * creature->m_entityData.velocity.length()) * (elapsed * 0.0005f);
             if (0.0f > stealth)
                 stealth = 0.0f;
@@ -3639,10 +5677,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         unsigned int flags = creature->m_entityData.flags;
         if (toggles.gliding && !(flags & (1 << CreatureFlagOnGround))) {
             if (toggles.fastMovement)
-                creature->m_stamina -= elapsed * 0.0002f;
+                creature->m_stamina -= elapsed * 0.0002f * (1.f - std::clamp(skill_tree::fx(*creature,skill_tree::FxGlideCost), 0.f, .8f)); // 2.2.18
         } else if (!(toggles.climbing && !toggles.gliding && (flags & (1 << CreatureFlagAtWall)) &&
                      !(flags & (1 << CreatureFlagOnGround)))) {
-            creature->m_stamina += elapsed * 0.0001f;
+            creature->m_stamina += elapsed * 0.0001f * (1.f + (std::max)(0.f, skill_tree::fx(*creature,skill_tree::FxStaminaRegen))); // 2.2.18: Second Wind
         }
         if (0.0f > creature->m_stamina)
             creature->m_stamina = 0.0f;
@@ -3652,6 +5690,9 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (toggles.fastMovement && !(toggles.climbing && (flags & (1 << CreatureFlagAtWall))) &&
             !(toggles.gliding && !(flags & (1 << CreatureFlagOnGround))))
             speed = (float)(speed * 2.0);
+        // Patch 714 (the player: "make them just a tiny bit slower so I can at least catch up to them"): an animal or
+        // a coward running away keeps under a traveler's walking pace.
+        speed = flee_pace::cap(*creature, speed);
         if (creature->findBuff(BuffTempoBoost))
             speed *= creature->abilitySkillBonus(AbilitySwiftness, -1) + 1.0f;
         // Charges and dashes rush at 40 blocks per second.
@@ -3680,23 +5721,23 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
               currentMovementAbility == AbilityRightDaggerPierce || currentMovementAbility == AbilityLeftDaggerPierce ||
               currentMovementAbility == AbilityAmbush || currentMovementAbility == AbilityPerforate ||
               currentMovementAbility == AbilityBlockJab) &&
-             creature->m_entityData.timeSinceAbility < 200);
+             creature->m_entityData.timeSinceAbility < 200) ||
+            combo::lunging(*creature);
+        // Patch 712 (the player: "when you swing the pickaxe, it doesn't pull you forward ... I try to stand
+        // in place and swing at the ore, but it keeps moving me forward"): a swing with the pickaxe
+        // in hand keeps its feet where they are.
+        if (lunging && currentMovementAbility != AbilityIntercept &&
+            mining::pick(creature->m_entityData.equipment.weaponRight))
+            lunging = false;
+        if (currentMovementAbility == AbilityRockFist && creature->m_art.active &&
+            creature->m_art.elapsed >= creature->anticipationTime() &&
+            creature->m_art.elapsed < creature->anticipationTime() + creature->strikeTime() &&
+            (creature == m_localPlayer || !m_client)) {
+            // Feed the ordinary swept collision integrator to stop the charge at walls.
+            creature->m_entityData.retreat = 34.0f * creature->m_art.forward;
+        }
         if ((creature == m_localPlayer || !m_client) && lunging) {
-            for (std::map<long long, Creature *>::iterator other = m_creatures.begin(); other != m_creatures.end();
-                 other++) {
-                Creature *&target = other->second;
-                if (!target || target == creature || !(target->m_entityData.hp > 0.0f) || !isHostile(creature, target))
-                    continue;
-                float reach = target->m_entityData.appearance.size[0] * 0.7f + (width + 1.0f);
-                plasma::Vector<3, Fixed> offset = creature->m_entityData.position - target->m_entityData.position;
-                if (!(plasma::Vector<2, Fixed>(offset[0], offset[1]).squaredLength() < reach * reach))
-                    continue;
-                // Both height operands come from the attacker, so the difference is zero. any hostile creature within horizontal reach stops the charge regardless of height.
-                Fixed &z = creature->m_entityData.position[2];
-                float height = fabsf((float)(z - z));
-                if (target->m_entityData.appearance.size[2] * 0.5f + size[2] + 1.0f > height)
-                    blocked = true;
-            }
+            blocked=chargeMeetsHostile(*creature);
             if (blocked || creature->m_entityData.timeSinceAbility > 500) {
                 // A charge ends in the weapon's follow-up attack.
                 if (creature->m_entityData.currentAbility == AbilityIntercept) {
@@ -3867,6 +5908,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 speed *= facing.dot(going) * 0.5f + 1.0f;
             }
         }
+        if(creature->m_entityData.questZone[0]==foundry::sector &&
+           wollay::foundryMotion(*this,*creature,step,speed,turn))driven=true;
         // The push accelerates; the horizontal speed is capped.
         plasma::Vector<3, float> &motion = creature->m_entityData.velocity;
         motion += step;
@@ -3877,22 +5920,49 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             motion[0] = capped[0];
             motion[1] = capped[1];
         }
+        // 2.2.15: a dash drives the horizontal speed only; the fall below keeps its arc.
+        if (creature == m_localPlayer || !m_client)
+            combat_moves::drive(*this, *creature, motion, milliseconds);
         // Falling: climbers hold on, floating creatures and gliders fall at a tenth of the gravity (30
         // blocks per second squared); the height where the fall began is kept (m_fallStartHeight).
         float &fall = motion[2];
+        const auto &flightBody=creature->m_entityData;
+        const bool islandBird=rookery::resident(flightBody.race,flightBody.questZone[2],flightBody.hostilityType);
+        const bool guidedBird=guild::dispatchRaven(flightBody.questZone[2]) || islandBird;
+        const bool lightFall=((creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagFlying)) &&
+                              creature->m_entityData.stunTime <= 0) || creature->isGliding();
         if (toggles.climbing && !toggles.gliding && (creature->m_entityData.flags & (1 << CreatureFlagAtWall))) {
             blend(motion, plasma::Vector<3, float>(0.0f, 0.0f, 0.0f), milliseconds, 0.0025f);
             if (fall > -10.0f)
                 creature->m_fallStartHeight = (float)creature->m_entityData.position[2];
-        } else if (((creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagFlying)) &&
-                    creature->m_entityData.stunTime <= 0) ||
-                   creature->isGliding()) {
+        } else if (guidedBird) {
+            creature->m_fallStartHeight = float(creature->m_entityData.position[2]);
+        } else if (lightFall) {
             fall -= seconds * 0.1f * 30.0f;
             creature->m_fallStartHeight = (float)creature->m_entityData.position[2];
         } else {
             if (fall >= 0.0f)
                 creature->m_fallStartHeight = (float)creature->m_entityData.position[2];
             fall -= seconds * 30.0f;
+        }
+        if (m_hasMarketWard && creature->m_entityData.hostilityType==HostilityPlayer &&
+            (sign.kind==omen::Fracture || !(creature->m_entityData.flags & (1<<CreatureFlagOnGround)))) {
+            float lift=omen::draft(*this,*creature,sign);
+            if(lift>0.f) {
+                fall=std::clamp(fall+lift*seconds,-4.5f,6.8f);
+                creature->m_fallStartHeight=float(creature->m_entityData.position[2]);
+            } else if(lift<0.f && fall<0.f) {
+                fall=(std::max)(lift,fall);
+                creature->m_fallStartHeight=float(creature->m_entityData.position[2]);
+            }
+        }
+        heights::IslandAir islandAir;
+        if(creature==m_localPlayer && !(creature->m_entityData.flags & (1<<CreatureFlagOnGround))) {
+            islandAir=heights::airAt(*this,*creature);
+            if(islandAir.lee && fall<0.f) {
+                fall=(std::max)(fall,-6.f);
+                creature->m_fallStartHeight=float(creature->m_entityData.position[2]);
+            }
         }
         // The local player's glider: water ends it; hitting a wall fast or landing tilted stuns.
         if (creature == m_localPlayer && creature->m_entityData.binaryToggles.gliding) {
@@ -3913,6 +5983,24 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 if (creature->m_entityData.binaryToggles.fastMovement && 0.0f > fall)
                     fall += seconds * 30.0f;
                 motion += seconds * wind(creature->m_entityData.position, motion);
+                if(islandAir.lift>0.f) {
+                    fall=(std::max)(fall,(std::min)(islandAir.ceiling,fall+seconds*islandAir.lift));
+                    const auto &steer=creature->m_entityData.acceleration;
+                    if(islandAir.steady && steer[0]*steer[0]+steer[1]*steer[1]<.01f) {
+                        motion[0]+=seconds*std::clamp(1.7f*islandAir.toCenterX-2.9f*motion[0],-14.f,14.f);
+                        motion[1]+=seconds*std::clamp(1.7f*islandAir.toCenterY-2.9f*motion[1],-14.f,14.f);
+                    }
+                }
+                // 2.2.39: ridge lift at cliff faces and island rims, sun thermals over open plains (AirWays.h).
+                airways::glide(*this,*creature,motion,seconds);
+                // 2.2.39: the air a passing Moonwake whale drags behind it carries a glider along (WollayLegends.h).
+                if(m_hasMarketWard) {
+                    const float wake=legends::whaleWake(*this,*creature);
+                    if(wake>0.f) {
+                        fall=(std::max)(fall,(std::min)(7.5f,fall+seconds*wake));
+                        creature->m_fallStartHeight=float(creature->m_entityData.position[2]);
+                    }
+                }
             } else if (fabsf(roll) > 40.0f) {
                 creature->m_entityData.stunTime = creature->maxStunTime();
                 creature->m_entityData.setToggles((1 << CreatureToggleGliding), false);
@@ -3933,16 +6021,33 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             creature->m_entityData.setToggles((1 << CreatureToggleGliding), false);
             creature->m_entityData.setToggles((1 << CreatureToggleClimbing), false);
         }
+        // 2.2.39: the local traveler on a rope ladder, an old lift's platform or a zipline (AirWays.h).
+        if (creature == m_localPlayer)
+            airways::carry(*this, *creature, motion, milliseconds);
+        // 2.2.40: the local traveler seated on a carter's wagon (TravelWays.h).
+        if (creature == m_localPlayer)
+            travelways::carry(*this, *creature, motion, milliseconds);
         plasma::Vector<3, float> &retreat = creature->m_entityData.retreat;
         step = seconds * (motion + retreat);
 
+        // A bolted lintel and a pegged tent cannot be shoved across their foundation.
+        // Once revealed, their usual combat movement and collision immediately return.
+        const int disguise=creature->m_entityData.questZone[2];
+        const bool rootedMimic=ecology::mimic(ecology::role(disguise)) && ecology::state(disguise)!=ecology::Revealed;
         // Creatures push each other apart (a player only enemies and objects), the smaller one the more.
-        if (creature->m_entityData.hostilityType != HostilityAttackableObject &&
+        if (!rootedMimic && creature->m_entityData.hostilityType != HostilityAttackableObject &&
             creature->m_entityData.currentAbility != AbilitySit &&
             creature->m_entityData.currentAbility != AbilitySleep) {
-            for (std::map<long long, Creature *>::iterator other = m_creatures.begin(); other != m_creatures.end();
-                 other++) {
-                Creature *&obstacle = other->second;
+            // (Patch 731: six blocks of room for what either body moved since the places were gathered.)
+            const float pushX = float(creature->m_entityData.position[0]), pushY = float(creature->m_entityData.position[1]);
+            const float pushReach = (std::max)(width, size[1]) * .5f + 6.f;
+            for (const PushBody &body : pushBodies) {
+                if (std::fabs(body.x - pushX) > body.reach + pushReach || std::fabs(body.y - pushY) > body.reach + pushReach)
+                    continue;
+                const auto other = m_creatures.find(body.id);
+                if (other == m_creatures.end())
+                    continue;
+                Creature *obstacle = other->second;
                 if (!obstacle || obstacle == creature)
                     continue;
                 if (creature->m_entityData.hostilityType == HostilityPlayer &&
@@ -3968,12 +6073,25 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 away[2] = 0.0f;
                 if (!(away.squaredLength() > 0.0f))
                     continue;
+                // Patch 753 (BodyFit.h): a big body holds a smaller one off with a round footprint fitted to what
+                // is drawn, and the push takes it back out to that footprint and no further.
+                if (const float round = body_fit::footprint(*obstacle, width)) {
+                    const float depth = round + (std::max)(width, size[1]) * 0.5f - away.length();
+                    if (!(depth > 0.0f))
+                        continue;
+                    away.normalize();
+                    step += body_fit::pushOut(depth, seconds, obstacle->m_entityData.appearance.size[0], width,
+                                              creature->m_entityData.stunTime > 0) * away;
+                    continue;
+                }
                 away.normalize();
                 if (creature->m_entityData.stunTime > 0)
                     away *= 0.1f;
                 step += seconds * 5.0f * obstacle->m_entityData.appearance.size[0] / width * away;
             }
         }
+        NOVA_SPAN_END(CreatureMove);
+        NOVA_SPAN(CreatureCollide);
         // The step is taken in parts of at most a block.
         int parts = (int)(step.length() + 1.0f);
         step *= 1.0f / (float)parts;
@@ -3981,11 +6099,20 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         bool landed = false;
         bool hitWall = false;
         bool onShip = false;
-        if ((!m_client || creature == m_localPlayer) &&
+        // The quest fortress wraith follows an authoritative, wall-passing flight path.
+        const bool questWraith = creature->m_entityData.questZone[2] == 0x51540106;
+        // A tagged school's behaviour already advances its swept, submerged hull
+        // (or its open-air hull in a thermal). Land gravity and unstick must not
+        // independently advance it again or lift it onto a quay.
+        const bool school=angling::schoolKind(creature->m_entityData.questZone[2])>=0;
+        if (questWraith || school || guidedBird) parts = 0;
+        if (!questWraith && !school && !guidedBird && (!m_client || creature == m_localPlayer) &&
             creature->m_entityData.hostilityType != HostilityAttackableObject)
             resolveCollisions(creature);
         // Each part moves along the axes in turn against the blocks, the zone objects and the airships.
         plasma::Vector<3, Fixed> &position = creature->m_entityData.position;
+        const auto *roadInn=creature->m_entityData.hostilityType==HostilityPlayer?
+            wollay::nearWagon(*this,position):nullptr;
         for (int part = 0; part < parts; part++) {
             Fixed shipBase(0);
             for (int axis = 0; axis < 3; axis++) {
@@ -3996,15 +6123,33 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 bool respond = false;
                 plasma::Vector<3, int> low = toBlock(position - plasma::Vector<3, Fixed>(0.5f * size));
                 plasma::Vector<3, int> high = toBlock(position + plasma::Vector<3, Fixed>(0.5f * size));
+                // Patch 732 (WindowPane.h): a lattice window stops a body coming into its cell (one that already
+                // held the cell before this move is let out).
+                int paneLow, paneHigh;
+                {
+                    auto before = position;
+                    before[axis] -= Fixed(move);
+                    paneLow = toBlock(before - plasma::Vector<3, Fixed>(0.5f * size))[axis];
+                    paneHigh = toBlock(before + plasma::Vector<3, Fixed>(0.5f * size))[axis];
+                }
                 // A swimmer (AppearanceFlagFish) collides with all but water.
                 for (int x = low[0]; x <= high[0] && !colliding; x++) {
                     for (int y = low[1]; y <= high[1] && !colliding; y++) {
                         for (int z = low[2]; z <= high[2]; z++) {
                             if (getBlock(x, y, z, 0).isSolid() ||
+                                (move != 0.f && window_panes::pane(getBlock(x, y, z, 0)) &&
+                                 window_panes::entering(axis == 0 ? x : axis == 1 ? y : z, paneLow, paneHigh)) ||
                                 ((creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagFish)) &&
                                  getBlock(x, y, z, 0).blockType() != BlockWater))
                                 colliding = true;
                         }
+                    }
+                }
+                if(!colliding && roadInn && move!=0.f) {
+                    auto before=position;before[axis]-=Fixed(move);
+                    if(wollay::wagonBodyBlocks(*roadInn,before,position,size)) {
+                        if(axis==2 && move<0.f)landed=true;
+                        hitWall=true;canStepUp=false;colliding=true;respond=true;
                     }
                 }
                 if (colliding && (axis != 2 || landed))
@@ -4068,10 +6213,9 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     for (std::map<long long, Zone::Airship *>::iterator it2 = m_airships.begin();
                          it2 != m_airships.end(); it2++) {
                         Zone::Airship *&ship = it2->second;
-                        if (plasma::Vector<3, float>(position - ship->currentPosition).squaredLength() > 4096.0f ||
-                            !ship)
+                        if (!ship || plasma::Vector<3, float>(position - ship->currentPosition).squaredLength() > 4096.0f)
                             continue;
-                        Sprite *model = m_spriteManager.sprite(SpriteAirship);
+                        Sprite *model = m_spriteManager.sprite(omen::shipSprite(ship->unused08));
                         if (!model)
                             continue;
                         plasma::Matrix<float> local;
@@ -4104,7 +6248,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 if (axis == 2) {
                     // Landing: a thud from 2 blocks per second; the local player falling more than 20 blocks at more
                     // than 5 blocks per second takes half its hp per 20 blocks beyond and is stunned.
-                    if (m_localPlayer && -2.0f > fall) {
+                    if (m_localPlayer && -2.0f > fall && audibleStep(*this, creature, m_localPlayer)) {
                         ServerUpdates::SoundPacket sound;
                         sound.sound = SoundStep2;
                         sound.pitch = (float)rand() * 0.2f / float(RAND_MAX) + 1.0f;
@@ -4113,10 +6257,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         outgoing->sounds.push_back(sound);
                     }
                     Fixed &height = position[2];
+                    // 2.2.18: Sure-Footed and Featherfall (SkillTreeFx.h): more height before a fall hurts, less hurt.
+                    const float spared = (std::max)(0.0f, skill_tree::fx(*creature, skill_tree::FxFallHeight));
                     if (!(creature->m_entityData.flags & (1 << CreatureFlagInWater)) && -5.0f > fall &&
-                        creature->m_fallStartHeight - height > 20.0f && creature == m_localPlayer) {
+                        (float)(creature->m_fallStartHeight - height) - spared > 20.0f && creature == m_localPlayer) {
                         float damage =
-                            (float)(((creature->m_fallStartHeight - height) / 20.0f - 1) * creature->maxHP() * 0.5f);
+                            (((float)(creature->m_fallStartHeight - height) - spared) / 20.0f - 1.0f) * creature->maxHP() * 0.5f *
+                            (1.0f - std::clamp(skill_tree::fx(*creature, skill_tree::FxFallDamage), 0.0f, 0.9f));
+                        const float hpBefore = creature->m_entityData.hp;
                         creature->m_entityData.hp -= damage;
                         int stun = creature->m_entityData.stunTime;
                         if (!(stun > creature->maxStunTime()))
@@ -4136,6 +6284,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         hit.damage = damage;
                         hit.position = creature->m_entityData.position;
                         hit.critical = 0;
+                        nova::damageApplied(*this, *creature, hit, hpBefore);
                         outgoing->hits.push_back(hit);
                     }
                     height -= Fixed(move);
@@ -4157,7 +6306,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 for (int x = low[0]; x <= high[0] && !raisedBlocked; x++) {
                     for (int y = low[1]; y <= high[1] && !raisedBlocked; y++) {
                         for (int z = low[2]; z <= high[2]; z++) {
-                            if (getBlock(x, y, z, 0).isSolid()) {
+                            if (getBlock(x, y, z, 0).isSolid() || window_panes::pane(getBlock(x, y, z, 0))) {
                                 raisedBlocked = true;
                                 break;
                             }
@@ -4167,9 +6316,9 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 for (std::map<long long, Zone::Airship *>::iterator it2 = m_airships.begin();
                      !raisedBlocked && it2 != m_airships.end(); it2++) {
                     Zone::Airship *&ship = it2->second;
-                    if (plasma::Vector<3, float>(position - ship->currentPosition).squaredLength() > 4096.0f || !ship)
+                    if (!ship || plasma::Vector<3, float>(position - ship->currentPosition).squaredLength() > 4096.0f)
                         continue;
-                    Sprite *model = m_spriteManager.sprite(SpriteAirship);
+                    Sprite *model = m_spriteManager.sprite(omen::shipSprite(ship->unused08));
                     if (!model)
                         continue;
                     plasma::Matrix<float> local;
@@ -4208,13 +6357,18 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 height += shipBase;
             }
         }
+        NOVA_SPAN_END(CreatureCollide);
+        NOVA_SPAN(CreatureAfter);
         // The new state flags.
         unsigned int before = creature->m_entityData.flags;
         bool wasInWater = (before >> CreatureFlagInWater) & 1;
         bool wasOnGround = before & (1 << CreatureFlagOnGround);
         bool wasAtWall = (before >> CreatureFlagAtWall) & 1;
         plasma::Vector<3, float> wallBefore = creature->m_wallNormal;
-        creature->m_entityData.flags = 0;
+        // Locally simulated contact flags are rebuilt each tick. A remote rider's
+        // bench belongs to the owning client, including during a roadside halt.
+        creature->m_entityData.flags = creature!=m_localPlayer && travelways::wagonSeated(*creature)
+            ? travelways::WagonPassenger : 0u;
         creature->m_pathSearchTime += milliseconds;
         // Stuck (CreatureFlagMovementBlocked): pushing and moving fast but going nowhere.
         if (creature->m_entityData.stunTime <= 0 &&
@@ -4266,6 +6420,21 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     if (creature->m_entityData.currentAbility == AbilitySailBoat)
                         lift = depth + 1.0f;
                 }
+                const auto &swimmer=creature->m_entityData;
+                if(depth>.30f && m_livingGeography && swimmer.hostilityType==HostilityPlayer &&
+                   swimmer.currentAbility!=AbilitySailBoat) {
+                    const auto current=riverCurrent(position);
+                    creature->m_entityData.velocity[0]+=current[0]*seconds*3.f;
+                    creature->m_entityData.velocity[1]+=current[1]*seconds*3.f;
+                }
+                if(legacy::witness(swimmer.questZone[2]) && (swimmer.questZone[1]&legacy::FloatingMarker)) {
+                    // At full immersion Alpha's passive buoyancy only cancels gravity.
+                    // A living witness actively treads beside its anchored journal.
+                    // The journal and its witness share a replicated anchor above the saved waterline.
+                    const float below=float(swimmer.origin[2]-position[2])-legacy::FloatingJournalHeight-.10f*size[2];
+                    const float weight=lightFall?.1f:1.f;
+                    lift=std::clamp(weight+.48f*below-.16f*fall,0.f,weight+.80f);
+                }
                 fall += seconds * 30.0f * lift;
             }
         }
@@ -4285,17 +6454,19 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 }
             }
         }
-        // A pet in water restores its owner's riding stamina.
-        if (wet && creature->m_entityData.hostilityType == HostilityPet) {
-            Creature *owner = creatureByID(creature->m_entityData.ownerId);
-            if (owner && 1.0f > owner->m_ridingStamina) {
-                owner->m_ridingStamina += seconds * 0.05f;
-                if (owner->m_ridingStamina > 1.0f)
-                    owner->m_ridingStamina = 1.0f;
-            }
+        if(creature==m_localPlayer && creature->m_entityData.currentAbility==AbilityRidePet &&
+           creature->m_entityData.acceleration.squaredLength()>0.f) {
+            const float cost=mount_travel::strideCost(start,position,seconds,speed,
+                skill_tree::fx(*creature,skill_tree::FxRideStamina));
+            creature->m_ridingStamina=(std::max)(0.f,creature->m_ridingStamina-cost);
+            if(creature->m_ridingStamina<=0.f)creature->m_entityData.currentAbility=AbilityNone;
+        }
+        if(creature->m_entityData.hostilityType==HostilityPet) {
+            if(auto *owner=creatureByID(creature->m_entityData.ownerId))
+                mount_travel::recover(*this,*owner,*creature,wet,milliseconds,outgoing);
         }
         // Walking off a ledge of at most a block keeps the creature on the ground, drawn smoothly down.
-        if (wasOnGround && canStepUp && plasma::Vector<2, float>(step[0], step[1]).squaredLength() > 0.0f &&
+        if (!school && !guidedBird && wasOnGround && canStepUp && plasma::Vector<2, float>(step[0], step[1]).squaredLength() > 0.0f &&
             !(creature->m_entityData.flags & ((1 << CreatureFlagOnGround) | (1 << CreatureFlagInWater))) &&
             0.0f >= step[2]) {
             Fixed &height = position[2];
@@ -4313,12 +6484,22 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 }
             }
         }
-        if (landed || onShip)
+        if (landed || onShip || (islandBird && flightBody.questZone[2]==rookery::Perched))
             creature->m_entityData.flags |= (1 << CreatureFlagOnGround);
         // Swimming (ability 107) brakes slowly; the ground brakes, except charges, dives and the first
         // part of some attacks.
         if (creature->m_entityData.currentAbility == AbilitySailBoat &&
             (creature->m_entityData.flags & (1 << CreatureFlagInWater))) {
+            // Releasing the helm leaves a slow current over genuinely deep water.
+            // The owner applies the current. Other peers retain the reported speed
+            // through their normal extrapolation and friction between snapshots.
+            if(looseHelm && creature==m_localPlayer && !travelways::riverRun().river) { // a river's own current rules there
+                float dx=.72f,dy=.31f;
+                blend(motion[0],dx,milliseconds,.001f); blend(motion[1],dy,milliseconds,.001f);
+            }
+            // 2.2.40: on a river the current carries the hull downstream; rapids kick and can roll it (TravelWays.h).
+            if(creature==m_localPlayer && m_hasMarketWard)
+                travelways::riverBoat(*this,*creature,motion,milliseconds);
             float drag = friction * 0.1f;
             float zero = 0.0f;
             blend(motion[0], zero, milliseconds, drag);
@@ -4445,6 +6626,11 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 }
             }
         }
+        // 2.2.39: a rider keeps the climbing pose on a ladder or a line; a lift's platform is ground.
+        if (creature == m_localPlayer)
+            airways::settle(*this, *creature);
+        if (creature == m_localPlayer)
+            travelways::settle(*this, *creature); // 2.2.40: on the wagon's bench
         // In water (not swimming with ability 107) the creature slows and, unless it is an object or
         // AppearanceFlagQuadruped holds it, tilts forward; diving in fast splashes.
         float &pitch = creature->m_entityData.rotation[0];
@@ -4453,7 +6639,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             blend(motion, plasma::Vector<3, float>(0.0f, 0.0f, 0.0f), milliseconds, 0.005f);
             if (creature->m_entityData.hostilityType != HostilityAttackableObject &&
                 !(creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped))) {
-                float tilt = -60.0f;
+                // 2.2.8: hulking bodies (golems, trolls, giants, ogres; 2+ blocks wide) wade upright.
+                // Their heads sit in a socket in the chest; tilted 60 degrees with the head kept
+                // level, the head stood out of the body at an angle (the Foundry Warden).
+                float tilt = creature->m_entityData.appearance.size[0] >= 2.0f ? 0.0f : -60.0f;
                 blend(pitch, tilt, milliseconds, 0.01f);
             }
             if (!wasInWater && -3.0f > fall) {
@@ -4484,6 +6673,18 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             motion = -5.0f * wallBefore;
         // Race 101 rears up during the first second of ability 51.
         if (creature->m_entityData.race == RaceDragon) {
+            if(!m_client && outgoing && creature->m_entityData.hp>0 &&
+               ridge_dragon::crosses(m_time,creature->m_id,unsigned(milliseconds),3440,860)) {
+                const auto &dragon=creature->m_entityData;
+                const auto flight=ridge_dragon::pose(*this,*creature,dragon.position,dragon.rotation[2],dragon.attackRotation);
+                if(flight.air>.42f) {
+                    ServerUpdates::SoundPacket stroke;
+                    stroke.position=plasma::Vector<3,float>(flight.world(flight.body(0,1.1f,.64f)));
+                    stroke.sound=legends::DragonDownstroke;stroke.volume=.29f*flight.air;
+                    stroke.pitch=(std::clamp)(1.14f-.27f*flight.scale,.63f,1.1f);
+                    outgoing->sounds.push_back(stroke);
+                }
+            }
             float rear = creature->m_entityData.currentAbility == AbilityForwardRoll && time < 1000 ? 60.0f : 0.0f;
             blend(pitch, rear, milliseconds, 0.01f);
         }
@@ -4507,6 +6708,36 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 riding = true;
             }
         }
+#ifndef CUBE_SERVER
+        if ((flightBody.race==RaceCrow || islandBird) && flightBody.hp>0.f) {
+            auto &bird = creature->m_entityData;
+            auto &pose = creature->m_animationState.m_crowFlight;
+            const bool onGround = (bird.flags & (1 << CreatureFlagOnGround)) != 0;
+            pose.untilFloorSample -= elapsed;
+            if (pose.untilFloorSample <= 0) {
+                pose.untilFloorSample = 80 + int(unsigned(creature->m_id) % 19);
+                const float foot = float(bird.position[2]) - bird.appearance.size[2] * .5f;
+                const int top = int(std::floor(foot + .10f));
+                const int bx = toBlock(bird.position[0]), by = toBlock(bird.position[1]);
+                const Field *ground = getField(bx, by);
+                pose.floorDistance = ground ? 5.f : (onGround ? 0.f : 5.f);
+                if (ground) {
+                    for (int z = top; z >= top - 5; --z) {
+                        const int index = z - ground->m_baseZ;
+                        if (index < 0 || index >= ground->m_size || !ground->m_blocks[index].isSolid()) continue;
+                        pose.floorDistance = (std::max)(0.f, foot - float(z + 1));
+                        break;
+                    }
+                }
+            }
+            const int tag = bird.questZone[2];
+            const bool flying = islandBird ? tag==rookery::Flying : guild::dispatchRaven(tag) ? guild::airborneDispatch(tag) :
+                bird.currentAbility != AbilitySleep &&
+                (pose.floorDistance > .38f || (!onGround && bird.velocity[2] > .6f));
+            const float pace = std::hypot(bird.velocity[0], bird.velocity[1]);
+            pose.update(unsigned(creature->m_id), flying, pace, bird.velocity[2], bird.rotation[2], elapsed);
+        }
+#endif
         // The walk cycle: its phase advances with the speed (a footstep sound every half turn for the
         // local player), its weight grows while moving and resets in the air.
         float stride = sqrtf(0.8f / width);
@@ -4538,9 +6769,16 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         else
                             creature->m_walkPhase += stride * (pace * seconds * 1.5f);
                         creature->m_walkAmplitude += seconds;
+                        // 2.2.9: another creature's step needs real ground covered this update (at least
+                        // 40% of its walking speed), not only a walking velocity (audibleStep above).
+                        const plasma::Vector<3, float> covered(position - start);
+                        const float meant = pace * seconds * 0.4f;
                         if (m_localPlayer && creature->m_entityData.rollTime == 0 &&
                             !(creature->m_entityData.flags & (1 << CreatureFlagInWater)) && pace > 5.0f &&
-                            (int)(phase / 3.141592653589793) < (int)(creature->m_walkPhase / 3.141592653589793)) {
+                            (int)(phase / 3.141592653589793) < (int)(creature->m_walkPhase / 3.141592653589793) &&
+                            (creature == m_localPlayer ||
+                             (covered[0] * covered[0] + covered[1] * covered[1] >= meant * meant &&
+                              audibleStep(*this, creature, m_localPlayer)))) {
                             ServerUpdates::SoundPacket sound;
                             Fixed &x = position[0];
                             Fixed &y = position[1];
@@ -4688,8 +6926,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         // A pet carrying its owner (ability 106) stays under it; otherwise the drawn place and turn follow
         // smoothly (while m_smoothingTime is set) or at once.
         long long &ownerId = creature->m_entityData.ownerId;
-        if (creature->m_entityData.hostilityType == HostilityPet && creatureByID(ownerId) &&
-            creatureByID(ownerId)->m_entityData.currentAbility == AbilityRidePet) {
+        if (mount_travel::carries(creatureByID(ownerId),*creature)) {
             Creature *owner = creatureByID(ownerId);
             float &tall = size[2];
             float &ownerTall = owner->m_entityData.appearance.size[2];
@@ -4706,7 +6943,50 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             creature->m_walkPhase = owner->m_walkPhase;
             motion = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
             creature->m_entityData.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
+        } else if ((flightBody.race==RaceCrow || islandBird) && creature != m_localPlayer) {
+            auto &drawn = creature->m_drawnPosition;
+            auto &facing = creature->m_drawnRotation;
+            const auto &rotation = creature->m_entityData.rotation;
+            const plasma::Vector<3,float> displacement(position - drawn);
+            if (displacement.squaredLength() > 144.f) {
+                drawn = position;
+                facing = rotation;
+            } else {
+                const float follow = 1.f - std::exp(-milliseconds * .013f);
+                drawn += (position - drawn) * Fixed(follow);
+                for (int axis=0; axis<3; ++axis)
+                    facing[axis] += std::remainder(rotation[axis] - facing[axis], 360.f) * follow;
+            }
+            creature->m_stepOffset = 0.f;
+        } else if ((creature->m_smoothingTime > 0 || !m_client) && creature != m_localPlayer &&
+                   angling::schoolKind(creature->m_entityData.questZone[2]) >= 0) {
+            // A school fish moves in server swim steps about every 150-350 ms with no velocity
+            // to carry it between them. The single 0.015 follow below reached each step in
+            // ~150 ms and stopped, so fish lurched and flicked their heads. Two eased stages
+            // (about 0.2 s of lag) turn the steps into a continuous glide.
+            // 2.2.17 (the player: "fish swimming is still choppy"): the glide only ran on a guest. In a
+            // local game the world is the host's own (m_client false, no m_smoothingTime), so the
+            // drawn fish took every 150 ms swim step at once and snapped its heading; now the host
+            // draws its fish through the same glide.
+            plasma::Vector<3, Fixed> &drawn = creature->m_drawnPosition;
+            plasma::Vector<3, Fixed> &glide = creature->m_fishGlide;
+            if (plasma::Vector<3, float>(position - drawn).squaredLength() > 36.0f)
+                glide = drawn = position;  // carried off or respawned: no six-block glide
+            else if (!creature->m_fishGlideSet)
+                glide = drawn;
+            creature->m_fishGlideSet = true;
+            float ease = 0.0f, whole = 1.0f, swing = 0.0f, once = 1.0f;
+            blend(ease, whole, milliseconds, 0.0095f);
+            blend(swing, once, milliseconds, 0.006f);
+            glide += (position - glide) * Fixed(ease);
+            drawn += (glide - drawn) * Fixed(ease);
+            plasma::Vector<3, float> &drawnTurn = creature->m_drawnRotation;
+            drawnTurn[0] = interpolateAngle(drawnTurn[0], creature->m_entityData.rotation[0], swing);
+            drawnTurn[1] = interpolateAngle(drawnTurn[1], roll, swing);
+            drawnTurn[2] = interpolateAngle(drawnTurn[2], turn, swing);
+            creature->m_stepOffset = 0.0f;
         } else if (creature->m_smoothingTime > 0) {
+            creature->m_fishGlideSet = false;
             float follow = 0.0f;
             float all = 1.0f;
             blend(follow, all, milliseconds, 0.015f);
@@ -4716,9 +6996,30 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             plasma::Vector<3, float> &drawnTurn = creature->m_drawnRotation;
             drawnTurn[0] = interpolateAngle(drawnTurn[0], creature->m_entityData.rotation[0], follow);
             drawnTurn[1] = interpolateAngle(drawnTurn[1], roll, follow);
-            drawnTurn[2] = interpolateAngle(drawnTurn[2], turn, follow);
+            if (creature->m_entityData.hostilityType != HostilityFriendlyNpc || creature == m_localPlayer)
+                drawnTurn[2] = interpolateAngle(drawnTurn[2], turn, follow);
+            else {
+                // 2.2.14 (the player: NPCs "turning to follow the player look very choppy"): the host turns
+                // a townsperson in steps on its behaviour ticks (0.3 s for households, every update
+                // for a keeper facing a traveler), and the 0.015 follow reached each step in about
+                // 0.1 s and waited for the next; past 90 degrees Alpha's asin rule also turned slowly
+                // first and then lurched. The drawn yaw now eases the shortest way (about 0.2 s
+                // behind) at most 360 degrees a second, so the steps join into one turn.
+                float gap = std::fmod(turn - drawnTurn[2], 360.0f);
+                if (gap > 180.0f) gap -= 360.0f;
+                if (gap < -180.0f) gap += 360.0f;
+                float ease = 0.0f, whole = 1.0f;
+                blend(ease, whole, milliseconds, 0.005f);
+                float step = gap * ease;
+                const float cap = 0.36f * float(milliseconds);
+                if (step > cap) step = cap;
+                if (step < -cap) step = -cap;
+                if (std::fabs(gap) < 0.05f) step = gap;
+                drawnTurn[2] = std::fmod(drawnTurn[2] + step + 540.0f, 360.0f) - 180.0f;
+            }
             creature->m_stepOffset = 0.0f;
         } else {
+            creature->m_fishGlideSet = false;
             creature->m_drawnPosition = position;
             creature->m_drawnRotation = creature->m_entityData.rotation;
         }
@@ -4733,6 +7034,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
 
     for (std::map<long long, Zone::Airship *>::iterator it = m_airships.begin(); it != m_airships.end(); it++) {
     }
+    // Every input for this step has been consumed. Compare the final positions
+    // of all live lines before any free swimmer turns or a cork or mesh takes it.
+    if(!m_client && m_hasMarketWard) {
+        NOVA_SCOPE(AnglingTick);
+        angling::tick(*this,players,milliseconds,*outgoing,changedZones);
+    }
+    // 2.2.12: the host steers the sailing ships (SeaShips.inl) before every copy moves them.
+    if(!m_client && outgoing)sea_ships::tick(*this,milliseconds,*outgoing);
     // The airships fly their rounds (the server's copy steers them, every copy moves them); their
     // drawn place and turn follow, carrying their riders.
     for (std::map<long long, Zone::Airship *>::iterator it = m_airships.begin(); it != m_airships.end(); it++) {
@@ -4741,7 +7050,57 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             continue;
         plasma::Vector<3, Fixed> drawnPosition = ship->currentPosition;
         float drawnRotation = ship->currentRotation;
-        if (!m_client) {
+        if(ship->unused08==stillwater::hull) {
+            // 2.2.8: the timetable follows the crossing's length (a lake route on a land is long).
+            const plasma::Vector<3,float> course(ship->destination-ship->home);
+            const float reach=std::sqrt(course[0]*course[0]+course[1]*course[1]);
+            const auto table=stillwater::timing(reach);
+            const float cx=reach>.01f?course[0]/reach:1.f,cy=reach>.01f?course[1]/reach:0.f;
+            const int old=int(ship->heading)%table.circuit,phase=stillwater::advance(old,milliseconds,table);
+            ship->heading=float(phase);
+            ship->position=ship->home+(ship->destination-ship->home)*Fixed(stillwater::run(phase,table));
+            ship->velocity={0,0,0};
+            const bool departing=old%table.half<table.wait && phase%table.half>=table.wait;
+            const bool arriving=old/table.half!=phase/table.half;
+            const bool hauling=phase%table.half>=table.wait;
+            if(!m_client && outgoing && (departing || arriving || (hauling && old/620!=phase/620))) {
+                for(const Creature *witness:players) {
+                    const auto offset=plasma::Vector<3,float>(witness->m_entityData.position-ship->position);
+                    if(std::abs(offset[2])>14.f || offset.squaredLength()>3600.f)continue;
+                    if(departing || arriving) {
+                        ServerUpdates::SoundPacket knock;
+                        knock.position=ship->position;knock.sound=departing?SoundCraft:SoundStepWater3;
+                        knock.pitch=departing?.71f:.83f;knock.volume=departing?.41f:.43f;
+                        outgoing->sounds.push_back(knock);
+                    } else {
+                        const float stern=phase<table.half?-5.f:5.f;
+                        for(float side:{-2.5f,2.5f}) {
+                            ServerUpdates::ParticlePacket wash;
+                            const float wx=cx*stern-cy*side,wy=cy*stern+cx*side;
+                            wash.position=ship->position+plasma::Vector<3,Fixed>(Fixed(wx),Fixed(wy),Fixed(.53f));
+                            wash.color={.45f,.73f,.70f,.62f};
+                            wash.acceleration={cx*stern*.06f-cy*side*.12f,cy*stern*.06f+cx*side*.12f,-.28f};
+                            wash.size=.12f;wash.spread=.18f;wash.count=2;wash.type=ParticleLitCube;
+                            outgoing->particles.push_back(wash);
+                        }
+                    }
+                    break;
+                }
+            }
+        } else if (sea_ships::hull(ship->unused08)) {
+            // A sailing ship: the host set its way and turn (sea_ships::tick); every copy runs them on.
+            sea_ships::drift(*this,ship,seconds);
+        } else if (ship->unused08==omen::SpectralHull) {
+            if(sign.kind==omen::Phantom) {
+                ship->position=ship->home+(ship->destination-ship->home)*Fixed(omen::shipRun(sign));
+            } else {
+                // If the weather turns, sail back with the passengers aboard.
+                const auto remaining=ship->home-ship->position;
+                const float distance=plasma::Vector<3,float>(remaining).length();
+                ship->position+=remaining*Fixed(distance>.01f?(std::min)(1.f,seconds*1.7f/distance):1.f);
+            }
+            ship->velocity={0,0,0};
+        } else if (!m_client) {
             if (ship->state == AirshipReturnHome) {
                 // Home, slowing down within ten blocks.
                 plasma::Vector<3, float> course(ship->home - ship->position);
@@ -4857,6 +7216,19 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 gone.push_back(rider);
                 continue;
             }
+            if(ship->unused08==omen::SpectralHull || ship->unused08==stillwater::hull || sea_ships::hull(ship->unused08)) {
+                auto *hull=m_spriteManager.sprite(omen::shipSprite(ship->unused08));
+                if(!hull){gone.push_back(rider);continue;}
+                plasma::Matrix<float> align;
+                align.identity();align.rotateZ(-drawnRotation);
+                const auto offset=align*plasma::Vector<3,float>(creature->m_entityData.position-drawnPosition);
+                const int x=int(std::floor(offset[0]+hull->sizeX()*.5f));
+                const int y=int(std::floor(offset[1]+hull->sizeY()*.5f));
+                const int feet=int(std::floor(offset[2]+hull->sizeZ()*.5f-creature->m_entityData.appearance.size[2]*.5f+.08f));
+                bool aboard=false;
+                for(int below=0;below<=4;++below)if(hull->voxel(x,y,feet-below)!=plasma::Vector<3,unsigned char>(0,0,0)){aboard=true;break;}
+                if(!aboard){gone.push_back(rider);continue;}
+            }
             plasma::Matrix<float> turning;
             turning.identity();
             turning.rotateZ(ship->currentRotation - drawnRotation);
@@ -4874,27 +7246,41 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             ship->riders.erase(*rider);
     }
 
+    timing.mark(5);
+    if(!m_client)town_work::flush(m_clock);
+    if(galleryReport.path && !m_client && !players.empty())
+        galleryReport.flush(m_clock,int(players.front()->m_entityData.position[2]),visibleLevel,otherLevel);
     // The projectiles: arrows (type 0) and spells (1, 4) fall, the boomerang (2) flies out and back to
     // its owner, a lingering cloud (3) stays. Each moves in steps of at most half a block and hits the
     // hostile creatures whose box it touches.
     std::list<std::list<BulletPacket>::iterator> spent;
     for (std::list<BulletPacket>::iterator it = m_projectiles.begin(); it != m_projectiles.end(); it++) {
         BulletPacket &projectile = *it;
+        // 2.2.19: an art's strike from the sky waits its turn (ElementArts.h: a negative age) before it falls.
+        if (projectile.projectileType == ProjectileMagic && projectile.currentTime < 0 && spellcraft::kindOf(projectile)) {
+            projectile.currentTime += milliseconds;
+            if (projectile.currentTime > 0)
+                projectile.currentTime = 0;
+            continue;
+        }
         if (projectile.projectileType == ProjectileMagic) {
+            if (spellcraft::falls(projectile)) // 2.2.18: the staff's lobbed eruption falls
+                projectile.velocity[2] -= seconds * 22.0f;
+            else if(projectile.powered) projectile.velocity[2]-=seconds*16.f;
         } else if (projectile.projectileType == ProjectileBoomerang) {
             Creature *owner = creatureByID(projectile.ownerId);
-            if (!owner || projectile.currentTime > BoomerangLifetimeMs) {
+            const bool ownerLost=!owner || owner->m_entityData.hp<=0.f || owner->m_boomerangFlight!=projectile.unused34;
+            if (ownerLost || (projectile.currentTime>=boomerang::TurnMs &&
+                              boomerang::recall(projectile,owner->m_entityData.position,seconds))) {
+                if(owner && owner->m_boomerangFlight==projectile.unused34 &&
+                   (!m_client || owner!=m_localPlayer || projectile.unused30==boomerang::Legacy || ownerLost))
+                    owner->m_boomerangFlight=0;
+                if(!m_client && projectile.unused30==boomerang::Flight)
+                    outgoing->journeyCues.push_back(boomerang::receipt(projectile.ownerId,projectile.unused34,getSeed()));
                 spent.push_back(it);
                 continue;
             }
-            if (projectile.currentTime > BoomerangFinalReturnStartMs) {
-                float progress = (float)(projectile.currentTime - BoomerangFinalReturnStartMs) / 100.0f;
-                projectile.position +=
-                    (owner->m_entityData.position - projectile.position) * Fixed(progress) * Fixed(progress);
-            } else if (projectile.currentTime > BoomerangReturnStartMs) {
-                projectile.velocity =
-                    plasma::Vector<3, float>(owner->m_entityData.position - projectile.position) * 10.0f;
-            } else {
+            if (projectile.currentTime<boomerang::TurnMs) {
                 plasma::Vector<3, Fixed> aim =
                     owner->m_entityData.position + plasma::Vector<3, Fixed>(owner->m_entityData.attackRotation);
                 blend(projectile.velocity, plasma::Vector<3, float>(aim - projectile.position) * 5.0f, milliseconds,
@@ -4905,6 +7291,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         }
         plasma::Vector<3, float> step = seconds * projectile.velocity;
         projectile.currentTime += milliseconds;
+        const bool spear=journey::thrownSpear(projectile);
+        if (spear && projectile.currentTime>journey::SpearLifeMs) { spent.push_back(it); continue; }
         // After five seconds it is gone; the owner's attack ends with it.
         if (projectile.projectileType != ProjectileBoomerang && projectile.currentTime > 5000) {
             if (projectile.projectileType != ProjectileCloud && creatureByID(projectile.ownerId)) {
@@ -4920,36 +7308,71 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         Creature *owner = 0;
         if (creatureByID(projectile.ownerId))
             owner = creatureByID(projectile.ownerId);
-        int steps = (int)(step.length() * 2.0f + 1.0f);
+        const bool returning=projectile.projectileType==ProjectileBoomerang && projectile.currentTime-milliseconds>=boomerang::TurnMs;
+        const float samples=step.length()*2.f+1.f;
+        int steps=int(returning?(std::min)(128.f,samples):samples);
         plasma::Vector<3, float> stride = step / (float)steps;
+        // 2.2.18 (SpellCraft.h): a spell whose fuse is out goes off where it is (the ring blast at its
+        // caster), or fizzles (a spread's pellet, a chain's arc that found nothing); its burst's reach is
+        // its kind's (Alpha: five blocks).
+        const bool fuse = spellcraft::fused(projectile);
+        const float burstReach = spellcraft::burstRadius(projectile);
+        if (fuse) {
+            steps = 1;
+            stride = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
+        }
         plasma::Vector<3, float> push = projectile.velocity;
         if (push.squaredLength() > 0.0f)
             push.normalize();
         push *= projectile.knockback * 5.0f;
         push[2] = projectile.knockback * 3.0f;
         Creature *attacker = creatureByID(projectile.ownerId);
+        // 2.2.19 (SpellCraft.h): a spike bursts on its own turn, not as a foe steps on it; ball lightning drifts
+        // through foes, zapping every one within four blocks each quarter second on its caster's client, and
+        // bursts at the end of its fuse or on a wall.
+        const int spellKind = spellcraft::kindOf(projectile);
+        std::set<long long> sweptTargets;
+        const bool visualBoomerang=projectile.projectileType==ProjectileBoomerang &&
+            (projectile.unused30==boomerang::Legacy?(!m_client || attacker!=m_localPlayer):m_client);
+        const bool waiting = visualBoomerang || ((spellKind == combo::SpellSpike || spellKind == combo::SpellBall) && !fuse);
+        if (spellKind == combo::SpellBall && attacker && attacker == m_localPlayer &&
+            (projectile.currentTime - milliseconds) / 250 != projectile.currentTime / 250) {
+            for (std::map<long long, Creature *>::iterator other = m_creatures.begin(); other != m_creatures.end(); other++) {
+                Creature *target = other->second;
+                if (!target || target == attacker || 0.0f >= target->m_entityData.hp || !isHostile(attacker, target) ||
+                    target->m_id == attacker->m_petId)
+                    continue;
+                plasma::Vector<3, float> off(target->m_entityData.position - projectile.position);
+                if (off.squaredLength() > 16.0f)
+                    continue;
+                plasma::Vector<3, float> zapPush = off;
+                zapPush[2] = 0.0f;
+                if (zapPush.squaredLength() > 0.01f)
+                    zapPush.normalize();
+                zapPush *= 2.0f;
+                const bool critical = attacker->rollCritical();
+                attackCreature(target, attacker, projectile.damage * (critical ? 0.7f : 0.35f), critical, true, 0.05f,
+                               target->m_entityData.position, zapPush, outgoing, &changedZones, true, 0, &*it, true);
+            }
+        }
         for (int i = 0; i < steps; i++) {
             bool finished = false;
             bool hit = false;
-            for (std::map<long long, Creature *>::iterator other = m_creatures.begin(); other != m_creatures.end();
+            // A recalled weapon can cross the obstruction that turned it. It strikes only in open air.
+            const bool insideReturn=returning && getBlock(projectile.position[0],projectile.position[1],projectile.position[2],nullptr).isSolid();
+            for (std::map<long long, Creature *>::iterator other = m_creatures.begin(); !waiting && !insideReturn && other != m_creatures.end();
                  other++) {
                 Creature *target = other->second;
-                if (!target || 0.0f >= target->m_entityData.hp)
+                if (!target || 0.0f >= target->m_entityData.hp || spellcraft::arcSource(projectile,target->m_id))
                     continue;
                 // A water (healing) cloud touches everyone; anything else only the attacker's enemies.
                 if (!(projectile.projectileType == ProjectileCloud && projectile.element == ElementWater) && attacker &&
                     (target == attacker || !isHostile(attacker, target) || target->m_id == attacker->m_petId))
                     continue;
-                plasma::Vector<3, float> &size = target->m_entityData.appearance.size;
                 plasma::Vector<3, Fixed> &position = target->m_entityData.position;
-                // Half-open boxes.
-                if (!(projectile.position[0] + projectile.sizeInBlocks >= position[0] - size[0] * 0.5f) ||
-                    !(projectile.position[1] + projectile.sizeInBlocks >= position[1] - size[1] * 0.5f) ||
-                    !(projectile.position[2] + projectile.sizeInBlocks >= position[2] - size[2] * 0.5f) ||
-                    !(projectile.position[0] - projectile.sizeInBlocks < position[0] + size[0] * 0.5f) ||
-                    !(projectile.position[1] - projectile.sizeInBlocks < position[1] + size[1] * 0.5f) ||
-                    !(projectile.position[2] - projectile.sizeInBlocks < position[2] + size[2] * 0.5f) ||
-                    !inRange(projectile.position, position, true, 200.0f))
+                // Half-open boxes; long and posed bodies by their drawn extent (BodyReach.h).
+                if (!inRange(projectile.position, position, true, 200.0f) ||
+                    !body_reach::touches(*target, projectile.position, projectile.sizeInBlocks))
                     continue;
                 // A rolling target dodges.
                 if (target->m_entityData.rollTime != 0) {
@@ -4966,7 +7389,13 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                              (projectile.currentTime - milliseconds) / 1000 != projectile.currentTime / 1000) ||
                             (projectile.currentTime > BoomerangDamageStartMs && type == ProjectileBoomerang &&
                              (projectile.currentTime - milliseconds) / 100 != projectile.currentTime / 100);
+                if (spear) {
+                    if (!m_client && attacker) journey::spearContact(*this,*attacker,*target,projectile,*outgoing,changedZones);
+                    finished=true;
+                    break;
+                }
                 if (hits) {
+                    if(type==ProjectileBoomerang && !sweptTargets.insert(target->m_id).second)continue;
                     if (type != ProjectileCloud && type != ProjectileBoomerang)
                         finished = true;
                     // An unpowered arrow or boomerang gives its shooter mana.
@@ -5019,7 +7448,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                             target->m_entityData.hostilityType != HostilityAttackableObject) {
                             HitPacket heal;
                             heal.position = target->m_entityData.position;
-                            heal.damage = -damage;
+                            heal.damage = -damage * spellcraft::mend(owner); // 2.2.19: weak at first
                             if (owner->m_entityData.hostilityType == HostilityEnemy)
                                 heal.damage *= 0.5f;
                             heal.critical = critical;
@@ -5031,8 +7460,27 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         }
                     } else {
                         hit |= attackCreature(target, attacker, damage, critical, projectile.powered != 0,
-                                              projectile.knockback, projectile.position, push, outgoing, &changedZones,
-                                              projectile.projectileType == ProjectileMagic, 0, &*it, true);
+                                              (std::max)(projectile.knockback, spellcraft::stagger(projectile)),
+                                              projectile.position, push, outgoing, &changedZones,
+                                              projectile.projectileType == ProjectileMagic,
+                                              town_depths::keeperBoltAbility(projectile.unused38), &*it, true);
+                        // 2.2.19: an electric spell's direct hit now and then arcs on to another foe (its caster's
+                        // client; the arc travels as any projectile).
+                        BulletPacket spark;
+                        if (attacker && attacker == m_localPlayer && projectile.element == ElementElectric &&
+                            isHostile(attacker, target) && (float)rand() / float(RAND_MAX) < spellcraft::arcChance(projectile) &&
+                            spellcraft::arcOn(*this, projectile, *target, attacker, spark, 0.5f)) {
+                            m_projectiles.push_back(spark);
+                            outgoing->projectiles.push_back(spark);
+                        }
+                    }
+                    // 2.2.18: the wand's chain arcs on to the nearest other foe, on its caster's own client
+                    // (the arc travels to the others as any projectile does).
+                    BulletPacket arc;
+                    if (attacker && attacker == m_localPlayer && isHostile(attacker, target) &&
+                        spellcraft::chainOn(*this, projectile, *target, attacker, arc)) {
+                        m_projectiles.push_back(arc);
+                        outgoing->projectiles.push_back(arc);
                     }
                     if (projectile.slowedTime > target->m_entityData.slowedTime)
                         target->m_entityData.slowedTime = projectile.slowedTime;
@@ -5047,7 +7495,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             }
             if (projectile.projectileType == ProjectileCloud)
                 continue;
-            if (projectile.projectileType == ProjectileBoomerang &&
+            if (i==0 && !m_client && projectile.projectileType == ProjectileBoomerang &&
                 (projectile.currentTime - milliseconds) / BoomerangSwingSoundPeriodMs !=
                     projectile.currentTime / BoomerangSwingSoundPeriodMs) {
                 ServerUpdates::SoundPacket sound;
@@ -5069,28 +7517,51 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             Fixed &z = position[2];
             Fixed &y = position[1];
             Fixed &x = position[0];
-            if (getBlock(x, y, z, 0).isSolid()) {
+            const int contactMaterial=getBlock(x,y,z,nullptr).blockType();
+            if(!finished && !m_client && projectile.projectileType==ProjectileArrow && contactMaterial==BlockWater) {
+                const auto last=position-plasma::Vector<3,Fixed>(stride);
+                if(getBlock(last[0],last[1],last[2],nullptr).blockType()!=BlockWater) {
+                    auto surface=position;
+                    const int top=toBlock(z)+1;
+                    if(getBlock(x,y,Fixed(top),nullptr).blockType()==BlockAir) {
+                        surface[2]=Fixed(top)+.04f;
+                        journey::fordArrowContact(*this,projectile,surface,BlockWater,*outgoing);
+                    }
+                }
+            }
+            if (!returning && (getBlock(x, y, z, 0).isSolid() || window_panes::pane(getBlock(x, y, z, 0)))) {
+                if(!finished && !m_client && projectile.projectileType==ProjectileArrow) {
+                    const auto prior=position-plasma::Vector<3,Fixed>(stride);
+                    const float dist=stride.length();
+                    const auto spot=dist>.001f?prior+plasma::Vector<3,Fixed>(stride*(rayLength(prior,stride/dist,dist,false,true)/dist)):position;
+                    journey::fordArrowContact(*this,projectile,spot,contactMaterial,*outgoing);
+                }
                 position -= plasma::Vector<3, Fixed>(stride);
                 blocked = true;
-                if (projectile.projectileType == ProjectileArrow) {
-                    ServerUpdates::ParticlePacket dust;
-                    plasma::Vector<3, float> color = plasma::Vector<3, float>(getBlock(x, y, z, 0).color) / 255.0f;
-                    dust.color = plasma::Vector<4, float>(color[0], color[1], color[2], 1.0f);
-                    dust.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 10.0f);
-                    dust.count = ArrowDustParticleCount;
-                    dust.size = 0.1f;
-                    dust.position = position;
-                    outgoing->particles.push_back(dust);
-                }
-            } else {
+            } else if(!returning && projectile.velocity.squaredLength()>.000001f) {
                 float travel = projectile.velocity.length() * seconds;
-                if (travel > rayLength(position, -projectile.velocity.normalized(), travel, false, true)) {
+                const auto reverse=-projectile.velocity.normalized();
+                const float back=rayLength(position,reverse,travel,false,true);
+                if (travel > back) {
+                    if(!finished && !m_client && projectile.projectileType==ProjectileArrow) {
+                        const auto last=position+plasma::Vector<3,Fixed>(reverse*(back+.035f));
+                        const auto forward=-reverse;
+                        const auto prior=position+plasma::Vector<3,Fixed>(reverse*travel);
+                        const auto entry=prior+plasma::Vector<3,Fixed>(forward*rayLength(prior,forward,travel,false,true));
+                        journey::fordArrowContact(*this,projectile,entry,getBlock(last[0],last[1],last[2],nullptr).blockType(),*outgoing);
+                    }
                     blocked = true;
                     position -= plasma::Vector<3, Fixed>(stride);
                 }
             }
-            // A blocked shot ends the shooter's attack.
-            if (!finished && blocked && projectile.projectileType != ProjectileCloud && attacker) {
+            // Patch 754: the traveler's own shot stopping against a cracked wall is a blow on it (CrackedWalls.h).
+            if (blocked && !finished && attacker && attacker == m_localPlayer)
+                cracked_walls::shot(*this, *attacker, position, stride, projectile.powered != 0,
+                                    projectile.projectileType == ProjectileMagic || projectile.powered != 0, *outgoing);
+            if (fuse)
+                blocked = true; // 2.2.18: it goes off here (SpellCraft.h)
+            // A blocked shot ends the shooter's attack (2.2.18: not a spell going off on its fuse).
+            if (!spear && !finished && blocked && !fuse && projectile.projectileType != ProjectileCloud && attacker) {
                 float tempo = attacker->tempo();
                 attacker->m_entityData.hitCombo = 0;
                 attacker->m_entityData.timeSinceAbility =
@@ -5103,17 +7574,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     attacker->m_entityData.timeSinceHit = 0;
                 }
                 if (blocked) {
-                    if (projectile.projectileType == ProjectileBoomerang) {
-                        projectile.velocity = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
-                    } else {
-                        ServerUpdates::SoundPacket sound;
-                        sound.position = projectile.position;
-                        sound.sound = SoundArrowDestroy;
-                        sound.pitch = (float)rand() * 0.4f / float(RAND_MAX) + 1.0f;
-                        outgoing->sounds.push_back(sound);
-                        spent.push_back(it);
-                        break;
-                    }
+                    projectile.currentTime=(std::max)(projectile.currentTime,boomerang::TurnMs);
+                    break;
                 }
                 continue;
             }
@@ -5122,19 +7584,38 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             // A spell or a powered shot bursts: a sound, then it hits every hostile creature within five
             // blocks.
             if (projectile.projectileType == ProjectileMagic || projectile.powered) {
-                if (!finished) {
+                if (!finished && !(fuse && burstReach <= 0.0f)) { // 2.2.18: a fizzling pellet is silent
                     ServerUpdates::SoundPacket sound;
                     sound.position = projectile.position;
                     sound.pitch = (float)rand() * 0.4f / float(RAND_MAX) + 1.0f;
                     if (projectile.projectileType == ProjectileMagic)
-                        sound.sound = projectile.element == ElementWater ? SoundWatersplashHit : SoundFireHit;
+                        sound.sound = foe::bolt::visualElement(projectile) == ElementWater ? SoundWatersplashHit : SoundFireHit;
                     else
                         sound.sound = SoundPoweredProjectileHit;
+                    // 2.2.19: each school sounds its own (SpellSounds.h): earth crunches and rumbles, electric zaps
+                    // and thunders; a water or fire blast adds its slosh or whoomp to Alpha's.
+                    const bool bigBurst = spellcraft::blast(projectile) || burstReach >= 5.0f;
+                    if (projectile.projectileType == ProjectileMagic && foe::bolt::colored(projectile.unused38)) {
+                        const auto body=foe::bolt::surface(projectile.unused38);
+                        sound.sound=body==foe::bolt::Mineral?SoundDestroy2:body==foe::bolt::Liquid?SoundStepWater2:SoundChannelHit;
+                        sound.pitch*=body==foe::bolt::Liquid?.63f:.83f;
+                    } else if (projectile.projectileType == ProjectileMagic) {
+                        const int own = spellsound::impactOf(foe::bolt::visualElement(projectile), bigBurst);
+                        if (projectile.element == ElementEarth || projectile.element == ElementElectric) {
+                            sound.sound = own;
+                        } else if (own) {
+                            ServerUpdates::SoundPacket extra = sound;
+                            extra.sound = own;
+                            outgoing->sounds.push_back(extra);
+                        }
+                    }
                     outgoing->sounds.push_back(sound);
                 }
                 bool powered = projectile.powered != 0;
-                for (std::map<long long, Creature *>::iterator other = m_creatures.begin(); other != m_creatures.end();
-                     other++) {
+                // 2.2.18: the burst's reach by the spell's kind (Alpha's five blocks untagged; none for a
+                // spread's pellet).
+                for (std::map<long long, Creature *>::iterator other = m_creatures.begin();
+                     burstReach > 0.0f && other != m_creatures.end(); other++) {
                     Creature *target = other->second;
                     if (!target)
                         continue;
@@ -5147,12 +7628,12 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     plasma::Vector<3, float> &size = target->m_entityData.appearance.size;
                     plasma::Vector<3, Fixed> &position = target->m_entityData.position;
                     // Half-open boxes.
-                    if (!(projectile.position[0] + 5.0f >= position[0] - size[0] * 0.5f) ||
-                        !(projectile.position[1] + 5.0f >= position[1] - size[1] * 0.5f) ||
-                        !(projectile.position[2] + 5.0f >= position[2] - size[2] * 0.5f) ||
-                        !(projectile.position[0] - 5.0f < position[0] + size[0] * 0.5f) ||
-                        !(projectile.position[1] - 5.0f < position[1] + size[1] * 0.5f) ||
-                        !(projectile.position[2] - 5.0f < position[2] + size[2] * 0.5f) ||
+                    if (!(projectile.position[0] + burstReach >= position[0] - size[0] * 0.5f) ||
+                        !(projectile.position[1] + burstReach >= position[1] - size[1] * 0.5f) ||
+                        !(projectile.position[2] + burstReach >= position[2] - size[2] * 0.5f) ||
+                        !(projectile.position[0] - burstReach < position[0] + size[0] * 0.5f) ||
+                        !(projectile.position[1] - burstReach < position[1] + size[1] * 0.5f) ||
+                        !(projectile.position[2] - burstReach < position[2] + size[2] * 0.5f) ||
                         !inRange(projectile.position, position, true, 200.0f))
                         continue;
                     if (target->m_entityData.rollTime != 0 && attacker) {
@@ -5185,9 +7666,23 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         sound.position = owner->m_entityData.position;
                         outgoing->sounds.push_back(sound);
                     }
-                    hit |= attackCreature(target, attacker, damage, critical, powered, projectile.knockback,
-                                          projectile.position, push, outgoing, &changedZones,
+                    // 2.2.18: a blast (the ring, the burst, the orb, the eruption) throws each foe away from
+                    // where it went off, not along the flight.
+                    plasma::Vector<3, float> thrown = push;
+                    if (spellcraft::blast(projectile)) {
+                        plasma::Vector<3, float> away(position - projectile.position);
+                        away[2] = 0.0f;
+                        if (away.squaredLength() > 0.01f)
+                            away.normalize();
+                        thrown = away * (projectile.knockback * 5.0f);
+                        thrown[2] = projectile.knockback * 3.0f;
+                    }
+                    hit |= attackCreature(target, attacker, damage, critical, powered,
+                                          (std::max)(projectile.knockback, spellcraft::stagger(projectile)),
+                                          projectile.position, thrown, outgoing, &changedZones,
                                           projectile.projectileType == ProjectileMagic, 0, &*it, true);
+                    if (projectile.slowedTime > target->m_entityData.slowedTime) // 2.2.19: the tremor slows
+                        target->m_entityData.slowedTime = projectile.slowedTime;
                 }
             }
             if (hit && projectile.projectileType != ProjectileCloud && attacker) {
@@ -5195,11 +7690,13 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 attacker->onHit();
                 attacker->m_entityData.timeSinceHit = 0;
             }
-            // A water spell becomes a lingering healing cloud.
-            if (projectile.projectileType == ProjectileMagic && projectile.element == ElementWater) {
+            // A water spell becomes a lingering healing cloud (2.2.19: not the light bolts of a bar; every
+            // water heal, a bolt's or a cloud's, is scaled by the caster's mend where it heals: weak at first).
+            if (projectile.projectileType == ProjectileMagic && projectile.element == ElementWater &&
+                spellcraft::clouds(projectile)) {
                 projectile.projectileType = ProjectileCloud;
                 projectile.currentTime = projectile.powered ? 0 : UnpoweredWaterCloudInitialAgeMs;
-                projectile.damage *= 0.05f;
+                projectile.damage *= 0.05f; // (its heal is scaled by mend where it heals)
                 projectile.sizeInBlocks = projectile.knockback * 5.0f + 5.0f;
                 projectile.knockback = 0.0f;
                 projectile.powered = 0;
@@ -5224,7 +7721,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (pet->m_entityData.hostilityType != HostilityPet)
             continue;
         long long &ownerId = pet->m_entityData.ownerId;
-        if (!creatureByID(ownerId) || creatureByID(ownerId)->m_entityData.currentAbility != AbilityRidePet)
+        if (!mount_travel::carries(creatureByID(ownerId),*pet))
             continue;
         Creature *owner = creatureByID(ownerId);
         float &petHeight = pet->m_entityData.appearance.size[2];
@@ -5243,6 +7740,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         pet->m_entityData.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
     }
 
+    timing.mark(6);
     // The zones whose items changed are saved and sent; the zones of the object and block changes take
     // note.
     for (std::set<Zone *>::iterator it = changedZones.begin(); it != changedZones.end(); it++) {
@@ -5262,8 +7760,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
     for (std::list<ServerUpdates::BlockPacket>::iterator it = blocks.begin(); it != blocks.end(); it++) {
         ServerUpdates::BlockPacket &change = *it;
         Zone *zone = this->zone(change.position[0] / BlocksPerZone, change.position[1] / BlocksPerZone);
-        if (zone)
-            zone->m_blockChanges.push_back(*it);
+        if (!zone) continue;
+        if (sky::belongs(*zone,change.position[0],change.position[1],change.position[2]) ||
+            omen::heldCell(*zone,change.position[0],change.position[1],change.position[2])) {
+            auto prior=std::find_if(zone->m_blockChanges.begin(),zone->m_blockChanges.end(),
+                [&](const Zone::CubeChange &v){return v.position==change.position;});
+            if (prior!=zone->m_blockChanges.end()) { *prior=change;continue; }
+        }
+        zone->recordBlock(change);
     }
 }
 

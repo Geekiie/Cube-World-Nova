@@ -1,0 +1,17 @@
+# Fonts for letters the Cube World font lacks: tongues <TAB> file <TAB> face <TAB> scale <TAB> rise
+# A tongue's own fonts are asked first, then the rest in this order. A missing file is skipped.
+# fusion-pixel-*.ttf: Fusion Pixel Font 12px (SIL Open Font License 1.1: fusion-pixel-OFL.txt).
+*	nova-glyphs.ttf	0	1	0
+ja	fusion-pixel-ja.ttf	0	1.25	-0.15
+ko	fusion-pixel-ko.ttf	0	1.25	-0.15
+zh-Hans	fusion-pixel-zh_hans.ttf	0	1.25	-0.15
+zh-Hant	fusion-pixel-zh_tw.ttf	0	1.25	-0.15
+ja	%WINDIR%\Fonts\YuGothB.ttc	0	1.15	-0.10
+ja	%WINDIR%\Fonts\meiryob.ttc	0	1.15	-0.10
+ko	%WINDIR%\Fonts\malgunbd.ttf	0	1.15	-0.10
+zh-Hans	%WINDIR%\Fonts\msyhbd.ttc	0	1.15	-0.10
+zh-Hans	%WINDIR%\Fonts\simhei.ttf	0	1.15	-0.10
+zh-Hant	%WINDIR%\Fonts\msjhbd.ttc	0	1.15	-0.10
+zh-Hant	%WINDIR%\Fonts\mingliub.ttc	0	1.15	-0.10
+*	fusion-pixel-zh_hans.ttf	0	1.25	-0.15
+*	%WINDIR%\Fonts\seguisb.ttf	0	1.1	-0.05

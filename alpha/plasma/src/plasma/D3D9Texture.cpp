@@ -1,6 +1,7 @@
 #include "plasma/D3D9Texture.h"
 #include "plasma/D3D9Engine.h"
 #include <cstring>
+#include "plasma/D3D9Pool.h"
 
 namespace plasma {
 
@@ -93,9 +94,9 @@ void D3D9Texture::upload(const unsigned char *pixels)
     }
     IDirect3DDevice9 *device = m_d3dEngine->m_device;
     if (m_format.minFilter == TEXTURE_FILTER_MIPMAP)
-        device->CreateTexture(m_width, m_height, 0, 0, format, D3DPOOL_MANAGED, &m_texture, 0);
+        device->CreateTexture(m_width, m_height, 0, plasma::managedTextureUsage(device), format, plasma::managedPool(device), &m_texture, 0);
     else
-        device->CreateTexture(m_width, m_height, 1, 0, format, D3DPOOL_MANAGED, &m_texture, 0);
+        device->CreateTexture(m_width, m_height, 1, plasma::managedTextureUsage(device), format, plasma::managedPool(device), &m_texture, 0);
     if (m_texture) {
         D3DLOCKED_RECT locked;
         m_texture->LockRect(0, &locked, 0, D3DLOCK_DISCARD);

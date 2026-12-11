@@ -19,7 +19,11 @@ enum ProjectileType {
 // splash); a fire spell may give buff 9.
 enum ProjectileElement {
     ElementFire = 1,
-    ElementWater = 2
+    ElementWater = 2,
+    // 2.2.19: the earth and electric mages' spells (MageSchools.h). They hurt like fire (old builds too: only
+    // water heals); the impacts, sounds and on-hit effects are their own.
+    ElementEarth = 3,
+    ElementElectric = 4
 };
 
 // A projectile sent between the server and clients.

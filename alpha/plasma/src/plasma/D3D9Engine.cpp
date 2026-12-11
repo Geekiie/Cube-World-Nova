@@ -35,6 +35,7 @@ namespace {
 #include "plasma/shaders/Downsample4PixelShader.h"
 #include "plasma/shaders/VerticalBlurPixelShader.h"
 #include "plasma/shaders/HorizontalBlurPixelShader.h"
+#include "plasma/D3D9Pool.h"
 struct ColoredVertex {
     float x, y, z;
     D3DCOLOR color;
@@ -209,19 +210,22 @@ void D3D9Engine::drawCaret(const Vector<2, float> &position, const Vector<2, flo
         m_device->SetTexture(0, 0);
         m_device->SetTexture(1, 0);
         m_device->SetFVF(D3DFVF_XYZ | D3DFVF_DIFFUSE);
+        // Nova: the caret is added in its own colour. It used to subtract black (no change at all),
+        // so no caret ever showed; on the skin's dark fields a light caret reads.
         m_device->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE);
-        m_device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_SUBTRACT);
+        m_device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
         m_device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
         m_device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+        const D3DCOLOR ink = D3DCOLOR_COLORVALUE(color[0], color[1], color[2], 1.0f);
         ColoredVertex vertices[2];
         vertices[0].x = position[0];
         vertices[0].y = position[1];
         vertices[0].z = 0.0f;
-        vertices[0].color = D3DCOLOR_XRGB(0, 0, 0);
+        vertices[0].color = ink;
         vertices[1].x = position[0];
         vertices[1].y = position[1] + size[1];
         vertices[1].z = 0.0f;
-        vertices[1].color = D3DCOLOR_XRGB(0, 0, 0);
+        vertices[1].color = ink;
         m_device->DrawPrimitiveUP(D3DPT_LINELIST, 1, vertices, sizeof(ColoredVertex));
         m_device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
         m_device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
@@ -235,18 +239,19 @@ void D3D9Engine::invertRectangle(const Vector<2, float> &position, const Vector<
     m_device->SetTexture(0, 0);
     m_device->SetTexture(1, 0);
     m_device->SetFVF(D3DFVF_XYZ | D3DFVF_DIFFUSE);
+    // Nova: a true inversion (1 - destination). Subtracting black left the selection unseen.
     m_device->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE);
-    m_device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_SUBTRACT);
-    m_device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-    m_device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+    m_device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+    m_device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_INVDESTCOLOR);
+    m_device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
     float x = position.m_elements[0];
     float y = position.m_elements[1];
     float right = x + size.m_elements[0];
     float bottom = y + size.m_elements[1];
-    ColoredVertex vertices[4] = {{x, y, 0.0f, D3DCOLOR_XRGB(0, 0, 0)},
-                                 {right, y, 0.0f, D3DCOLOR_XRGB(0, 0, 0)},
-                                 {right, bottom, 0.0f, D3DCOLOR_XRGB(0, 0, 0)},
-                                 {x, bottom, 0.0f, D3DCOLOR_XRGB(0, 0, 0)}};
+    ColoredVertex vertices[4] = {{x, y, 0.0f, D3DCOLOR_XRGB(255, 255, 255)},
+                                 {right, y, 0.0f, D3DCOLOR_XRGB(255, 255, 255)},
+                                 {right, bottom, 0.0f, D3DCOLOR_XRGB(255, 255, 255)},
+                                 {x, bottom, 0.0f, D3DCOLOR_XRGB(255, 255, 255)}};
     m_device->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, vertices, sizeof(ColoredVertex));
     m_device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
     m_device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
@@ -311,6 +316,101 @@ void D3D9Engine::fillRectangle(const Vector<2, float> &position, const Vector<2,
     vertices[3].firstNormal = Vector<2, float>(0.0f, 0.0f);
     vertices[3].secondNormal = Vector<2, float>(0.0f, 0.0f);
     m_device->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, vertices, sizeof(D3D9Vertex));
+}
+
+void D3D9Engine::drawColorTriangles(const D3D9Vertex *vertices, unsigned triangles, bool identity, bool standalone)
+{
+    if (!vertices || !triangles)
+        return;
+    if (standalone) {
+        m_device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+        m_device->SetRenderState(D3DRS_LIGHTING, FALSE);
+        m_device->SetRenderState(D3DRS_STENCILENABLE, FALSE);
+        m_device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+        m_device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+        m_device->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, TRUE);
+        m_device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+        m_device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+        m_device->SetRenderState(D3DRS_SRCBLENDALPHA, D3DBLEND_ONE);
+        m_device->SetRenderState(D3DRS_DESTBLENDALPHA, D3DBLEND_INVSRCALPHA);
+        m_device->SetRenderState(D3DRS_FOGENABLE, FALSE);
+        m_device->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
+        m_device->SetRenderState(D3DRS_COLORWRITEENABLE, 15);
+    }
+    m_device->SetRenderState(D3DRS_ZENABLE, FALSE);
+    m_device->SetTexture(0, 0);
+    m_device->SetVertexDeclaration(m_shapeDeclaration);
+    m_device->SetVertexShader(m_shapeVertexShader);
+    m_device->SetPixelShader(m_shapePixelShader);
+    Matrix<float> view;
+    if (identity)
+        view.identity();
+    else
+        view = m_modelViewMatrix;
+    setVertexShaderMatrix(m_projectionRegister, m_projectionMatrix, 4);
+    setVertexShaderMatrix(m_modelViewRegister, view, 4);
+    Matrix<float> normal;
+    normal.identity();
+    setVertexShaderMatrix(m_normalMatrixRegister, normal, 2);
+    Matrix<float> mask;
+    mask.identity();
+    mask.scale(1.0f / (float)m_viewportWidth, 1.0f / (float)m_viewportHeight);
+    mask *= view;
+    setVertexShaderMatrix(m_maskMatrixRegister, mask, 2);
+    m_device->SetVertexShaderConstantF(m_antialiasRegister, Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->SetVertexShaderConstantF(m_baseColorRegister, Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements, 1);
+    BOOL off = FALSE;
+    m_device->SetVertexShaderConstantB(m_widgetDeformationRegister, &off, 1);
+    m_device->SetPixelShaderConstantB(m_textureEnabledRegister, &off, 1);
+    m_device->SetPixelShaderConstantF(m_filterRegister, Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->SetPixelShaderConstantF(m_textureOpacityRegister, Vector<4, float>(1.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->SetPixelShaderConstantF(m_textureBrightnessRegister, Vector<4, float>(1.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->SetPixelShaderConstantF(m_textureContrastRegister, Vector<4, float>(1.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->SetPixelShaderConstantF(m_textureSaturationRegister, Vector<4, float>(1.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, triangles, vertices, sizeof(D3D9Vertex));
+}
+
+// 2.2.17: the same pass with a texture (sampler 1, the shape shader's textureSampler) modulating
+// the vertex colours by the vertices' texture coordinates (the start screen's Nova logo).
+void D3D9Engine::drawTextureTriangles(const D3D9Vertex *vertices, unsigned triangles, Texture *texture, bool identity)
+{
+    if (!vertices || !triangles || !texture)
+        return;
+    m_device->SetRenderState(D3DRS_ZENABLE, FALSE);
+    m_device->SetTexture(0, 0);
+    texture->bind(1);
+    m_device->SetVertexDeclaration(m_shapeDeclaration);
+    m_device->SetVertexShader(m_shapeVertexShader);
+    m_device->SetPixelShader(m_shapePixelShader);
+    Matrix<float> view;
+    if (identity)
+        view.identity();
+    else
+        view = m_modelViewMatrix;
+    setVertexShaderMatrix(m_projectionRegister, m_projectionMatrix, 4);
+    setVertexShaderMatrix(m_modelViewRegister, view, 4);
+    Matrix<float> unit;
+    unit.identity();
+    setVertexShaderMatrix(m_normalMatrixRegister, unit, 2);
+    setVertexShaderMatrix(m_textureMatrixRegister, unit, 2);
+    Matrix<float> mask;
+    mask.identity();
+    mask.scale(1.0f / (float)m_viewportWidth, 1.0f / (float)m_viewportHeight);
+    mask *= view;
+    setVertexShaderMatrix(m_maskMatrixRegister, mask, 2);
+    m_device->SetVertexShaderConstantF(m_antialiasRegister, Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->SetVertexShaderConstantF(m_baseColorRegister, Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements, 1);
+    BOOL off = FALSE, on = TRUE;
+    m_device->SetVertexShaderConstantB(m_widgetDeformationRegister, &off, 1);
+    m_device->SetPixelShaderConstantB(m_textureEnabledRegister, &on, 1);
+    m_device->SetPixelShaderConstantF(m_filterRegister, Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->SetPixelShaderConstantF(m_textureOpacityRegister, Vector<4, float>(1.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->SetPixelShaderConstantF(m_textureBrightnessRegister, Vector<4, float>(1.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->SetPixelShaderConstantF(m_textureContrastRegister, Vector<4, float>(1.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->SetPixelShaderConstantF(m_textureSaturationRegister, Vector<4, float>(1.0f, 0.0f, 0.0f, 0.0f).m_elements, 1);
+    m_device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, triangles, vertices, sizeof(D3D9Vertex));
+    m_device->SetTexture(1, 0);
+    m_device->SetPixelShaderConstantB(m_textureEnabledRegister, &off, 1);
 }
 
 void D3D9Engine::drawSurfaceRectangle(const Vector<2, float> &position, const Vector<2, float> &size,
@@ -438,7 +538,7 @@ bool D3D9Engine::setupShadersAndFrameBuffer()
                                      &m_rectangleVertices, 0) != D3D_OK)
         return false;
     // Six 32-bit indices: the rectangle's two triangles.
-    if (m_device->CreateIndexBuffer(24, D3DUSAGE_WRITEONLY, D3DFMT_INDEX32, D3DPOOL_MANAGED, &m_rectangleIndices, 0) !=
+    if (m_device->CreateIndexBuffer(24, D3DUSAGE_WRITEONLY | plasma::managedBufferUsage(m_device), D3DFMT_INDEX32, plasma::managedPool(m_device), &m_rectangleIndices, 0) !=
         D3D_OK)
         return false;
     int *indices;

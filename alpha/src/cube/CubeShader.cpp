@@ -1,5 +1,6 @@
 // CubeShader manages Direct3D 9 shaders and their constants.
 #include "cube/CubeShader.h"
+#include "cube/BodyVoxelPose.h"
 // Shader headers are generated from the HLSL sources listed in shaders.json.
 #include "cube/shaders/WorldVertexShader.h"
 #include "cube/shaders/WorldPixelShader.h"
@@ -7,6 +8,7 @@
 #include "cube/shaders/WaterPixelShader.h"
 #include "cube/shaders/UnusedPixelShader.h"
 #include "cube/shaders/CloudPixelShader.h"
+#include <cmath>
 
 namespace cube {
 using plasma::Matrix;
@@ -63,6 +65,16 @@ void CubeShader::apply()
     m_device->SetPixelShader(m_pixelShader);
 }
 
+void CubeShader::applyInterfaceModel()
+{
+    apply();
+    // Inventory models and portraits use their own view at the origin. The
+    // shorter range over a lake or mine must end with the world pass.
+    setCameraPosition(Vector<3, float>(0.0f, 0.0f, 0.0f));
+    const float noFog[4] = {};
+    m_device->SetVertexShaderConstantF(m_fogScale, noFog, 1);
+}
+
 void CubeShader::applyCloud()
 {
     m_device->SetVertexDeclaration(m_vertexDeclaration);
@@ -96,7 +108,27 @@ bool CubeShader::initialize()
         return false;
     if (m_device->CreateVertexShader(worldVertexShader, &m_vertexShader) != D3D_OK)
         return false;
-    m_pointLightPositions = 0;
+    setHemMotion({0,0,0,0});
+    setRainFilm({0,0,0,0});
+    setLampGlass({0,0,0,0});
+    setMoonBounce({0,0,0,0});
+    setLampResponse({0,0,0,0});
+    {
+        // 2.2.16 (NovaShadows.inl): no shadow terms until the world pass sets them (VS c77-c83,
+        // PS c10-c11).
+        const float none[7][4] = {};
+        m_device->SetVertexShaderConstantF(77, none[0], 7);
+        m_device->SetPixelShaderConstantF(10, none[0], 2);
+        // 2.2.17b (RopeSway.inl): no swaying rope bridge until the world pass sets them (VS c84-c102).
+        const float still[19][4] = {};
+        m_device->SetVertexShaderConstantF(84, still[0], 19);
+        // 2.2.17 (GameControllerRender.cpp creatureRim): no creature rim (VS c103) until a creature sets it.
+        m_device->SetVertexShaderConstantF(103, none[0], 1);
+        // 2.2.20 (GameControllerRender.cpp roomFill): no room light (VS c104) until the world pass sets it.
+        m_device->SetVertexShaderConstantF(104, none[0], 1);
+    }
+    // 2.2.11: the light arrays moved above plasma's widget registers (c0..c27), all sixteen used.
+    m_pointLightPositions = 44;
     m_skyColor1 = 0;
     m_worldViewProjMatrix = 20;
     m_worldViewMatrix = 24;
@@ -110,7 +142,7 @@ bool CubeShader::initialize()
     m_white = 39;
     m_fogScale = 30;
     m_fogGradientTranslation = 31;
-    m_pointLightColors = 10;
+    m_pointLightColors = 60;
     m_cameraPosition = 36;
     m_skyColor2 = 1;
     m_fogColor = 2;
@@ -141,6 +173,31 @@ void CubeShader::setCameraPosition(const Vector<3, float> &position)
     m_device->SetVertexShaderConstantF(m_cameraPosition, value, 1);
 }
 
+void CubeShader::setHemMotion(const Vector<4,float> &motion)
+{
+    m_device->SetVertexShaderConstantF(43,&motion[0],1);
+}
+
+void CubeShader::setRainFilm(const Vector<4,float> &film)
+{
+    m_device->SetVertexShaderConstantF(42,&film[0],1);
+}
+
+void CubeShader::setLampGlass(const Vector<4,float> &glass)
+{
+    m_device->SetVertexShaderConstantF(41,&glass[0],1);
+}
+
+void CubeShader::setLampResponse(const Vector<4,float> &response)
+{
+    m_device->SetVertexShaderConstantF(76,&response[0],1);
+}
+
+void CubeShader::setMoonBounce(const Vector<4,float> &color)
+{
+    m_device->SetVertexShaderConstantF(40,&color[0],1);
+}
+
 void CubeShader::setDarknessColor(const Vector<4, float> &color)
 {
     m_device->SetVertexShaderConstantF(m_darknessColor, &color[0], 1);
@@ -161,6 +218,12 @@ void CubeShader::setFogScale(float distance)
     }
 }
 
+float CubeShader::fogReciprocal() const
+{
+    float value[4]{};
+    return SUCCEEDED(m_device->GetVertexShaderConstantF(m_fogScale,value,1))?value[0]:-1.f;
+}
+
 void CubeShader::setLight(const Vector<4, float> &front, const Vector<4, float> &back,
                           const Vector<3, float> &direction, const Vector<4, float> &ambient)
 {
@@ -174,11 +237,13 @@ void CubeShader::setLight(const Vector<4, float> &front, const Vector<4, float> 
 
 void CubeShader::setMaterialColor(const Vector<4, float> &color)
 {
+    if(auto *capture=BodyVoxelPose::Capture::active)capture->material=color;
     m_device->SetVertexShaderConstantF(m_materialColor, &color[0], 1);
 }
 
 void CubeShader::setMatrices(const Matrix<float> &world, const Matrix<float> &view, const Matrix<float> &projection)
 {
+    if(auto *capture=BodyVoxelPose::Capture::active)capture->transform=world;
     Matrix<float> matrix = world;
     for (int column = 0; column < 4; ++column)
         for (int row = 0; row < 3; ++row)
@@ -190,14 +255,65 @@ void CubeShader::setMatrices(const Matrix<float> &world, const Matrix<float> &vi
     matrix = projection * view * world;
     matrix.transpose();
     m_device->SetVertexShaderConstantF(m_worldViewProjMatrix, &matrix[0], 4);
+    if (m_skyCut)
+        applySkyCut(world[13], false);
+}
+
+// 2.2.12: the cut's height at an absolute row (linear between its samples, held at both ends).
+static float skyCutHeight(const CubeShader::SkyCut &cut, float y)
+{
+    const float t = (y - float(cut.y0)) / float(CubeShader::SkyCut::Step);
+    int i = int(std::floor(t));
+    float f = t - float(i);
+    if (i < 0) { i = 0; f = 0.f; }
+    if (i > cut.count - 2) { i = cut.count - 2; f = 1.f; }
+    const float h = cut.heights[i] + (cut.heights[i + 1] - cut.heights[i]) * f;
+    return h > cut.floorZ ? h : cut.floorZ;
+}
+
+void CubeShader::setSkyCut(const SkyCut *cut)
+{
+    m_skyCut = cut && cut->heights && cut->count >= 2 ? cut : nullptr;
+    m_skyCutRow = -0x7fffffff;
+    if (m_skyCut)
+        applySkyCut(m_skyCut->fixedY, false);
+    m_device->SetRenderState(D3DRS_CLIPPLANEENABLE, m_skyCut ? D3DCLIPPLANE0 : 0);
+}
+
+void CubeShader::skyCutFixed()
+{
+    if (m_skyCut)
+        applySkyCut(m_skyCut->fixedY, true);
+}
+
+// Keeps z <= h0 + s (y - row) over the 32-row band holding drawY: the plane n = (0, s, -1, d) in draw
+// space, or n (P V)^-1 in clip space (D3D9 takes a programmable pipeline's user planes in clip space).
+void CubeShader::applySkyCut(float drawY, bool fixedFunction)
+{
+    const SkyCut &cut = *m_skyCut;
+    const float y = drawY - cut.originY;
+    const int row = int(std::floor(y / float(SkyCut::Rows)));
+    if (!fixedFunction && row == m_skyCutRow)
+        return;
+    m_skyCutRow = fixedFunction ? -0x7fffffff : row;
+    const float start = float(row * SkyCut::Rows);
+    const float h0 = skyCutHeight(cut, start), h1 = skyCutHeight(cut, start + float(SkyCut::Rows));
+    const float slope = (h1 - h0) / float(SkyCut::Rows);
+    const float n[4] = {0.f, slope, -1.f, h0 - slope * (start + cut.originY)};
+    float plane[4];
+    for (int j = 0; j < 4; ++j)
+        plane[j] = fixedFunction ? n[j]
+                                 : n[0] * cut.inverse[j * 4] + n[1] * cut.inverse[j * 4 + 1] +
+                                       n[2] * cut.inverse[j * 4 + 2] + n[3] * cut.inverse[j * 4 + 3];
+    m_device->SetClipPlane(0, plane);
 }
 
 void CubeShader::setPointLights(const Vector<4, float> *positions, const Vector<3, float> *colors)
 {
     enum {
-        UploadedPointLights = 10
+        UploadedPointLights = PointLightSourceCount
     };
-    // Converts all sixteen source colors; the shader receives the first ten.
+    // 2.2.11: the shader receives all sixteen (Alpha uploaded the first ten).
     m_device->SetVertexShaderConstantF(m_pointLightPositions, &positions[0][0], UploadedPointLights);
     ShaderColor values[PointLightSourceCount];
     for (int i = 0; i < PointLightSourceCount; ++i)

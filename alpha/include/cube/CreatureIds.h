@@ -115,6 +115,12 @@ enum AbilityId {
     AbilityThrowRock = 108,
     AbilityPresentItem = 109,
     AbilityPetFood = 110,
+    AbilityAssassinate = 112,
+    AbilityHeroicShout = 113,
+    AbilityRockFist = 114,
+    AbilityEntangle = 115,
+    AbilityArcaneBind = 116,
+    AbilityShadowBind = 117,
 };
 // Animation poses selected by rendering. Two-handed slam alternates with the spin; water cloud
 // creates a stationary eight-block cloud. Unused cases remain opaque.
@@ -188,6 +194,25 @@ enum AnimationId {
     AnimationThrowRock = 71,
     AnimationPresentItem = 72,
     AnimationEatPetFood = 73,
+    // Nova 2.2.14, client only (never sent or saved): a townsperson's work stroke, a tool raised
+    // in both hands and brought down in front (fork, hoe, mallet), standing on both feet.
+    AnimationWorkStroke = 74,
+    // Nova 2.2.15, client only (never sent or saved): a speaker turned toward a place it names, its
+    // arm raised along the first leg of the way there (Creature::m_pointMs, m_pointYaw), about 2 s.
+    AnimationPointWay = 75,
+    // Nova patch 733, client only (never sent or saved): the Hamstring technique's low sweeping cut,
+    // on its own clock (SkillTree.h TkHamstring).
+    AnimationHamstring = 76,
+    // Nova 2.2.15, client only (never sent or saved): the weapon combo poses (CombatCombos.h): a
+    // rising strike, a spinning aerial cut, a plunging slam, a shield bash and a turning cleave.
+    AnimationComboRising = 80,
+    AnimationComboAerial = 81,
+    AnimationComboSlam = 82,
+    AnimationComboShieldBash = 83,
+    AnimationComboCleave = 84,
+    // Nova 2.2.17, client only (never sent or saved): the directional strings, air strings and landing
+    // (CombatCombos.h); ComboPoses.inl picks the motion from the move and the weapon family.
+    AnimationNovaCombo = 85,
 };
 // Character-creation menu choices, converted to RaceId by fillAppearance.
 enum CharacterRaceChoice {
@@ -198,8 +223,17 @@ enum CharacterRaceChoice {
     CharacterRaceChoiceGoblin,
     CharacterRaceChoiceLizard,
     CharacterRaceChoiceUndead,
-    CharacterRaceChoiceFrogman
+    CharacterRaceChoiceFrogman,
+    CharacterRaceChoiceSylph,
+    // 2.2.225: the five new folk (NovaFolk.h), saved as these numbers in the character style.
+    CharacterRaceChoiceVulpin,
+    CharacterRaceChoiceBarkin,
+    CharacterRaceChoiceTidekin,
+    CharacterRaceChoiceEmberkin,
+    CharacterRaceChoicePlumekin
 };
+// The last race choice (outside the enum: the SDK's id table reads only numbered enumerators).
+constexpr int CharacterRaceChoiceLast = CharacterRaceChoicePlumekin;
 // AddSprites hiddenParts: omitted model pieces. Individual flags are bit indices; use (1 << flag)
 // to form a mask.
 enum HiddenCreaturePart {
@@ -248,7 +282,8 @@ enum CreatureToggle {
     CreatureToggleDodge = 7,
     CreatureToggleMissionComplete = 8,
     CreatureToggleLampOn = 9,
-    CreatureToggleSneaking = 10
+    CreatureToggleSneaking = 10,
+    CreatureToggleMoored = 11
 };
 // EntityData:classType: the four player classes and, from 0x80, the roles of non-player
 // characters. 0x89 opens the adaption panel (GameController::openInteraction), where the release
@@ -259,6 +294,7 @@ enum ClassType {
     ClassRanger = 2,
     ClassMage = 3,
     ClassRogue = 4,
+    ClassRunekeeper = 5,
     ClassItemVendor = 0x80,
     ClassWeaponVendor = 0x81,
     ClassArmorVendor = 0x82,
@@ -283,7 +319,12 @@ enum Specialization {
     SpecializationWater = 1, // ClassMage
     SpecializationAssassin = 0,
     SpecializationNinja = 1, // ClassRogue
-    Specialization2 = 2      // World::equip gives it to wizards and witches
+    SpecializationWarden = 0,
+    SpecializationSeer = 1, // ClassRunekeeper
+    Specialization2 = 2,     // World::equip gives it to wizards and witches (classType 0: their drain ray)
+    // 2.2.19: the mage's two new schools (MageSchools.h); a mage only, so the witches' 2 never meets them.
+    SpecializationEarth = 2,    // ClassMage
+    SpecializationElectric = 3  // ClassMage
 };
 // Number of entries, not an ID.
 enum {
@@ -312,7 +353,8 @@ enum BuffType {
     BuffInstantFire = 9,
     BuffInstantShoot = 10,
     BuffGuaranteedCritical = 11,
-    BuffTempoBoost = 12
+    BuffTempoBoost = 12,
+    BuffInspired = 13
 };
 // Appearance flags control four-legged and flying motion, fish models, head-based aim, natural
 // attack and armor bonuses, and class-master interactions. Each flag is a bit index; form masks

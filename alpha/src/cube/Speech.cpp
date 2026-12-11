@@ -1,4 +1,7 @@
+#include "cube/WollayCrown.h"
 #include "cube/WorldDimensions.h"
+#include "cube/WollayLands.h"
+#include "cube/SettlementTier.h"
 // Speech generates dialogs from dictionary text and world context.
 #include "cube/Speech.h"
 #include "cube/DefaultBlocks.h"
@@ -31,7 +34,7 @@ Speech::Speech()
 {
     pugi::xml_document document;
     Database database;
-    database.open("data4.db");
+    database.openArchive("data4.db");
     BytesIO bytes;
     database.read("dict_en.xml", bytes);
     bytes.descramble();
@@ -293,16 +296,69 @@ void Speech::generateQuest(World *world, int expression, const plasma::Vector<3,
     }
 }
 
+namespace {
+bool inTownStreet(World *world,Region::Record *record,int x,int y,wollay::StreetColumn &street,int *ward=nullptr)
+{
+    if (!world->m_compactSettlements || !record || record->kind!=Region::Record::SceneryCity)
+        return false;
+    const auto town=wollay::townPlan(record->seed,int(record->center[0]),int(record->center[1]),record->radius);
+    if (!town.compact) return false;
+    street=wollay::streetAt(town,x,y);
+    // (Patch 711: the ward of a wide capital the column stands in.)
+    if (ward) *ward=street.within ? wollay::organic::wardAt(town,street.u,street.v) : 0;
+    return street.within;
+}
+
+const wchar_t *townStreetName(const wollay::StreetColumn &street)
+{
+    using namespace wollay;
+    const WardPoint p{street.u,street.v};
+    if (magnitude(p.u)<=10 && magnitude(p.v)<=10) return L"Tower Square";
+    if (magnitude(p.u-townGuildU)<=9 && magnitude(p.v-townGuildV)<=8) return L"Adventurers' Guild";
+    // 2.2.9: the revision-7 hall's west wing and south side (WollayLands.h guildHall*).
+    if (townRevision()>=7 && p.u>=townGuildU+guildHallWest(Village) && p.u<=townGuildU+guildHallEast &&
+        p.v>=townGuildV+guildHallSouth && p.v<=townGuildV+guildHallNorth) return L"Adventurers' Guild";
+    if (wardQuarter(p)) {
+        if (wardBetween(p.u,63,88) && wardBetween(p.v,32,58)) return L"Forge Lane";
+        if (wardBetween(p.u,62,86) && wardBetween(p.v,7,24)) return L"Market Stalls";
+        if (wardBetween(p.u,32,56) && wardBetween(p.v,32,58)) return L"Inn Yard";
+        if (wardBetween(p.u,36,55) && wardBetween(p.v,7,20)) return L"Bakehouse";
+        if (wardBetween(p.u,89,108) && wardBetween(p.v,32,58)) return L"Stable Yard";
+        return L"Market Street";
+    }
+    if (street.crossing) return street.river ? L"River Bridge" : L"Canal Bridge";
+    return L"";
+}
+}
+
 std::wstring Speech::landscapeName(World *world, int x, int y)
 {
+    if (world->m_hasMarketWard && !world->getName().empty()) {
+        auto q=wollay::crownLocal(wollay::crownPlan(world->m_generationSeed,world->m_livingGeography),x,y);
+        if (wollay::largest(wollay::magnitude(q.u),wollay::magnitude(q.v))<=
+            (world->m_livingGeography?wollay::CrownWallRadius:68))
+            return L"The Crown Capital";
+    }
     Region::Record *scenery =
         world->getRecord(x / BlocksPerZone / ZonesPerSceneryRecord, y / BlocksPerZone / ZonesPerSceneryRecord);
+    wollay::StreetColumn street{};
+    if (inTownStreet(world,scenery,x,y,street)) return regionName(world,scenery);
     if (scenery && scenery->kind != Region::Record::SceneryNone && scenery->kind != Region::Record::SceneryPortal &&
         !(scenery->influence(Fixed(x), Fixed(y)) < 0.2f))
         return regionName(world, scenery);
     World::RegionRecord *region = world->nearestRegionRecord(x, y);
     if (!region)
         return L"";
+    if (region->height >= 0 && !region->firelands) {
+        wollay::Land land = wollay::landAt(world->m_generationSeed,x,y,world->m_compactSettlements,world->m_livingGeography);
+        std::wstring name = world->randomName(int(land.key & 0x3fffffffu), -1);
+        if (land.biome != wollay::Native) return name + L" " + wollay::biomeName(land.biome);
+        float local=world->m_compactSettlements ? world->terrainTemperature(x,y,nullptr) : region->temperature;
+        if (local > 0.3f && local < 0.8f) {
+            const wchar_t *features[] = { L" Plains", L" Hills", L" Woods", L" Highlands" };
+            return name + features[(land.key >> 5) & 3];
+        }
+    }
     std::wstring text = m_landscapeNormal[L"Lands of"];
     if (region->height < 0)
         text = m_landscapeNormal[L"Ocean"];
@@ -317,6 +373,30 @@ std::wstring Speech::landscapeName(World *world, int x, int y)
 
 std::wstring Speech::regionName(World *world, Region::Record *region)
 {
+    if (region->kind == Region::Record::SceneryCity) {
+        auto tier = wollay::townSize(region->radius);
+        if (world->m_compactSettlements) {
+            const bool starter=int(region->center[0])==int(world->m_spawnPoint[0]) &&
+                               int(region->center[1])==int(world->m_spawnPoint[1]);
+            if(world->m_marketTerritories>=3 && !starter) {
+                const wchar_t *name=tier==wollay::Capital ? L" City" : tier==wollay::City ? L" Fortified Town" :
+                    tier==wollay::TradingVillage ? L" Trading Village" : L" Hamlet";
+                // Tiered worlds split the small market places into hamlets and villages.
+                auto plan=wollay::townPlan(region->seed,int(region->center[0]),int(region->center[1]),region->radius);
+                plan.revision=world->m_livingGeography ? world->m_marketTerritories : 0;
+                if(tier==wollay::Village && wollay::settlement::tiered(plan) &&
+                   wollay::settlement::tierOf(plan)==wollay::settlement::VillageTier)name=L" Village";
+                return world->randomName(region->seed,-1)+name;
+            }
+            const wchar_t *suffix = tier==wollay::Capital ? L" Capital" : tier==wollay::City ? L" Town" :
+                (region->seed&1) ? L" Hamlet" : L" Village";
+            return world->randomName(region->seed,-1)+suffix;
+        }
+        if (tier == wollay::Capital && world->m_hasMarketWard)
+            return world->randomName(region->seed,-1) + L" City";
+        if (tier != wollay::City)
+            return world->randomName(region->seed,-1) + (tier == wollay::Capital ? L" Capital" : L" Village");
+    }
     std::wstring text = m_names[world->settlementKey(region->kind, region->style)].forms[L"singular"];
     if (text.empty())
         return L"";
@@ -357,6 +437,26 @@ std::wstring Speech::cellName(World *world, Region::Cell *cell, int x, int y)
 
 std::wstring Speech::cellName(World *world, int x, int y)
 {
+    if (world->m_hasMarketWard && world->m_livingGeography && !world->getName().empty()) {
+        const int u=surveyCoordinate(x),v=surveyCoordinate(y);
+        const int radius=wollay::largest(wollay::magnitude(u),wollay::magnitude(v));
+        if (radius<=68) return L"Spire Court";
+        if (radius<=wollay::CrownWallRadius) {
+            if (wollay::magnitude(v-wollay::canalBank(u))<=13) return L"The Timber Quay";
+            constexpr const wchar_t *wards[]={L"Foundry Ward",L"Hearth Ward",L"Shipwrights' Ward",L"Archive Ward"};
+            return wards[(u>=0?1:0)+(v>=0?2:0)];
+        }
+    }
+    wollay::StreetColumn street{};
+    if (world->m_compactSettlements) {
+        auto *record=world->getRecord(x/BlocksPerSceneryRecord,y/BlocksPerSceneryRecord);
+        int ward=0;
+        if (inTownStreet(world,record,x,y,street,&ward)) {
+            // Patch 711: where a street has no name of its own, a wide capital's ward is the name.
+            const wchar_t *name=townStreetName(street);
+            return *name || !ward ? name : wollay::organic::wardName(ward);
+        }
+    }
     Region::Cell *cell = world->getCell(x / BlocksPerZone, y / BlocksPerZone);
     if (!cell)
         return L"";

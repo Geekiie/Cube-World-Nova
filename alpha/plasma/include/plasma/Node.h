@@ -28,7 +28,11 @@ enum NodeFlags {
     NODE_CACHED = 10,
     NODE_FIXED = 11,
     NODE_IGNORES_POINTER = 12,
-    NODE_ALWAYS_ANIMATE = 13 // playback and setFrame run even while invisible
+    NODE_ALWAYS_ANIMATE = 13, // playback and setFrame run even while invisible
+    // Nova's interface skin: the shape is drawn by g_nodeSkinHook instead (when it answers true),
+    // with the skin role in bits NODE_SKIN_ROLE_SHIFT.. (8 bits). Copied by clone and instance.
+    NODE_SKINNED = 14,
+    NODE_SKIN_ROLE_SHIFT = 16
 };
 
 // Whole-field masks; the flags above are bit indices.
@@ -75,8 +79,22 @@ enum HitTestMasks {
     HIT_FLAGS_NONE = 0
 };
 
+class Node;
+// Set by the game: draws a skinned node's look in place of its shape. True skips the shape.
+typedef bool (*NodeSkinHook)(Node *node);
+extern NodeSkinHook g_nodeSkinHook;
+
 class Node : public NamedObject {
 public:
+    // The node's own shape, or the skin's drawing of it (NODE_SKINNED).
+    void drawShape();
+    int skinRole() const { return (m_flags & (1u << NODE_SKINNED)) ? int((m_flags >> NODE_SKIN_ROLE_SHIFT) & 0xffu) : 0; }
+    void setSkinRole(int role)
+    {
+        m_flags &= ~((1u << NODE_SKINNED) | (0xffu << NODE_SKIN_ROLE_SHIFT));
+        if (role > 0)
+            m_flags |= (1u << NODE_SKINNED) | ((unsigned(role) & 0xffu) << NODE_SKIN_ROLE_SHIFT);
+    }
     Node(Engine *engine, Transformation *transformation, Shape *shape, Display *display, const std::wstring &name);
     virtual ~Node();
     template<class T>

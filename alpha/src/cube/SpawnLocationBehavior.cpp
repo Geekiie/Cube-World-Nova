@@ -100,6 +100,26 @@ bool SpawnLocationBehavior::Update(Creature *creature, World *world, int elapsed
             creature->m_entityData.origin = creature->m_schedule[creature->m_scheduleEntry].position;
         }
     }
+    // 2.2.17 (the player: villagers "standing ... not moving"): a path that ends short of the place left the
+    // villager standing at its end until the next schedule entry, hours later. A friendly villager
+    // that has not moved a block in 12 s takes the spot it reached as its place (its wander centres
+    // there, instead of pushing on toward a place it cannot reach).
+    if (creature->m_entityData.hostilityType == HostilityFriendlyNpc &&
+        creature->m_scheduleReached != creature->m_scheduleEntry) {
+        const unsigned now = unsigned(world->getClock());
+        if (now - creature->m_walkLast > 1500u ||
+            plasma::Vector<3, float>(creature->m_entityData.position - creature->m_walkAnchor).squaredLength() > 1.0f) {
+            creature->m_walkAnchor = creature->m_entityData.position;
+            creature->m_walkSince = now;
+        }
+        creature->m_walkLast = now;
+        if (now - creature->m_walkSince > 12000u) {
+            creature->clearPath();
+            creature->m_entityData.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
+            creature->m_scheduleReached = creature->m_scheduleEntry;
+            creature->m_entityData.origin = creature->m_entityData.position;
+        }
+    }
     return true;
 }
 

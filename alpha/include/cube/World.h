@@ -4,7 +4,11 @@
 #pragma once
 #include <windows.h>
 #include <list>
+#include <deque>
 #include <map>
+#include <memory>
+#include <mutex>
+#include <atomic>
 #include <set>
 #include <string>
 #include <utility>
@@ -13,6 +17,9 @@
 #include "cube/Block.h"
 #include "cube/BulletPacket.h"
 #include "cube/Creature.h"
+#include "cube/WollayPilgrims.h"
+#include "cube/RegionalFreightState.h"
+#include "cube/ScarAtlas.h"
 #include "cube/Database.h"
 #include "cube/Fixed.h"
 #include "cube/KillPacket.h"
@@ -24,8 +31,22 @@
 #include "cube/SkillIds.h"
 
 namespace cube {
+namespace journey { struct ConcordBook; }
+namespace spirits { struct Ledger; }
+namespace wollay::abyss { struct Party; }
+namespace town_depths { struct Refrains; }
+namespace country { struct CompanyBook; }
+namespace raids { struct Records; }
+namespace wollay::cookorders { struct Kitchen; }
+namespace lifeway { struct AudienceDay; }
+namespace wildstories { struct Country; }
+namespace wonders { struct Ledger; }
+namespace travelways { struct HostBook; }
+namespace ambush { struct Roads; }
+namespace rumors { struct Archive; std::shared_ptr<Archive> newArchive(); }
 
 class Creature;
+class WorldClockSave;
 class House;
 struct Formula;
 struct Item;
@@ -88,6 +109,12 @@ enum {
 enum {
     PathGoalRadius = 2
 };
+
+// A local world selects its generator from its save. Remote worlds use the host's seed packet.
+enum class LayoutSource { LocalSave, LegacyHost, MarketHost, CompactHost, OriginalNovaHost, LivingHost, RegionalHost, HinterlandHost, TradingHost, FoldedHost, ConfluenceHost, ReliefHost, PolishHost };
+inline bool livingHost(LayoutSource layout) {
+    return layout==LayoutSource::LivingHost || layout==LayoutSource::RegionalHost || layout==LayoutSource::HinterlandHost || layout==LayoutSource::TradingHost || layout==LayoutSource::FoldedHost || layout==LayoutSource::ConfluenceHost || layout==LayoutSource::ReliefHost || layout==LayoutSource::PolishHost;
+}
 
 class World {
 public:
@@ -215,6 +242,8 @@ public:
     // Terrain-support cleanup and buff delivery (World.cpp).
     void removeUnsupportedPlants(int x1, int y1, int x2, int y2);
     void applyBuff(Creature *creature, const Creature::Buff &buff, ServerUpdates *updates);
+    void resolveRuneStrike(Creature *caster, ServerUpdates *updates);
+    void updateCombatArt(Creature *creature, int milliseconds, ServerUpdates *updates, std::set<Zone *> *changedZones);
     // Applies a hit to its target.
     void applyHit(const HitPacket &hit, ServerUpdates *updates, std::set<Zone *> *changedZones);
     // Resolves one creature's attack on another and queues the resulting hits. False when the attack
@@ -237,6 +266,7 @@ public:
     // Maintains the path-search tree and steers along its waypoints; update consumes the
     // waypoint-steering result.
     bool followPath(Creature *creature, int elapsed);
+    plasma::Vector<2,float> riverCurrent(const plasma::Vector<3,Fixed> &position);
     // A block column, optionally restricted to an already selected zone.
     Field *getField(int x, int y, Zone *zone = 0)
     {
@@ -283,6 +313,9 @@ public:
     // of the airships within 64 blocks (to the nearest free place beside the voxels it overlaps).
     // Called by update for every creature; it corrects position after terrain and airship overlap.
     void resolveCollisions(Creature *creature);
+#define NOVA_CHARGE_BODY_CONTACT 1
+    // Does a living opponent intersect this lunge's reachable body volume?
+    bool chargeMeetsHostile(Creature &attacker);
     // The level of the creatures in a region: 1 in the central region (0x200, 0x200), rising by 0.75
     // per region of distance.
     int regionLevel(int x, int y);
@@ -347,7 +380,7 @@ public:
     bool placeCamp(Zone *zone, const plasma::Vector<3, Fixed> &position);
     // Lays out a region record's settlement in a zone: houses, a market, fields, special buildings and
     // their inhabitants; false when no plot can hold a house.
-    bool generateHouse(Zone *zone, Region::Record *record);
+    bool generateHouse(Zone *zone, Region::Record *record, const std::vector<int> *approachFloors = nullptr);
     // The colour of a paving stone at a block: a grey from two noises of the column and height, tinted
     // by three seeded noises.
     plasma::Vector<3, float> pavingColor(int x, int y, int z);
@@ -357,7 +390,7 @@ public:
     void populateRecord(Zone *zone, Region::Record *record, std::vector<plasma::Vector<3, Fixed>> &places, int count);
     // A wild creature's race for a block at height z : fish below sea level, humanoid races when
     // asked, else by the terrain parameters; generateZone stores the returned race in its spawns.
-    int randomCreatureRace(int x, int y, int z, bool humanoids);
+    int randomCreatureRace(int x, int y, int z, bool humanoids, Zone *site = nullptr);
     // Brings a zone's spawns up to date: its square's monster, or a fresh population.
     void refreshZonePopulation(Zone *zone);
     // Populates a zone afresh with a band of humanoids and adds days to its m_populationDays.
@@ -378,12 +411,28 @@ public:
     // outgoing and applying the clients' packets from incoming, which may be null; both callers supply
     // tick milliseconds.
     void update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *incoming);
+    void releaseUnwornPet(Creature &creature);
     // The region (region coordinates) that a block column belongs to: the region whose record lies
     // nearest to the column displaced by noise. findNearestRegion, the same search.
     plasma::Vector<2, int> findNearestRegion(int x, int y);
     // Populates a region for the day: its monsters and missions, then its zones' spawns; sets
     // Region::m_populated.
     void populateRegion(int x, int y, ServerUpdates *updates);
+    // 2.2.17 (freezes): the zones a populated region still has to refresh (refreshZonePopulation for each
+    // loaded zone: up to ~100, all on the frame of arrival before). The host's update calls it every step;
+    // it refreshes a few zones a call.
+    void continuePopulation();
+    struct PendingPopulation { int x, y, cell; };
+    // 2.2.17 (freezes): zones the host's frame needs soon but must not generate itself (a Scar lift to
+    // another floor, ScarPassages in WollayScar.cpp). The zone generation thread (client GameController,
+    // dedicated server main.cpp) makes a wanted zone before any other, and keeps it and its regions
+    // loaded while it is wanted (30 s). Any thread.
+    void wantZone(int x, int y);
+    // Generation thread: a wanted zone not loaded yet (false: none).
+    bool takeWantedZone(plasma::Vector<2, int> &zone);
+    // Generation thread: the wanted zones, appended to its keep list for the unload sweep.
+    void wantedZones(std::list<plasma::Vector<2, int>> &out);
+    static std::map<const World *, std::deque<PendingPopulation>> &populationQueue();
     // The loaded region that a block column belongs to, or null.
     Region *regionAtColumn(int x, int y);
     // The wind a glider feels at a position: noise of the position, added to its velocity per second;
@@ -424,6 +473,7 @@ public:
     // Dictionary keys by identifier, or an empty string for an unknown identifier.
     std::wstring abilityKey(int id);
     std::wstring creatureKey(int id);
+    std::wstring speciesName(int id);
     std::wstring skillKey(int id);
     // The keys by two ints, or L"".
     std::wstring settlementKey(int type, int subtype);
@@ -435,10 +485,21 @@ public:
     std::wstring createItemName(const Item &item);
     // The terrain height at a block column.
     float terrainHeight(int x, int y, Zone *zone);
+    float surveyedTerrainHeight(int x, int y, Zone *zone, float *wildRelief);
+    float terrainProfile(int x,int y,Zone *zone,float *wildRelief,bool sampleGorge);
+    // The finished wild surface of a column (column relief without towns' roads, the Crown or cart roads).
+    float wildSurfaceAt(int x,int y);
+    // Copies this world's generation inputs to the Crown road survey (CrownSurvey.h).
+    void publishCrownGround();
+    // Patch 731 (GrandSeats.h): the grand capital nearest a column, among the realms about it (the harness's
+    // "goto seat", and whoever points a traveller toward one). False where the world has none in reach.
+    bool grandSeatNear(int x, int y, int &cx, int &cy);
+    std::string grandSeatWhy(int cx, int cy);   // harness only: each founding test of that land, as text
     // Writes the region's missions and monsters to the world database.
     void saveRegion(int x, int y);
+    bool saveRegionSnapshot(int x,int y);
     // Writes a changed zone to the world database.
-    void saveZone(Zone *zone);
+    bool saveZone(Zone *zone);
 
     Item randomArmor(int level, int rarity, int classType);
     Item randomFormula(int level, int rarity);
@@ -454,6 +515,8 @@ public:
     // Leaves an item lying on the ground in its zone; appends ZoneItem and marks changedZones,.
     void dropItem(const Item &item, const plasma::Vector<3, Fixed> &position, float rotation, float scale,
                   std::set<Zone *> *changedZones);
+    void dropReservedItem(const Item &item, const plasma::Vector<3, Fixed> &position, float rotation, float scale,
+                          std::set<Zone *> *changedZones,const Creature *owner,bool restOnGround=true);
     // Drops a killed creature's loot around it; applyHit calls it on death, as the release calls
     // DropLoot.
     void dropLoot(Creature *creature, std::set<Zone *> *changedZones);
@@ -467,7 +530,9 @@ public:
     Item randomWeapon(int level, int rarity, int classType);
     // Starts a named world from its seed, draws random parameters, unloads and saves old regions,
     // opens Save/world_<name>.db and restores its saved time.
-    void setup(int seed, const std::string &name);
+    void setup(int seed, const std::string &name, LayoutSource layout = LayoutSource::LocalSave,
+               const std::vector<int> &hostTownDepths = {});
+    bool usesLegacyTownDepths(int cx, int cy) const;
 
     // A 0..1 factor for tinting a block at the position green.
     float colorBlend(int x, int y, int z, Zone *zone);
@@ -500,10 +565,27 @@ public:
     // Whether the straight line from a to b is free and no longer than the range. The flag is passed
     // on to rayLength.
     bool inRange(const plasma::Vector<3, Fixed> &a, const plasma::Vector<3, Fixed> &b, bool objects, float range);
+    bool ceilingBetween(const plasma::Vector<3, Fixed> &a, const plasma::Vector<3, Fixed> &b);
+    bool fightAboveTravelers(const Creature &actor, const std::list<Creature *> &players);
+    // Native interaction rays stop at closed doors and can touch the selected door itself.
+    bool interactionLine(const plasma::Vector<3, Fixed> &from,const plasma::Vector<3, Fixed> &to,
+                         float range,const Zone::Object *subject=nullptr);
+    bool canTouch(const plasma::Vector<3, Fixed> &from,const Zone::Object &subject,float range);
+    float interactionRay(const plasma::Vector<3,Fixed> &from,const plasma::Vector<3,float> &direction,float length) {
+        return rayLength(from,direction,length,false,true,true,nullptr);
+    }
+    // The camera has already gathered nearby door volumes for the whole boom.
+    float cameraTerrainRay(const plasma::Vector<3,Fixed> &from,const plasma::Vector<3,float> &direction,float distance) {
+        return rayLength(from,direction,distance,false,false,true,nullptr);
+    }
     // How far a ray from the position goes in the direction, at most the length, through blocks whose
     // solidity is `solid`.
     float rayLength(const plasma::Vector<3, Fixed> &position, const plasma::Vector<3, float> &direction, float length,
                     bool solid, bool objects);
+private:
+    float rayLength(const plasma::Vector<3, Fixed> &position,const plasma::Vector<3,float> &direction,
+                    float length,bool solid,bool objects,bool interaction,const Zone::Object *subject);
+public:
 
     // A point near (x, y) / 16384, displaced by noise; generateZone and roadDistance consume the two
     // seeded coordinate displacements.
@@ -518,6 +600,22 @@ public:
     int getSeed() const { return m_seed; }
 
     plasma::Vector<3, float> &spawnPoint() { return m_spawnPoint; }
+    static constexpr int NoOutdoorArrival=-32768;
+#define NOVA_REACHABLE_ARRIVAL_STREETS 1
+    void prepareArrival();
+    int m_obstructedLegacyRoad = -1; // Solid road voxel below the old zero-height launch point after collision settling.
+    bool atObstructedLegacyLaunch(const plasma::Vector<3,Fixed> &p,float bodyHeight) const
+    {
+        if (m_name.empty() || !m_compactSettlements || m_livingGeography || m_obstructedLegacyRoad<0) return false;
+        // The old zero-height launch used an integer corner. Physics settled
+        // the body on this particular road. Other layers, including wells and
+        // cave floors at the same x/y, retain the traveler's saved position.
+        const Fixed floor=Fixed(m_obstructedLegacyRoad+1);
+        const Fixed feet=p[2]-Fixed(bodyHeight*.5f);
+        return p[0].raw==Fixed(int(m_spawnPoint[0])).raw && p[1].raw==Fixed(int(m_spawnPoint[1])).raw &&
+               feet>=floor-Fixed(.01f) && feet<=floor+Fixed(.10f);
+    }
+    plasma::Vector<3, Fixed> m_arrivalPosition;
     void setLocalPlayer(Creature *player) { m_localPlayer = player; }
     // Define dictionary variables and tags for a dialog context.
     void addCreature(const std::wstring &name, int race, int seed, int variant, Speech::Context &context);
@@ -533,16 +631,34 @@ public:
     // A two-syllable place name for a block column (World.cpp).
     std::wstring generateCoordinateName(int x, int y);
 
-    // Protects region and zone access with separate locks.
+    // Region ownership precedes the zone lock wherever the two are held together.
+    // A streaming eviction detaches the zone under both before relinquishing ownership.
+#define NOVA_ORDERED_ZONE_RETIREMENT 1
     void enterRegions();
     void enterZones();
     void leaveRegions();
     void leaveZones();
+    // 2.2.14 (freezes): a long holder of the zone lock (the chunk mesher) gives it up at a safe point
+    // while another thread waits for it, and takes it back once that thread is done. True when it
+    // was given up (the caller must look its zones up again). Only the outermost hold yields.
+    bool yieldZones();
+    // Both locks in their order, without holding the regions while the zones are busy: the frame
+    // takes the regions every update and render, so a streaming eviction that waited for a meshing
+    // chunk with the regions held stalled the whole game for the length of the mesh.
+    void enterRegionsAndZones();
+    // 2.2.17: the zone lock if it is free now (true: held, leave it with leaveZones). The frame uses it
+    // where it can put its work off to a later frame instead of waiting for a worker's hold.
+    bool tryEnterZones();
 
     // The creatures by id, owned. LookAtPlayerBehavior::Update walks the tree from the head at and
     // reads each node's Creature* at, after the 8-byte key (World keeps its creatures by id the same
     // way).
     std::map<long long, Creature *> m_creatures;
+    std::map<std::pair<int,int>,std::vector<long long>> m_streetEnemies;
+    unsigned m_streetThreatRefresh=0,m_streetCallAt=0;
+    // A resident who sees a real hostile warns the 32-block street cell: enemy ID and expiry clock.
+    std::map<std::pair<int,int>,std::pair<long long,unsigned>> m_streetAlarms;
+    std::vector<long long> m_fieldTravelers; // real visitors in this world update, in native ID order
     // Owned airships, deleted with the world.
     std::map<long long, Zone::Airship *> m_airships;
     // Projectiles moved and resolved by world updates.
@@ -555,12 +671,14 @@ public:
     // World name used in Save/world_<name>.db.
     std::string m_name;
     Database m_database;
+    legacy::Book m_legacy;
     // The constructor client flag; while set, the world saves no zones or regions.
     bool m_client;
     Creature *m_localPlayer; // Initially null; assigned the local player by GameController.
     // Owned regions indexed by region coordinates; each spans 64-by-64 zones.
     Region *m_regions[0x400][0x400];
     RegionRecord *m_regionRecords[0x400][0x400]; // owned
+    std::map<std::pair<int,int>,std::pair<unsigned,int>> m_heardWatch;
     int m_clock;                                 // animation clock
     CRITICAL_SECTION m_regionLock;
     CRITICAL_SECTION m_zoneLock;
@@ -610,6 +728,55 @@ public:
     int unused800284[2];
     int m_coordinateNameSeeds[2];
     int m_treeKindNoiseOffsets[2];
+    LayoutSource m_layoutSource = LayoutSource::LocalSave;
+    local::Journal m_alderJournal;
+    wollay::RoadWorld m_journey;
+    std::map<std::pair<int,int>,freight::Landing> m_marketLandings;
+    wollay::scar_atlas::Chart m_scarAtlas;
+    bool m_scarAtlasReady=false;
+    std::recursive_mutex m_scarAtlasLock;
+    std::set<std::pair<int,int>> m_scarRestream;
+    std::atomic<bool> m_scarRefreshPending{false};
+    bool m_hasMarketWard = false;
+    bool m_compactSettlements = false;
+    bool m_livingGeography = false;
+    // 2.2.222 (the player: the menu should be "the same as a real world"): the nameless local world behind the
+    // title and creation screens is a revision-7 living world with nothing saved (MenuBackdrop.h). The
+    // world's shape and its ambient life follow shownWorld(); saving, missions and the traveler's own
+    // records still require a named world.
+    bool m_showcase = false;
+    bool shownWorld() const { return !m_name.empty() || m_showcase; }
+    // Sorted scenery record IDs with saved six-floor content. A lone -1 protects an unreadable history.
+    std::vector<int> m_legacyTownDepthRecords;
+    void saveClock(bool final);
+    std::unique_ptr<WorldClockSave> m_clockWriter;
+    unsigned char m_marketTerritories=0; // 1 seats, 2 supporting markets, 3 trading villages, 4 folded upland gorges,
+                                        // 5 seat confluences, varied deep floors and outlying ruins (worlds created from 2.2.3)
+    // The archival Wollay reconstruction's encounters (wollay-quests sites.lua). Chosen once, when a world is
+    // created (options.cfg "archivalStories 0" for Nova alone), saved as nova/world/archival-stories and sent
+    // to guests in the revision-7 seed packet. Older worlds and hosts keep them.
+    bool m_archivalStories=true;
+    std::shared_ptr<journey::ConcordBook> m_concordBook;
+    std::shared_ptr<spirits::Ledger> m_spiritLedger;
+    std::shared_ptr<wollay::abyss::Party> m_abyssParty;
+    std::shared_ptr<town_depths::Refrains> m_refrains;
+    std::shared_ptr<country::CompanyBook> m_countryBook;
+    std::shared_ptr<raids::Records> m_raidRecords;
+    std::shared_ptr<wollay::cookorders::Kitchen> m_kitchen;
+    // Only the local caster commits a field's attacks. Each co-op guest runs their own.
+    struct StaticField {
+        const Creature *caster=nullptr;
+        long long id=0;
+        legacy::Seal seal{};
+        int elapsed=0,nextBeat=0;
+        float power=1.f;
+    } m_staticField;
+    std::shared_ptr<lifeway::AudienceDay> m_musicAudience;
+    std::shared_ptr<wildstories::Country> m_wildCountry;
+    std::shared_ptr<wonders::Ledger> m_wonderLedger;
+    std::shared_ptr<travelways::HostBook> m_hiddenWays;
+    std::shared_ptr<ambush::Roads> m_roadAmbushes;
+    std::shared_ptr<rumors::Archive> m_rumors;
 };
 
 }

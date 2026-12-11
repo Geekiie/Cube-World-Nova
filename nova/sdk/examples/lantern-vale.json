@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "Lantern Vale",
+  "mods": [
+    {
+      "id": "lantern-vale",
+      "path": "../../package/nova/examples/lantern-vale",
+      "patches": ["../patches/visuals.patch"],
+      "native": [
+        {"side": "client", "module": "vale_client", "source": "vale_world.cpp"},
+        {"side": "server", "module": "vale_server", "source": "vale_world.cpp"},
+        {"side": "client", "module": "vale_draw", "source": "native/vale_draw.cpp"}
+      ]
+    }
+  ]
+}

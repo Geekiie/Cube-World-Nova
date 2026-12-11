@@ -53,6 +53,9 @@ struct Spawn {
     char name[0x14];                // copied into the creature's name
     long long generationKey;        // Assigned by house generation.
     bool missionResident;           // false initially
+    // Authored labels can outgrow the 15 visible characters in Alpha's entity packet.
+    std::string fullTitle;
+    void setName(const char *title);
 };
 
 }

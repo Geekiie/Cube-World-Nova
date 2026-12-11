@@ -1,4 +1,6 @@
 #include "cube/WorldDimensions.h"
+#include "cube/WollayLandGeneration.h"
+#include "cube/SettlementTier.h"
 // House implements the cell layout used to generate buildings.
 #include "cube/House.h"
 
@@ -17,11 +19,20 @@
 #include "cube/Sprite.h"
 #include "cube/SpriteIds.h"
 #include "cube/WalkPathBehavior.h"
+#include "cube/CreatureIds.h"
+#include "cube/SoundIds.h"
+#include "cube/ParticleIds.h"
+#include "cube/ServerUpdates.h"
+#include "cube/HouseholdOrders.h"
+#include "cube/WollayMarket.h"
+#include "cube/WollayResidents.h"
 #include <algorithm>
 #include <math.h>
 #include <stdlib.h>
 
 namespace cube {
+
+#include "RoadsideFieldWork.inl"
 
 House::House(int sizeX, int sizeY, int sizeZ)
     : m_rotation(0),
@@ -160,7 +171,7 @@ enum {
 };
 }
 
-bool World::generateHouse(Zone *zone, Region::Record *record)
+bool World::generateHouse(Zone *zone, Region::Record *record, const std::vector<int> *approachFloors)
 {
     const int count = record->kind == Region::Record::SceneryRuins ? 4 : 5;
     // The animals that roam the plots without houses.
@@ -172,6 +183,20 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
     wildRaces.push_back(RacePig);
 
     const int plotSize = BlocksPerZone / count;
+    const wollay::TownPlan town = wollay::townPlan(record->seed,(int)record->center[0],
+                                                    (int)record->center[1],record->radius);
+    // Tiered worlds (revision 6+): the settlement's size shapes heights and shop shelves.
+    wollay::TownPlan tieredTown = town;
+    tieredTown.revision = m_livingGeography ? m_marketTerritories : 0;
+    const bool tieredNative = record->kind == Region::Record::SceneryCity && wollay::settlement::tiered(tieredTown);
+    // 2.2.8 (revision 7, the player: class trainers and Alpha town buildings stood outside the walls):
+    // an organic town is whole inside its outline. Its trades, inn and forge are its own lots and
+    // ward, and the class masters keep its guild hall (TownGuildHall.cpp), so no native houses,
+    // halls, shops, wells or market stands are laid round it.
+    if (record->kind == Region::Record::SceneryCity && wollay::organic::active(tieredTown))
+        return false;
+    int fieldHands=0;
+    std::vector<CivicFurrow> furrows;
     std::vector<HousePlot> plots;
     plots.resize(count * count);
 
@@ -183,6 +208,7 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
             bool rejected = false;
             bool hasInfluence = false;
             bool hasInteriorRoad = false;
+            bool civicPlot = false;
             int minimum = 0;
             int maximum = 0;
             int interiorTop = InteriorTopInitialSentinel;
@@ -190,6 +216,11 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                 for (int dy = 0; dy < plotSize; ++dy) {
                     const int blockX = zone->m_position[0] * BlocksPerZone + x * BlocksPerZone / count + dx;
                     const int blockY = zone->m_position[1] * BlocksPerZone + y * BlocksPerZone / count + dy;
+                    if (approachFloors && (*approachFloors)[(blockY%256)*256+blockX%256] >= 0)
+                        civicPlot = true;
+                    if (!civicPlot && record->kind == Region::Record::SceneryCity &&
+                        wollay::reserveCityPlot(town, blockX, blockY, m_hasMarketWard))
+                        civicPlot = true;
                     float score = record->influence(Fixed(blockX), Fixed(blockY));
                     if (score > 0.1f)
                         hasInfluence = true;
@@ -233,7 +264,10 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
             plot.score = record->influence(
                 Fixed(zone->m_position[0] * BlocksPerZone + x * BlocksPerZone / count + plotSize / 2),
                 Fixed(zone->m_position[1] * BlocksPerZone + y * BlocksPerZone / count + plotSize / 2));
-            if (!rejected && hasInfluence) {
+            if (civicPlot) {
+                // A distinct reserved plot stays out of field, road-market and villager passes.
+                plot.kind = HousePlotCivicWorks;
+            } else if (!rejected && hasInfluence) {
                 if (hasInteriorRoad) {
                     plot.kind = HousePlotType11Ground;
                 } else {
@@ -348,13 +382,19 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
             plots[eligible.back()].kind = HousePlotTower;
             eligible.pop_back();
         }
-        if ((settlementDistrict == Region::Cell::DistrictResidential ||
+        // 2.2.8 (revision 7): the outskirts of an organic town keep homes only. Its counters, ward
+        // forge and ward inn already sell every trade once (twice in a city); a native item, weapon
+        // or armour shop or inn in each trade zone round it doubled them (the player: two supplies
+        // sellers side by side selling the same stock). The plots stay houses of ordinary families.
+        const bool organicOutskirts = wollay::organic::active(tieredTown);
+        if (!organicOutskirts &&
+            (settlementDistrict == Region::Cell::DistrictResidential ||
              settlementDistrict == Region::Cell::DistrictClass) &&
             eligible.size() > 1) {
             plots[eligible.back()].variant = HouseVariantInn;
             eligible.pop_back();
         }
-        if (settlementDistrict == Region::Cell::DistrictTrade) {
+        if (settlementDistrict == Region::Cell::DistrictTrade && !organicOutskirts) {
             for (int variant = HouseVariantItemShop; variant < HouseVariantAnalyzer + 1; ++variant) {
                 if (!eligible.empty()) {
                     plots[eligible.back()].variant = variant;
@@ -427,6 +467,16 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
         for (int y = 0; y < count; ++y) {
             HousePlot &plot = plots[x + y * count];
             const int plotY = y * BlocksPerZone / count;
+            zone->m_plotBeingBuilt=-1;
+            if(m_livingGeography && plot.kind!=HousePlotEmpty && plot.kind!=HousePlotField &&
+               plot.kind!=HousePlotType11Ground && plot.kind!=HousePlotCivicWorks) {
+                const int left=zone->m_position[0]*BlocksPerZone+plotX;
+                const int bottom=zone->m_position[1]*BlocksPerZone+plotY;
+                // Keep the occupied lot, porch, eaves and hosted furniture together. The
+                // cadastral boundary remains a footway; adjoining zones use the same line.
+                zone->m_plotBeingBuilt=int(zone->m_builtParcels.size());
+                zone->m_builtParcels.push_back({left+2,bottom+2,left+plotSize-2,bottom+plotSize-2});
+            }
 
             // A stepped white pyramid with a tall object on its top.
             if (plot.kind == HousePlotPyramid) {
@@ -600,6 +650,8 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                 unsigned int plantFlags = 0;
                 float plantScale = 0.1f;
                 const int crop = rand() % FarmCropCount;
+                const auto beforeField=furrows.size();
+                int bestStand=999;
                 for (int i = 0; i < plotSize; ++i) {
                     for (int j = 0; j < plotSize; ++j) {
                         switch (crop) {
@@ -687,6 +739,15 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                                                  plasma::Vector<3, Fixed>(plasma::Vector<3, float>(0.5f, 0.5f, 0.0f));
                                 plant.scale = plantScale;
                                 zone->m_plants.push_back(plant);
+                                if(m_livingGeography && record->kind==Region::Record::SceneryCity) {
+                                    const int nearPath=std::abs(i-plotSize/2)+std::abs(j-3);
+                                    if(nearPath<bestStand) {
+                                        CivicFurrow known{plant.position,crop,false};
+                                        if(furrows.size()==beforeField)furrows.push_back(known);
+                                        else furrows.back()=known;
+                                        bestStand=nearPath;
+                                    }
+                                }
                             }
                         }
                     }
@@ -746,8 +807,17 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                 Sprite *entranceStairs = m_spriteManager.sprite(SpriteEntranceStairs);
                 Sprite *base, *floor, *floorStairs, *wall, *wallWindow, *wallDoor, *wallIndoor, *wallBalcony, *wallLamp;
                 Sprite *baseRoofHalf, *perpendicularJoinRoofHalf, *parallelJoinRoofHalf, *arc;
+                const bool livingHouse=m_livingGeography && record->kind==Region::Record::SceneryCity;
+                const unsigned lotKey=wollay::landHash(record->seed,zone->m_position[0]*count+x,zone->m_position[1]*count+y);
+                int fabric=record->style;
+                if(livingHouse) {
+                    // A regional kit is shared, while domestic timber, whitewash and masonry vary by lot.
+                    const bool timber=fabric==CityWood || fabric==CityWhitewood || fabric==CityFramework;
+                    if((lotKey&3u)==1)fabric=timber?CityFramework:CityStone;
+                    else if((lotKey&3u)==2)fabric=timber?CityWood:(fabric==CityClay?CityWhiteclay:CityClay);
+                }
                 if (record->kind == Region::Record::SceneryCity) {
-                    switch (record->style) {
+                    switch (fabric) {
                     case CityWood:
                         base = m_spriteManager.sprite(SpriteWoodBase);
                         floor = m_spriteManager.sprite(SpriteWoodFloor);
@@ -1056,6 +1126,23 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                         break;
                     }
                 }
+                if (livingHouse && plot.variant == HouseVariantHome && m_marketTerritories >= wollay::settlement::TieredRevision &&
+                    town.compact) {
+                    // Tiered worlds: bigger places build taller. Every one-storey wing of a chosen
+                    // home gains an upper floor under its roof (lot-hashed; no rand() draw).
+                    wollay::TownPlan tiered = town;
+                    tiered.revision = m_marketTerritories;
+                    const int percent[] = {0, 15, 35, 50, 60};
+                    if (int((lotKey >> 24) % 100) < percent[wollay::settlement::tierOf(tiered)]) {
+                        for (int cx = 0; cx < house->sizeX(); ++cx)
+                            for (int cy = 0; cy < house->sizeY(); ++cy)
+                                if (house->cell(cx, cy, 1).kind == HouseCellFloor && house->cell(cx, cy, 2).kind == HouseCellRoof &&
+                                    house->cell(cx, cy, 3).kind == HouseCellEmpty) {
+                                    house->cell(cx, cy, 2).kind = HouseCellFloor;
+                                    house->cell(cx, cy, 3).kind = HouseCellRoof;
+                                }
+                    }
+                }
                 house->m_rotation = plot.rotation;
                 house->m_reflectY = rand() % 2 == 0;
 
@@ -1100,8 +1187,18 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                         for (int z = 0; z < house->sizeZ(); ++z) {
                             if (house->cell(x, y, z).kind == HouseCellArc)
                                 house->cell(x, y, z).rotation = plot.rotation % 2;
-                            else
-                                house->cell(x, y, z).rotation = rand() % 4;
+                            else {
+                                // Keep the original random draw for later doors, inventories and resident identities.
+                                const int original=rand()%4;
+                                auto &cell=house->cell(x,y,z);
+                                cell.rotation=original;
+                                if(livingHouse && cell.kind==HouseCellRoof) {
+                                    const unsigned form=(lotKey>>8)%4;
+                                    if(form==1)cell.rotation=plot.rotation&1;
+                                    if(form==2)cell.rotation=(plot.rotation+1)&1;
+                                    if(form==3)cell.rotation=(plot.rotation+(x==1 && y==0))&1;
+                                }
+                            }
                         }
                     }
                 }
@@ -1661,6 +1758,60 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                                         neighbors, 0);
                         }
                     }
+                }
+                if (livingHouse && plot.variant == HouseVariantHome && (lotKey >> 16) % 3 != 0) {
+                    // A hearth stack breaks the repeated roofline. Lot-hashed only: the zone's
+                    // random sequence, doors, inventories and residents are unchanged.
+                    int roofs = 0;
+                    for (int x = 0; x < house->sizeX(); ++x)
+                        for (int y = 0; y < house->sizeY(); ++y)
+                            for (int z = 0; z < house->sizeZ(); ++z)
+                                roofs += house->cell(x, y, z).kind == HouseCellRoof;
+                    int pick = roofs ? int((lotKey >> 11) % unsigned(roofs)) : -1;
+                    for (int x = 0; pick >= 0 && x < house->sizeX(); ++x)
+                        for (int y = 0; pick >= 0 && y < house->sizeY(); ++y)
+                            for (int z = 0; pick >= 0 && z < house->sizeZ(); ++z) {
+                                if (house->cell(x, y, z).kind != HouseCellRoof || pick--)
+                                    continue;
+                                pick = -1;
+                                const int side = (lotKey >> 20) & 1 ? 3 : -4;
+                                const int sx = house->m_position[0] + HouseCellCenterOffset + x * HouseCellWidth + side;
+                                const int sy = house->m_position[1] + HouseCellCenterOffset + y * HouseCellWidth +
+                                               ((lotKey >> 21) & 1 ? 2 : -3);
+                                const int floorZ = house->m_position[2] + z * HouseStoreyHeight;
+                                int tops[2][2];
+                                int highest = -1;
+                                bool fits = true;
+                                for (int i = 0; i < 2 && fits; ++i)
+                                    for (int j = 0; j < 2 && fits; ++j) {
+                                        const int bx = sx + i, by = sy + j;
+                                        if (bx / BlocksPerZone != zone->m_position[0] ||
+                                            by / BlocksPerZone != zone->m_position[1]) {
+                                            fits = false;
+                                            break;
+                                        }
+                                        int top = floorZ + 2 * HouseStoreyHeight;
+                                        while (top > floorZ && !getBlock(bx, by, top, zone).isSolid())
+                                            --top;
+                                        fits = top > floorZ && getBlock(bx, by, top, zone).blockType() == 14;
+                                        tops[i][j] = top;
+                                        highest = (std::max)(highest, top);
+                                    }
+                                if (!fits)
+                                    continue;
+                                const int cap = highest + 2 + int((lotKey >> 22) % 3);
+                                const bool brick = fabric == CityClay || fabric == CityWhiteclay;
+                                for (int i = 0; i < 2; ++i)
+                                    for (int j = 0; j < 2; ++j)
+                                        for (int k = tops[i][j] + 1; k <= cap; ++k) {
+                                            const int shade = int(wollay::landHash(lotKey, sx + i, k) % 12);
+                                            const plasma::Vector<3, unsigned char> stack =
+                                                k == cap ? plasma::Vector<3, unsigned char>(70 + shade, 66 + shade, 64 + shade)
+                                                : brick ? plasma::Vector<3, unsigned char>(150 + shade, 84 + shade, 62 + shade)
+                                                        : plasma::Vector<3, unsigned char>(118 + shade, 114 + shade, 106 + shade);
+                                            setBlock(sx + i, sy + j, k, Block(stack, BlockBuilding), zone);
+                                        }
+                            }
                 }
 
                 // Pass 3: the floors (under a roof, the ceiling of the floor cell below it), the stair floors and
@@ -2638,7 +2789,11 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                 keeper->race = rand() % 2 + RaceHumanMale;
                 keeper->level = record->level;
                 keeper->classType = ClassItemVendor;
-                fillGeneralShop(keeper, minimumLevel, maximumLevel);
+                if (tieredNative)
+                    wollay::stockTieredCounter(*this, *keeper, wollay::settlement::Grocer, tieredTown, record->level,
+                                               wollay::landHash(record->seed, int(keeper->position[0]), int(keeper->position[1])));
+                else
+                    fillGeneralShop(keeper, minimumLevel, maximumLevel);
                 SequentialBehavior *behavior = new SequentialBehavior;
                 behavior->m_behaviors.push_back(new CombatBehavior(20.0f));
                 behavior->m_behaviors.push_back(new LookAtPlayerBehavior);
@@ -2656,7 +2811,11 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                 keeper->race = rand() % 2 + RaceHumanMale;
                 keeper->level = record->level;
                 keeper->classType = ClassArmorVendor;
-                fillArmorShop(keeper, minimumLevel, maximumLevel);
+                if (tieredNative)
+                    wollay::stockTieredCounter(*this, *keeper, wollay::settlement::Armourer, tieredTown, record->level,
+                                               wollay::landHash(record->seed, int(keeper->position[0]), int(keeper->position[1])));
+                else
+                    fillArmorShop(keeper, minimumLevel, maximumLevel);
                 SequentialBehavior *behavior = new SequentialBehavior;
                 behavior->m_behaviors.push_back(new CombatBehavior(20.0f));
                 behavior->m_behaviors.push_back(new LookAtPlayerBehavior);
@@ -2674,7 +2833,11 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                 keeper->race = rand() % 2 + RaceHumanMale;
                 keeper->level = record->level;
                 keeper->classType = ClassWeaponVendor;
-                fillWeaponShop(keeper, minimumLevel, maximumLevel);
+                if (tieredNative)
+                    wollay::stockTieredCounter(*this, *keeper, wollay::settlement::Weaponsmith, tieredTown, record->level,
+                                               wollay::landHash(record->seed, int(keeper->position[0]), int(keeper->position[1])));
+                else
+                    fillWeaponShop(keeper, minimumLevel, maximumLevel);
                 SequentialBehavior *behavior = new SequentialBehavior;
                 behavior->m_behaviors.push_back(new CombatBehavior(20.0f));
                 behavior->m_behaviors.push_back(new LookAtPlayerBehavior);
@@ -2817,6 +2980,23 @@ bool World::generateHouse(Zone *zone, Region::Record *record)
                     villager->schedule.push_back(entry);
                     SequentialBehavior *behavior = new SequentialBehavior;
                     behavior->m_behaviors.push_back(new CombatBehavior(20.0f));
+                    if(v==0 && fieldHands<2 && !house->entrances.empty() && !furrows.empty() &&
+                       villager->questZone[0]<0 && villager->questZone[1]<0 &&
+                       villager->speechExpression!=Speech::PetFood) {
+                        const auto door=plasma::Vector<3,Fixed>(house->entrances.front());
+                        CivicFurrow *nearest=nullptr;float shortest=140.f*140.f;
+                        for(auto &f:furrows) {
+                            const float d=plasma::Vector<3,float>(f.row-door).squaredLength();
+                            if(!f.used && d>12.f*12.f && d<shortest){nearest=&f;shortest=d;}
+                        }
+                        if(nearest) {
+                            ++fieldHands;nearest->used=true;
+                            auto *round=new RoadsideFieldWork(villager->position,door,*nearest,
+                                int(record->center[0]),int(record->center[1]),record->seed);
+                            round->schedule(*villager);
+                            behavior->m_behaviors.push_back(round);
+                        }
+                    }
                     behavior->m_behaviors.push_back(new LookAtPlayerBehavior);
                     behavior->m_behaviors.push_back(new SpawnLocationBehavior);
                     behavior->m_behaviors.push_back(new RandomInteractionBehavior);

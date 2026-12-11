@@ -1,21 +1,87 @@
-# Infinite Cubes
+# Cube World Nova
 
-Everything you need to make Cube World your own.
+> [!IMPORTANT]
+> **Disclaimer: the very large majority of this project was created with AI assistance.** That covers the code, the models, the music and sounds, the writing, and this page.
 
-| directory | builds |
+Cube World Nova is a large fan-made expansion for **Cube World Alpha** (the 2013 release). It keeps the look and feel of the Alpha and grows it into a fuller, living world: more to find, more to do, more people to meet, and more ways to play together.
+
+Nova is a patcher. **This repository contains none of Cube World's game files**: no programs, data, models, sounds or music. You need your own copy of Cube World Alpha. Nova takes the game data it needs from your copy and ends up in a folder of its own. Your original game is left untouched.
+
+> Nova is an unofficial fan project. It is not affiliated with or endorsed by Picroma. Cube World is the work of Wolfram von Funck and Picroma.
+
+This repository is a fork of [Infinite Cubes](https://github.com/coremaze/Infinite-Cubes), coremaze's decompilation of Cube World. Nova is built on that work and would not exist without it. Its original README is kept as [INFINITE-CUBES.md](INFINITE-CUBES.md).
+
+## What Nova adds
+
+Nova is still growing, so this is a list of the kinds of things it adds rather than a full tour. The rest is better found by playing.
+
+- **A living world.** Settlements of many sizes, from small hamlets to great capitals, with people who have homes, trades and daily lives.
+- **Places to explore.** New landmarks and points of interest on the surface, and much deeper and more varied caves and dungeons below it.
+- **Roads and travel.** Roads that connect the world, and new ways of getting around it.
+- **Quests and guilds.** Requests from the people you meet, work from guilds, and rewards for helping out.
+- **Combat.** New abilities, weapon moves and effects, more varied enemies and bosses, and arenas for those who want a fight.
+- **Items and crafts.** New gear, special items, weapon customization, and crafts and pastimes such as fishing, cooking and camping.
+- **Characters and companions.** More choices when creating a character, plus pets, mounts and people you can hire.
+- **Shops and trade.** Shops with their own keepers and wares, markets, and an economy that uses the game's own coins.
+- **Sights and sounds.** An original adaptive soundtrack, new sound effects, and improved lighting, shadows, water and weather.
+- **Interface.** A better map, controller support, rebindable keys, and translations into many languages.
+- **Multiplayer.** Easier hosting, a standalone dedicated server, and fights that scale with the size of the party.
+- **Modding.** A mod loader with a Lua scripting API and a native SDK, so Nova itself can be extended.
+
+## Requirements
+
+- Windows 10 or 11.
+- Your own copy of Cube World Alpha (2013).
+- The legacy [DirectX End-User Runtime (June 2010)](https://www.microsoft.com/en-us/download/details.aspx?id=8109), which provides the audio component the Alpha uses.
+
+## Install
+
+Everything is in this one repository. Nova is built on your own computer from the source here and your own copy of the game. Nothing from the game is downloaded: the build reads what it needs from your copy.
+
+1. **Get the tools.** [Python](https://www.python.org/downloads/) 3.12 or later, and [Visual Studio 2022](https://visualstudio.microsoft.com/downloads/) with the "Desktop development with C++" workload. The free Build Tools or Community edition is enough. It brings the compiler, the Windows SDK, CMake and Ninja.
+2. **Download this repository** (the green Code button, then Download ZIP, or `git clone`) and put its folder inside your Cube World Alpha folder, the one that holds `data1.db`.
+3. **Run `Build-Nova.cmd`** in that folder.
+
+The build rebuilds a set of models from your own game (see [Models based on the game's own models](#models-based-on-the-games-own-models)), compiles the game from `alpha/`, and makes a `Play Nova` folder inside your Cube World Alpha folder with a copy of the game data it needs. It uses a single compiler job at below-normal priority so the computer stays usable, which means the first build takes a long time.
+
+To play, start `NovaCube.exe` in `Play Nova`, create a character and begin a new world. `NovaServer.exe` is the dedicated server. `nova\docs\NOVA-START-HERE.md` in the same folder covers controls, special items, and how to carry an earlier Nova world forward.
+
+If the repository is somewhere else, or you want the result in another place, say so:
+
+```bat
+Build-Nova.cmd --game "C:\Games\Cube World Alpha" --output "D:\Games\Play Nova"
+```
+
+### Playing together
+
+Everyone who plays together must run the same Nova build: the game compares a fingerprint of the installed files and refuses a mismatch instead of failing in play. Builds made on different computers are not identical, so a group shares one build, and each player adds the files from their own copy of the game. A group can host from inside the game, or run `NovaServer.exe` for a dedicated server.
+
+## Models based on the game's own models
+
+Many creatures and items in Nova are recolours or edits of models that come with Cube World Alpha. Those shapes belong to the game, so they are not in this repository. `nova/vanilla-models/` holds only Nova's changes to them: which game model each one starts from, and which voxels Nova recoloured, removed or added. `nova/tools/restore_vanilla_models.py` rebuilds the finished models from your own `data1.db` and checks every one against a recorded SHA-256. `Build-Nova.cmd` runs it for you.
+
+## Working on the source
+
+`alpha/` is the game's source with Nova's changes in place, so it can be read, compared with Infinite Cubes and changed like any other fork. To write your own mod for Nova without touching the engine, start with `nova/package/nova/AI-MODDING.md` and `nova/sdk/AUTHORING.md`.
+
+## What is in this repository
+
+| Path | Contents |
 | --- | --- |
-| [plasma/](plasma/README.md) | plasma.exe, the Plasma vector graphics editor (x86) |
-| [alpha/](alpha/README.md) | Cube.exe and Server.exe of Cube World Alpha (x86) |
-| [release/](release/README.md) | cubeworld.exe, Cube World 1.0.0-1 (x64) |
+| `alpha/` | The Cube World Alpha source from Infinite Cubes, with Nova's engine changes. `alpha/nova-engine/` is the engine side of the mod loader. |
+| `nova/mods/` | Nova's content packs: scripts, models, sounds, music and translations. `nova/pack.json` lists them in load order. |
+| `nova/vanilla-models/` | Nova's changes to models that come from the game. |
+| `nova/sdk/` | The build tools, the launcher source and the authoring guide. |
+| `nova/package/` | Files copied into every build as they are: the Lua API reference, the modding guides and third-party licence texts. |
+| `nova/tools/` | The build and model restore tools, and the scripts that generate Nova's models, sounds and other assets. |
+| `nova/setup/` | The installer used by ready-built packages. |
+| `nova/tests/` | File-based checks and fixtures for the content and the game rules. |
+| `Build-Nova.cmd` | Builds Nova from this repository and your own game. |
+| `plasma/`, `release/` | The other parts of Infinite Cubes, unchanged. Nova does not use them. |
 
-You MUST already own a copy of the respective software to use it, and you must
-use your own copy to provide assets for the software to work. You can purchase
-Cube World's Steam release [here](https://store.steampowered.com/app/1128000/Cube_World/).
+## Credits and legal
 
-The code provided is roughly 95% validated, and the remaining 5% may contain
-bugs not found in the original software. Open issues for these to be fixed;
-pull requests will not be accepted. Once fixed, you can pull the changes into
-your own fork.
-
-Bugs originally found in the software still exist in this source code, and
-fixing them is out of scope for this project.
+- Cube World is © Picroma. This repository contains none of its programs, data files, models, sounds or music. The sounds, music, images and translations here were made for Nova, and so were the models stored here. Models that build on the game's own are stored only as Nova's changes and are completed from your copy of the game.
+- This repository is a fork of the [Infinite Cubes](https://github.com/coremaze/Infinite-Cubes) decompilation by coremaze, and all credit for the decompilation goes to that project. `alpha/` is its Cube World Alpha source with Nova's changes; `plasma/` and `release/` are unchanged. As that project says, you must own the game to use it.
+- The soundtrack was written for Nova and rendered with FluidSynth using the MuseScore General SoundFont.
+- Bundled third-party components keep their own licences: Lua, zlib, FreeType, libogg, libvorbis and pugixml (texts in `nova/package/nova/licenses/`), and the Fusion Pixel font under the SIL Open Font License (text beside the fonts).

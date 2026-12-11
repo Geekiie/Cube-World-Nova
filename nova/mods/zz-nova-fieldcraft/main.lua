@@ -1,0 +1,1 @@
+-- The paired native engine supplies the encounter, item and crafting rules.

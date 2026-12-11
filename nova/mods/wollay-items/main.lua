@@ -1,0 +1,2 @@
+-- The native crafting book and equipment renderer consume the models in this pack.
+-- Recipe transactions and inventory changes run in the game simulation.

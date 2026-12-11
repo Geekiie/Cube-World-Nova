@@ -100,7 +100,7 @@ Creature::EntityData::EntityData()
       ownerId(0),
       focusId(0),
       rarity(ItemRarityWhite),
-      unused19c(-1),
+      extraAttackers(0),
       spawnSlot(-1, -1, 0),
       speechExpression(0),
       questZone(-1, -1, 0),

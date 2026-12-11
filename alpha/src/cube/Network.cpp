@@ -66,7 +66,7 @@ int readEntityData(BytesIO &data, Creature::EntityData &entityData)
     readField(data, mask, bit, entityData.ownerId);
     readField(data, mask, bit, entityData.focusId);
     readField(data, mask, bit, entityData.rarity);
-    readField(data, mask, bit, entityData.unused19c);
+    readField(data, mask, bit, entityData.extraAttackers);
     readField(data, mask, bit, entityData.spawnSlot);
     readField(data, mask, bit, entityData.origin);
     // The serialized order places the later declared member first.
@@ -75,6 +75,7 @@ int readEntityData(BytesIO &data, Creature::EntityData &entityData)
     readField(data, mask, bit, entityData.actionItem);
     readField(data, mask, bit, entityData.equipment);
     readField(data, mask, bit, entityData.name);
+    entityData.name[sizeof(entityData.name)-1]=0;
     readField(data, mask, bit, entityData.skillLevels);
     readField(data, mask, bit, entityData.manaCubeCount);
     return data.size();
@@ -286,7 +287,7 @@ int receiveEntityData(SOCKET socket, Creature::EntityData &entityData)
     if ((received = receiveField(socket, mask, bit, entityData.rarity)) == SOCKET_ERROR)
         return 0;
     size += received;
-    if ((received = receiveField(socket, mask, bit, entityData.unused19c)) == SOCKET_ERROR)
+    if ((received = receiveField(socket, mask, bit, entityData.extraAttackers)) == SOCKET_ERROR)
         return 0;
     size += received;
     if ((received = receiveField(socket, mask, bit, entityData.spawnSlot)) == SOCKET_ERROR)
@@ -309,6 +310,7 @@ int receiveEntityData(SOCKET socket, Creature::EntityData &entityData)
     size += received;
     if ((received = receiveField(socket, mask, bit, entityData.name)) == SOCKET_ERROR)
         return 0;
+    entityData.name[sizeof(entityData.name)-1]=0;
     size += received;
     if ((received = receiveField(socket, mask, bit, entityData.skillLevels)) == SOCKET_ERROR)
         return 0;
@@ -365,7 +367,7 @@ int writeEntityData(BytesIO &data, const Creature::EntityData &previous, const C
     writeField(chunks, mask, bit, previous.ownerId, current.ownerId, full);
     writeField(chunks, mask, bit, previous.focusId, current.focusId, full);
     writeField(chunks, mask, bit, previous.rarity, current.rarity, full);
-    writeField(chunks, mask, bit, previous.unused19c, current.unused19c, full);
+    writeField(chunks, mask, bit, previous.extraAttackers, current.extraAttackers, full);
     writeField(chunks, mask, bit, previous.spawnSlot, current.spawnSlot, full);
     writeField(chunks, mask, bit, previous.origin, current.origin, full);
     writeField(chunks, mask, bit, previous.questZone, current.questZone, full);

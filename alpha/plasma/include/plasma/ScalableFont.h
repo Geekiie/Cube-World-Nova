@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <map>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include "plasma/Matrix.h"
@@ -82,6 +83,10 @@ public:
     ScalableGlyph *getBitmapGlyph(ScalableGlyphMap *glyphs, unsigned short character, bool stroke);
     ScalableGlyph *getTransformedGlyph(ScalableGlyphMap *glyphs, unsigned short character, bool stroke);
     void wrapText(std::wstring &text, float width);
+    // The player's language (plasma/Language.h, ScalableFont.cpp).
+    const std::wstring &inPlayersLanguage(const std::wstring &source, std::wstring &translated, bool &changed);
+    void narrow(const std::wstring &source, const std::wstring &shown);
+    void wrapUnspaced(std::wstring &text, float width);
     void calculateSize(const Matrix<float> &matrix, float requestedSize, float requestedStroke, float requestedSpacing,
                        float requestedLeading, Vector<2, float> &size, float &stroke, float &spacing, float &leading);
     void prepare(float size, float stroke, float spacing, float leading, const Matrix<float> &matrix, bool hinted);
@@ -127,6 +132,9 @@ public:
     Vector<2, float> m_maximum;
     bool m_hinted;
     CRITICAL_SECTION m_lock;
+    // How much each translated text is narrowed (narrow), for the language of m_fitEpoch.
+    std::unordered_map<std::wstring, float> m_fits;
+    unsigned m_fitEpoch = 0;
 };
 
 }

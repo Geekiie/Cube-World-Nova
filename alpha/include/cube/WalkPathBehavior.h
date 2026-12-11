@@ -16,6 +16,13 @@ public:
 
     virtual bool Update(Creature *creature, World *world, int elapsed, ServerUpdates *updates);
     virtual Behavior *clone();
+    static bool advance(Creature *, World *, int elapsed, const plasma::Vector<3, Fixed> *points,
+                        int count, int &next, int &timer, float radius);
+    // 2.2.17: true while a friendly NPC has given up walking to this point (no headway for
+    // WalkStallMs; see advance). A behaviour that keeps one goal must then pick another.
+    static bool blocked(const Creature *, const World *, const plasma::Vector<3, Fixed> &point);
+    // 2.2.17: no traveler (player) within reach blocks of the point, so a set-down there is unseen.
+    static bool unseen(const World *, const plasma::Vector<3, Fixed> &point, float reach);
 
     std::vector<plasma::Vector<3, Fixed>> m_path; // world positions, walked in order and then from the start again
     int m_next;                                   // Next waypoint index, kept in range by update.

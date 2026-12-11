@@ -1,0 +1,2 @@
+-- The matched Nova hosts provide combat.damage_applied. This manifest lets
+-- consumers declare which version of the engine event contract they require.

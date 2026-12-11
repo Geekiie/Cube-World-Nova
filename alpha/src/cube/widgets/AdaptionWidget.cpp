@@ -2,6 +2,7 @@
 #include "cube/DefaultBlocks.h"
 #include "cube/widgets/AdaptionWidget.h"
 #include "cube/GameController.h"
+#include "cube/CustomizationBench.h"
 #include "cube/Creature.h"
 #include "plasma/Node.h"
 #include "plasma/Transformation.h"
@@ -11,15 +12,13 @@
 #include "plasma/Engine.h"
 #include "cube/Sprite.h"
 #include "cube/CubeShader.h"
+#include "cube/NovaSkin.h"
 #include <sstream>
 namespace cube {
 
 AdaptionWidget::AdaptionWidget(plasma::Engine *engine, plasma::Node *node, GameController *game,
                                plasma::Node *itemFrame, plasma::Node *rightArrow)
     : Widget(engine, node),
-      m_item(0),
-      m_inventoryTabIndex(-1),
-      m_inventoryItemIndex(-1),
       m_game(game),
       m_itemFrame(itemFrame),
       m_rightArrow(rightArrow)
@@ -68,45 +67,21 @@ void AdaptionWidget::resized()
 }
 
 namespace cube {
-// The platinum coins it costs to adapt the item to the player's level: for each level it lacks, 2
-// * 2^((rarity - 1 + its level) / 4). The exponent keeps the item's own level, so every step costs
-// the same.
-int AdaptionWidget::getCost()
+void AdaptionWidget::offer(int tab,int index,Item *worn)
 {
-    Item *item = getItem();
-    if (!item)
-        return 0;
-    int cost = 0;
-    for (int level = item->level; level < m_game->m_player->m_entityData.level; level++)
-        cost += pow(2.0f, (item->rarity - 1 + item->level) * 0.25f) * 2.0f;
-    return cost;
+    m_piece={};
+    if(m_game->m_player)m_piece.take(*m_game->m_player,tab,index,worn);
 }
-
 Item *AdaptionWidget::getItem()
 {
-    Item *item;
-    if (m_item) {
-        item = m_item;
-    } else {
-        Creature *player = m_game->m_player;
-        if (player->m_inventory.m_inventoryTabs.empty())
-            return 0;
-        if (m_inventoryTabIndex < 0 || m_inventoryTabIndex >= (int)player->m_inventory.m_inventoryTabs.size())
-            return 0;
-        if (m_inventoryItemIndex < 0)
-            return 0;
-        std::vector<ItemStack> &tab = player->m_inventory.m_inventoryTabs[m_inventoryTabIndex];
-        if (m_inventoryItemIndex >= (int)tab.size())
-            return 0;
-        if (!tab[m_inventoryItemIndex].quantity)
-            return 0;
-        item = &tab[m_inventoryItemIndex].item;
-    }
-    if (item->category != ItemCategoryWeapon && item->category != ItemCategoryShoulder &&
-        item->category != ItemCategoryHands && item->category != ItemCategoryChest &&
-        item->category != ItemCategoryFeet && item->category != ItemCategoryNeck && item->category != ItemCategoryRing)
-        return 0;
-    return item->flags & (1 << ItemFlagAdapted) ? 0 : item;
+    Item *piece=m_piece.resolve(m_game->m_player);
+    return piece && bench::adaptable(*piece)?piece:nullptr;
+}
+bool AdaptionWidget::fit()
+{
+    Item *piece=getItem();auto *p=m_game->m_player;
+    if(!piece || !bench::fit(*piece,p->m_entityData.level,p->m_inventory.m_platinumCoins))return false;
+    m_piece.expected=*piece;return true;
 }
 
 // The item turning in the item frame with its description, the adapted item's description beside
@@ -140,81 +115,36 @@ void AdaptionWidget::draw()
         m_game->m_device->SetRenderState(D3DRS_ZENABLE, FALSE);
         m_game->writeItemInfo(item, 15, 180, 1.0f, 300, true, false, false);
         Item adapted = *item;
-        adapted.level = m_game->m_player->m_entityData.level;
+        if(!bench::adaptRefusal(*item,m_game->m_player->m_entityData.level))adapted.level = short(m_game->m_player->m_entityData.level);
         m_game->writeItemInfo(&adapted, (int)(getContentWidth() * 0.5f + 50.0f), 180, 1.0f, 300, false, false, false);
         m_rightArrow->setVisible(true);
     } else {
         m_rightArrow->setVisible(false);
     }
 
-    std::wstringstream text;
-    text << L"Adaption";
-    m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, 15.0f, 25.0f, 12.0f, 3.0f,
-                                          plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                                          plasma::TEXT_FLAGS_NONE, -1.0f, true);
-    m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, 15.0f, 25.0f, 12.0f, 0.0f,
-                                          plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                                          plasma::TEXT_FLAGS_NONE, -1.0f, true);
-
-    text.str(L"");
-    text << "Adapt";
-    m_engine->getFontEngine()->renderText(
-        L"resource1.dat", text.str(), 0.0f, 0.0f, getContentWidth() / 3.0f, getContentHeight() - 20.0f, 12.0f, 3.0f,
-        plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
-        plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
-        plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER), -1.0f, true);
-    const float *upgradeColor = !item ? plasma::Vector<4, float>(0.7f, 0.7f, 0.7f, 1.0f).m_elements
-                                      : (isPointerOverUpgrade() ? plasma::Vector<4, float>(0.0f, 1.0f, 1.0f, 1.0f)
-                                                                : plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f))
-                                            .m_elements;
-    m_engine->getFontEngine()->renderText(
-        L"resource1.dat", text.str(), 0.0f, 0.0f, getContentWidth() / 3.0f, getContentHeight() - 20.0f, 12.0f, 0.0f,
-        upgradeColor, plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-        plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER), -1.0f, true);
-
-    text.str(L"");
-    text << "Goodbye!";
-    m_engine->getFontEngine()->renderText(
-        L"resource1.dat", text.str(), 0.0f, 0.0f, getContentWidth() * 2.0f / 3.0f, getContentHeight() - 20.0f, 12.0f,
-        3.0f, plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
-        plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
-        plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER), -1.0f, true);
-    const float *goodbyeColor = (isPointerOverGoodbye() ? plasma::Vector<4, float>(0.0f, 1.0f, 1.0f, 1.0f)
-                                                        : plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f))
-                                    .m_elements;
-    m_engine->getFontEngine()->renderText(
-        L"resource1.dat", text.str(), 0.0f, 0.0f, getContentWidth() * 2.0f / 3.0f, getContentHeight() - 20.0f, 12.0f,
-        0.0f, goodbyeColor, plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-        plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER), -1.0f, true);
-
-    int y = (int)(getContentHeight() - 50.0f);
-    text.str(L"");
-    text << getCost() << " Platinum Coins ";
-    m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, 220.0f, (float)y, 10.0f, 2.5f,
-                                          plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                                          (1 << plasma::TEXT_RIGHT), -1.0f, true);
-    m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, 220.0f, (float)y, 10.0f, 0.0f,
-                                          plasma::Vector<4, float>(0.5f, 0.2f, 1.0f, 1.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                                          (1 << plasma::TEXT_RIGHT), -1.0f, true);
-    text.str(L"");
-    text << "COST:";
-    m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, 15.0f, (float)y, 10.0f, 2.0f,
-                                          plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                                          plasma::TEXT_FLAGS_NONE, -1.0f, true);
-    m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, 15.0f, (float)y, 10.0f, 0.0f,
-                                          plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                                          plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
-                                          plasma::TEXT_FLAGS_NONE, -1.0f, true);
+    // 2.2.15: Nova's slate skin (the panel keeps Alpha's size and hit strips, so the skin draws
+    // at 1x here): the title, two buttons over the bottom strips (Adapt teal, dimmed without a
+    // piece; Goodbye plain), and the cost in platinum above them.
+    skin::useEngine(m_engine);
+    skin::state().k = 1.f;
+    const float w = getContentWidth(), h = getContentHeight();
+    const int level=m_game->m_player?m_game->m_player->m_entityData.level:0;
+    const wchar_t *why=item?bench::adaptRefusal(*item,level):nullptr;
+    const int fee=item && !why?bench::adaptionCost(*item,level):0;
+    const bool available=fee>0 && m_game->m_player && m_game->m_player->m_inventory.m_platinumCoins>=fee;
+    const bool upgrade = available && isPointerOverUpgrade(), goodbye = isPointerOverGoodbye();
+    skin::button(skin::Rect{8.f, h - 28.f, w * .5f - 12.f, 24.f}, upgrade, false, available);
+    skin::button(skin::Rect{w * .5f + 4.f, h - 28.f, w * .5f - 12.f, 24.f}, goodbye, false, false);
+    skin::flush(false);
+    skin::text(L"Adaption", 15.f, 25.f, 12.f, skin::pal::ink, 0, false, 2.f);
+    skin::text(L"Adapt", w * .25f - 2.f, h - 12.f, 11.f,
+               !available ? skin::alpha(skin::pal::muted, .55f) : upgrade ? skin::rgba(.85f, .96f, 1.f) : skin::pal::ink, 1, false, 2.f);
+    skin::text(L"Goodbye", w * .75f, h - 12.f, 11.f, goodbye ? skin::rgba(.85f, .96f, 1.f) : skin::pal::ink, 1, false, 2.f);
+    skin::section(L"COST", 15.f, h - 46.f, 60.f, false);
+    if(item) {
+        const std::wstring price=why?std::wstring(why):std::to_wstring(fee)+L" platinum";
+        skin::text(price,w-12.f,h-46.f,why?8.f:10.f,available?skin::pal::ink:skin::pal::muted,2,false,2.f);
+    }
+    skin::state().k = skin::state().scale;
 }
 }

@@ -58,7 +58,11 @@ public:
         } else {
             if (index >= m_size)
                 resize(index + 1, 0);
-            if (!m_blocks[index].isAboveWater()) {
+            // Explicitly enclosed space can be drained. Ordinary removal in the sea
+            // continues to leave the water in place.
+            if (block.isInterior() && !block.isSolid()) {
+                m_blocks[index] = block;
+            } else if (!m_blocks[index].isAboveWater()) {
                 if (block.type & BlockTypeMask) {
                     m_blocks[index] = block;
                     m_blocks[index].type |= (1 << BlockFlagUnderwater);

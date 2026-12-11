@@ -13,6 +13,8 @@ public:
 
     // Milliseconds until the next change of direction: 3000..7999.
     int m_timer;
+    // 2.2.17 (friendly NPCs only): milliseconds pressed against something without moving.
+    int m_stuckMs = 0;
 };
 
 }

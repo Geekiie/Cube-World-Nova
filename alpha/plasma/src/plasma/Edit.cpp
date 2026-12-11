@@ -110,7 +110,8 @@ void Edit::draw()
             caretPosition.m_elements[1] = -m_textShape->m_pixelSize;
             caretExtent.m_elements[0] = 1.0f;
             caretExtent.m_elements[1] = m_textShape->m_pixelSize * 1.25f;
-            m_engine->drawCaret(caretPosition, caretExtent, Vector<4, float>(1.0f, 0.0f, 0.0f, 1.0f));
+            // Nova: white, like the typed text on the menus' dark fields.
+            m_engine->drawCaret(caretPosition, caretExtent, Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
         }
         m_engine->getFontEngine()->unlock();
     }
@@ -186,6 +187,8 @@ void Edit::initialize()
 {
     Shape *shape = m_node->m_shape;
     m_textShape = shape && shape->getType() == SHAPE_TEXT ? static_cast<TextShape *>(shape) : 0;
+    // What is typed here is shown as typed, whatever language the game speaks (plasma/Language.h).
+    if (m_textShape) m_textShape->m_raw = true;
     clampSelection();
     if (m_node && m_node->m_parent && m_node->m_parent->m_shape)
         m_node->m_parent->m_display->m_clipping.value() = DISPLAY_CLIPPING_ENABLED;

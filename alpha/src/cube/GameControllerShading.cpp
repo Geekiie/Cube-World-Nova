@@ -1,11 +1,13 @@
 // Shades block-face corners from neighboring block light and occlusion.
 #include "cube/GameController.h"
 #include "cube/WorldBlocks.h"
+#include "cube/FloorSkyLine.h"
+#include "cube/MeshWindow.h"
 #include <math.h>
 namespace cube {
 
 plasma::Vector<4, float> GameController::shade(int x, int y, int z, const plasma::Vector<4, float> &color,
-                                               const plasma::Vector<3, int> &normal, bool plain)
+                                               const plasma::Vector<3, int> &normal, bool plain, bool cavernBounce)
 {
     if (plain)
         return color;
@@ -46,14 +48,31 @@ plasma::Vector<4, float> GameController::shade(int x, int y, int z, const plasma
     float weight = 0.0f;
     float light = 0.0f;
     float open = 0.0f;
+    const floor_sky_line::MeshCut *cut = floor_sky_line::meshCut();
+    // 2.2.222g: inside a chunk's mesh the columns are at hand and a corner met before keeps its sums
+    // (MeshWindow.h); they depend on the corner and the face's side alone, never on the colour.
+    mesh_window::Window &window = mesh_window::window();
+    mesh_window::Window::Slot *kept = nullptr;
+    bool known = false;
+    if (window.live)
+        kept = window.find(x, y, z, (normal[0] + 1) * 9 + (normal[1] + 1) * 3 + normal[2] + 1, known);
+    if (known) {
+        weight = kept->sums.weight;
+        light = kept->sums.light;
+        open = kept->sums.open;
+    } else {
     for (int dx = from[0]; dx < to[0]; dx++) {
         for (int dy = from[1]; dy < to[1]; dy++) {
             for (int dz = from[2]; dz < to[2]; dz++) {
-                const Block &block = m_world.getBlock(x + dx, y + dy, z + dz, 0);
+                const Block &block = window.live ? window.block(m_world, x + dx, y + dy, z + dz)
+                                                 : m_world.getBlock(x + dx, y + dy, z + dz, 0);
                 int type = block.type & ~BlockFlagMask;
                 float empty = 1.0f;
                 int level;
-                if (type == 13) {
+                // 2.2.12: rock a floor sky's cut leaves out of the mesh is open air here (FloorSkyLine.h).
+                if (cut && cut->hides(x + dx, y + dy, z + dz)) {
+                    level = cut->light;
+                } else if (type == 13) {
                     level = 255;
                 } else if (type != BlockAir && type != BlockWater) {
                     level = MinimumBlockLight;
@@ -80,9 +99,27 @@ plasma::Vector<4, float> GameController::shade(int x, int y, int z, const plasma
             }
         }
     }
+    if (kept) {
+        kept->sums.weight = weight;
+        kept->sums.light = light;
+        kept->sums.open = open;
+    }
+    }
     if (weight > 0.0f) {
         brightness = light / (weight * 255.0f);
         openness = open / weight;
+    }
+
+    if(cavernBounce && open>0.f) {
+        // This corner already has a baked cave exposure. Solid samples at level five
+        // must not also bleach the pigment and extinguish the bounced light a second time.
+        // 2.2.226 (the player: crevices and corners should be much darker, open ground brighter): only a little bounce
+        // lifts an enclosed corner (was 76% of what the rock took away), and the enclosure darkens it further.
+        const float air=(light-MinimumBlockLight*(weight-open))/(255.f*open);
+        const float indirect=.24f*(1.f-openness)*air;
+        const float pigment=.80f+.20f*openness;
+        const float occlusion=.62f+.38f*openness*openness;
+        return {color[0]*pigment,color[1]*pigment,color[2]*pigment,(std::min)(1.f,(brightness+indirect)*occlusion)};
     }
 
     // The colour greyed: a tenth of it, pushed away from its luminance ten times over (the luminance

@@ -1,0 +1,120 @@
+diff --git a/nova-engine/Nova.cpp b/nova-engine/Nova.cpp
+index fdbb6fc..09bb2e4 100644
+--- a/nova-engine/Nova.cpp
++++ b/nova-engine/Nova.cpp
+@@ -2,6 +2,7 @@
+ #include "NovaIds.h"
+ #include "cube/World.h"
+ #include "cube/Creature.h"
++#include "cube/HitPacket.h"
+ #include "cube/Spawn.h"
+ #include "cube/RaceIds.h"
+ #include "cube/SpriteIds.h"
+@@ -605,7 +606,7 @@ double fire(Event event, double value, Context context, std::initializer_list<Fi
+             log(h.mod->id + " in " + names[event] + ": " + (msg ? msg : "expected nil or finite number"));
+             ExitProcess(3);
+         }
+-        if (!lua_isnil(L, -1))
++        if (event != DamageApplied && !lua_isnil(L, -1))
+             value = lua_tonumber(L, -1);
+         lua_pop(L, 1);
+     }
+@@ -613,6 +614,19 @@ double fire(Event event, double value, Context context, std::initializer_list<Fi
+     currentEvent = prior;
+     return value;
+ }
++void damageApplied(cube::World &world, cube::Creature &target, const cube::HitPacket &hit, float hpBefore)
++{
++    const float hpAfter = target.m_entityData.hp;
++    if (!active(DamageApplied) || !(hit.damage > 0 && hpBefore > hpAfter))
++        return;
++
++    const double lost = static_cast<double>(hpBefore) - hpAfter;
++    fire(DamageApplied, lost, {&world, &target},
++         {{"hp_before", hpBefore}, {"hp_after", hpAfter}, {"attacker", hit.attackerId},
++          {"local_attacker", int(world.m_localPlayer && world.m_localPlayer->m_id == hit.attackerId)},
++          {"hit_type", int(hit.hitType)}, {"critical", int(hit.critical)}});
++}
++
+ void tick(cube::World *world, int ms)
+ {
+     std::vector<std::pair<long long, Wire>> work;
+diff --git a/nova-engine/Nova.h b/nova-engine/Nova.h
+index ee39841..2c39231 100644
+--- a/nova-engine/Nova.h
++++ b/nova-engine/Nova.h
+@@ -22,7 +22,7 @@ namespace nova {
+         X(Step, "creature.tick") X(HP, "stat.max_hp") X(Attack, "stat.attack") X(Hit, "combat.damage")                 \
+             X(Buff, "effect.duration") X(Cooldown, "ability.cooldown") X(Animation, "animation.time")                  \
+                 X(Key, "input.key") X(Hud, "ui.draw") X(Sound, "sound.volume") X(Message, "net.message")               \
+-                    X(Use, "item.use")
++                    X(Use, "item.use") X(DamageApplied, "combat.damage_applied")
+ #define NOVA_ENUM(key, name) key,
+ enum Event {
+     NOVA_EVENTS(NOVA_ENUM) Count
+@@ -63,6 +63,7 @@ bool checking();
+ bool active(Event event);
+ double fire(Event event, double value, Context context, std::initializer_list<Field> fields = {},
+             const std::string *recipient = nullptr, const std::string *payload = nullptr);
++void damageApplied(cube::World &world, cube::Creature &target, const cube::HitPacket &hit, float hpBefore);
+ void tick(cube::World *world, int ms);
+ void hud(cube::GameController *game);
+ const std::vector<std::string> &modelFiles();
+diff --git a/src/cube/GameController.cpp b/src/cube/GameController.cpp
+index 650d652..f11e404 100644
+--- a/src/cube/GameController.cpp
++++ b/src/cube/GameController.cpp
+@@ -7289,11 +7289,13 @@ void GameController::update(int milliseconds)
+             }
+             if (it->stunTime > 0)
+                 m_player->m_entityData.stunTime = std::max(it->stunTime, m_player->m_entityData.stunTime);
++            const float hpBefore = m_player->m_entityData.hp;
+             m_player->m_entityData.hp -= it->damage;
+             if (m_player->m_entityData.hp < 0.0f)
+                 m_player->m_entityData.hp = 0.0f;
+             if (m_player->m_entityData.hp > m_player->maxHP())
+                 m_player->m_entityData.hp = m_player->maxHP();
++            nova::damageApplied(m_world, *m_player, *it, hpBefore);
+         }
+     }
+ 
+diff --git a/src/cube/World.cpp b/src/cube/World.cpp
+index 4006478..060bcc7 100644
+--- a/src/cube/World.cpp
++++ b/src/cube/World.cpp
+@@ -820,6 +820,7 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
+         target->m_entityData.stunTime = std::max(target->m_entityData.stunTime, hit.stunTime);
+     if (m_client && target != m_localPlayer)
+         return;
++    const float hpBefore = target->m_entityData.hp;
+     if (hit.damage > 0.0f) {
+         if (hit.hitType == HitTypeMana) {
+             // The hit is taken by the target's buffs of type 6 (a shield).
+@@ -1028,6 +1029,7 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
+             homeZone->m_spawns[home[2]]->deathDay = m_day;
+         }
+     }
++    nova::damageApplied(*this, *target, hit, hpBefore);
+ }
+ 
+ // Whether the creature may attack the other: a pet (hostility type 5) never attacks a player (0)
+diff --git a/src/cube/WorldUpdate.cpp b/src/cube/WorldUpdate.cpp
+index c4eb221..8ce4622 100644
+--- a/src/cube/WorldUpdate.cpp
++++ b/src/cube/WorldUpdate.cpp
+@@ -4121,6 +4121,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
+                         creature->m_fallStartHeight - height > 20.0f && creature == m_localPlayer) {
+                         float damage =
+                             (float)(((creature->m_fallStartHeight - height) / 20.0f - 1) * creature->maxHP() * 0.5f);
++                        const float hpBefore = creature->m_entityData.hp;
+                         creature->m_entityData.hp -= damage;
+                         int stun = creature->m_entityData.stunTime;
+                         if (!(stun > creature->maxStunTime()))
+@@ -4140,6 +4141,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
+                         hit.damage = damage;
+                         hit.position = creature->m_entityData.position;
+                         hit.critical = 0;
++                        nova::damageApplied(*this, *creature, hit, hpBefore);
+                         outgoing->hits.push_back(hit);
+                     }
+                     height -= Fixed(move);

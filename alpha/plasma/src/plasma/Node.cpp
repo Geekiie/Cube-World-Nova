@@ -27,6 +27,16 @@ enum {
 };
 }
 
+NodeSkinHook g_nodeSkinHook = 0;
+
+void Node::drawShape()
+{
+    if ((m_flags & (1u << NODE_SKINNED)) && g_nodeSkinHook && g_nodeSkinHook(this))
+        return;
+    if (m_shape)
+        m_shape->draw(this);
+}
+
 Node::Node(Engine *engine, Transformation *transformation, Shape *shape, Display *display, const std::wstring &name)
     : NamedObject(engine, name),
       m_userData(0),
@@ -414,8 +424,7 @@ int Node::draw(int mode)
                         m_engine->beginOffscreenDrawing(1.0f);
                         m_engine->clearSurfaceBounds(this, 1.0f);
                     } else if (visible) {
-                        if (m_shape)
-                            m_shape->draw(this);
+                        drawShape();
                         rendered = 1;
                     }
                 } else {
@@ -426,8 +435,7 @@ int Node::draw(int mode)
                 if (blur) {
                     if (clip) {
                         m_engine->endOffscreenDrawing();
-                        if (m_shape)
-                            m_shape->draw(this);
+                        drawShape();
                         ++rendered;
                     }
                     Engine *engine = m_engine;
@@ -467,8 +475,7 @@ int Node::draw(int mode)
                                       maximum[1] - minimum[1] + SurfacePadding);
                 surfaces[0]->draw(minimum, size, minimum, blurScale);
             } else {
-                if (m_shape)
-                    m_shape->draw(this);
+                drawShape();
                 ++rendered;
             }
         }

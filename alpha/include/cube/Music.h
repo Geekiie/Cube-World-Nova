@@ -14,27 +14,9 @@ public:
     };
 
     explicit Music(IXAudio2 *xaudio2);
-    virtual ~Music()
-    {
-        if (m_voice)
-            m_voice->DestroyVoice();
-    }
-
-    // Stops the voice of a previous file, opens fileName, decodes the first buffer, creates a voice
-    // for the stream's format, submits the buffer and starts it. False when the file or the voice
-    // cannot be opened.
-    bool playFile(const std::string &fileName, bool loop);
-    // Stops the voice and closes the stream; the voice is kept.
-    void stop()
-    {
-        if (m_voice) {
-            m_voice->Stop();
-            ov_clear(&m_vorbisFile);
-            m_playing = false;
-            m_endOfStream = false;
-            m_stopPending = false;
-        }
-    }
+    virtual ~Music() {stop();}
+    bool playFile(const std::string &fileName,bool loop);
+    void stop();
     void setVolume(float volume)
     {
         m_volume = volume;
@@ -54,8 +36,8 @@ protected:
     bool m_loop;                                      // The loop argument passed to playFile.
     // Set when the stream ends without looping; the last buffer uses XAUDIO2_END_OF_STREAM.
     bool m_endOfStream;
-    // Set one refill after end of stream; the following refill stops the voice.
-    bool m_stopPending;
+    bool m_decoderOpen;
+    bool nextBuffer();
     unsigned int m_bufferIndex;  // the next buffer to fill, modulo BufferCount
     float m_volume;              // 1.0f; setVolume
     OggVorbis_File m_vorbisFile; // the decoder state

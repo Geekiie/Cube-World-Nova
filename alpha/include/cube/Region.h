@@ -1,6 +1,7 @@
 // Region owns a 64-by-64 grid of zones and their map cells, region records and bookkeeping. World saves its zones before deleting the region.
 #pragma once
 #include <set>
+#include <vector>
 #include "plasma/Vector.h"
 #include "cube/Fixed.h"
 #include "cube/MissionState.h"
@@ -113,6 +114,7 @@ struct Region {
     virtual ~Region();
 
     // Implicit alignment gap.
+    std::vector<short> m_countryRidges; // Client-only, sampled from this generated region.
     bool m_needsServerUpdate; // true
     int m_level;              // 1
     int m_rarity;             // 0

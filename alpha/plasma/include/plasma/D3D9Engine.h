@@ -1,6 +1,7 @@
 #pragma once
 #include <d3d9.h>
 #include "plasma/Engine.h"
+#include "plasma/D3D9Vertex.h"
 
 namespace plasma {
 extern int g_drawingLayer;
@@ -56,6 +57,13 @@ public:
                               const Vector<4, float> &color);
     void setVertexShaderMatrix(unsigned registerIndex, const Matrix<float> &matrix, unsigned count);
     IDirect3DDevice9 *getDevice() const { return m_device; }
+    // Nova's interface skin: untextured coloured triangles (D3D9Vertex, colour and position only)
+    // through the shape shaders, in the current projection. With identity true the positions are
+    // in window pixels (the model-view is ignored), else in the current node's space.
+    // standalone also sets the blend, depth and cull states (for use outside drawWindow).
+    void drawColorTriangles(const D3D9Vertex *vertices, unsigned triangles, bool identity, bool standalone);
+    // 2.2.17: the same with a texture, its coordinates in each vertex's texture field.
+    void drawTextureTriangles(const D3D9Vertex *vertices, unsigned triangles, Texture *texture, bool identity);
 
 private:
     friend class D3D9Texture;

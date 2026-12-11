@@ -162,6 +162,23 @@ enum RaceId {
     RaceMawFish = 153,
     RacePiranha = 154,
     RaceBlowfish = 155,
+    RaceMammothCalf = 180,
+    RaceLumenMoth = 181,
+    RaceCinderHart = 182,
+    RaceMireOracle = 183,
+    RaceSylphMale = 184,
+    RaceSylphFemale = 185,
+    // 2.2.225 (the player: "add 5 new races"): the five new folk of character creation (NovaFolk.h).
+    RaceVulpinMale = 186,
+    RaceVulpinFemale = 187,
+    RaceBarkinMale = 188,
+    RaceBarkinFemale = 189,
+    RaceTidekinMale = 190,
+    RaceTidekinFemale = 191,
+    RaceEmberkinMale = 192,
+    RaceEmberkinFemale = 193,
+    RacePlumekinMale = 194,
+    RacePlumekinFemale = 195,
 };
 
 void raceGroupSizeRange(int race, int &minimum, int &maximum);

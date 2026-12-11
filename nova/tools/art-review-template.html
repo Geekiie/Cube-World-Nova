@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Cube World Nova · Gameplay art review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121b22;color:#f6f0df;font:16px/1.5 Inter,"Segoe UI",sans-serif}
+main{max-width:1650px;margin:auto;padding:32px clamp(16px,4vw,70px) 80px}header{border-bottom:1px solid #41515b;padding:8px 0 22px;margin-bottom:21px}h1{font-size:clamp(2rem,4vw,3.5rem);letter-spacing:-.04em;line-height:1.05;margin:0 0 12px}p{margin:.4rem 0;color:#c5d4d8}
+nav{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin:20px 0}label{display:grid;gap:4px;color:#d3dde0;font-size:.86rem}input,select,button{font:inherit;background:#23313c;color:#fbf4e8;border:1px solid #536773;border-radius:5px;padding:8px}input{min-width:min(300px,90vw)}
+output{padding:8px 0;color:#bdcdd2}.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(285px,100%),1fr));gap:18px}article{background:#1b2831;border:1px solid #33454e;border-radius:6px;overflow:hidden}article[hidden]{display:none}
+article img{width:100%;aspect-ratio:1.78;object-fit:contain;display:block;background:#101820}article>div{padding:12px 14px 14px}article span{font-size:.77rem;color:#afc7cd}article h2{font-size:1.05rem;margin:4px 0 8px;line-height:1.25}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+button{padding:4px 7px;color:#ffd68d;font:12px ui-monospace,Consolas,monospace;cursor:pointer}button:hover{background:#344651}:focus-visible{outline:3px solid #9bdfcf;outline-offset:2px}
+details{margin-top:10px;color:#c5d4d8;font-size:.84rem}summary{cursor:pointer}details ul{padding-left:1.2em}details li{margin:.6em 0}
+article time, article small{display:block;color:#b4c5cb;font-size:.8rem;margin:.25rem 0 .6rem}
+</style></head>
+<body><main><header><h1>Gameplay art review</h1><p>Open an image at full resolution. To give feedback, quote the ID beneath it.</p></header>
+<nav aria-label="Filter and sort images">
+<label>Search images<input id="find" type="search" placeholder="Feature, draft or image ID"></label>
+<label>Feature group<select id="groups"><option value="">All groups</option>{{options}}</select></label>
+<label>Sort by<select id="sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Title A–Z</option></select></label>
+<output id="total" aria-live="polite">{{count}} images</output></nav>
+<section class="gallery" aria-label="Generated gameplay art">{{cards}}</section></main>
+<script>
+const q=document.querySelector('#find'),g=document.querySelector('#groups'),count=document.querySelector('#total');
+const cards=Array.from(document.querySelectorAll('article'));
+const gallery=document.querySelector('.gallery'),sort=document.querySelector('#sort');
+const dateFormat=new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+for(const time of gallery.querySelectorAll('time'))time.textContent=(time.dataset.origin==='Archived'?'Archived · ':time.dataset.origin==='Rendered'?'Rendered · ':'')+dateFormat.format(new Date(time.dateTime));
+function sortCards(){
+    const ordered=cards.slice().sort((a,b)=>{
+        if(sort.value!=='name'){
+            const x=a.dataset.generated,y=b.dataset.generated;
+            if((x==="")!==(y===""))return x?-1:1;
+            if(x!==y)return sort.value==='newest'?Number(y)-Number(x):Number(x)-Number(y);
+        }
+        return a.querySelector('h2').textContent.localeCompare(b.querySelector('h2').textContent,undefined,{numeric:true})||a.id.localeCompare(b.id);
+    });
+    const fragment=document.createDocumentFragment();
+    for(const card of ordered)fragment.append(card);
+    gallery.append(fragment);
+}
+try{const saved=localStorage.getItem('nova.art.sort');if(['newest','oldest','name'].includes(saved))sort.value=saved;}catch{}
+sortCards();
+sort.addEventListener('change',()=>{
+    sortCards();
+    try{localStorage.setItem('nova.art.sort',sort.value);}catch{}
+});
+function filter(){let n=0;const terms=q.value.toLowerCase().trim().split(/\s+/);for(const c of cards){const ok=(!g.value||g.value===c.dataset.group)&&terms.every(t=>c.textContent.toLowerCase().includes(t));c.hidden=!ok;if(ok)n++;}count.textContent=n+(n===1?' image':' images');}
+q.addEventListener('input',filter);g.addEventListener('change',filter);
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const id=b.dataset.copy;try{await navigator.clipboard.writeText(id);b.textContent='Copied '+id;setTimeout(()=>b.textContent=id,1300);}catch{const r=document.createRange();r.selectNodeContents(b);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}});
+</script></body></html>

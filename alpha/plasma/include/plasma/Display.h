@@ -46,6 +46,8 @@ public:
 
     float getBlurRadius() { return m_blurRadius.value(); }
     void setFillColor(const Vector<4, float> &color) { m_fillColor = color; }
+    // The current fill colour (the game tints state through it: hover, selection, held keys).
+    Vector<4, float> fillColor() { return m_fillColor.value(); }
 
     int countNodes() const { return (int)m_nodes.size(); }
 

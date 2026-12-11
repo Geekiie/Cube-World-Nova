@@ -1,5 +1,6 @@
 // Spawn describes a creature to be created by a zone.
 #include "cube/Spawn.h"
+#include <cstring>
 
 #include "cube/Behavior.h"
 #include "cube/RaceIds.h"
@@ -35,6 +36,14 @@ Spawn::Spawn()
       missionResident(false)
 {
     name[0] = 0;
+}
+
+void Spawn::setName(const char *title)
+{
+    constexpr size_t capacity=sizeof(Creature::EntityData::name);
+    static_assert(sizeof(name)>=capacity);
+    fullTitle=std::strlen(title)>=capacity ? title : "";
+    strncpy_s(name,capacity,title,_TRUNCATE);
 }
 
 Spawn::~Spawn()

@@ -109,10 +109,13 @@ add_subdirectory("${zlib_source_SOURCE_DIR}" "${zlib_source_BINARY_DIR}" EXCLUDE
 target_compile_definitions(zlibstatic PUBLIC Z_PREFIX)
 target_compile_definitions(zlibstatic PRIVATE z_errmsg=alpha_z_errmsg)
 target_include_directories(zlibstatic PUBLIC "${zlib_source_SOURCE_DIR}" "${zlib_source_BINARY_DIR}")
-include(cmake/FreeImage.cmake)
-target_include_directories(FreeImage INTERFACE "${FI}/Source")
+add_library(FreeImage INTERFACE)
+target_link_libraries(FreeImage INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/FreeImage.lib")
+target_include_directories(FreeImage INTERFACE "${NOVA_ENGINE}")
 target_compile_definitions(FreeImage INTERFACE FREEIMAGE_LIB)
+enable_language(RC)
 add_executable(Cube WIN32
+ platform/Nova.rc
  src/abstr/Machine.cpp
  src/cube/widgets/AdaptionWidget.cpp
  src/cube/Animation.cpp
@@ -134,7 +137,13 @@ add_executable(Cube WIN32
  src/Thread.cpp
  src/cube/GameController.cpp
  src/cube/GameControllerMovement.cpp
+ src/cube/WollayControls.cpp
+ src/cube/Gamepad.cpp
+ src/cube/WollayMapDisplay.cpp
  src/cube/GameControllerRender.cpp
+ src/cube/WollayLegendDraw.cpp
+ src/cube/WollayTravelArt.cpp
+ src/cube/WollayCampMusic.cpp
  src/cube/GameControllerShading.cpp
  src/cube/widgets/InventoryWidget.cpp
  src/cube/Item.cpp
@@ -165,15 +174,54 @@ add_executable(Cube WIN32
  src/cube/widgets/VoxelWidget.cpp
  src/cube/WalkPathBehavior.cpp
  src/cube/World.cpp
+ src/cube/WollaySky.cpp
+ src/cube/WollayOmens.cpp
+ src/cube/WollayOldVoices.cpp
+ src/cube/TownGuild.cpp
+ src/cube/ArenaGames.cpp
+ src/cube/TownGuildHall.cpp
+ src/cube/TownGuildGoods.cpp
+ src/cube/TownGuildSpeech.cpp
+ src/cube/WollayLocal.cpp
+ src/cube/TravelerStore.cpp
  src/cube/WorldAI.cpp
  src/cube/WorldCamp.cpp
  src/cube/Spawn.cpp
  src/cube/House.cpp
  src/cube/WorldGeneration.cpp
+ src/cube/WollayLandGeneration.cpp
+ src/cube/WollayWard.cpp
+ src/cube/WollayCrown.cpp
+ src/cube/WollayScar.cpp
+ src/cube/WollayPilgrims.cpp
+ src/cube/WollayResidents.cpp
+ src/cube/TownDepths.cpp
+ src/cube/Fieldcraft.cpp
+ src/cube/WollayFishing.cpp
+ src/cube/WollayHeights.cpp
+ src/cube/WollayEcology.cpp
+ src/cube/RedWatch.cpp
+ src/cube/WollayLegends.cpp
+ src/cube/SleepingHill.cpp
+ src/cube/WollayJourney.cpp
+ src/cube/AirWays.cpp
+ src/cube/EndlessTower.cpp
+ src/cube/TravelWays.cpp
+ src/cube/WorldLandmarks.cpp
+ src/cube/WildPlaces.cpp
+ src/cube/WollayHome.cpp
+ src/cube/TravelCamp.cpp
+ src/cube/LivingLegacy.cpp
+ src/cube/PartyDowned.cpp
+ src/cube/Lifeways.cpp
+ src/cube/WollayCaves.cpp
+ src/cube/WollayAtlas.cpp
  src/cube/WorldMap.cpp
  src/cube/widgets/WorldPreviewWidget.cpp
  src/cube/WorldUpdate.cpp
+ src/cube/WollayArts.cpp
  src/cube/XAudio2Engine.cpp
+ src/cube/AdaptiveMusic.cpp
  src/cube/Zone.cpp
  plasma/src/plasma/Attribute.cpp
  plasma/src/plasma/Button.cpp
@@ -224,6 +272,7 @@ else()
 endif()
 target_link_libraries(Cube PRIVATE pugixml sqlite zlibstatic d3d9 dinput8 dxguid winmm ws2_32 iphlpapi glu32 gdi32 ole32 shell32)
 add_executable(Server
+ platform/Nova.rc
  src/cube/Animation.cpp
  src/cube/CombatBehavior.cpp
  src/cube/CompanionBehavior.cpp
@@ -248,19 +297,57 @@ add_executable(Server
  src/cube/SpriteManager.cpp
  src/cube/WalkPathBehavior.cpp
  src/cube/World.cpp
+ src/cube/WollaySky.cpp
+ src/cube/WollayOmens.cpp
+ src/cube/WollayOldVoices.cpp
+ src/cube/TownGuild.cpp
+ src/cube/ArenaGames.cpp
+ src/cube/TownGuildHall.cpp
+ src/cube/TownGuildGoods.cpp
+ src/cube/TownGuildSpeech.cpp
+ src/cube/WollayLocal.cpp
+ src/cube/TravelerStore.cpp
  src/cube/WorldAI.cpp
  src/cube/WorldCamp.cpp
  src/cube/Spawn.cpp
  src/cube/House.cpp
  src/cube/WorldGeneration.cpp
+ src/cube/WollayLandGeneration.cpp
+ src/cube/WollayWard.cpp
+ src/cube/WollayCrown.cpp
+ src/cube/WollayScar.cpp
+ src/cube/WollayPilgrims.cpp
+ src/cube/WollayResidents.cpp
+ src/cube/TownDepths.cpp
+ src/cube/Fieldcraft.cpp
+ src/cube/WollayFishing.cpp
+ src/cube/WollayHeights.cpp
+ src/cube/WollayEcology.cpp
+ src/cube/RedWatch.cpp
+ src/cube/WollayLegends.cpp
+ src/cube/SleepingHill.cpp
+ src/cube/WollayJourney.cpp
+ src/cube/AirWays.cpp
+ src/cube/EndlessTower.cpp
+ src/cube/TravelWays.cpp
+ src/cube/WorldLandmarks.cpp
+ src/cube/WildPlaces.cpp
+ src/cube/WollayHome.cpp
+ src/cube/TravelCamp.cpp
+ src/cube/LivingLegacy.cpp
+ src/cube/PartyDowned.cpp
+ src/cube/Lifeways.cpp
+ src/cube/WollayCaves.cpp
+ src/cube/WollayAtlas.cpp
  src/cube/WorldUpdate.cpp
+ src/cube/WollayArts.cpp
  src/cube/Zone.cpp
  src/server/main.cpp
 )
 target_include_directories(Server PRIVATE include plasma/include)
 target_compile_definitions(Server PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601 _CRT_SECURE_NO_WARNINGS)
 target_link_libraries(Server PRIVATE pugixml sqlite zlibstatic d3d9 dinput8 dxguid winmm ws2_32 iphlpapi glu32 gdi32 ole32 shell32)
-target_sources(Cube PRIVATE platform/FreeImageRuntime.cpp)
+
 target_compile_definitions(Server PRIVATE CUBE_SERVER)
 target_link_libraries(Cube PRIVATE freetype vorbisfile FreeImage)
 foreach(app Cube Server)
@@ -269,14 +356,25 @@ foreach(app Cube Server)
   # no fused multiply-add contraction.
   target_compile_options(${app} PRIVATE -fwrapv -Wa,-mbig-obj -msse2 -mfpmath=sse -ffp-contract=off)
   target_link_options(${app} PRIVATE -static -static-libgcc -static-libstdc++)
+  if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+   target_link_options(${app} PRIVATE -Wl,--large-address-aware)
+  endif()
  else()
   target_compile_options(${app} PRIVATE /std:c++17 /bigobj /EHsc /fp:precise)
+  # 2.2.15: a program database beside every exe, so the crash reports (CrashGuard.h) and their
+  # minidumps can be read. /Zi only adds debug records; /OPT:REF /OPT:ICF keep the release linking.
+  target_compile_options(${app} PRIVATE $<$<CONFIG:Release>:/Zi>)
+  target_link_options(${app} PRIVATE $<$<CONFIG:Release>:/DEBUG> $<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
+  target_link_options(${app} PRIVATE "/MANIFEST:EMBED" "/MANIFESTINPUT:${CMAKE_CURRENT_SOURCE_DIR}/nova-engine/NovaLongPaths.manifest")
   if(CMAKE_SIZEOF_VOID_P EQUAL 4)
    target_compile_options(${app} PRIVATE /arch:SSE2)
+   # 2.2.6: the 32-bit client and server may use up to 4 GB on 64-bit Windows.
+   target_link_options(${app} PRIVATE /LARGEADDRESSAWARE)
   endif()
  endif()
 endforeach()
 include(cmake/Shaders.cmake)
+include("${NOVA_ENGINE}/nova.cmake")
 
 
 if(MINGW)

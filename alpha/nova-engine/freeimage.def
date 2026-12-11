@@ -1,0 +1,11 @@
+LIBRARY FreeImage.dll
+EXPORTS
+_FreeImage_LoadU@12
+_FreeImage_LoadFromMemory@12
+_FreeImage_OpenMemory@8
+_FreeImage_CloseMemory@4
+_FreeImage_GetWidth@4
+_FreeImage_GetHeight@4
+_FreeImage_GetLine@4
+_FreeImage_GetScanLine@8
+_FreeImage_Unload@4

@@ -1,5 +1,26 @@
+#include "cube/Fieldcraft.h"
+#include "cube/Mycology.h"
+#include "cube/StarterKit.h"
+#include "cube/QuestScenarios.h"
+#include "cube/TravelRemedies.h"
+#include "cube/WollayLocal.h"
+#include "cube/WollaySky.h"
+#include "cube/WollayOldVoices.h"
+#include "cube/AncientLayers.h"
+#include "cube/LivingLegacy.h"
+#include "cube/TravelCamp.h"
+#include "Nova.h"
+#include "cube/WollayAngling.h"
+#include "cube/WollayFishArt.h"
+#include "cube/WollayFauna.h"
+#include "cube/WollayGoods.h"
+#include "cube/PilgrimFreight.h"
 // SpriteManager loads voxel models and selects models for items and scenery.
+#include "cube/WollayJourneyRules.h"
+#include "cube/TownGuild.h"
+#include "cube/GuildContracts.h"
 #include "cube/SpriteManager.h"
+#include "cube/RegionalFreight.h"
 #include <d3d9.h>
 #include "cube/Sprite.h"
 #include "cube/ItemIds.h"
@@ -7,6 +28,9 @@
 #include "cube/Item.h"
 #include "cube/Database.h"
 #include "cube/RaceIds.h"
+#include "cube/FarmPlots.h"
+#include "cube/CookingPot.h"
+#include "cube/SupplyRuns.h"
 
 #include "cube/Fixed.h"
 
@@ -37,13 +61,77 @@ SpriteManager::SpriteManager(IDirect3DDevice9 *device)
 
 SpriteManager::~SpriteManager()
 {
+#ifndef CUBE_SERVER
+    clearSpiritSections();
+#endif
     for (int i = 0; i < (int)m_sprites.size(); i++)
         delete m_sprites[i];
 }
 
+int consumableSpriteIndex(int id);
+// 2.2.223: the model a cooking pot's dish is drawn with (CookingPot.h forms).
+int cookedModel(const Item &item)
+{
+    using namespace cooking;
+    Dish d;
+    if (!unpack(item, d)) d.form = Dubious;
+    auto own = [](const char *file, int fallback) { return nova::modelSlot("zz-nova-fieldcraft", file, fallback); };
+    const bool meat = d.noun == NMeat || d.noun == NBird || d.noun == NWolf || d.noun == NJerky;
+    switch (d.form) {
+    case Dubious: return own("cook-dubious.cub", SpriteSnowBerryMash);
+    case RockHard: return own("cook-rock-hard.cub", SpritePumpkinMuffin);
+    case WarmWater: return SpriteWaterFlask;
+    case Elixir:
+        switch (d.effect[0]) {
+        case Mighty: case Hearty: case Mending: case Tough: return SpriteLifePotion;
+        case Mystic: case Wise: case Sneaky: case Lucky: return SpriteManaPotion;
+        default: return SpriteCactusPotion;
+        }
+    case Tea: {
+        static const char *cups[] = {"woodland-tea.cub", "savanna-tea.cub", "emberroot-tea.cub", "marsh-tea.cub"};
+        const int cup = d.effect[0] == Mending ? 0 : d.effect[0] == Energizing ? 1 : d.effect[0] == Spicy ? 2 : 3;
+        return nova::modelSlot("wollay-items", cups[cup], SpriteWaterFlask);
+    }
+    case SpicePaste: case Curry: return own("cook-curry.cub", SpriteSnowBerryMash);
+    case Skewer:
+        if (meat) return own("cook-meat-skewer.cub", SpriteMushroomSpit);
+        if (d.noun >= NStormFish && d.noun <= NFish) return own("zzzz-fish-skewers.cub", SpriteMushroomSpit);
+        return SpriteMushroomSpit;
+    case Roast: return own("cook-roast.cub", SpriteMushroomSpit);
+    case Stew: return own("cook-stew.cub", SpriteSoupGinseng);
+    case Chowder: return own("zzzz-fish-chowder.cub", SpriteSoupGinseng);
+    case Grilled: return own("zzzz-fish-perch.cub", SpriteMushroomSpit);
+    case Platter: return own("zzzz-fish-char.cub", SpriteMushroomSpit);
+    case Saute: return d.noun == NGlowcap || d.noun == NGlowgill ? own("zzzz-kitchen-glowcap-broth.cub", SpriteSoupGinseng)
+                                                                 : own("myco-item-button-stew.cub", SpriteMushroomSpit);
+    case Soup: case Porridge: return SpriteSoupGinseng;
+    case Hash: case Roasted: return own("zzzz-kitchen-savanna-hash.cub", SpritePumpkinMuffin);
+    case Salad: return own("cook-salad.cub", SpriteSnowBerryMash);
+    case Compote: case Simmered: case Medley: case Juice: return SpriteSnowBerryMash;
+    case Pie: return own("cook-pie.cub", SpritePumpkinMuffin);
+    case Cake: return SpritePumpkinMuffin;
+    case Flatbread: return own("cook-flatbread.cub", SpritePumpkinMuffin);
+    case Candy: return SpriteCookie;
+    case Feast: case SurfAndTurf: return own("cook-feast.cub", SpriteMushroomSpit);
+    default: return SpriteSoupGinseng;
+    }
+}
 int consumableSpriteIndex(int id)
 {
+    if (angling::dishId(id)) {
+        const char *models[]={"zzzz-fish-skewers.cub","zzzz-fish-broth.cub","zzzz-fish-chowder.cub",
+            "zzzz-fish-rolls.cub","zzzz-fish-stew.cub","zzzz-fish-perch.cub","zzzz-fish-char.cub"};
+        return nova::modelSlot("zz-nova-fieldcraft",models[id-angling::FirstDish],SpriteMushroomSpit);
+    }
     switch (id) {
+    // The two always-known campfire dishes have their own Alpha-style models
+    // (tools/alpha_kitchen.py); the native sprite is only a missing-file fallback.
+    case ConsumableSavannaHash:
+        return nova::modelSlot("zz-nova-fieldcraft","zzzz-kitchen-savanna-hash.cub",SpritePumpkinMuffin);
+    case ConsumableGlowcapBroth:
+        return nova::modelSlot("zz-nova-fieldcraft","zzzz-kitchen-glowcap-broth.cub",SpriteSoupGinseng);
+    case ConsumableVigorTonic: return SpriteCactusPotion;
+    case ConsumableFocusDraught: return SpriteManaPotion;
     case ConsumableCookie:
         return SpriteCookie;
     case ConsumableLifePotion:
@@ -69,9 +157,168 @@ int consumableSpriteIndex(int id)
     }
 }
 
+#ifndef CUBE_SERVER
+void SpriteManager::clearSpiritSections() {
+    for(auto &edge:m_spiritSections)for(auto &section:edge){delete section;section=nullptr;}
+}
+Sprite *SpriteManager::spiritSection(const Item &blade,int band) {
+    if(!m_device || band<0 || band>=4 || blade.category!=ItemCategoryWeapon || !(blade.flags&journey::Awake))return nullptr;
+    const bool night=journey::nightSpirit(journey::fingerprint(blade));
+    auto &sections=m_spiritSections[int(night)];
+    if(!sections[0]) {
+        const int slot=nova::modelSlot("zz-nova-fieldcraft",night?"zzzzzz-nightskein.cub":"zzzzzz-dawncleft.cub",-1);
+        auto *edge=sprite(slot);
+        if(!edge || !edge->m_voxels || edge->sizeZ()<8)return nullptr;
+        const int nx=edge->sizeX(),ny=edge->sizeY(),nz=edge->sizeZ();
+        for(int n=0;n<4;++n) {
+            const int first=n*nz/4,last=(n+1)*nz/4;
+            auto *part=new Sprite(m_device,false);
+            part->setVoxels(nx,ny,last-first,edge->m_voxels+nx*ny*first,edge->m_showMarkers);
+            sections[n]=part;
+        }
+    }
+    return sections[band];
+}
+#endif
 Sprite *SpriteManager::itemSprite(const Item *item)
 {
+    if (item && local::itemName(*item)) {
+        static const char *const art[] = {nullptr, "alder-broth", "reed-mantle", "striped-bathstone", "reedwake-bowl"};
+        const auto kind = item->modifier & 15;
+        if (kind > 0 && kind < sizeof(art) / sizeof(*art)) {
+            static const std::string prefix = std::string(65, 'z') + "-dipper-";
+            const int slot = nova::modelSlot("zz-nova-fieldcraft", prefix + art[kind] + ".cub", -1);
+            if (slot >= 0) return sprite(slot);
+        }
+    }
+    if(item && freight::parcel(*item)) {
+        static const std::string prefix=std::string(50,'z')+"-freight-";
+        const int slot=nova::modelSlot("zz-nova-fieldcraft",prefix+freight::art(*item)+".cub",-1);
+        if(slot>=0)return sprite(slot);
+    }
+    if(const auto *parcel=item?wollay::signedRoadParcel(item->category,item->id,item->modifier):nullptr) {
+        static const auto prefix=std::string(44,'z')+"-road-";
+        const int origin=(item->modifier>>4)&1;
+        const int slot=nova::modelSlot("zz-nova-fieldcraft",prefix+parcel->art[origin]+".cub",-1);
+        if(slot>=0)return sprite(slot);
+    }
+    if (item && voices::artifactName(*item)) {
+        static const char *models[]={"zzzzzzzzz-listening-coil.cub","zzzzzzzzz-caern-horn.cub",
+            "zzzzzzzzz-meridian-prism.cub","zzzzzzzzz-tuning-wedge.cub"};
+        const int slot=nova::modelSlot("zz-nova-fieldcraft",models[item->modifier&7],-1);
+        if (slot>=0) return sprite(slot);
+    }
+    // 2.2.39: the old peoples' gate relics (AncientLayers.h); Alpha's material sprite stands in.
+    if (const char *model=item?ancients::relicModel(*item):nullptr) {
+        const int slot=nova::modelSlot("zz-nova-fieldcraft",model,-1);
+        if (slot>=0) return sprite(slot);
+    }
+    if(item && item->category==ItemCategoryNeck && item->modifier==ecology::ChimeMark)
+        return sprite(nova::modelSlot("zz-nova-fieldcraft","zzzzz-mimic-chime.cub",SpriteGoldNugget));
+    if(item && item->category==ItemCategoryWeapon && (item->flags&journey::Awake)) {
+        const bool night=journey::nightSpirit(journey::fingerprint(*item));
+        if(item->flags&journey::Form) {
+            const int fallback=weaponSpriteIndex(WeaponGreatsword,item->modifier,item->rarity,ItemMaterialIron);
+            return sprite(nova::modelSlot("zz-nova-fieldcraft",night?"zzzzzz-nightskein.cub":"zzzzzz-dawncleft.cub",fallback));
+        }
+        int index=weaponSpriteIndex(item->id,item->modifier,item->rarity,night?ItemMaterialObsidian:ItemMaterialGold);
+        if(index>0) return sprite(index);
+    }
+    // The trail ribbon (faded, or tied round a trail tag from level 2) and the folded oath have
+    // their own models (tools/keepsake_models.py); Alpha's quest amulets remain the fallback.
+    if (item && wollay::campTool(*item,legacy::Ribbon))
+        return sprite(nova::modelSlot("zz-nova-fieldcraft",std::string(12,'z')+(item->level>=2?"-keepsake-ribbon-tied.cub":"-keepsake-ribbon-faded.cub"),SpriteQuestItemAmulet02));
+    if (item && wollay::campTool(*item,legacy::OathItem))
+        return sprite(nova::modelSlot("zz-nova-fieldcraft",std::string(12,'z')+"-keepsake-oath.cub",SpriteQuestItemAmulet01));
+    if (item && wollay::campTool(*item,wollay::CampKit))
+        return sprite(nova::modelSlot("zz-nova-fieldcraft","zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-trail-roll.cub",SpriteSack));
+    if (item && wollay::campTool(*item,wollay::ReedPipe))
+        return sprite(nova::modelSlot("zz-nova-fieldcraft","zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-trail-pipe.cub",SpriteReed));
+    // 2.2.39: the traveler's lute and hand drum (Lifeways.h; tools/lifeway_instruments.py).
+    if (item && wollay::campTool(*item,lifeway::LuteItem))
+        return sprite(nova::modelSlot("zz-nova-fieldcraft",std::string(14,'z')+"-lifeway-lute.cub",SpriteReed));
+    if (item && wollay::campTool(*item,lifeway::DrumItem))
+        return sprite(nova::modelSlot("zz-nova-fieldcraft",std::string(14,'z')+"-lifeway-drum.cub",SpriteSack));
+    if (item && item->category==ItemCategorySpecial && item->id==angling::ReedRod)
+        return sprite(nova::modelSlot("zz-nova-fieldcraft","zzzz-fish-rod.cub",SpriteReed));
+    if (item && item->category==ItemCategoryMaterial && item->id==angling::GlowPaste)
+        return sprite(nova::modelSlot("zz-nova-fieldcraft","zzzz-fish-bait.cub",SpriteShimmerMushroom));
+    if (item && wollay::blossomTea(*item))
+        return sprite(nova::modelSlot("zz-nova-fieldcraft","zzzzzzzzzzzzzzzzzzzzz-orchard-cup.cub",SpriteWaterFlask));
+    if (item && wollay::campTea(*item)) {
+        static const char *cups[]={"woodland-tea.cub","savanna-tea.cub","emberroot-tea.cub","marsh-tea.cub"};
+        return sprite(nova::modelSlot("wollay-items",cups[item->id-wollay::FirstTea],SpriteWaterFlask));
+    }
+    if (!item) return nullptr;
+    // 2.2.223: a cooking pot's dish wears the model of its kind of dish (Alpha's and Nova's own food where
+    // one fits, tools/cooking_pot_models.py for the rest); raw game its cut.
+    if (cooking::isDish(*item)) return sprite(cookedModel(*item));
+    if (ambush::supply::crate(*item)) return sprite(SpriteCrate); // patch 733: a cook's crate of ingredients
+    if (item->category==ItemCategoryMaterial && item->id==cooking::GameMaterial) {
+        static const char *cuts[]={"cook-raw-meat.cub","cook-raw-bird.cub","cook-crab-meat.cub"};
+        return sprite(nova::modelSlot("zz-nova-fieldcraft",cuts[(std::min)(2u,item->modifier)],SpritePumpkin));
+    }
+    int star=sky::relicSprite(*item);
+    if(star>=0) return sprite(star);
+    if(const int bottle=elixir::model(*item);bottle>=0) return sprite(bottle); // patch 748: each potion's own bottle
+    const int medicine=remedies::index(*item);
+    if(medicine==3 || medicine==4)
+        return sprite(nova::modelSlot("wollay-items",medicine==3?"vigor-tonic.cub":"focus-draught.cub",medicine==3?SpriteCactusPotion:SpriteManaPotion));
+    if(medicine>=25 && medicine<=28) {
+        static const char *names[]={"nettle-poultice.cub","clearwater-tonic.cub","firekeepers-cordial.cub","oracles-tisane.cub"};
+        return sprite(nova::modelSlot("wollay-items",names[medicine-25],SpriteLifePotion));
+    }
+    if(const int mushroom=mycology::model(*item);mushroom>=0) return sprite(mushroom);
+    if(const int humble=starter::model(*item);humble>=0) return sprite(humble); // StarterKit.h
+    // 2.2.9 guild scenario keepsakes, and the rolled chart on an expedition's notice (QuestScenarios.h).
+    if(const char *charm=quests::chartPicture(*item)?quests::charmFile(quests::Chart):quests::keepsakeFile(*item))
+        return sprite(nova::modelSlot("zz-nova-fieldcraft",charm,item->category==ItemCategoryRing?SpriteGoldNugget:SpriteQuestItemAmulet01));
+    // 2.2.17: field and wild produce (FarmPlots.h), each with its own ground model.
+    if(item->category==ItemCategoryMaterial && !item->modifier)
+        if(const char *crop=wollay::farm::produceModel(item->id))
+            return sprite(nova::modelSlot("zz-nova-fieldcraft",crop,SpritePumpkin));
+    int crafted=fieldcraft::model(*item);
+    if(crafted>=0) return sprite(crafted);
+    int gather=guild::materialSprite(*item);
+    if (gather>=0) {
+        if (item->id >= guild::FirstTrophy && item->id < guild::FirstTrophy + guild::TrophyCount) {
+            static constexpr const char *files[] = {
+                "greywolf-sinew.cub", "echo-membrane.cub", "hornet-honeycomb.cub",
+                "meadow-gel.cub", "springwater-gel.cub", "scriven-bone.cub",
+                "rockling-lodestone.cub", "tideplate-shell.cub", "vesper-veil.cub",
+                "gnoll-braid.cub", "ogre-knucklestone.cub", "elm-carapace.cub",
+                "coalheart-wax.cub", "rain-bladder.cub", "river-scute.cub",
+                "grave-mycelium.cub", "rune-bearing.cub", "phylactery-shard.cub",
+                "winter-fleece.cub", "crucible-heart.cub", "rime-lens.cub",
+                "oracle-reed.cub", "cindered-tine.cub", "lantern-silk.cub",
+            };
+            static_assert(sizeof(files) / sizeof(*files) == guild::TrophyCount);
+            const auto file = std::string(74, 'z') + "-guild-specimen-" + files[item->id - guild::FirstTrophy];
+            return sprite(nova::modelSlot("zz-nova-fieldcraft", file, gather));
+        }
+        if(item->id>=guild::FirstGather && item->id<guild::FirstGather+guild::GatherCount) {
+            // Every guild gatherable has its own ground model; the vanilla
+            // sprite in the plant table is only a fallback for a missing file.
+            static const char *const names[guild::GatherCount]={
+                "-roadside-vervain.cub","-amber-resin.cub","-larkspur-seed.cub",
+                "-wind-nettle.cub","-birch-polypore.cub","-marsh-saffron.cub",
+                "-prism-salt.cub","-vein-violet.cub","-tomb-flax.cub","-cipher-amber.cub",
+                "-mirror-pearl.cub","-moonwater-cress.cub","-deep-feverfew.cub","-blind-morel.cub",
+                "-ember-clove.cub","-kiln-mica.cub","-night-balm.cub","-star-quartz.cub"};
+            return sprite(nova::modelSlot("zz-nova-fieldcraft",std::string(62,'z')+names[item->id-guild::FirstGather],gather));
+        }
+        return sprite(gather);
+    }
+    int custom=nova::itemModel(*item);
+    if(custom>=0) return sprite(custom);
     switch (item->category) {
+    case ItemCategoryHeadgear: {
+        const char *files[] = {"trail-hat.cub","river-bandanna.cub","brass-spectacles.cub",
+            "wildflower-crown.cub","festival-antlers.cub"};
+        if (item->id == wollay::KingCrown || item->id == wollay::QueenCrown)   // patch 731
+            return sprite(nova::modelSlot("zz-nova-fieldcraft", item->id == wollay::KingCrown ? "royal-king-crown.cub" : "royal-queen-crown.cub", SpriteNone));
+        return item->id <= wollay::StagAntlers ? sprite(nova::modelSlot("wollay-items",files[item->id],SpriteNone)) : nullptr;
+    }
     case ItemCategoryConsumable:
         return sprite(consumableSpriteIndex(item->id));
     case ItemCategoryFormula:
@@ -79,6 +326,10 @@ Sprite *SpriteManager::itemSprite(const Item *item)
     case ItemCategoryWeapon:
         return sprite(weaponSpriteIndex(item->id, item->modifier, item->rarity, item->material));
     case ItemCategoryChest:
+        if (item->material >= ItemMaterialSteel && item->material <= ItemMaterialMail) {
+            const char *files[] = {"steel.cub","filament.cub","rivet.cub","mail.cub"};
+            return sprite(nova::modelSlot("wollay-items",files[item->material-ItemMaterialSteel],SpriteIronChest1));
+        }
         switch (item->material) {
         case ItemMaterialObsidian:
             return sprite(SpriteObsidianChest);
@@ -247,6 +498,12 @@ Sprite *SpriteManager::itemSprite(const Item *item)
         }
     case ItemCategoryPet:
         switch (item->id) {
+        case RaceMammothCalf:
+            return sprite(SpriteMammothHead);
+        case RaceShepherdDog:
+            return sprite(SpriteShepherdDogBody);
+        case RaceLumenMoth:
+            return sprite(wollay::faunaSprite("wr-lumen-wing.cub", SpriteHornetBody));
         case PetItemTurtle:
             return sprite(SpriteTurtleBody);
         case PetItemEgg:
@@ -256,6 +513,12 @@ Sprite *SpriteManager::itemSprite(const Item *item)
         }
     case ItemCategoryPetFood:
         switch (item->id) {
+        case RaceMammothCalf:
+            return sprite(SpriteBiscuitRole);
+        case RaceLumenMoth:
+            return sprite(SpriteMangoJuice);
+        case RaceShepherdDog:
+            return sprite(SpriteBread);
         case RaceBlueSlime:
             return sprite(SpriteJellyBlue);
         case RaceGreenSlime:
@@ -369,11 +632,33 @@ Sprite *SpriteManager::itemSprite(const Item *item)
     case ItemCategoryBeak:
         return sprite(SpriteParrotBeak);
     case ItemCategoryMaterial:
+        if(item->id==90) return sprite(nova::modelSlot("zz-nova-fieldcraft","zzzzzzzzzzzzzzzzzzz-pollen-fold.cub",SpritePlantFiber));
+        if (item->id == 87 || item->id == 88) {
+            static const std::string prefix = std::string(72, 'z') + "-island-";
+            const bool feather = item->id == 87;
+            const auto name = prefix + (feather ? "wind-plume.cub" : "sun-opal.cub");
+            return sprite(nova::modelSlot("zz-nova-fieldcraft", name,
+                                          feather ? SpriteParrotFeather : SpriteRubyNugget));
+        }
+        if(const int kind=angling::caughtSpecies(item->id);kind>=0) {
+            const int fallback[]={SpriteFish1,SpriteFish2,SpriteMawfish,SpriteFish2,SpriteShark,SpriteFish1,SpritePiranha};
+            // A koi landed on a Veil night (rarity yellow) is the Spectral Koi, with its own ghost model.
+            if(kind==angling::Lantern && item->rarity==ItemRarityYellow)
+                return sprite(nova::modelSlot("zz-nova-fieldcraft",std::string(12,'z')+"-keepsake-spectral-koi.cub",
+                                              angling::fishPart(kind,"catch",fallback[kind])));
+            return sprite(angling::fishPart(kind,"catch",fallback[kind]));
+        }
+        if (item->id >= MaterialArtifactSeal && item->id <= MaterialRestoredArtifact) {
+            const char *files[] = {"seal.cub","spindle.cub","lens.cub","restored-artifact.cub"};
+            return sprite(nova::modelSlot("wollay-items",files[item->id-MaterialArtifactSeal],SpriteFormula));
+        }
         switch (item->id) {
         case MaterialItemLog:
             return sprite(SpriteWoodLog);
         case MaterialItemFeather:
             return sprite(SpriteParrotFeather);
+        case MaterialItemHorn:
+            return sprite(nova::modelSlot("wollay-quests", "zzzz-caern-horn.cub", SpriteQuestItemAmulet01));
         case MaterialItemHair:
             return sprite(SpriteMammothHair);
         case MaterialItemCapsule:
@@ -403,6 +688,7 @@ Sprite *SpriteManager::itemSprite(const Item *item)
             }
         case MaterialItemNugget:
             switch (item->material) {
+            case 0: // Earlier worlds generated some foundry nuggets without a material.
             case ItemMaterialIron:
                 return sprite(SpriteIronNugget);
             case ItemMaterialSilver:
@@ -503,6 +789,8 @@ Sprite *SpriteManager::itemSprite(const Item *item)
         }
     case ItemCategorySpecial:
         switch (item->id) {
+        case journey::Hook: return sprite(nova::modelSlot("zz-nova-fieldcraft","zzzzzzzzzzzzzzzzzz-cliff-hook.cub",SpriteIronPickaxe));
+        case journey::Wing: return sprite(nova::modelSlot("zz-nova-fieldcraft","zzzzzzzzzzzzzzzzzz-votive-wing.cub",SpriteDragonWing));
         case SpecialItemBoat:
             return sprite(SpriteBoat2);
         default:
@@ -517,6 +805,9 @@ Sprite *SpriteManager::itemSprite(const Item *item)
 
 void SpriteManager::loadSprites(const std::string &directory)
 {
+#ifndef CUBE_SERVER
+    clearSpiritSections();
+#endif
     m_sprites.resize(SpriteSlotCount);
     for (int i = 0; i < (int)m_sprites.size(); i++)
         m_sprites[i] = new Sprite(m_device, false);
@@ -526,7 +817,7 @@ void SpriteManager::loadSprites(const std::string &directory)
         path = directory + "/";
 
     Database *database = new Database();
-    database->open(path + "data1.db");
+    database->openArchive(path + "data1.db");
     path = "";
 
     m_sprites[SpriteCubequest4]->load(path + "cubequest4.cub", database, true);
@@ -3101,6 +3392,14 @@ void SpriteManager::loadSprites(const std::string &directory)
     m_sprites[SpriteManacube]->load(path + "manacube.cub", database, true);
     m_sprites[SpriteMaptile]->load(path + "maptile.cub", database, true);
     m_sprites[SpriteCloud02]->load(path + "cloud02.cub", database, true);
+    for(const auto& file:nova::modelFiles()) {
+        auto* model=new Sprite(m_device,false);
+        // 2.2.17: the ~2,800 variant-body parts (variants/vb-*.cub, VariantBodies.h) load when first drawn.
+        const std::size_t cut=file.find_last_of("/\\");
+        const bool deferred=file.compare(cut==std::string::npos?0:cut+1,3,"vb-")==0;
+        if (!file.empty() && !deferred) model->load(file,nullptr,true);
+        m_sprites.push_back(model);
+    }
 
     if (database)
         delete database;
@@ -3148,8 +3447,11 @@ int weaponSpriteIndex(int id, int modifier, int rarity, int material)
         switch (material) {
         case ItemMaterialObsidian:
             return SpriteObsidianGreatsword;
-        case ItemMaterialBone:
-            return SpriteBoneGreatsword;
+        // 2.2.18 (the player: "Greatblade also doesnt appear at all. Neither does greataxe."): Alpha's
+        // data has no bone-greatsword.cub or bone-greataxe.cub (SpriteManager loads both names, but
+        // data1.db holds neither), so a bone greatsword or greataxe drew an empty sprite: nothing in
+        // the hand, the bag or on the ground. They take the iron model of their kind (the starter
+        // pieces have their own, StarterKit.h). SpriteBoneGreatsword/Greataxe stay loaded (empty).
         default:
             return SpriteIronGreatsword1 + modifier % WeaponModelVariants * RaritySpriteCount +
                    std::min<int>(rarity, ItemRarityYellow);
@@ -3193,8 +3495,7 @@ int weaponSpriteIndex(int id, int modifier, int rarity, int material)
         switch (material) {
         case ItemMaterialObsidian:
             return SpriteObsidianGreataxe;
-        case ItemMaterialBone:
-            return SpriteBoneGreataxe;
+        // 2.2.18: no bone-greataxe.cub in Alpha's data (see WeaponGreatsword): the iron model.
         case ItemMaterialSaurian:
             return SpriteSaurianGreataxe;
         default:

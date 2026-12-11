@@ -23,6 +23,7 @@ public:
     void saveMonster(const MonsterState &monster);
 
     void loadCreature(Creature *creature);
+    bool tryLoadCreature(Creature *creature);
     void saveCreature(Creature *creature);
 
     void loadZone(World *world, Zone *zone);

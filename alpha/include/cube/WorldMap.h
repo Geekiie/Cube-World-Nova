@@ -8,6 +8,7 @@
 #include "plasma/Matrix.h"
 #include "plasma/Vector.h"
 #include "cube/Database.h"
+#include "cube/PersonalMap.h"
 #include "cube/BytesIO.h"
 #include "cube/Region.h"
 #include "cube/Sprite.h"
@@ -17,6 +18,7 @@ struct IDirect3DDevice9;
 
 namespace cube {
 
+namespace country_view {struct View;}
 class CubeShader;
 class Sprite;
 class World;
@@ -24,7 +26,8 @@ class World;
 // Individual flags are bit indices; use (1 << flag) to form a mask.
 enum ZoneTileFlag {
     ZoneTileDiscovered = 0,
-    ZoneTileBuilt = 1
+    ZoneTileBuilt = 1,
+    ZoneTileVisited = 2
 };
 
 // The map tile of one zone.
@@ -35,9 +38,18 @@ public:
     // An undiscovered zone uses a green quest marker.
     bool isDiscovered() { return m_flags & (1 << ZoneTileDiscovered); }
 
+    bool visibleTerrain(bool livingGeography) const {
+        return wasVisited() || (!livingGeography && (m_flags & (1 << ZoneTileDiscovered)));
+    }
+    bool wasVisited() const { return (m_flags & (1 << ZoneTileVisited)) != 0; }
+
     int m_baseZ;                                 // model base in units of 8 blocks
     Sprite *m_sprite;                            // the zone's model, owned
-    bool unused0c;                               // false from the constructor; nothing reads it
+    bool m_cacheUnavailable; // Retry when the live zone arrives or the chart region is reopened.
+    bool needsTerrain(bool live) const {
+        if(live)return !m_sprite || m_needsRebuild;
+        return !m_sprite && !m_cacheUnavailable && (m_flags&(1<<ZoneTileBuilt));
+    }
     Region::Cell m_cell;                         // saved with the tile
     std::list<plasma::Vector<3, int>> m_markers; // block positions
     bool m_needsRebuild;
@@ -94,7 +106,7 @@ public:
     // more than 8 regions from it.
     void cleanUp(int x, int y);
     // The landscape tile nearest to block column (x, y) (shifted by the world's landscape offset)
-    // among the 3 x 3 cells around it; null unless all of them are loaded and have a model.
+    // among the 3 x 3 cells around it; waits for the nine records (and native models in original geography).
     LandscapeTile *nearestLandscape(int x, int y);
     Region::Record *getRecord(int x, int y);
     ZoneTile *getZoneTile(int x, int y);
@@ -107,20 +119,72 @@ public:
     // nearer neighbours when radius is 0) with their markers; full (the M key's map) adds placeholder
     // tiles for zones without a model, the region's missions and cities; then the creatures' map
     // signs. milliseconds advances m_clock.
+    // 2.2.17: reach (blocks, the living minimap only) draws the zones whose centre lies within it of
+    // center, or below 0.35 the coarse land within it, and bounds the minimap's signs; terrain false
+    // draws only the creature signs (the underground chart's traveler head, WollayMapDisplay.cpp).
     void render(const plasma::Vector<3, Fixed> &center, int centerX, int centerY, int width, int height,
-                const plasma::Vector<3, float> &rotation, float zoom, int milliseconds, int radius, bool full);
+                const plasma::Vector<3, float> &rotation, float zoom, int milliseconds, int radius, bool full,
+                float reach = 0.f, bool terrain = true);
+    // 2.2.17 (the player: the minimap's size should follow the big map's zoom with every size in between,
+    // and zoomed all the way out show the continent's shape): the living minimap from the shared
+    // map zoom. extent is its half size in view units (at the map view's 300; Alpha's middle step,
+    // 0.8 over three zones, is about 38), reach the blocks it shows round the traveler, zoom the
+    // render zoom (8 * extent / reach), distant below 0.35 (the entered lands' coarse shape).
+    struct MiniView { float zoom, reach, extent; int radius; bool distant; };
+    static MiniView miniView(float mapZoom);
     // Marks the zone tile at zone (x, y) discovered (counted once).
-    void discover(int x, int y);
+    void discover(int x, int y, bool visited = false);
+    bool wasVisited(int zoneX, int zoneY);
+    void readingScale(bool open,float aspect,float &now,float &target);
+    void surveyHorizon(Creature &traveler,float visible,const country_view::View *country=nullptr);
+    unsigned long long chartInk(int zoneX,int zoneY,bool oldVisit);
+    bool seenOnChart(int x,int y);
+    // Map thread: loads the chart sheets the frame asked for, and writes the changed ones.
+    void loadChartSheets();
+    void flushChartSheets();
+    // A town the traveler has walked into (its sign and name show on the map from then on).
+    bool settlementKnown(const Region::Record &record);
+    // 2.2.9: sites a guild expedition sent the traveler to (saved with the character's map as
+    // "guild-sites"). Their dungeon marker shows on the map and minimap from then on.
+    void revealSite(int x,int y);
+    bool siteRevealed(int x,int y);
+    void drawGuildSites(const plasma::Vector<3, Fixed> &center,float zoom,int radius,bool full,const plasma::Matrix<float> &signProjection);
+    // 2.2.15: places a townsperson told the traveler of (TownRumors.h) that are not Alpha dungeon
+    // records: wild camps, great falls, sea ports, floating islands. Saved with the character's map
+    // as "rumors" ({x, y, z, kind}); a turning sign on the full map and the minimap. Told dungeons
+    // go through revealSite.
+    void revealRumor(int x,int y,int z,int kind);
+    bool rumorKnown(int x,int y);
+    void drawRumorSites(const plasma::Vector<3, Fixed> &center,float zoom,int radius,bool full,const plasma::Matrix<float> &signProjection);
+    // Patch 723: the traveler's own pins (MapPins.h), saved with the character's map as "pins" ({x, y, z,
+    // kind}); a still, coloured sign on the full map and the minimap. removePin takes off the pin nearest
+    // (x, y) within reach blocks.
+    void addPin(int x,int y,int z,int kind);
+    bool removePin(int x,int y,int reach);
+    std::vector<plasma::Vector<4, int>> pins();
+    void drawPins(const plasma::Vector<3, Fixed> &center,float zoom,int radius,bool full,const plasma::Matrix<float> &signProjection);
+    // 2.2.11: the guild journal's markers, one per held job at its real site ({x, y, z, kind}: z below
+    // -30000 when unknown; kind 0 work under way, 1 ready to hand in). Set from the journal passages
+    // (GuildMenuView.inl); drawn on the full map and on the minimap (pinned to its edge when farther).
+    void setGuildMarkers(const std::vector<plasma::Vector<4, int>> &markers);
+    void drawGuildMarkers(const plasma::Vector<3, Fixed> &center,float zoom,int radius,bool full,const plasma::Matrix<float> &signProjection);
+    // Map thread: surveys the shape of the lands the traveler has entered (LandShape.inl).
+    void surveyLandShape();
     // Opens the world's map database and reads the discovered count.
     void open();
+    PersonalMap &personalMap();
+    void open(const std::string &owner,const std::string &endpoint,bool returning);
     // Loads the region (x, y) from the database (when the world is named and the region is not loaded
     // yet), takes the world's cells and records where the world has them, and saves it back.
     void loadRegion(int x, int y);
     // Loads or rebuilds the landscape tile (x, y) (see WorldMap.cpp).
     void loadLandscape(int x, int y);
+    void loadSurveyLandscape(int x,int y);
     void loadZone(int x, int y);
     void saveLandscape(int x, int y);
     void saveRegion(int x, int y);
+    bool writeLandscape(int x,int y);
+    bool writeRegion(int x,int y,bool checkpointCount);
 
     // The projection and the view of the last render, the view in blocks (the map's units are 8
     // blocks); markers and signs are drawn with them, and MapOverlayWidget places its labels with

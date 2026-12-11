@@ -1,0 +1,1 @@
+-- The paired native player and host use these models for travel and combat effects.

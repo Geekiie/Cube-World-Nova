@@ -4,6 +4,7 @@
 #include "plasma/Engine.h"
 #include "plasma/FontEngine.h"
 #include "plasma/ScalableFont.h"
+#include "plasma/Language.h"
 #include "plasma/Node.h"
 namespace cube {
 
@@ -26,6 +27,16 @@ plasma::Vector<2, float> ChatWidget::getMaximum()
 // then the type box and, while it is active, the cursor blinking every 500 units of the engine's
 // caret clock. In pixels: the first baseline at 19, the lines 3 in, 10 high with a stroke of 2, a
 // space 5 wide; the type box 12 up from the bottom.
+void ChatWidget::refreshAge()
+{
+    const auto cutoff = std::chrono::steady_clock::now() - std::chrono::seconds(12);
+    unsigned visible = 0;
+    for (const auto &line : m_messageSections)
+        if (!line.empty() && (m_typeboxActive || line.back().received > cutoff)) ++visible;
+    if (visible != m_visibleLines) m_changed = true;
+    m_visibleLines = visible;
+}
+
 void ChatWidget::draw()
 {
     int y = 19;
@@ -35,6 +46,8 @@ void ChatWidget::draw()
 
     for (std::list<std::list<MessageData>>::const_iterator message = m_messageSections.begin();
          message != m_messageSections.end(); ++message) {
+        if (message->empty() || (!m_typeboxActive && std::chrono::steady_clock::now() -
+            message->back().received >= std::chrono::seconds(12))) continue;
         float x = 3.0f;
         for (std::list<MessageData>::const_iterator section = message->begin(); section != message->end(); ++section) {
             if (section->text == L" ") {
@@ -60,6 +73,8 @@ void ChatWidget::draw()
         y += 18;
     }
 
+    // What is being typed is shown as typed.
+    plasma::lang::Raw typed;
     m_scalableFont->renderText(m_typeboxText, 3.0f, getContentHeight() - 12.0f, 10.0f, 2.0f, 0.0f, 0.0f, 0.0f,
                                plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
@@ -190,19 +205,24 @@ void ChatWidget::clampSelection()
 }
 
 // Wrap words twenty pixels before the right edge. spaces are five pixels wide; measure text at size ten with a stroke of two.
-void ChatWidget::printMessage(const std::wstring &text, const plasma::Vector<3, unsigned char> &color)
+void ChatWidget::printMessage(const std::wstring &english, const plasma::Vector<3, unsigned char> &color)
 {
-    // Split the text into words and separators (spaces and line breaks).
+    // The line in the player's language (plasma/Language.h; a caller that prints what a player typed
+    // holds a lang::Raw). Its words are marked: they are drawn one by one and are no longer English.
+    const std::wstring text = plasma::lang::plain(english);
+    // Split the text into words and separators (spaces and line breaks); writing without spaces
+    // (Chinese, Japanese) is cut wherever a line may break.
     int start = 0;
     std::list<std::wstring> words;
     int length = (int)text.size();
     for (int i = 0; i <= length; i++) {
-        if (text[i] == L' ' || text[i] == L'\n' || text[i] == L'\r' || i == length) {
+        const bool separator = i == length || text[i] == L' ' || text[i] == L'\n' || text[i] == L'\r';
+        if (separator || (i > start && plasma::lang::breakable(text[i - 1], text[i]))) {
             if (i - start > 0)
-                words.push_back(text.substr(start, i - start));
-            if (i != length)
+                words.push_back(plasma::lang::marked(text.substr(start, i - start)));
+            if (separator && i != length)
                 words.push_back(text.substr(i, 1));
-            start = i + 1;
+            start = separator ? i + 1 : i;
         }
     }
 

@@ -19,4 +19,11 @@ enum WorldDimensions {
     ObjectCellsPerZone = BlocksPerZone / BlocksPerObjectCell,
     ObjectCellsPerWorld = BlocksPerWorld / BlocksPerObjectCell
 };
+
+// Horizontal coordinates on a traveler's chart are signed blocks relative to
+// the interior midpoint. The save, voxel grid and network keep unsigned-space
+// positions. Convert only at those boundaries, before any change to precision.
+#define NOVA_SIGNED_SURVEY_COORDINATES 1
+constexpr int surveyCoordinate(int storedBlock) { return storedBlock - BlocksPerWorld / 2; }
+constexpr int worldBlockCoordinate(int surveyBlock) { return surveyBlock + BlocksPerWorld / 2; }
 }

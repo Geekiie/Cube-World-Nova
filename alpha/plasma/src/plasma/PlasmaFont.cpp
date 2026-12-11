@@ -1,3 +1,4 @@
+#include "plasma/TextDrawAudit.h"
 // PlasmaFont lays out and draws glyph nodes from a scene font.
 #include "plasma/PlasmaFont.h"
 #include "plasma/Engine.h"
@@ -66,6 +67,11 @@ PlasmaFont *PlasmaFont::clone()
 void PlasmaFont::renderText(const std::wstring &text, const Vector<2, float> &position, const float *fill,
                             const float *outline, int flags)
 {
+    if (text_audit::current) {
+        Matrix<float> placement;
+        m_engine->getModelViewMatrix(placement);
+        text_audit::current->draw('P', text, position[0], position[1], placement.m_elements, fill, outline);
+    }
     m_engine->pushFillColor();
     m_engine->pushOutlineColor();
     m_engine->setFillColor(fill);

@@ -66,6 +66,10 @@ public:
     Vector<2, float> m_minimum;
     Vector<2, float> m_maximum;
     CRITICAL_SECTION m_lock;
+    // The text is the player's own (an edit box): never put into another language (plasma/Language.h).
+    bool m_raw = false;
+    // The language the bounds were measured in (lang::epoch()).
+    unsigned m_tongue = 0;
 };
 
 }

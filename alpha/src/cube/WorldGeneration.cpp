@@ -1,4 +1,57 @@
+#include <thread>
+#include "cube/SurfaceShrines.h"
+#include "cube/SmithStock.h"
+#include "cube/CavernWorksites.h"
+#include "cube/HouseDoors.h"
+#include "cube/Mycology.h"
+#include "cube/NovaPerf.h"
+#include "cube/TownGuild.h"
+#include <limits>
+#include <vector>
+#include "cube/BankCatchLog.h"
+#include "cube/Fieldcraft.h"
+#include "cube/RedWatch.h"
+#include "cube/WollayWard.h"
+#include "cube/WollayScar.h"
+#include "cube/WollayCrown.h"
+#include "cube/CustomizationBench.h"   // patch 744: the castle smithy's bench (CapitalCastle.inl)
+#include "cube/AncientLayers.h"
+#include "cube/WorldLandmarks.h" // 2.2.40 world-scale landmarks
+#include "cube/WildPlaces.h" // patch 708: the overworld places
+#include "cube/TravelCamp.h"
+#include "Nova.h"
+#include "cube/WollayResidents.h"
+#include "cube/TownDepths.h"
+#include "cube/WollayHeights.h"
+#include "cube/AirWays.h"
+#include "cube/EndlessTower.h" // 2.2.40 the Endless Tower
+#include "cube/FoldedGorges.h"
+#include "cube/WollayLegends.h"
+#include "cube/WollayArena.h"
+#include "cube/BeaconBoundary.h"
 #include "cube/WorldDimensions.h"
+#include "cube/WollayLandGeneration.h"
+#include "cube/TownApproach.h"
+#include "cube/OrdinaryRoads.h"
+#include "cube/ParcelRoads.h"
+#include "cube/RoyalRoadJunction.h"
+#include "cube/RegionalFreight.h"
+#include "cube/CivilianPatrol.h"
+#include "cube/RiverTerrace.h"
+#include "cube/RiverChannel.h"
+#include "cube/SeatConfluence.h"
+#include "cube/LandRelief.h"
+#include "cube/ShoreBanks.h"
+#include "cube/WollayCaves.h"
+#include "cube/WollayFauna.h"
+#include "cube/WanderingBands.h"
+#include "cube/NightRoster.h"
+#include "cube/FoeSpawns.h" // 2.2.222: the drawn creature range (refreshZonePopulation)
+#include "cube/LateSpawns.h" // patch 723: the works' people and stock outlive the refresh
+#include "cube/FoeRest.h"   // 2.2.222: a sealed rest survives the dawn's rebuild
+#include "cube/NightTrace.h"
+#include "cube/RareElites.h"
+#include "cube/WollayHome.h"
 // World generation builds regions, terrain, dungeons, buildings, plants and creature spawns.
 #include "cube/Dungeon.h"
 #include "cube/Region.h"
@@ -9,7 +62,21 @@
 #include "cube/CreatureIds.h"
 #include "cube/Spawn.h"
 #include "cube/StatCurves.h"
+#include "cube/WollayDifficulty.h"
+#include "cube/GrandSeats.h"
+#include "cube/RoyalNames.h"   // patch 731
+#include "cube/CapitalAuction.h" // patch 731: the sale's hours (GrandLandmarks.inl)
+#include "cube/WardFamilies.h"   // patch 742: the names of the sale's people (GrandLandmarks.inl)
+#include "cube/WollayGoods.h"  // patch 731: the crowns (CityQuarters.inl dress)
+#include <cstring>
+#include "cube/WollayDungeonState.h"
 #include "cube/Noise.h"
+#include "cube/SeaCountry.h"
+#include "cube/ReefResidents.h"
+#include "cube/KeeperNames.h"
+#include "cube/OrganicTown.h"
+#include "cube/ShopWares.h"
+#include "cube/FarmPlots.h"
 #include <math.h>
 #include <stdlib.h>
 #include <algorithm>
@@ -24,7 +91,13 @@
 #include "cube/RandomInteractionBehavior.h"
 #include "cube/RandomWalkBehavior.h"
 #include "cube/LookAtPlayerBehavior.h"
+#include "cube/PostBehavior.h"
+#include "cube/PenBehavior.h"
+#include "cube/StreetParcels.h"   // patch 725: the trading stable's horses (SettlementWorks.inl stableHorses)
+#include "cube/TradeShells.h"
 #include "cube/ServerUpdates.h"
+#include "cube/CreatureRarity.h"
+#include "cube/WildCamps.h"
 #include <string.h>
 
 #include "cube/SpriteIds.h"
@@ -116,6 +189,72 @@ plasma::Vector<3, float> clampColor(const plasma::Vector<3, float> &color)
     return result;
 }
 
+// 2.2.9: farm animals and pets of the open country are tame stock, not a region's fighters. In a
+// living world they stay near the bottom of the land's level (a cow in level-30 country is about 8).
+static int farmAnimalLevel(int race, int level, bool living)
+{
+    if (!living) return level;
+    switch (race) {
+    case RaceCow: case RaceSheep: case RacePig: case RaceChicken: case RaceHorse: case RaceAlpaca:
+    case RaceBrownAlpaca: case RaceBunny: case RaceCat: case RaceBrownCat: case RaceWhiteCat: case RaceCollie:
+    case RaceShepherdDog: case RaceTerrier: case RaceScottishTerrier:
+        return (std::max)(1, (std::min)(level, 1 + level / 4));
+    default:
+        return level;
+    }
+}
+
+// Generation caches (2.2.5 performance). Each holds pure functions of the block column only, so
+// every value is exactly the one the uncached code computes.
+namespace {
+// The landscape warp's two one-axis noises (World::landscapeOffset and terrainProfile's jitter):
+// noise(y * 0.0005, 3423) depends on y alone and noise(x * 0.0005, 23421) on x alone. A small
+// direct-mapped cache per thread serves the 256 rows and columns a zone asks for many times.
+struct AxisNoise { int key[512]; float value[512]; bool used[512]; };
+inline float axisNoise(AxisNoise &cache,int t,double salt) {
+    const unsigned slot=unsigned(t)&511u;
+    if(cache.used[slot] && cache.key[slot]==t) return cache.value[slot];
+    const float v=noise(t * 0.0005, salt);
+    cache.key[slot]=t; cache.value[slot]=v; cache.used[slot]=true;
+    return v;
+}
+thread_local AxisNoise rowWarp{}, columnWarp{};
+inline float rowWarpNoise(int y) { return axisNoise(rowWarp,y,3423.0); }
+inline float columnWarpNoise(int x) { return axisNoise(columnWarp,x,23421.0); }
+
+// While World::generateZone runs on this thread: riverDistance, roadDistance and
+// vegetationDensity of the zone's 257 x 257 column corners, each computed once. The cache
+// starts after the zone's columns hold their climate (riverDistance reads Field::firelands,
+// which equals blendedFirelands there) and ends with the generation; region records do not
+// change in between.
+struct ColumnCache {
+    const World *world=nullptr;
+    int x0=0,y0=0;
+    bool active=false;
+    std::vector<float> river,road,vegetation;
+    void begin(const World *w,int bx,int by) {
+        world=w;x0=bx;y0=by;active=true;
+        const float unset=std::numeric_limits<float>::quiet_NaN();
+        river.assign(257*257,unset);road.assign(257*257,unset);vegetation.assign(257*257,unset);
+    }
+    float *slot(std::vector<float> &values,const World *w,int x,int y) {
+        if(!active || w!=world)return nullptr;
+        const unsigned dx=unsigned(x-x0),dy=unsigned(y-y0);
+        if(dx>256u || dy>256u)return nullptr;
+        return &values[dx+dy*257];
+    }
+};
+thread_local ColumnCache ownColumnCache;
+// 2.2.222c: the corner survey's helper threads fill the zone thread's cache (each its own cells).
+thread_local ColumnCache *lentColumnCache=nullptr;
+inline ColumnCache &columnCacheHere() { return lentColumnCache?*lentColumnCache:ownColumnCache; }
+struct ColumnCacheScope {
+    bool armed=false;
+    void begin(const World *w,int bx,int by) { ownColumnCache.begin(w,bx,by); armed=true; }
+    ~ColumnCacheScope() { if(armed)ownColumnCache.active=false; }
+};
+}
+
 // Blends humidity from the surrounding three-by-three region records at the displaced block column. Each weight falls with the squared distance beyond the nearest record, scaled by 5e-7 and clamped at zero. Missing records supply 0.5. The zone generator stores the result in Field::humidity.
 float World::blendedHumidity(int x, int y)
 {
@@ -170,7 +309,10 @@ float World::blendedHumidity(int x, int y)
             if (result > 1.0f)
                 result = 1.0f;
         }
-        return result;
+        if (!m_compactSettlements) return result;
+        const float wet = wollay::localClimate(wollay::landAt(m_generationSeed,x,y,true,m_livingGeography),result,false);
+        // Revision 7: the first town's country is temperate meadow (wollay::starterMeadow).
+        return m_livingGeography && m_marketTerritories >= 7 ? wollay::meadowClimate(wet,wollay::starterMeadow(x,y),false) : wet;
     }
     return 0.5f;
 }
@@ -217,8 +359,11 @@ float World::blendedTemperature(int x, int y)
             value += record->temperature * weight;
         }
     }
-    if (weights > 0.0f)
-        return value / weights;
+    if (weights > 0.0f) {
+        if (!m_compactSettlements) return value / weights;
+        const float warm = wollay::localClimate(wollay::landAt(m_generationSeed,x,y,true,m_livingGeography),value / weights,true);
+        return m_livingGeography && m_marketTerritories >= 7 ? wollay::meadowClimate(warm,wollay::starterMeadow(x,y),true) : warm;
+    }
     return 0.5f;
 }
 
@@ -289,6 +434,7 @@ void Dungeon::connect(const plasma::Vector<3, int> &fromPosition, const plasma::
 // Selects the surface block from column humidity, temperature, firelands and height: soil, hot rock, dry sand, shore sand near sea level or snow in cold terrain. River influence and some region kinds fade the sand selection.
 Block World::terrainBlock(int x, int y, int z, float humidity, float temperature, Zone *zone)
 {
+    NOVA_GEN_SPAN(DTerrainBlock);
     Block block;
     block.type = BlockGrass;
     plasma::Vector<3, float> color;
@@ -361,6 +507,7 @@ Block World::terrainBlock(int x, int y, int z, float humidity, float temperature
             block.type = BlockRock;
     }
     block.color = color;
+    wollay::tintSurface(block, wollay::landAt(m_generationSeed, x, y,m_compactSettlements,m_livingGeography), x, y, z, firelands);
     block.type |= (1 << BlockFlagDestructible);
     return block;
 }
@@ -372,8 +519,19 @@ Block World::terrainBlock(int x, int y, int z, float humidity, float temperature
 // square's scenery then shapes it: a lake below a sunken landscape (kind other than 11), a basin
 // (kind 4), walls of a crater (kinds 6 and 7, never below the base height) or a peak (kind 13).
 float World::terrainHeight(int x, int y, Zone *zone)
+{
+    return surveyedTerrainHeight(x,y,zone,nullptr);
+}
+
+float World::surveyedTerrainHeight(int x, int y, Zone *zone, float *wildRelief)
+{
+    return terrainProfile(x,y,zone,wildRelief,true);
+}
+
+float World::terrainProfile(int x,int y,Zone *zone,float *wildRelief,bool sampleGorge)
 // Broad hill and detail noise frequencies.
 {
+    NOVA_GEN_SPAN(DTerrain);
     float hills1 = (noise(m_heightNoiseOffsets[0] + x * 0.0001, m_heightNoiseOffsets[1] + y * 0.0001) + 1.0f) * 0.5f;
     float hills2 = (noise(m_heightNoiseOffsets[2] + x * 0.0001, m_heightNoiseOffsets[3] + y * 0.0001) + 1.0f) * 0.5f;
     float detail1 = (noise(m_heightNoiseOffsets[4] + x * 0.001, m_heightNoiseOffsets[5] + y * 0.001) + 1.0f) * 0.5f;
@@ -401,13 +559,18 @@ float World::terrainHeight(int x, int y, Zone *zone)
     int maxX = (x + BlocksPerRegion) / BlocksPerRegion;
     // Terrain sampling warp: 0.0005 noise with independent channel salts, scaled by three zones.
     int maxY = (y + BlocksPerRegion) / BlocksPerRegion;
-    float jitterX = noise(y * 0.0005, 3423.0) * 3.0f * 256.0f;
-    float jitterY = noise(x * 0.0005, 23421.0) * 3.0f * 256.0f;
+    float jitterX = rowWarpNoise(y) * 3.0f * 256.0f;
+    float jitterY = columnWarpNoise(x) * 3.0f * 256.0f;
     Fixed blockX = x;
     Fixed blockY = y;
     plasma::Vector<2, Fixed> point(blockX + Fixed(jitterX), blockY + Fixed(jitterY));
     RegionRecord *nearest = 0;
     float nearestDistance = 0.0f;
+    // The second pass reuses the first pass's records and distances, in the same order (the
+    // 64-bit fixed to float conversions were computed twice per record and corner).
+    RegionRecord *around[16];
+    float aroundDistance[16];
+    int aroundCount = 0;
     for (int i = minX; i <= maxX; i++) {
         for (int j = minY; j <= maxY; j++) {
             RegionRecord *region = getRegionRecord(i, j);
@@ -415,6 +578,10 @@ float World::terrainHeight(int x, int y, Zone *zone)
                 continue;
             plasma::Vector<2, float> offset(plasma::Vector<2, Fixed>(region->column[0], region->column[1]) - point);
             float distance = offset[1] * offset[1] + offset[0] * offset[0];
+            if (aroundCount < 16) {
+                around[aroundCount] = region;
+                aroundDistance[aroundCount++] = distance;
+            }
             if (!nearest || distance < nearestDistance) {
                 nearest = region;
                 nearestDistance = distance;
@@ -427,13 +594,10 @@ float World::terrainHeight(int x, int y, Zone *zone)
         float weights = 0.0f;
         float heights = 0.0f;
         float land = 0.0f;
-        for (int i = minX; i <= maxX; i++) {
-            for (int j = minY; j <= maxY; j++) {
-                RegionRecord *region = getRegionRecord(i, j);
-                if (!region)
-                    continue;
-                plasma::Vector<2, float> offset(plasma::Vector<2, Fixed>(region->column[0], region->column[1]) - point);
-                float distance = offset[1] * offset[1] + offset[0] * offset[0];
+        for (int k = 0; k < aroundCount; k++) {
+            {
+                RegionRecord *region = around[k];
+                float distance = aroundDistance[k];
                 float falloff = (distance - nearestDistance) * 5e-8f;
                 if (falloff > 1.0f)
                     falloff = 1.0f;
@@ -447,6 +611,13 @@ float World::terrainHeight(int x, int y, Zone *zone)
         }
         baseHeight = heights / weights;
         landShare = land / weights;
+    }
+    // 2.2.12 seas and coasts (SeaCountry.h; crownsurvey::wild lays the same ones).
+    const bool seaCountry = m_livingGeography && m_marketTerritories >= 7 && shownWorld();
+    sea::Column seaColumn;
+    if (seaCountry) {
+        seaColumn = sea::column(m_generationSeed, x, y);
+        sea::home(seaColumn, baseHeight, landShare);
     }
 
     // Hill noise frequency and amplitude.
@@ -496,6 +667,26 @@ float World::terrainHeight(int x, int y, Zone *zone)
         (noise(m_heightNoiseOffsets[14] + x * 0.002, m_heightNoiseOffsets[15] + y * 0.002) + 1.0f) * 50.0f * detail1;
     height += bumps + (noise(m_heightNoiseOffsets[18] + x * 0.01, m_heightNoiseOffsets[19] + y * 0.01) + 1.0f) * 20.0f *
                           detail3;
+    if (seaCountry) height = sea::coast(seaColumn, height);
+    if (m_livingGeography && m_marketTerritories >= 6 && shownWorld() && height > 0.f) {
+        // Relief country (LandRelief.h): ridges, knolls, valleys and tablelands on wild
+        // land. Rivers, coasts and the sites of most records keep their own ground; the
+        // towns blend it out below (townHeight), roads and Crown works further down.
+        const auto country = wollay::landAt(m_generationSeed, x, y, m_compactSettlements, true);
+        float calm = bank * away * landShare * relief::smooth((height - 2.f) / 22.f);
+        if (square) {
+            const int kind = square->kind;
+            if (kind != Region::Record::SceneryNone && kind != Region::Record::SceneryForest &&
+                kind != Region::Record::SceneryCity && kind != Region::Record::SceneryPeak &&
+                kind != Region::Record::SceneryCanyon && kind != Region::Record::SceneryValley &&
+                kind != Region::Record::SceneryMountain)
+                calm *= relief::smooth((square->shapeDistance(blockX, blockY) - .3f) / .9f);
+        }
+        if (calm > 0.f) {
+            NOVA_GEN_SPAN(DRelief);
+            height += calm * relief::lift(m_generationSeed, x, y, height, country.biome, country.edge);
+        }
+    }
 
     if (square && square->kind != Region::Record::SceneryNone) {
         // A lake: a sunken landscape lowers the ground around the record's centre (a noisy disc of the
@@ -561,6 +752,75 @@ float World::terrainHeight(int x, int y, Zone *zone)
             }
         }
     }
+    if (!square || square->kind == Region::Record::SceneryNone || square->kind == Region::Record::SceneryForest) {
+        NOVA_GEN_SPAN(DBiome);
+        wollay::Land land = wollay::landAt(m_generationSeed,x,y,m_compactSettlements,m_livingGeography);
+        if (land.biome != wollay::Native && height > 0.f) {
+            float blend = (std::min)(1.f, land.edge/150.f) * (std::min)(1.f, height/18.f);
+            float ripple = noise(x*0.0085+317.0, y*0.0085+742.0);
+            if (land.biome == wollay::Swamp)
+                height += blend * (-0.38f * height + 3.f*ripple);
+            if (land.biome == wollay::Savanna)
+                height += blend * (-0.35f * std::fmod(height,9.f) + ripple*2.f);
+            if(land.biome==wollay::DeadLands) {
+                height+=blend*(12.f*std::fabs(ripple)-5.f);
+                if(m_livingGeography) {
+                    // Broken shale crests, low pale washes and broad saddles above both
+                    // water and the approach roads. The ridges taper toward each pass.
+                    const float diagonal=float(wollay::wave(unsigned(x+y*2)+(land.organic?unsigned(m_generationSeed):land.key))) / 512.f;
+                    const float bend=float(wollay::wave(unsigned(x*3-y)+(land.organic?unsigned(m_generationSeed):land.key)/7)) / 512.f;
+                    const float crest=(std::max)(0.f,1.f-std::abs(diagonal+.17f*bend)*3.7f);
+                    const float gully=(std::max)(0.f,1.f-std::abs(diagonal-.56f-.11f*bend)*6.f);
+                    const float pass=.40f+.60f*std::abs(bend);
+                    const float approach=std::clamp((road-.05f)*1.6f,0.f,1.f);
+                    const float bank=std::clamp((river-.08f)*1.8f,0.f,1.f);
+                    height+=blend*approach*bank*(crest*crest*(24.f+8.f*ripple)*pass-7.f*gully*gully);
+                }
+            }
+            if (land.biome == wollay::Mushroom)
+                height += blend * (4.f + 6.f*ripple);
+        }
+    }
+    if (square && square->kind == Region::Record::SceneryCity && !wollay::organic::bareTerrain()) {
+        NOVA_GEN_SPAN(DTown);
+        height = wollay::townHeight(height, *square, x, y,m_livingGeography);
+    }
+    height=static_cast<float>(nova::fire(nova::Terrain,height,{this},{{"x",x},{"y",y}}));
+    if (wildRelief) {
+        float nearRoute=(std::min)(1.f,(std::max)(0.f,(road-.04f)*2.f));
+        float waterBank=(std::min)(1.f,(std::max)(0.f,(river-.08f)*1.8f));
+        *wildRelief=nearRoute*nearRoute*(3.f-2.f*nearRoute)*waterBank;
+    }
+    bool royalCrossing=false;
+    if (m_hasMarketWard && shownWorld()) {
+        NOVA_GEN_SPAN(DCrown);
+        auto plan=wollay::crownPlan(m_generationSeed,m_livingGeography);
+        const auto column=wollay::crownColumn(plan,x,y);
+        royalCrossing=wollay::gorge::builtRoad(column.ground);
+        if (column.ground!=wollay::RoadSurface::Wild) {
+            // Region metadata is being constructed during unzoned samples.
+            // Loaded-zone terrain can also follow nearby public road grades.
+            const float grade=float(zone?wollay::crownTravelGrade(*this,plan,x,y):wollay::crownGrade(plan,x,y));
+            // Surveyed roads lie close to the ground, so their verge only needs to
+            // reach as far as the cut or fill is deep (12..160 blocks).
+            const float shoulder=wollay::crownsurvey::endedRadials(plan)
+                ?std::clamp(12.f+1.5f*std::abs(height-grade),16.f,float(wollay::CrownShoulder)):float(wollay::CrownShoulder);
+            float t=float(column.edge)/(m_livingGeography?shoulder:16);
+            if (m_livingGeography) t=std::clamp(t,0.f,1.f);
+            if (m_livingGeography) t=t*t*(3.f-2.f*t);
+            height=grade+(height-grade)*t;
+            if (wildRelief) *wildRelief*=t;
+        }
+        const int edge=wollay::pilgrimEdge(plan,wollay::crownLocal(plan,x,y));
+        height=wollay::pilgrimApproach(plan,x,y,edge,height);
+        if (wildRelief && edge<84) *wildRelief*=std::clamp((edge-12.f)/72.f,0.f,1.f);
+    }
+    if(sampleGorge && m_marketTerritories>=4 && square && square->kind==Region::Record::SceneryCanyon &&
+       !wollay::crownCivicGround(x,y)) {
+        const auto ridge=wollay::gorge::plan(m_generationSeed,int(square->center[0]),int(square->center[1]));
+        const auto cut=wollay::gorge::section(ridge,x,y,height,road*.5f,river,royalCrossing);
+        height-=float(cut.deck?cut.lip:cut.drop);
+    }
     return height;
 }
 
@@ -568,6 +828,7 @@ float World::terrainHeight(int x, int y, Zone *zone)
 plasma::Vector<3, float> World::groundColor(int x, int y, int z, Zone *zone)
 // Ground shade channel offsets/frequencies and RGB noise amplitude.
 {
+    NOVA_GEN_SPAN(DGroundColor);
     float shade = ((noise(y * 0.1 + 98984.0, z * 0.4 + 8437.0) + noise(x * 0.1, z * 0.4)) * 0.5f + 1.0f) * 0.5f;
     float red = noise(m_groundColorNoiseOffsets[4] + x * 0.01, m_groundColorNoiseOffsets[5] + y * 0.01) * 20.0f;
     // Ground base and shade palette.
@@ -873,6 +1134,9 @@ void World::equip(Spawn *spawn, bool keepMultipliers)
         Creature::StatMultipliers &multipliers = spawn->multipliers;
         switch (spawn->race) {
         case RaceSeaCrab:
+        case RaceDragon:
+        case RaceCinderHart:
+        case RaceMireOracle:
         case RaceTroll:
         case RaceDarkTroll:
         case RaceGolem:
@@ -1010,6 +1274,23 @@ namespace {
 enum {
     ShopStockCountRange = 3
 };
+// 2.2.9 (the player: "a lvl 1 provisioner selling level 60 bombs and recipes"): in revision-7 worlds an
+// Alpha vendor's shelf keeps only goods within a small window around the keeper's own level
+// (two under to four over) and at most `cap` of them, so a small shop carries a few things it can
+// sell. Every rand() draw still happens in its old order; only what reaches the shelf changes.
+struct ShopBand {
+    bool on=false; int low=1,high=1,cap=0,shown=0;
+    ShopBand(const World &w,const Spawn *s,int limit) {
+        on=w.m_livingGeography && w.m_marketTerritories>=7;
+        const int level=(std::max)(1,int(s->level));
+        low=(std::max)(1,level-2);high=level+4;cap=limit;
+    }
+    bool take(int level) {
+        if(!on) return true;
+        if(level<low || level>high || shown>=cap) return false;
+        ++shown;return true;
+    }
+};
 }
 
 // Stocks an armour vendor like fillWeaponShop: for each of 30 level steps, one to three pieces
@@ -1018,6 +1299,7 @@ enum {
 // vendor-stock operation fillArmorShop.
 void World::fillArmorShop(Spawn *spawn, int x, int y)
 {
+    ShopBand band(*this,spawn,8);
     for (int step = 0; step < 30; step++) {
         int minimum = (int)levelFromBonus((float)step / 30.0f);
         int maximum = (int)levelFromBonus(((float)step + 0.99999f) / 30.0f);
@@ -1127,7 +1409,7 @@ void World::fillArmorShop(Spawn *spawn, int x, int y)
             if (items.empty())
                 break;
             int index = rand() % items.size();
-            spawn->inventory.add(items[index]);
+            if (band.take(items[index].level)) spawn->inventory.add(items[index]);
             items.erase(items.begin() + index);
         }
     }
@@ -1160,6 +1442,7 @@ enum {
 // this operation fillGeneralShop.
 void World::fillGeneralShop(Spawn *spawn, int x, int y)
 {
+    ShopBand formulas(*this,spawn,4),bombs(*this,spawn,3);
     for (int step = 0; step < 30; step++) {
         int minimum = (int)levelFromBonus((float)step / 30.0f);
         int maximum = (int)levelFromBonus(((float)step + 0.99999f) / 30.0f);
@@ -1194,9 +1477,28 @@ void World::fillGeneralShop(Spawn *spawn, int x, int y)
             item.category = ItemCategorySpecial;
             item.id = SpecialItemHangGlider;
             spawn->inventory.add(item, 0);
+            item.id = legacy::OathItem;
+            spawn->inventory.add(item, 0);
+            item.id = wollay::CampKit;
+            spawn->inventory.add(item, 0);
+            item.id = wollay::ReedPipe;
+            spawn->inventory.add(item, 0);
+            item.id = angling::ReedRod;
+            spawn->inventory.add(item, 0);
+            Item bait;
+            bait.category=ItemCategoryMaterial; bait.id=angling::GlowPaste; bait.level=3;
+            spawn->inventory.add(bait,0);
+            bait.id=MaterialItemFiber;
+            spawn->inventory.add(bait,0);
             item.id = SpecialItemBoat;
             item.material = ItemMaterialWood;
             spawn->inventory.add(item, 0);
+            for (int kind=0;kind<5;++kind) {
+                Item head;
+                head.category = ItemCategoryHeadgear;
+                head.id = (unsigned char)kind;
+                spawn->inventory.add(head,0);
+            }
             // Food for one of the pets.
             item.category = ItemCategoryPetFood;
             item.material = 0;
@@ -1221,7 +1523,16 @@ void World::fillGeneralShop(Spawn *spawn, int x, int y)
                 item.id = RaceMole;
                 break;
             }
-            spawn->inventory.add(item, 0);
+            // 2.2.8: in new worlds (revision 7) pet food is sold only at the stable. The draw
+            // above still happens, so the rest of the shelf keeps its sequence.
+            if (!(m_livingGeography && m_marketTerritories >= 7)) {
+                spawn->inventory.add(item, 0);
+                item.id = RaceShepherdDog;
+                spawn->inventory.add(item, 0);
+                item.id = (wollay::landHash(m_generationSeed,x,y) & 1)
+                        ? RaceMammothCalf : RaceLumenMoth;
+                spawn->inventory.add(item, 0);
+            }
         }
         int count = rand() % ShopFormulaCountRange;
         for (int i = 0; i < count; i++) {
@@ -1238,14 +1549,14 @@ void World::fillGeneralShop(Spawn *spawn, int x, int y)
             formula = rand() % 2 ? randomWeapon(level, rarity, -1) : randomArmor(level, rarity, -1);
             formula.formulaCategory = formula.category;
             formula.category = ItemCategoryFormula;
-            spawn->inventory.add(formula, 0);
+            if (formulas.take(level)) spawn->inventory.add(formula, 0);
         }
         if (rand() % 2) {
             Item bomb;
             bomb.category = ItemCategoryConsumable;
             bomb.id = ConsumableBomb;
             bomb.level = level;
-            spawn->inventory.add(bomb, 0);
+            if (bombs.take(level)) spawn->inventory.add(bomb, 0);
         }
     }
 }
@@ -1268,6 +1579,7 @@ void World::fillInventory(Inventory *inventory, int level, int quality)
 // used; the release calls it fillWeaponShop.
 void World::fillWeaponShop(Spawn *spawn, int x, int y)
 {
+    ShopBand band(*this,spawn,8);
     for (int step = 0; step < 30; step++) {
         int minimum = (int)levelFromBonus((float)step / 30.0f);
         int maximum = (int)levelFromBonus(((float)step + 0.99999f) / 30.0f);
@@ -1340,10 +1652,11 @@ void World::fillWeaponShop(Spawn *spawn, int x, int y)
             if (items.empty())
                 break;
             int index = rand() % items.size();
-            spawn->inventory.add(items[index]);
+            if (band.take(items[index].level)) spawn->inventory.add(items[index]);
             items.erase(items.begin() + index);
         }
     }
+    smith_stock::commonRack(spawn->inventory);
 }
 
 plasma::Vector<2, int> World::findNearestRegion(int x, int y)
@@ -1456,6 +1769,7 @@ void World::fillInteriorBox(int x, int y, int z, const plasma::Vector<3, int> &s
 // block in the shape (water too) prevents it.
 void World::buildArch(int x, int y, int z, int sizeX, int sizeY, int sizeZ, Zone *zone)
 {
+    NOVA_GEN_SPAN(DRocks);
     for (int bx = x - sizeX * 2; bx <= x + sizeX * 2; bx++) {
         for (int by = y - sizeY * 2; by <= y + sizeY * 2; by++) {
             Field *field = getField(bx, by, zone);
@@ -1463,12 +1777,18 @@ void World::buildArch(int x, int y, int z, int sizeX, int sizeY, int sizeZ, Zone
                 continue;
             // Rock/arch outline noise: independent channels deform the section and roughen its stone.
             int bottom = field->m_baseZ;
+            // |noise| <= 1: outside this margin the outline test can never pass (exact skip).
+            if (std::fabs((float)(bx - x) / sizeX) > 1.401f || std::fabs((float)(by - y) / sizeY) > 1.401f)
+                continue;
             for (int bz = (int)(noise(bx * 0.01 + 4394.0, by * 0.01 + 8974.0) * sizeZ + (z + sizeZ)); bz >= bottom;
                  // Arch outline noise frequency (distinct from the documented stone transition rate).
                  bz--) {
+                // The block test has no side effects and is far cheaper than the two outline noises.
+                if (!(getBlock(bx, by, bz, zone).type & (1 << BlockFlagUnderwater)))
+                    continue;
                 float u = noise(by * 0.05, bz * 0.05) * 0.4f + (float)(bx - x) / sizeX;
                 float v = noise(bx * 0.05 + 4374.0, bz * 0.05 + 9898.0) * 0.4f + (float)(by - y) / sizeY;
-                if (u * u + v * v <= 1.0f && (getBlock(bx, by, bz, zone).type & (1 << BlockFlagUnderwater)))
+                if (u * u + v * v <= 1.0f)
                     return;
             }
         }
@@ -1478,6 +1798,9 @@ void World::buildArch(int x, int y, int z, int sizeX, int sizeY, int sizeZ, Zone
             int top = (int)(noise(bx * 0.01 + 4394.0, by * 0.01 + 8974.0) * sizeZ + (z + sizeZ));
             Field *field = getField(bx, by, zone);
             if (!field)
+                continue;
+            // |noise| <= 1: no voxel of this column can fall inside the outline (exact skip).
+            if (std::fabs((float)(bx - x) / sizeX) > 1.501f || std::fabs((float)(by - y) / sizeY) > 1.501f)
                 continue;
             int bottom = field->m_baseZ;
             for (int bz = top; bz >= bottom; bz--) {
@@ -1517,6 +1840,7 @@ void World::buildArch(int x, int y, int z, int sizeX, int sizeY, int sizeZ, Zone
 // built where the shape meets a submerged block that is not water.
 void World::buildRock(int x, int y, int z, int sizeX, int sizeY, int sizeZ, Zone *zone)
 {
+    NOVA_GEN_SPAN(DRocks);
     for (int bx = x - sizeX * 2; bx <= x + sizeX * 2; bx++) {
         for (int by = y - sizeY * 2; by <= y + sizeY * 2; by++) {
             Field *field = getField(bx, by, zone);
@@ -1524,12 +1848,19 @@ void World::buildRock(int x, int y, int z, int sizeX, int sizeY, int sizeZ, Zone
                 continue;
             // Rock/arch outline noise: independent channels deform the section and roughen its stone.
             int bottom = field->m_baseZ;
+            // |noise| <= 1: outside this margin the outline test can never pass (exact skip).
+            if (std::fabs((float)(bx - x) / sizeX) > 1.001f + 10.0f / sizeX ||
+                std::fabs((float)(by - y) / sizeY) > 1.001f + 10.0f / sizeY)
+                continue;
             for (int bz = (int)(noise(bx * 0.01 + 4394.0, by * 0.01 + 8974.0) * 20.0f + (z + sizeZ)); bz >= bottom;
                  bz--) {
+                // The block tests have no side effects and are far cheaper than the outline noises.
+                const Block &here = getBlock(bx, by, bz, zone);
+                if (here.blockType() == BlockWater || !(here.type & (1 << BlockFlagUnderwater)))
+                    continue;
                 float u = noise(by * 0.05, bz * 0.05) * (10.0f / sizeX) + (float)(bx - x) / sizeX;
                 float v = noise(bx * 0.05 + 4374.0, bz * 0.05 + 9898.0) * (10.0f / sizeY) + (float)(by - y) / sizeY;
-                if (u * u + v * v <= 1.0f && getBlock(bx, by, bz, zone).blockType() != BlockWater &&
-                    (getBlock(bx, by, bz, zone).type & (1 << BlockFlagUnderwater)))
+                if (u * u + v * v <= 1.0f)
                     return;
             }
         }
@@ -1539,6 +1870,10 @@ void World::buildRock(int x, int y, int z, int sizeX, int sizeY, int sizeZ, Zone
             int top = (int)(noise(bx * 0.01 + 4394.0, by * 0.01 + 8974.0) * 20.0f + (z + sizeZ));
             Field *field = getField(bx, by, zone);
             if (!field)
+                continue;
+            // |noise| <= 1: no voxel of this column can fall inside the outline (exact skip).
+            if (std::fabs((float)(bx - x) / sizeX) > 1.001f + 10.0f / sizeX ||
+                std::fabs((float)(by - y) / sizeY) > 1.001f + 10.0f / sizeY)
                 continue;
             int bottom = field->m_baseZ;
             for (int bz = top; bz >= bottom; bz--) {
@@ -3300,6 +3635,51 @@ namespace {
 enum {
     PopulationGroundEscapeStepLimit = 100
 };
+
+// Patch 723 (the player: "Make it so npc's of the new races we made can spawn. Good and bad. I don't think they
+// spawn anywhere right now"): the four folk of the creation screen (Vulpine, Treant, Tideborn, Avian) had
+// only a few fixed keepers and courtiers. In a living world about one in four of the people a zone is
+// generated with, townsfolk, travellers, camp folk and the hostile bands alike, is now one of them, of the
+// same sex (so a name still fits its body), in that folk's own colours. Which ones is a hash of the
+// creature's id and the world's seed: no rand() draw, the same on every load and for every player. The
+// starting ward's own cast keep the faces they were written with. `bare` is the look before Alpha's draw.
+void folkAbroad(const World &w, Spawn &s, const Creature::Appearance &bare)
+{
+    if (!w.m_livingGeography || (s.hostilityType != HostilityFriendlyNpc && s.hostilityType != HostilityEnemy))
+        return;
+    if ((s.questZone[2] & 0xffff0000) == 0x57440000)   // WollayResidents.cpp ResidentTag
+        return;
+    int sex = 0;
+    switch (s.race) {
+    case RaceElfMale: case RaceHumanMale: case RaceDwarfMale: case RaceGoblinMale: case RaceOrcMale:
+    case RaceLizardmanMale: case RaceFrogmanMale: sex = 0; break;
+    case RaceElfFemale: case RaceHumanFemale: case RaceDwarfFemale: case RaceGoblinFemale: case RaceOrcFemale:
+    case RaceLizardmanFemale: case RaceFrogmanFemale: sex = 1; break;
+    default: return;
+    }
+    unsigned h = unsigned(s.creatureId) ^ unsigned(s.creatureId >> 32) * 0x9e3779b9u ^ unsigned(w.m_generationSeed) * 0x85ebca6bu ^ 0x666f6c6bu;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    if (h % 100u >= 24u)
+        return;
+    static const int kinds[4] = {RaceVulpinMale, RaceBarkinMale, RaceTidekinMale, RacePlumekinMale};
+    static const unsigned char tones[4][3][3] = {
+        {{196, 84, 32}, {142, 62, 30}, {236, 232, 224}},      // Vulpine: red, russet, arctic
+        {{72, 132, 52}, {112, 150, 60}, {166, 124, 44}},      // Treant: leaf, moss, autumn
+        {{40, 124, 132}, {34, 74, 144}, {222, 112, 92}},      // Tideborn: teal, deep blue, coral
+        {{152, 112, 72}, {236, 236, 232}, {122, 122, 132}}};  // Avian: barn, snowy, grey
+    const unsigned kind = (h >> 8) % 4u;
+    const unsigned char *t = tones[kind][(h >> 11) % 3u];
+    Creature::PlayerData own;
+    own.race = -1;
+    own.face = int((h >> 14) % 30u);
+    own.haircut = int((h >> 20) % 30u);
+    own.hairColor = plasma::Vector<3, unsigned char>(t[0], t[1], t[2]);
+    int race = kinds[kind] + sex;
+    Creature::Appearance look = bare;
+    fillAppearance(race, look, &own);
+    s.race = race;
+    s.appearance = look;
+}
 }
 
 // Populates a zone afresh with a band of humanoids: not the spawn point's zone, not while a
@@ -3338,19 +3718,7 @@ void World::populateZone(Zone *zone, int days)
     if (!nearestRegionRecord(centreX, centreY))
         return;
 
-    int lowestLevel = 0;
-    int highestLevel = 0;
-    std::list<Creature *> players;
-    for (std::map<long long, Creature *>::iterator it = m_creatures.begin(); it != m_creatures.end(); ++it) {
-        if (it->second && it->second->m_entityData.hostilityType == HostilityPlayer) {
-            players.push_back(it->second);
-            if (lowestLevel == 0 || it->second->m_entityData.level < lowestLevel)
-                lowestLevel = it->second->m_entityData.level;
-            if (highestLevel == 0 || it->second->m_entityData.level > highestLevel)
-                highestLevel = it->second->m_entityData.level;
-        }
-    }
-    int level = rand() % (highestLevel - lowestLevel + 1) + lowestLevel;
+    int level = wollay::encounterLevel(m_generationSeed, centreX, centreY, rand(),m_compactSettlements,m_livingGeography);
 
     zone->m_populationDays += days;
     for (int i = zone->m_baseSpawnCount; i < (int)zone->m_spawns.size(); i++)
@@ -3371,10 +3739,19 @@ void World::populateZone(Zone *zone, int days)
     races.push_back(RaceSpikeCreature);
     races.push_back(RaceWitch);
     races.push_back(RaceWizard);
-    int race = races[rand() % races.size()];
+    // Revision 7 reweights the same draw (casters uncommon) and thins the bands (WanderingBands.h).
+    const bool weighedBands = m_livingGeography && m_marketTerritories >= 7;
+    const unsigned bandDraw = unsigned(rand());
+    int race = weighedBands ? bands::race(bandDraw) : races[bandDraw % races.size()];
 
     Spawn *leader = new Spawn;
     leader->hostilityType = rand() % 2 ? HostilityEnemy : HostilityFriendlyNpc;
+    // The starter meadow is never roamed by a hostile band; it is a travelling party there.
+    if (weighedBands && leader->hostilityType == HostilityEnemy && bands::starterSafe(centreX, centreY))
+        leader->hostilityType = HostilityFriendlyNpc;
+    const bool bandKept = !weighedBands ||
+        bands::kept(unsigned(m_generationSeed), zone->m_position[0], zone->m_position[1],
+                    leader->hostilityType == HostilityEnemy);
     leader->position = centre;
     leader->race =
         randomRaceVariant((int)leader->position[0], (int)leader->position[1], (int)leader->position[2], race);
@@ -3384,6 +3761,30 @@ void World::populateZone(Zone *zone, int days)
     sequence->m_behaviors.push_back(new CombatBehavior(20.0f));
     sequence->m_behaviors.push_back(new LookAtPlayerBehavior);
     WalkPathBehavior *walk = new WalkPathBehavior(10.0f);
+    wollay::TownPlan ward{};
+    freight::Site receiving;
+    if(m_livingGeography && leader->hostilityType==HostilityEnemy) {
+        auto *record=getRecord(centreX/BlocksPerSceneryRecord,centreY/BlocksPerSceneryRecord);
+        if(record && record->kind==Region::Record::SceneryCity) {
+            ward=wollay::townPlan(record->seed,int(record->center[0]),int(record->center[1]),record->radius);
+            if(ward.compact)receiving=freight::site(*this,*record);
+        }
+    }
+    const bool insideWard=wollay::inhabitedApproach(ward,receiving,centreX,centreY);
+    const bool wildField=leader->hostilityType==HostilityEnemy && zone->m_arenaKind;
+    const auto matchField=wollay::arenaSite(*zone);
+    bool missingBank=false;
+    if(wildField) {
+        plasma::Vector<3,Fixed> foot;
+        missingBank=!wollay::beacon_boundary::outsideFooting(*this,*zone,matchField,centre,foot);
+        if(!missingBank) {
+            centre=foot;centreX=int(foot[0]);centreY=int(foot[1]);leader->position=foot;
+        }
+    }
+    auto safeLeg=[&](int x,int y,int tx,int ty) {
+        return wollay::outsideTownRoute(ward,receiving,x,y,tx,ty) &&
+               (!wildField || wollay::beacon_boundary::outsideLeg(matchField,x,y,tx,ty));
+    };
     // Twenty random points of the zone (16 blocks from its edges), each raised from the centre
     // column's m_groundZ out of the ground.
     for (int i = 20; i > 0; i--) {
@@ -3397,13 +3798,31 @@ void World::populateZone(Zone *zone, int days)
                 break;
             point[2] = point[2] + 1;
         }
+        if(ward.compact || wildField) {
+            const int px=int(point[0]),py=int(point[1]);
+            if(insideWard || missingBank || !safeLeg(centreX,centreY,px,py))continue;
+            if(!walk->m_path.empty()) {
+                const auto &last=walk->m_path.back();
+                if(!safeLeg(int(last[0]),int(last[1]),px,py))
+                    walk->m_path.push_back(centre);
+            }
+        }
         walk->m_path.push_back(point);
+    }
+    const bool civilizedParty=insideWard || (ward.compact && walk->m_path.empty());
+    const bool absentFieldParty=wildField && (missingBank || walk->m_path.empty());
+    // Close the circuit along a previously checked spoke. A party may still
+    // use the hunting ground outside this gate without crossing the market.
+    if((ward.compact || wildField) && !civilizedParty && !absentFieldParty) {
+        const auto &last=walk->m_path.back(),&first=walk->m_path.front();
+        if(!safeLeg(int(last[0]),int(last[1]),int(first[0]),int(first[1])))
+            walk->m_path.push_back(centre);
     }
     sequence->m_behaviors.push_back(walk);
     sequence->m_behaviors.push_back(new RandomWalkBehavior);
     leader->m_behavior = sequence;
     leader->creatureId =
-        ((long long)zone->m_position[1] * 65536 + zone->m_position[0]) * 256 + (int)zone->m_spawns.size();
+        ((long long)zone->m_position[1] * 65536 + zone->m_position[0]) * 256 + (int)zone->m_spawns.size() - zone->m_crownHomeCount - zone->m_depthFixedCount - zone->m_redWatch.count - zone->m_harborCrewCount - zone->m_scarPeopleCount;
     int potions = rand() % 2;
     Item potion;
     potion.level = (short)leader->level;
@@ -3439,12 +3858,24 @@ void World::populateZone(Zone *zone, int days)
     }
 
     for (int i = zone->m_baseSpawnCount; i < (int)zone->m_spawns.size(); i++) {
+        Spawn *member=zone->m_spawns[i];
+        if(absentFieldParty)member->spawnRadius=0.f;
+        if (m_livingGeography && member->hostilityType==HostilityEnemy &&
+            (civilizedParty || wollay::crownCivicGround(int(member->position[0]),int(member->position[1])) ||
+             (m_hasMarketWard && wollay::pilgrimYard(wollay::crownPlan(m_generationSeed,true),int(member->position[0]),int(member->position[1])))))
+            member->spawnRadius=0.f;
         zone->m_spawns[i]->creatureId =
             ((long long)zone->m_position[1] * GeneratedCreatureZoneRadix + zone->m_position[0]) *
                 GeneratedCreatureIndexRadix +
-            i;
+            i - zone->m_crownHomeCount - zone->m_depthFixedCount - zone->m_redWatch.count - zone->m_harborCrewCount - zone->m_scarPeopleCount;
+        const Creature::Appearance bare = zone->m_spawns[i]->appearance;
         fillAppearance(zone->m_spawns[i]->race, zone->m_spawns[i]->appearance, 0);
+        folkAbroad(*this, *zone->m_spawns[i], bare);
         equip(zone->m_spawns[i], false);
+        if (weighedBands) {
+            bands::unrobe(*member, member->creatureId);
+            if (!bandKept) member->spawnRadius = 0.f;
+        }
     }
 }
 
@@ -3718,6 +4149,7 @@ void World::generateMission(int x, int y, ServerUpdates *updates)
             Zone *zone = this->zone(zoneX, zoneY);
             if (!zone)
                 continue;
+            late_spawns::Keep late(*this, *zone); // patch 723: not the works' people
             for (int i = zone->m_baseSpawnCount; i < (int)zone->m_spawns.size(); i++)
                 delete zone->m_spawns[i];
             zone->m_spawns.resize(zone->m_baseSpawnCount);
@@ -3820,7 +4252,7 @@ void World::generateMission(int x, int y, ServerUpdates *updates)
 
     record->mission.seed = rand();
     record->mission.rarity = record->rarity;
-    record->mission.level = highestLevel;
+    record->mission.level = kind == MissionDungeon ? record->level : highestLevel;
     record->mission.kind = kind;
     ServerUpdates::MissionPacket packet;
     packet.position = plasma::Vector<2, int>(x, y);
@@ -3848,10 +4280,55 @@ void World::refreshZonePopulation(Zone *zone)
 {
     if (m_name.empty())
         return;
+    // Patch 723: a town's works, people and stock and the other late fixed spawns are not the bands'; they
+    // are set aside here and stand again after the new bands (LateSpawns.h).
+    late_spawns::Keep late(*this, *zone);
 
+    // 2.2.19 (the player: "enemies can respawn in an area you just cleared"): the dawn's refresh makes these spawns
+    // anew; one a traveler killed keeps resting (World::applyHit's rest of days) under the same creature id.
+    std::map<long long, std::pair<int, int>> resting;
+    if (m_livingGeography && m_marketTerritories >= 7)
+        for (int i = zone->m_baseSpawnCount; i < (int)zone->m_spawns.size(); i++) {
+            const Spawn *s = zone->m_spawns[i];
+            if ((s->respawnTimeRemaining > 0 && s->deathDay >= m_day) || foe_rest::sealed(*s)) // 2.2.222: FoeRest.h
+                resting[s->creatureId] = std::make_pair(s->respawnTimeRemaining, s->deathDay);
+        }
+    struct Rest {
+        World &w;
+        Zone *zone;
+        std::map<long long, std::pair<int, int>> &held;
+        ~Rest()
+        {
+            for (int i = zone->m_baseSpawnCount; i < (int)zone->m_spawns.size() && !held.empty(); i++) {
+                auto found = held.find(zone->m_spawns[i]->creatureId);
+                if (found == held.end()) continue;
+                zone->m_spawns[i]->respawnTimeRemaining = found->second.first;
+                zone->m_spawns[i]->deathDay = found->second.second;
+            }
+            (void)w;
+        }
+    } keep{*this, zone, resting};
+
+    // 2.2.222 (the player: "I don't want them to just appear near"): a living creature a traveler could be looking
+    // at is not taken away by the dawn's rebuild; it stays until it is let go out of sight, and the slot's new
+    // spawn (the same creature id) stands only after that (FoeSpawns.h).
+    std::vector<plasma::Vector<3, Fixed>> watchers;
+    if (m_livingGeography)
+        for (const auto &entry : m_creatures)
+            if (entry.second && entry.second->m_entityData.hostilityType == HostilityPlayer)
+                watchers.push_back(entry.second->m_entityData.position);
+    const float watched = foe_spawn::widest();
     for (int i = zone->m_baseSpawnCount; i < (int)zone->m_spawns.size(); i++) {
         std::map<long long, Creature *>::iterator it = m_creatures.find(zone->m_spawns[i]->creatureId);
-        if (it != m_creatures.end() && it->second) {
+        bool seen = false;
+        if (it != m_creatures.end() && it->second && it->second->m_entityData.hp > 0.f)
+            for (const auto &at : watchers) {
+                const float dx = float(it->second->m_entityData.position[0] - at[0]);
+                const float dy = float(it->second->m_entityData.position[1] - at[1]);
+                if (dx * dx + dy * dy < watched * watched) { seen = true; break; }
+            }
+        if (seen) it->second->m_despawnDistance = (std::max)(it->second->m_despawnDistance, watched);
+        if (it != m_creatures.end() && it->second && !seen) {
             delete it->second;
             m_creatures.erase(zone->m_spawns[i]->creatureId);
         }
@@ -3912,7 +4389,7 @@ void World::refreshZonePopulation(Zone *zone)
         equip(monster, false);
         monster->creatureId = ((long long)zone->m_position[1] * GeneratedCreatureZoneRadix + zone->m_position[0]) *
                                   GeneratedCreatureIndexRadix +
-                              (int)zone->m_spawns.size();
+                              (int)zone->m_spawns.size() - zone->m_crownHomeCount - zone->m_depthFixedCount - zone->m_redWatch.count - zone->m_harborCrewCount - zone->m_scarPeopleCount;
         zone->m_spawns.push_back(monster);
     } else {
         populateZone(zone, 0);
@@ -4000,6 +4477,15 @@ void World::populateRegion(int x, int y, ServerUpdates *updates)
             if (regionAtColumn((int)record->center[0], (int)record->center[1]) != region)
                 continue;
 
+            if (wollay::hasDungeon(record->kind)) {
+                if (wollay::prepareDungeon(*record, m_day)) {
+                    ServerUpdates::MissionPacket packet;
+                    packet.position = square;
+                    packet.mission = record->mission;
+                    updates->missions.push_back(packet);
+                }
+                continue;
+            }
             if (record->mission.kind != MissionNone) {
                 record->mission.kind = MissionNone;
                 record->mission.killCount = 0;
@@ -4015,32 +4501,25 @@ void World::populateRegion(int x, int y, ServerUpdates *updates)
             }
 
             if (record->kind == Region::Record::SceneryNone) {
-                RegionRecord *landscape = getRegionRecord(x, y);
-                int minimumLevel = TemperateMinimumGenerationLevel;
-                int maximumLevel = TemperateMaximumGenerationLevel;
-                if (landscape->temperature < 0.2f) {
-                    minimumLevel = ColdMinimumGenerationLevel;
-                    maximumLevel = ColdMaximumGenerationLevel;
-                }
-                if (landscape->humidity < 0.2f && landscape->temperature > 0.8f) {
-                    minimumLevel = DesertMinimumGenerationLevel;
-                    maximumLevel = DesertMaximumGenerationLevel;
-                }
-                if (landscape->humidity > 0.8f && landscape->temperature > 0.8f) {
-                    minimumLevel = JungleMinimumGenerationLevel;
-                    maximumLevel = JungleMaximumGenerationLevel;
-                }
-                if (landscape->firelands == 1) {
-                    minimumLevel = FirelandsMinimumGenerationLevel;
-                    maximumLevel = FirelandsMaximumGenerationLevel;
-                }
-                record->monster.level = rand() % (maximumLevel - minimumLevel + 1) + minimumLevel;
+                record->monster.level = wollay::encounterLevel(m_generationSeed,
+                    square[0] * BlocksPerSceneryRecord + BlocksPerSceneryRecord / 2,
+                    square[1] * BlocksPerSceneryRecord + BlocksPerSceneryRecord / 2, rand(),m_compactSettlements,m_livingGeography);
                 record->monster.rarity = ItemRarityWhite;
                 record->monster.race = randomMonsterRace(x, y, record->monster.level);
                 int zoneY = square[1] * ZonesPerSceneryRecord + 2 + rand() % MonsterTargetZoneRandomRange;
                 int zoneX = square[0] * ZonesPerSceneryRecord + 2 + rand() % MonsterTargetZoneRandomRange;
                 record->monster.zone = plasma::Vector<2, int>(zoneX, zoneY);
-                monsterSquares.push_back(square);
+                // Living worlds: the square's brute follows its rarity tier (CreatureRarity.h):
+                // a rare troll, yeti or saurian holds one square in three on a given day, a
+                // very rare golem, lich or demon one in four. The draws above are unchanged.
+                if (m_livingGeography &&
+                    !rarity::keeps(rarity::ofRace(record->monster.race),
+                                   wollay::landHash(unsigned(m_generationSeed) ^ 0x524d4f4eu ^ unsigned(m_day) * 0x9e3779b9u,
+                                                    square[0], square[1]))) {
+                    record->monster.race = MonsterState::NoRace;
+                    record->monster.level = 0;
+                } else
+                    monsterSquares.push_back(square);
             }
             if (record->kind != Region::Record::SceneryNone && record->kind != Region::Record::SceneryPortal &&
                 record->level <= highestLevel + 2) {
@@ -4075,13 +4554,37 @@ void World::populateRegion(int x, int y, ServerUpdates *updates)
         generateMission(square[0], square[1], updates);
     }
 
-    for (int i = 0; i < 64; i++) {
-        for (int j = 0; j < 64; j++) {
-            if (region->m_zones[i][j])
-                refreshZonePopulation(region->m_zones[i][j]);
-        }
-    }
+    // 2.2.17 (freezes): the region's loaded zones are refreshed over the next steps, a few a step
+    // (continuePopulation), instead of all on this frame. The region counts as populated at once.
+    populationQueue()[this].push_back({x, y, 0});
     region->m_populated = true;
+}
+
+std::map<const World *, std::deque<World::PendingPopulation>> &World::populationQueue()
+{
+    static std::map<const World *, std::deque<PendingPopulation>> queue;
+    return queue;
+}
+
+void World::continuePopulation()
+{
+    auto found = populationQueue().find(this);
+    if (found == populationQueue().end()) return;
+    auto &queue = found->second;
+    int refreshed = 0;
+    while (!queue.empty() && refreshed < 6) {
+        auto &next = queue.front();
+        Region *region = (next.x >= 0 && next.y >= 0 && next.x < 0x400 && next.y < 0x400) ? m_regions[next.x][next.y] : nullptr;
+        if (!region || m_client || m_name.empty()) { queue.pop_front(); continue; }
+        // The zones in the order the old loop visited them; a zone unloaded meanwhile is skipped.
+        while (next.cell < 64 * 64 && refreshed < 6) {
+            Zone *zone = region->m_zones[next.cell / 64][next.cell % 64];
+            ++next.cell;
+            if (zone) { refreshZonePopulation(zone); ++refreshed; }
+        }
+        if (next.cell >= 64 * 64) queue.pop_front();
+    }
+    if (queue.empty()) populationQueue().erase(found);
 }
 
 namespace {
@@ -4156,6 +4659,22 @@ enum {
 };
 }
 
+// 2.2.12 (seas): a town's ground stands above the sea all round, 40 blocks past most of its
+// radius, so no street or wall runs into the water. The sea beyond is its harbour.
+static bool dryTownGround(World &w, int x, int y, float radius)
+{
+    const float reach = radius * .85f + 40.f;
+    for (int i = 0; i < 12; ++i) {
+        const float a = float(i) * 0.5235988f;
+        if (w.terrainHeight(x + int(std::cos(a) * reach), y + int(std::sin(a) * reach), nullptr) < 3.f) return false;
+        if (w.terrainHeight(x + int(std::cos(a) * reach * .5f), y + int(std::sin(a) * reach * .5f), nullptr) < 3.f) return false;
+    }
+    return true;
+}
+
+static wollay::crownsurvey::SeedGround seedGroundOf(const World &w);
+static bool grandRealms(World &w);
+
 // Builds a region's scenery records and special zones, then restores saved mission and monster
 // state. Region coordinates cover 64 x 64 zones.
 Region *World::generateRegion(int x, int y)
@@ -4164,6 +4683,7 @@ Region *World::generateRegion(int x, int y)
         return 0;
     if (m_regions[x][y])
         return m_regions[x][y];
+    publishCrownGround();
     for (int i = -2; i <= 2; i++)
         for (int j = -2; j <= 2; j++)
             generateRegionRecord(x + i, y + j);
@@ -4186,15 +4706,41 @@ Region *World::generateRegion(int x, int y)
                                   landscape->column[1] / BlocksPerSceneryRecord % SceneryRecordsPerRegionAxis);
     int baseX = x * BlocksPerRegion;
     int baseY = y * BlocksPerRegion;
+    // Patch 731 (GrandSeats.h; the player: grand cities are "only 1 every few regions/continents" and "absolutely
+    // not supposed to be even close to first region"): of a realm's seat lands one is its grand capital
+    // (record radius 704); the others keep their towns as fortified cities (radius 400).
+    const bool realms = grandRealms(*this);
+    const wollay::crownsurvey::SeedGround seedGround = realms ? seedGroundOf(*this) : wollay::crownsurvey::SeedGround{};
     for (int i = 0; i < 8; i++) {
         for (int j = 0; j < 8; j++) {
             Region::Record &record = region->m_records[i * 8 + j];
-            if (!m_name.empty() && i == origin[0] && j == origin[1]) {
+            int siteX = baseX + i * BlocksPerSceneryRecord + BlocksPerSceneryRecord / 2;
+            int siteY = baseY + j * BlocksPerSceneryRecord + BlocksPerSceneryRecord / 2;
+            wollay::Land land = wollay::landAt(m_generationSeed, siteX, siteY,m_compactSettlements,m_livingGeography);
+            bool originalTown = i == origin[0] && j == origin[1];
+            int townX=siteX+(m_compactSettlements ? 128 : 0), townY=siteY+(m_compactSettlements ? 128 : 0);
+            bool landTown = land.centerX == siteX && land.centerY == siteY &&
+                            terrainHeight(townX,townY,0)>12.f;
+            const bool seatCandidate=m_marketTerritories?wollay::spacedRegionalSeat(m_generationSeed,land):
+                                                          wollay::regionalSeat(m_generationSeed,land);
+            if (m_livingGeography && landTown)
+                landTown = seatCandidate || land.key % 4 == 0;
+            const bool grandSeat = !realms || (seatCandidate && landTown && wollay::grandseat::is(seedGround, land.x, land.y));
+            // 2.2.12: a town stands clear of the sea; a coast past its walls makes it a port.
+            if (landTown && m_livingGeography && m_marketTerritories >= 7 && shownWorld())
+                landTown = dryTownGround(*this, townX, townY, seatCandidate ? (grandSeat ? 704.f : 400.f) :
+                    wollay::marketRadius(land.key % 5 < 2, land.key, m_marketTerritories));
+            if (shownWorld() && (originalTown || landTown)) {
                 record.kind = Region::Record::SceneryCity;
                 record.style = region->m_style;
-                record.seed = landscape->seed;
-                record.radius = (float)(rand() % CityRadiusRandomRange + CityMinimumRadius);
-                record.center = plasma::Vector<2, Fixed>(landscape->column);
+                record.seed = originalTown ? landscape->seed : int(land.key & 0x3fffffffu);
+                bool startingCapital = originalTown &&
+                    int(m_spawnPoint[0]) / BlocksPerRegion == x &&
+                    int(m_spawnPoint[1]) / BlocksPerRegion == y;
+                unsigned size = startingCapital ? 3 : ((land.key >> 3) & 3);
+                record.radius = size == 3 ? 750.f : size == 2 ? 470.f : 280.f;
+                record.center = originalTown ? plasma::Vector<2, Fixed>(landscape->column) :
+                                               plasma::Vector<2, Fixed>(Fixed(siteX), Fixed(siteY));
                 if (record.center[0] - Fixed(record.radius) - Fixed(CityCenterEdgeMarginBlocks) <
                     Fixed(baseX + i * BlocksPerSceneryRecord))
                     record.center[0] = Fixed(baseX + i * BlocksPerSceneryRecord + record.radius + 256.0f);
@@ -4206,9 +4752,19 @@ Region *World::generateRegion(int x, int y)
                 if (record.center[1] + Fixed(record.radius) + Fixed(256) >
                     Fixed(baseY + (j + 1) * BlocksPerSceneryRecord))
                     record.center[1] = Fixed(baseY + (j + 1) * BlocksPerSceneryRecord - record.radius - 256.0f);
+                if (m_compactSettlements) {
+                    const bool seat = landTown && seatCandidate && !startingCapital;
+                    record.radius=startingCapital ? 180.f : seat ? (grandSeat ? 704.f : 400.f) :
+                        wollay::marketRadius(land.key%5<2,land.key,m_marketTerritories);
+                    record.center = {Fixed(townX), Fixed(townY)};
+                }
                 record.height = terrainHeight((int)record.center[0], (int)record.center[1], 0);
                 if (record.height < 0.0f)
                     record.height = 0.0f;
+                // Patch 731: a wide capital's old city stands on a height over its outer wards
+                // (WollayLands.h grandRise; OrganicStreets.inl buildGround steps the ground down to the wall).
+                if (m_compactSettlements && realms && record.radius == 704.f)
+                    record.height += float(wollay::grandRise());
             } else if (nearestRegionRecord(baseX + i * BlocksPerSceneryRecord + (BlocksPerSceneryRecord / 2),
                                            baseY + j * BlocksPerSceneryRecord + (BlocksPerSceneryRecord / 2)) ==
                        landscape) {
@@ -4240,10 +4796,19 @@ Region *World::generateRegion(int x, int y)
         Region::Record &record = region->m_records[cell[0] * 8 + cell[1]];
         if (record.height < 0.0f)
             record.height = 0.0f;
-        record.level = (int)levelFromBonus(i * (1.0f / SceneryLevelProgressionDivisor));
-        if ((i / 2) % 2 != 0) {
+        record.level = wollay::encounterLevel(m_generationSeed, (int)record.center[0], (int)record.center[1],
+            wollay::landHash(m_generationSeed, (int)record.center[0], (int)record.center[1]),m_compactSettlements,m_livingGeography);
+        const unsigned siteKey=wollay::landHash(m_generationSeed, x*8+cell[0], y*8+cell[1]);
+        if (m_livingGeography ? siteKey%5==0 : (i / 2) % 2 != 0) {
             record.kind = Region::Record::SceneryCastle;
             record.radius = 150.0f;
+            if (m_livingGeography) {
+                // Keep the native dungeon roster and footprint; select among the 36 interior zones.
+                int zx=1+int((siteKey>>4)%6), zy=1+int((siteKey>>14)%6);
+                record.center={Fixed(baseX+cell[0]*BlocksPerSceneryRecord+zx*BlocksPerZone+128),
+                               Fixed(baseY+cell[1]*BlocksPerSceneryRecord+zy*BlocksPerZone+128)};
+                record.height=(std::max)(0.f,terrainHeight(int(record.center[0]),int(record.center[1]),nullptr));
+            }
             record.center[1] = Fixed((int)record.center[1] / BlocksPerZone * BlocksPerZone + (BlocksPerZone / 2));
             record.center[0] = Fixed((int)record.center[0] / 256 * 256 + (BlocksPerZone / 2));
             int zoneX = (int)Fixed((long long)((double)record.center[0].raw * (1.0 / BlocksPerZone))) % ZonesPerRegion;
@@ -4271,6 +4836,7 @@ Region *World::generateRegion(int x, int y)
                 zone.rarity = rand() % 3 + 1;
             else
                 zone.rarity = rand() % DungeonHighlevelRarityRange + 1;
+            record.rarity = zone.rarity;
         } else {
             switch (rand() % SceneryKindChoiceCount) {
             case 0:
@@ -4308,6 +4874,8 @@ Region *World::generateRegion(int x, int y)
             case 4:
                 record.kind =
                     landscape->height < 0 ? int(Region::Record::SceneryIsland) : int(Region::Record::SceneryCanyon);
+                if(m_marketTerritories>=4 && record.kind==Region::Record::SceneryCanyon &&
+                   !wollay::gorge::foldedCountry(m_generationSeed,x*8+cell[0],y*8+cell[1]))record.kind=Region::Record::SceneryValley;
                 break;
             case 5:
                 record.kind =
@@ -4353,23 +4921,187 @@ Region *World::generateRegion(int x, int y)
         zone.kind = Region::Cell::StructurePortal;
         zone.seed = record.seed;
     }
+    // First preserve every native dungeon, ruin, portal and landscape chosen
+    // above. A market can support a small settlement on a still-unclaimed plot.
+    // This pass uses no global random draws or edits to any encounter roster.
+    if(m_marketTerritories>=2)for(int i=0;i<SceneryRecordsPerRegionAxis;++i)for(int j=0;j<SceneryRecordsPerRegionAxis;++j) {
+        auto &record=region->m_records[i*SceneryRecordsPerRegionAxis+j];
+        if(record.kind!=Region::Record::SceneryNone)continue;
+        int x0=baseX+i*BlocksPerSceneryRecord+BlocksPerSceneryRecord/2;
+        int y0=baseY+j*BlocksPerSceneryRecord+BlocksPerSceneryRecord/2;
+        auto land=wollay::landAt(m_generationSeed,x0,y0,true,true);
+        if(land.centerX!=x0 || land.centerY!=y0 || wollay::spacedRegionalSeat(m_generationSeed,land))continue;
+        int cx=x0+128,cy=y0+128;
+        const unsigned charter=wollay::landHash(m_generationSeed^0x6d696c6cu,land.x,land.y);
+        const float grade=terrainHeight(cx,cy,nullptr);
+        if(grade<=12 || (charter&7)==0 || wollay::crownCivicGround(cx,cy))continue;
+        if(m_marketTerritories>=7 && shownWorld() &&
+           !dryTownGround(*this,cx,cy,wollay::marketRadius(charter%7<2,charter,m_marketTerritories)))continue;
+        // A village follows a passable valley. Steep ridges break the chain
+        // of markets and keep their quiet approaches.
+        int exits=0;
+        for(const auto &d:{std::pair<int,int>{92,0},{-92,0},{0,92},{0,-92}}) {
+            float edge=terrainHeight(cx+d.first,cy+d.second,nullptr);
+            if(edge>2 && std::abs(edge-grade)<=36.f)++exits;
+        }
+        if(exits<2)continue;
+        record.kind=Region::Record::SceneryCity;record.style=region->m_style;
+        record.seed=int(land.key&0x3fffffffu);record.center={Fixed(cx),Fixed(cy)};
+        record.radius=wollay::marketRadius(charter%7<2,charter,m_marketTerritories);record.height=grade;
+        record.level=wollay::encounterLevel(m_generationSeed,cx,cy,charter,true,true);
+    }
+    // 2.2.9: towns had grown to most lands (a traveler passed three in ten minutes). In a
+    // revision-7 living world each block of 2 x 2 lands keeps at most one settlement: the block's
+    // regional seat if it has one, else the land the block's hash picks. The region's own first
+    // town always stays. The cleared lands become open country; this pass draws no rand().
+    if(m_livingGeography && m_marketTerritories>=7 && shownWorld()) {
+        auto cityAt=[&](int i,int j)->Region::Record*{
+            if(i<0||j<0||i>=SceneryRecordsPerRegionAxis||j>=SceneryRecordsPerRegionAxis)return nullptr;
+            auto &r=region->m_records[i*SceneryRecordsPerRegionAxis+j];
+            return r.kind==Region::Record::SceneryCity?&r:nullptr;
+        };
+        for(int i=0;i<SceneryRecordsPerRegionAxis;i+=2)for(int j=0;j<SceneryRecordsPerRegionAxis;j+=2) {
+            int keepI=-1,keepJ=-1;
+            // Patch 731: a realm has one grand capital, so the block that holds it keeps it before any other
+            // town of the block (two seat lands can share a block, and the first of them used to stay).
+            if(realms) for(int a=0;a<2&&keepI<0;++a)for(int b=0;b<2&&keepI<0;++b)
+                if(auto *r=cityAt(i+a,j+b)) if(r->radius==704.f){keepI=i+a;keepJ=j+b;}
+            for(int a=0;a<2&&keepI<0;++a)for(int b=0;b<2&&keepI<0;++b)
+                if(cityAt(i+a,j+b) && i+a==origin[0] && j+b==origin[1]){keepI=i+a;keepJ=j+b;}
+            for(int a=0;a<2&&keepI<0;++a)for(int b=0;b<2&&keepI<0;++b) {
+                if(!cityAt(i+a,j+b))continue;
+                const int sx=baseX+(i+a)*BlocksPerSceneryRecord+BlocksPerSceneryRecord/2;
+                const int sy=baseY+(j+b)*BlocksPerSceneryRecord+BlocksPerSceneryRecord/2;
+                const auto land=wollay::landAt(m_generationSeed,sx,sy,true,true);
+                if(wollay::spacedRegionalSeat(m_generationSeed,land)){keepI=i+a;keepJ=j+b;}
+            }
+            if(keepI<0) {
+                const unsigned pick=wollay::landHash(m_generationSeed^0x746f776eu,(baseX/BlocksPerSceneryRecord+i)/2,
+                                                     (baseY/BlocksPerSceneryRecord+j)/2);
+                for(int n=0;n<4&&keepI<0;++n) {
+                    const int k=int((pick+unsigned(n))%4u);
+                    if(cityAt(i+k/2,j+k%2)){keepI=i+k/2;keepJ=j+k%2;}
+                }
+            }
+            for(int a=0;a<2;++a)for(int b=0;b<2;++b)
+                if(auto *r=cityAt(i+a,j+b))
+                    if(i+a!=keepI || j+b!=keepJ) { r->kind=Region::Record::SceneryNone; r->radius=0.f; }
+        }
+    }
+    // 2.2.12 (seas, revision 7): a dungeon, ruin or portal whose site the sea now covers is not
+    // built; a lake, canyon or valley there becomes an island record, as in Alpha's sea regions.
+    if (m_livingGeography && m_marketTerritories >= 7 && shownWorld()) {
+        for (int i = 0; i < 64; i++) {
+            Region::Record &record = region->m_records[i];
+            const int kind = record.kind;
+            if (kind == Region::Record::SceneryNone || kind == Region::Record::SceneryCity ||
+                kind == Region::Record::SceneryIsland)
+                continue;
+            if (terrainHeight((int)record.center[0], (int)record.center[1], nullptr) >= 3.f)
+                continue;
+            if (kind == Region::Record::SceneryLake || kind == Region::Record::SceneryCanyon ||
+                kind == Region::Record::SceneryValley) {
+                record.kind = Region::Record::SceneryIsland;
+                continue;
+            }
+            if (kind != Region::Record::SceneryCastle && kind != Region::Record::SceneryPortal &&
+                kind != Region::Record::SceneryRuins)
+                continue;
+            const int zoneX = (int)record.center[0] / BlocksPerZone % ZonesPerRegion;
+            const int zoneY = (int)record.center[1] / BlocksPerZone % ZonesPerRegion;
+            Region::Cell &cell = region->m_cells[zoneX * 64 + zoneY];
+            if (cell.kind == Region::Cell::StructureDungeon || cell.kind == Region::Cell::StructurePortal)
+                cell.kind = Region::Cell::StructureNone;
+            record.kind = Region::Record::SceneryNone;
+            record.radius = 0.f;
+        }
+    }
+    // 2.2.17 (the player: "Make sure you didn't delete any of the original cube world dungeons"): Alpha
+    // makes every other scenery site of a region a castle dungeon (about half of them); living
+    // worlds picked one site in five (siteKey%5==0), and the seas and towns took more, so a region
+    // held about a third of Alpha's dungeons (notes2216/world-content.md). Revision 7 now turns
+    // further plain landscape sites (mountain, forest, rock, tree or valley; never a lake, canyon,
+    // ruin, portal, island or town) into castles until half of the region's scenery sites are
+    // dungeons again, as in Alpha. Hashes only: no rand() draw moves.
+    if (m_livingGeography && m_marketTerritories >= 7 && shownWorld()) {
+        int sites = 0, castles = 0;
+        for (int i = 0; i < 64; i++) {
+            const int kind = region->m_records[i].kind;
+            if (kind == Region::Record::SceneryNone || kind == Region::Record::SceneryCity ||
+                kind == Region::Record::SceneryPortal || kind == Region::Record::SceneryIsland)
+                continue;
+            ++sites;
+            castles += kind == Region::Record::SceneryCastle;
+        }
+        std::vector<std::pair<unsigned, int>> order;
+        for (int i = 0; i < 64; i++) {
+            const int kind = region->m_records[i].kind;
+            if (kind == Region::Record::SceneryMountain || kind == Region::Record::SceneryForest ||
+                kind == Region::Record::SceneryRock || kind == Region::Record::SceneryTree ||
+                kind == Region::Record::SceneryValley)
+                order.push_back({wollay::landHash(m_generationSeed ^ 0x6b656570u, x * 8 + i / 8, y * 8 + i % 8), i});
+        }
+        std::sort(order.begin(), order.end());
+        for (const auto &pick : order) {
+            if (castles * 2 >= sites) break;
+            Region::Record &record = region->m_records[pick.second];
+            const int ci = pick.second / 8, cj = pick.second % 8;
+            const unsigned key = pick.first;
+            // One of the cell's 36 interior zones, on dry ground clear of the Crown and of towns.
+            const int zx = 1 + int((key >> 4) % 6), zy = 1 + int((key >> 14) % 6);
+            const int cx = baseX + ci * BlocksPerSceneryRecord + zx * BlocksPerZone + BlocksPerZone / 2;
+            const int cy = baseY + cj * BlocksPerSceneryRecord + zy * BlocksPerZone + BlocksPerZone / 2;
+            if (wollay::crownCivicGround(cx, cy)) continue;
+            const float ground = terrainHeight(cx, cy, nullptr);
+            if (ground < 3.f) continue;
+            bool nearTown = false;
+            for (int k = 0; k < 64 && !nearTown; k++) {
+                const auto &town = region->m_records[k];
+                if (town.kind != Region::Record::SceneryCity) continue;
+                const float dx = float(int(town.center[0]) - cx), dy = float(int(town.center[1]) - cy);
+                nearTown = dx * dx + dy * dy < (town.radius + 520.f) * (town.radius + 520.f);
+            }
+            if (nearTown) continue;
+            const int zoneX = cx / BlocksPerZone % ZonesPerRegion, zoneY = cy / BlocksPerZone % ZonesPerRegion;
+            Region::Cell &cell = region->m_cells[zoneX * 64 + zoneY];
+            if (cell.kind != Region::Cell::StructureNone) continue;
+            record.kind = Region::Record::SceneryCastle;
+            record.radius = 150.0f;
+            record.center = {Fixed(cx), Fixed(cy)};
+            record.height = ground;
+            cell.kind = Region::Cell::StructureDungeon;
+            const int styles = Region::Record::DungeonPalace - Region::Record::DungeonCastle + 1;
+            cell.style = int((key >> 20) % unsigned(styles));
+            if (blendedTemperature(cx, cy) > 0.8f)
+                cell.style = blendedHumidity(cx, cy) > 0.8f ? int(Region::Record::DungeonTemple)
+                                                             : int(Region::Record::DungeonPyramid);
+            cell.seed = int(wollay::landHash(key, zoneX, zoneY) % unsigned(DungeonSeedRange)) + 1;
+            cell.level = record.level;
+            record.style = cell.style;
+            const unsigned roll = (key >> 26) & 63u;
+            if (record.level < DungeonWhiteRarityLevelLimit) cell.rarity = ItemRarityWhite;
+            else if (record.level < DungeonGreenRarityLevelLimit) cell.rarity = int(roll % 2u);
+            else if (record.level < DungeonBlueRarityLevelLimit) cell.rarity = int(roll % unsigned(DungeonMidlevelRarityRange));
+            else if (record.level < DungeonPurpleRarityLevelLimit) cell.rarity = int(roll % 3u) + 1;
+            else cell.rarity = int(roll % unsigned(DungeonHighlevelRarityRange)) + 1;
+            record.rarity = cell.rarity;
+            ++castles;
+        }
+    }
     for (int i = 0; i < 64; i++) {
         Region::Record &record = region->m_records[i];
         int zoneX = (int)record.center[0] / BlocksPerZone % ZonesPerRegion;
         int zoneY = (int)record.center[1] / BlocksPerZone % ZonesPerRegion;
         region->m_cells[zoneX * 64 + zoneY].level = record.level;
     }
-    // The code samples the four corners and collects these zone coordinates even though it does not
-    // consume the resulting vector.
-    std::vector<plasma::Vector<2, int>> eligibleZones;
-    for (int i = 0; i < 64; i++) {
-        for (int j = 0; j < 64; j++) {
-            terrainHeight(baseX + i * BlocksPerZone, baseY + j * BlocksPerZone, 0);
-            terrainHeight(baseX + i * BlocksPerZone + BlocksPerZone, baseY + j * BlocksPerZone, 0);
-            terrainHeight(baseX + i * BlocksPerZone, baseY + j * BlocksPerZone + BlocksPerZone, 0);
-            terrainHeight(baseX + i * BlocksPerZone + BlocksPerZone, baseY + j * BlocksPerZone + BlocksPerZone, 0);
-            if ((x * 64 + i + (y * 64 + j) * 5) % 13 == 0)
-                eligibleZones.push_back(plasma::Vector<2, int>(i, j));
+    const bool surveyCountry=m_client && m_livingGeography && !m_name.empty();
+    // Preserve the original terrain callbacks for older layouts. The living
+    // client spends that sampling work once on distinct, useful coordinates.
+    if(!surveyCountry) {
+        for(int i=0;i<64;++i)for(int j=0;j<64;++j) {
+            const int bx=baseX+i*BlocksPerZone,by=baseY+j*BlocksPerZone;
+            terrainHeight(bx,by,nullptr);terrainHeight(bx+256,by,nullptr);
+            terrainHeight(bx,by+256,nullptr);terrainHeight(bx+256,by+256,nullptr);
         }
     }
     for (int i = 0; i < 8; i++) {
@@ -4389,6 +5121,11 @@ Region *World::generateRegion(int x, int y)
                         weight = 0.0f;
                     else
                         weight *= weight;
+                    if(m_compactSettlements && weight<=0.f) {
+                        int dx=int(record.center[0])-((x*8+i)*2048+zoneX*256+128);
+                        int dy=int(record.center[1])-((y*8+j)*2048+zoneY*256+128);
+                        weight=-float(dx*dx+dy*dy);
+                    }
                     zones.push_back(
                         ScoredRegionCell(weight, plasma::Vector<2, int>(zoneX + i * ZonesPerSceneryRecord,
                                                                         zoneY + j * ZonesPerSceneryRecord)));
@@ -4396,7 +5133,12 @@ Region *World::generateRegion(int x, int y)
             }
             std::sort(zones.begin(), zones.end(),
                       [](const ScoredRegionCell &a, const ScoredRegionCell &b) { return a.score > b.score; });
-            for (int k = 0; k < CityQuarterCount; k++) {
+            int quarters=CityQuarterCount;
+            if(m_compactSettlements) {
+                auto tier=wollay::townSize(record.radius);
+                quarters=tier==wollay::Village ? 1 : tier==wollay::Capital ? CityQuarterCount : 2;
+            }
+            for (int k = 0; k < quarters; k++) {
                 Region::Cell &zone = region->m_cells[zones[k].cell[0] * 64 + zones[k].cell[1]];
                 zone.kind = Region::Cell::StructureQuarter;
                 zone.style = k + Region::Cell::DistrictTrade;
@@ -4423,10 +5165,22 @@ Region *World::generateRegion(int x, int y)
                     if (m_database.read(key.str(), savedMonsterData))
                         Serializer(&savedMonsterData).loadMonster(record.monster);
                 }
+                wollay::prepareDungeon(record, m_day);
             }
         }
     }
     m_regions[x][y] = region;
+    if(surveyCountry) {
+        // The scenery records must already be reachable by terrainHeight:
+        // they carry the actual peaks, lakes, canyon cuts and settlement grades.
+        constexpr int side=country_view::regionSide;
+        std::vector<short> relief(side*side);
+        for(int j=0;j<side;++j)for(int i=0;i<side;++i) {
+            const int bx=baseX+128*i,by=baseY+128*j;
+            relief[j*side+i]=static_cast<short>((std::clamp)(int(terrainHeight(bx,by,nullptr)),-32768,32766));
+        }
+        enterRegions();region->m_countryRidges.swap(relief);leaveRegions();
+    }
     return region;
 }
 
@@ -5058,6 +5812,7 @@ enum {
 // plants.
 void World::buildTree(int x, int y, int z, int radius, int height, int kind, Zone *zone)
 {
+    NOVA_GEN_SPAN(DTrees);
     float size = (float)radius;
     float footRadius = size * 0.25f;
     float topRadius = size * 0.25f;
@@ -5591,9 +6346,6 @@ enum {
     LedgeMushroomChanceDenominator = 4
 };
 enum {
-    RiverTerraceStepBlocks = 5
-};
-enum {
     RiverbankReedChanceDenominator = 200
 };
 enum {
@@ -5778,15 +6530,458 @@ enum {
 // Generates the zone at zone coordinates (256 x 256 block columns): the regions around it first,
 // then the terrain columns, the region record's special structures, plants, objects, spawns and
 // the saved state.
+namespace {
+// Sparse ruin plots and open encounter grids can produce defenders without
+// designating a leader. Retain their established species, behavior and spawn
+// slots whenever possible. Only the centre zone owns a surface dungeon boss.
+void ensureSurfaceDungeonLeader(World &world, Zone &zone, const Region::Record &site)
+{
+    if (!wollay::hasDungeon(site.kind) || site.kind == Region::Record::SceneryCastle)
+        return;
+    const int x = static_cast<int>(site.center[0]);
+    const int y = static_cast<int>(site.center[1]);
+    if (x / BlocksPerZone != zone.m_position[0] || y / BlocksPerZone != zone.m_position[1])
+        return;
+
+    Spawn *leader = nullptr;
+    int nearest = 0;
+    for (Spawn *resident : zone.m_spawns) {
+        if (resident->hostilityType != HostilityEnemy)
+            continue;
+        if (resident->missionResident)
+            return;
+        if (!(resident->appearance.appearanceFlags & (1 << AppearanceFlagMissionLevel)))
+            continue;
+        const int dx = static_cast<int>(resident->position[0]) - x;
+        const int dy = static_cast<int>(resident->position[1]) - y;
+        const int distance = dx * dx + dy * dy;
+        if (!leader || distance < nearest) {
+            leader = resident;
+            nearest = distance;
+        }
+    }
+    if (!leader) {
+        // An empty site still needs a reachable target. Inspect the actual
+        // floor, including caves, flooded basins and built ruins.
+        const int directions[][2] = {{0,0},{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1}};
+        for (int radius = 0; radius <= 112 && !leader; radius += 16) {
+            for (const auto &direction : directions) {
+                const int px = x + radius * direction[0], py = y + radius * direction[1];
+                if (px / BlocksPerZone != zone.m_position[0] || py / BlocksPerZone != zone.m_position[1])
+                    continue;
+                Field *field = world.getField(px, py, &zone);
+                if (!field) continue;
+                int z = field->m_groundZ;
+                while (z > field->m_baseZ && !world.getBlock(px, py, z, &zone).isSolid()) --z;
+                while (z < field->m_baseZ + field->m_size && world.getBlock(px, py, z, &zone).isSolid()) ++z;
+                if (!world.getBlock(px, py, z-1, &zone).isSolid() ||
+                    world.getBlock(px, py, z, &zone).isSolid() || world.getBlock(px, py, z+1, &zone).isSolid())
+                    continue;
+                leader = new Spawn;
+                leader->position = plasma::Vector<3,Fixed>(Fixed(px)+0.5f, Fixed(py)+0.5f, Fixed(z));
+                leader->race = world.getBlock(px, py, z, &zone).blockType() == BlockWater ? RaceFrogmanMale : RaceSkeleton;
+                leader->hostilityType = HostilityEnemy;
+                leader->level = site.level;
+                leader->rarity = static_cast<unsigned char>(site.rarity);
+                leader->m_behavior = new CombatBehavior(20.0f);
+                zone.m_spawns.push_back(leader);
+                break;
+            }
+        }
+    }
+    if (leader) {
+        leader->appearance.appearanceFlags |= (1 << AppearanceFlagTinted) | (1 << AppearanceFlagMissionLevel);
+        leader->missionResident = true;
+    }
+}
+}
+
+namespace shore_banks {
+struct Reach { int x,y; river::Terrace terrace; float edge; };
+
+static void drainShelf(World &w,Zone &z,const Reach &reach)
+{
+    const int x=reach.x,y=reach.y;
+    const auto &t=reach.terrace;
+    const int lip=t.bed;
+    const Block original=w.getBlock(x,y,lip,&z);
+    if(original.isInterior() || (original.blockType()!=BlockWet && original.blockType()!=BlockWater))return;
+    const unsigned grain=wollay::landHash(w.m_generationSeed,x/3,y/3);
+    const int tone=int(grain%15u)-7;
+    const plasma::Vector<3,unsigned char> sediment(113+tone,103+tone,75+tone);
+    const auto deposit=[&](int h) {
+        w.setBlock(x,y,h,Block(sediment,BlockGround),&z);
+    };
+    const bool spine=reach.edge>.62f;
+    if(t.wetLayers()>0) {
+        const int floor=t.firstWet-1;
+        const Block bed=w.getBlock(x,y,floor,&z);
+        // Pool height stays shared with the harbor survey. The edge of a
+        // supported bank shoals in steps toward the open swimming channel.
+        const int layers=river::poolDepth(t,reach.edge);
+        if(bed.isSolid() && !bed.isInterior() && bed.blockType()!=BlockRoad &&
+           bed.blockType()!=BlockTree && bed.blockType()!=BlockLeaves && t.wetLayers()<=5) {
+            const int shoal=t.water-layers;
+            bool clear=true;
+            for(int h=floor+1;h<=shoal;++h) {
+                const Block above=w.getBlock(x,y,h,&z);
+                if(above.isInterior() || above.blockType()!=BlockWater)clear=false;
+            }
+            if(clear)for(int h=floor;h<=shoal;++h)deposit(h);
+        }
+        return;
+    }
+    if(original.blockType()!=BlockWet)return;
+    if(!spine) {
+        if(lip>t.water+1) {
+            // BlockWet draws an actual reflective film. Exposed upper rock
+            // courses keep their native rock color and carry no water material.
+            w.setBlock(x,y,lip,Block(original.color,BlockRock),&z);
+        } else deposit(lip);
+        return;
+    }
+    // Join the last full pool to the next one only along the narrow natural
+    // drainage line. The shoulder rises through the five-block terrace;
+    // changing grade gives a stepped run, while a level stretch stays a pool.
+    const float phase=t.ground-float(t.water);
+    const int water=t.water+int(std::clamp((phase-3.0f)*2.5f,0.f,5.f));
+    const int floor=water-(reach.edge>.84f?3:2);
+    if(water<=1 || !w.getBlock(x,y,floor-1,&z).isSolid())return;
+    const int head=(std::max)(water+1,lip);
+    for(int h=floor;h<=head;++h) {
+        const Block block=w.getBlock(x,y,h,&z);
+        const int type=block.blockType();
+        if(block.isInterior() || type==BlockRoad || type==BlockTree || type==BlockLeaves ||
+           (h>lip && block.isSolid()))return;
+    }
+    deposit(floor);
+    for(int h=floor+1;h<=water;++h)
+        w.setBlock(x,y,h,Block(plasma::Vector<3,unsigned char>(0,0,218),BlockWater),&z);
+    for(int h=water+1;h<=lip;++h)w.setBlock(x,y,h,airCube,&z);
+}
+}
+
+static void growRiverMargin(World &world,Zone &zone)
+{
+    const int ox=zone.m_position[0]*256,oy=zone.m_position[1]*256;
+    // World-aligned pockets can cross an ownership boundary. Each plant is
+    // decided by its own two-block cell; there is no zone-wide first-bank cap.
+    for(int gy=oy;gy<oy+256;gy+=2)for(int gx=ox;gx<ox+256;gx+=2) {
+        const unsigned key=wollay::landHash(world.m_generationSeed^0x83a61bu,gx,gy);
+        const int x=gx+int(key&1),y=gy+int((key>>1)&1);
+        const unsigned bed=wollay::landHash(world.m_generationSeed^0x32fb1u,x/12,y/12);
+        // A patch has an off-center nucleus and an uneven thin rim; shared
+        // twelve-block cells are independent of the 256-block zone origins.
+        const int dx=x%12-(3+int(bed%6u)),dy=y%12-(3+int((bed>>5)%6u));
+        const int radius=3+int((bed>>9)%4u);
+        if(dx*dx+dy*dy>radius*radius || (key>>6)%7u>1u+((bed>>17)%3u))continue;
+        const bool pad=((key>>19)%5u)<2u;
+        shore_banks::Habitat at;
+        if(!shore_banks::habitat(world,zone,x,y,pad,at)) {
+            // At an edge the missing half of the pool may be owned by an
+            // unloaded neighbor. Reserve this seed only on suitable local
+            // roots; drawing and feeding require the complete live habitat.
+            if(x-ox>=6 && y-oy>=6 && x-ox<250 && y-oy<250)continue;
+            shore_banks::Surface local;
+            if(!shore_banks::surface(world,zone,x,y,local) || local.top<=0 ||
+               !shore_banks::soil(local.material) || local.material==BlockSnow ||
+               world.getField(x,y,&zone)->temperature<=.2f || (pad && !local.water) ||
+               local.depth()>(pad?4:2))continue;
+            if(!local.water && x!=ox && y!=oy && x!=ox+255 && y!=oy+255) {
+                bool wet=false;
+                for(const auto &d:shore_banks::edge) {
+                    const int nx=x+d[0],ny=y+d[1];
+                    if(shore_banks::openWater(world,zone,nx,ny,local.top) ||
+                       shore_banks::openWater(world,zone,nx,ny,local.top-1))wet=true;
+                }
+                if(!wet)continue;
+            }
+            at={local.bed,local.top,local.depth(),pad};
+        }
+        bool crowded=false;
+        for(const auto &obj:zone.m_objects) {
+            const float clearance=(std::max)(obj.size[0],obj.size[1])*.5f+1.f;
+            if(std::abs(int(obj.position[0])-x)<=clearance && std::abs(int(obj.position[1])-y)<=clearance &&
+               std::abs(int(obj.position[2])-at.water)<=4+obj.size[2]){crowded=true;break;}
+        }
+        if(crowded)continue;
+        for(const auto &other:zone.m_plants) {
+            if(std::abs(int(other.position[0])-x)<=1 && std::abs(int(other.position[1])-y)<=1 &&
+               std::abs(int(other.position[2])-at.water)<=3){crowded=true;break;}
+        }
+        if(crowded)continue;
+        Zone::Plant plant;
+        plant.flags=1<<PlantFlagRiverRoot;
+        if(pad) {
+            plant.type=(key>>10)%4u?PlantWaterLily02:PlantWaterLily01;
+            plant.position={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(at.water+1)-.1f};
+            plant.scale=.058f+.0035f*float((key>>14)%9u);
+        } else {
+            const bool young=at.depth<=1 && ((key>>12)%4u==0 || dx*dx+dy*dy>radius*radius/2);
+            plant.type=young?PlantMarshRush:PlantReed;
+            plant.position={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(at.root+1)};
+            plant.scale=(young?.047f:.070f)+.0035f*float((key>>14)%7u)+.021f*at.depth;
+            plant.flags|=1<<PlantFlagSway;
+        }
+        plant.rotation=float((key>>21)%360u);
+        plant.daylight=255.f;
+        zone.m_plants.push_back(plant);
+    }
+}
+
+void shore_banks::grow(World &world,Zone &zone)
+{
+    const int ox=zone.m_position[0]*256,oy=zone.m_position[1]*256;
+    int placed=0;
+    auto plantAt=[&](int x,int y,unsigned key) {
+        if(placed>=48)return false;
+        Bank bank{};
+        if(!sample(world,zone,x,y,bank))return false;
+        for(const auto &p:zone.m_plants){
+            if(std::abs(x-int(p.position[0]))<=1 && std::abs(y-int(p.position[1]))<=1 &&
+               std::abs(bank.floor+1-int(p.position[2]))<=2)return false;
+        }
+        for(const auto &f:zone.m_objects){
+            // Also protect rectangular tables/berths turned a quarter turn.
+            const float reach=(std::max)(f.size[0],f.size[1])*.5f+1.0f;
+            if(std::abs(x-int(f.position[0]))<=reach && std::abs(y-int(f.position[1]))<=reach &&
+               std::abs(bank.floor+1-int(f.position[2]))<=3+f.size[2])return false;
+        }
+        Zone::Plant plant;
+        plant.type=kind(bank,key);
+        plant.position={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(bank.floor+1)};
+        plant.scale=.066f+.003f*float((key>>9)%9u);
+        plant.daylight=255.f;
+        if(plant.type==PlantTideWrack) {
+            // The strand lies across the incoming wave, with a small variation.
+            plant.rotation=float(std::atan2(float(bank.dy),float(bank.dx))*57.29578+90.)+float(int(key%31u)-15);
+        } else {
+            plant.rotation=float(key%360u);
+            plant.flags|=1<<PlantFlagSway;
+        }
+        zone.m_plants.push_back(plant);++placed;return true;
+    };
+    // A world-aligned five-block sample grid includes the first and last
+    // columns of the zone. Shuffle the visit order to share the planting budget.
+    unsigned cell=wollay::landHash(world.m_generationSeed,ox,oy)%2704u;
+    for(int i=0;i<2704 && placed<48;++i,cell=(cell+503u)%2704u) {
+        const int rootX=(ox/5+int(cell%52u))*5,rootY=(oy/5+int(cell/52u))*5;
+        const unsigned key=wollay::landHash(world.m_generationSeed^0x947b53u,rootX,rootY);
+        if(key%7u>2u)continue;
+        const int x=rootX+int((key>>7)%5u),y=rootY+int((key>>11)%5u);
+        if(plantAt(x,y,key) && (key&256u)){
+            const int dx=int((key>>18)%5u)-2,dy=int((key>>21)%5u)-2;
+            plantAt(x+dx,y+dy,key>>3);
+        }
+    }
+}
+
+#include "RoadSignPlanting.inl"
+#include "GroundSeat.inl"
+#include "CliffSteps.inl" // patch 725: sheer walls get a rim step, a ledge and a foot
+#include "RareElites.inl"
+#include "CityQuarters.inl"
+#include "FoeDensity.inl" // 2.2.16: roaming wild groups (the player: the overworld "feels empty")
+float World::wildSurfaceAt(int wx,int wy)
+{
+    NOVA_GEN_SPAN(DWild);
+    float route=1.f;
+    const float h=terrainProfile(wx,wy,nullptr,&route,false);
+    if(h<=1.f)return h;
+    const float wet=vegetationDensity(wx,wy,nullptr);
+    const float r1=float(1.0-fabs(noise(wx*0.04+432.0,wy*0.04+432.0)+noise(wx*0.08+432.0,wy*0.08+432.0)*0.05));
+    const float r2=float(1.0-fabs(noise(wx*0.08+4234.0,wy*0.08+234.0)*0.05+noise(wx*0.05+423432.0,wy*0.05+54352.0)));
+    const float rough=(1.f-r2*r2*r2)*(1.f-r2*r2*r2)+(1.f-r1*r1*r1)*(1.f-r1*r1*r1);
+    const float raw=float((noise(wx*0.01+34432.0,wy*0.01+8992.0)+1.5)*60.0)*wet+wet*rough*8.f+h;
+    const int zx=wx/256*256,zy=wy/256*256;
+    const float fx=float(wx-zx)/256,fy=float(wy-zy)/256;
+    auto belt=[&](int i,int j){return noise(m_cliffNoiseOffsets[0]+(zx+256*i)*.00024,m_cliffNoiseOffsets[1]+(zy+256*j)*.00024);};
+    const float b=(belt(0,0)*(1-fx)+belt(1,0)*fx)*(1-fy)+(belt(0,1)*(1-fx)+belt(1,1)*fx)*fy;
+    const float hard=(std::min)(1.f,(std::max)(0.f,(std::abs(b)-.37f)*5.f));
+    return h+(raw-h)*cube::relief::share(m_generationSeed,wx,wy,hard)*route;
+}
+
+// Patch 711: the same seed-only wild surface for the readers that know only a town's plan (WollayLands.h
+// wildSurface: whether a capital's land has a valley for a river). The running world's inputs are looked up
+// by its Crown plan's key, as organicBareGround does.
+static std::atomic<unsigned> g_wildPlan{0};
+static std::atomic<bool> g_wildOn{false};
+static bool worldWild(int x,int y,float &height)
+{
+    if(!g_wildOn.load())return false;
+    thread_local unsigned seenEpoch=0, seenKey=0;
+    thread_local bool known=false;
+    thread_local wollay::crownsurvey::SeedGround ground;
+    const unsigned key=g_wildPlan.load();
+    const unsigned epoch=wollay::crownsurvey::epoch().load();
+    if(!known || seenEpoch!=epoch || seenKey!=key) {
+        auto &book=wollay::crownsurvey::book();
+        std::lock_guard<std::mutex> hold(book.lock);
+        auto it=book.ground.find(key);
+        if(it==book.ground.end())return false;
+        ground=it->second;known=true;seenEpoch=epoch;seenKey=key;
+    }
+    height=wollay::crownsurvey::wild(ground,x,y);
+    return true;
+}
+
+// The world's generation inputs, as the seed-only surveys read them (CrownSurvey.h, GrandSeats.h).
+static wollay::crownsurvey::SeedGround seedGroundOf(const World &w)
+{
+    wollay::crownsurvey::SeedGround g;
+    g.seed=w.m_generationSeed; g.spawnX=wollay::StarterX; g.spawnY=wollay::StarterY; g.compact=w.m_compactSettlements;
+    for(int i=0;i<4;++i){g.river[i]=w.m_riverNoiseOffsets[i];g.cliff[i]=w.m_cliffNoiseOffsets[i];}
+    for(int i=0;i<20;++i)g.height[i]=w.m_heightNoiseOffsets[i];
+    for(int i=0;i<2;++i)g.vegetation[i]=w.m_vegetationNoiseOffsets[i];
+    return g;
+}
+// Patch 731: a living revision-7 world keeps its grand capitals few and far (GrandSeats.h).
+static bool grandRealms(World &w)
+{
+    return w.m_livingGeography && w.m_marketTerritories>=7 && w.shownWorld() && wollay::grandWide();
+}
+bool World::grandSeatNear(int x,int y,int &cx,int &cy)
+{
+    if(!grandRealms(*this))return false;
+    const auto seat=wollay::grandseat::nearest(seedGroundOf(*this),x,y);
+    if(!seat.any)return false;
+    cx=seat.cx;cy=seat.cy;
+    return true;
+}
+
+// Harness only: why the land that should hold the realm's capital at (cx, cy) does or does not.
+std::string World::grandSeatWhy(int cx,int cy)
+{
+    const int siteX=cx-128,siteY=cy-128;
+    const wollay::Land land=wollay::landAt(m_generationSeed,siteX,siteY,m_compactSettlements,m_livingGeography);
+    const auto g=seedGroundOf(*this);
+    std::string s="land"+std::to_string(land.x)+"_"+std::to_string(land.y);
+    s+=land.centerX==siteX && land.centerY==siteY?"-own":"-other";
+    s+="-h"+std::to_string(int(terrainHeight(cx,cy,nullptr)))+"-wild"+std::to_string(int(wollay::crownsurvey::wild(g,cx,cy)));
+    s+=wollay::spacedRegionalSeat(m_generationSeed,land)?"-seat":"-noseat";
+    s+=wollay::grandseat::is(g,land.x,land.y)?"-is":"-isnot";
+    s+=dryTownGround(*this,cx,cy,704.f)?"-dry":"-wet";
+    s+="-rev"+std::to_string(m_marketTerritories)+(m_compactSettlements?"-compact":"-wide")+(shownWorld()?"-shown":"-hidden");
+    return s;
+}
+
+void World::publishCrownGround()
+{
+    if(!m_livingGeography || m_marketTerritories<7 || !shownWorld())return;
+    // Seed-only inputs: every zone and every peer surveys the same Crown ground.
+    const wollay::crownsurvey::SeedGround g=seedGroundOf(*this);
+    const unsigned plan=wollay::crownPlan(m_generationSeed,true).key;
+    wollay::crownsurvey::publish(plan,g);
+    if(g_wildPlan.exchange(plan)!=plan) wollay::wildEpoch().fetch_add(1);
+    g_wildOn.store(true);
+    wollay::wildSurface().store(&worldWild);
+}
+
+// Revision 7 towns follow the bare hillside (OrganicStreets.inl). The survey reads the
+// seed-only wild surface the Crown roads use (crownsurvey::wild, published by
+// publishCrownGround), never loaded regions or records, so every zone of a town and every
+// peer builds the same town ground in any load order.
+static bool organicBareGround(void *world,int x,int y,float &height)
+{
+    auto &w=*static_cast<World *>(world);
+    thread_local unsigned seenEpoch=0, seenKey=0;
+    thread_local bool known=false;
+    thread_local wollay::crownsurvey::SeedGround ground;
+    const unsigned key=wollay::crownPlan(w.m_generationSeed,true).key;
+    const unsigned epoch=wollay::crownsurvey::epoch().load();
+    if(!known || seenEpoch!=epoch || seenKey!=key) {
+        auto &book=wollay::crownsurvey::book();
+        std::lock_guard<std::mutex> hold(book.lock);
+        auto it=book.ground.find(key);
+        if(it==book.ground.end())return false;
+        ground=it->second;known=true;seenEpoch=epoch;seenKey=key;
+    }
+    height=wollay::crownsurvey::wild(ground,x,y);
+    return true;
+}
+
+// Revision 7 town gates face the roads that actually leave the town (OrganicStreets.inl,
+// organic::links). The links are the road planner's own set: roads::linked over the town
+// records within four record squares of the town, which all lie in the 3x3 regions this
+// zone's generation has just generated, so the answer never depends on what else is loaded.
+// A Crown lane meeting an axis adds a fixed exit (2.2.8: the ward bell has no trail). The
+// town's main streets are routed over the seed-only wild ground (organicBareGround).
+static bool organicTownLinks(void *world,const wollay::TownPlan &plan,wollay::organic::Links &out)
+{
+    auto &w=*static_cast<World *>(world);
+    if(!w.m_livingGeography || w.m_marketTerritories<7 || !w.shownWorld())return false;
+    const int rx=plan.cx/BlocksPerSceneryRecord,ry=plan.cy/BlocksPerSceneryRecord;
+    for(int i=rx-4;i<=rx+4;++i)for(int j=ry-4;j<=ry+4;++j)
+        if(i>=0 && j>=0 && i<0x2000 && j<0x2000 && !w.getRecord(i,j))return false;
+    const auto places=roads::towns(rx,ry,[&](int i,int j){return w.getRecord(i,j);});
+    const roads::Town *self=nullptr;
+    for(const auto &t:places) if(t.plan.cx==plan.cx && t.plan.cy==plan.cy) self=&t;
+    if(!self)return false;
+    for(const auto &other:places) {
+        if(&other==self || !roads::linked(*self,other,places))continue;
+        out.towns.push_back({other.plan.cx,other.plan.cy});
+    }
+    if(w.m_hasMarketWard) {
+        const auto crown=wollay::crownPlan(w.m_generationSeed,true);
+        for(int side=0;side<4;++side) {
+            const auto p=wollay::gatePoint(side,plan.extent+wollay::TownRoadApron+6,0);
+            const auto ground=wollay::crownColumn(crown,wollay::wardX(plan,p),wollay::wardY(plan,p)).ground;
+            if(ground!=wollay::RoadSurface::Wild && ground!=wollay::RoadSurface::Shoulder)out.fixedSides.push_back(side);
+        }
+        // 2.2.8: no fixed east exit for the ward bell; it hangs in the ward belfry now
+        // (WollayWard.h wardBelfry), so a town has gates only where real roads leave.
+    }
+    constexpr int cell=wollay::organic::Links::Cell;
+    out.lo=-(plan.extent+24);out.n=(2*(plan.extent+24))/cell+2;
+    out.ground.assign(size_t(out.n)*size_t(out.n),0.f);
+    for(int i=0;i<out.n;++i)for(int j=0;j<out.n;++j) {
+        const int u=out.lo+i*cell,v=out.lo+j*cell;
+        if(!organicBareGround(world,plan.cx+(plan.turn?v:u),plan.cy+(plan.turn?u:v),out.ground[size_t(i)*size_t(out.n)+size_t(j)]))
+            return false;
+    }
+    // 2.2.9 (the player: "A building spawned on the river the bridge is going over"): where river or
+    // brook water and its banks run through the town (the river pass's own field, sampled
+    // without a zone as RiverChannel.h does), so the lot planner leaves the channel open.
+    if(river::continuous(w)) {
+        constexpr int wc=wollay::organic::Links::WaterCell;
+        out.wlo=-(plan.extent+8);out.wn=(2*(plan.extent+8))/wc+2;
+        out.water.assign(size_t(out.wn)*size_t(out.wn),0);
+        for(int i=0;i<out.wn;++i)for(int j=0;j<out.wn;++j) {
+            const int u=out.wlo+i*wc,v=out.wlo+j*wc;
+            const int wx=plan.cx+(plan.turn?v:u),wy=plan.cy+(plan.turn?u:v);
+            if(wx>=0 && wy>=0 && w.riverDistance(wx,wy,nullptr)<wollay::organic::Links::WaterField)
+                out.water[size_t(i)*size_t(out.wn)+size_t(j)]=1;
+        }
+    }
+    return true;
+}
+
+// A zone holds 256 native spawn ids (generationKey). A zone over a town's dungeon, or with a crowded
+// quarter, is past them when the late generators add theirs (the reef, the old peoples' ruins, a landmark),
+// and such a spawn shared the id of a spawn of the next zone: past the native ids it takes an id of a
+// range of its own.
+static long long lateSpawnKey(int x, int y, int index)
+{
+    if (index < GeneratedCreatureIndexRadix) return generationKey(x, y, index);
+    return 0x4c54000000000000LL + ((long long)y * GeneratedCreatureZoneRadix + x) * GeneratedCreatureIndexRadix +
+           (index - GeneratedCreatureIndexRadix) % GeneratedCreatureIndexRadix;
+}
+
 void World::generateZone(int x, int y)
 {
     if (x < 0 || y < 0 || x >= ZonesPerWorld || y >= ZonesPerWorld)
         return;
+    ::cube::nova_perf::zoneBegin();
+    wollay::organic::GroundScope organicGround(this,&organicBareGround);
+    wollay::organic::LinkScope organicLinks(this,&organicTownLinks);
+    // Crown roads in revision 7 worlds survey a seed-only ground (CrownSurvey.h).
+    publishCrownGround();
     int regionX = x / ZonesPerRegion;
     int regionY = y / ZonesPerRegion;
     for (int i = -1; i <= 1; i++)
         for (int j = -1; j <= 1; j++)
             generateRegion(regionX + i, regionY + j);
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenRegions);
     Region *region = m_regions[regionX][regionY];
     if (this->zone(x, y))
         return;
@@ -5806,22 +7001,279 @@ void World::generateZone(int x, int y)
     int vegetationCount = 0;
     Region::Record &record = region->m_records[(x / 8 % 8) * 8 + y / 8 % 8];
     std::list<plasma::Vector<3, int>> plants;
+    const bool townRecord=record.kind==Region::Record::SceneryCity;
+    const auto folded=m_marketTerritories>=4 && record.kind==Region::Record::SceneryCanyon ?
+        wollay::gorge::plan(m_generationSeed,int(record.center[0]),int(record.center[1])):wollay::gorge::Shape{};
+    const auto roadTown=wollay::townPlan(record.seed,int(record.center[0]),int(record.center[1]),record.radius,m_livingGeography);
+    const int apronLimit=roadTown.extent+wollay::TownRoadCollar;
+    const bool nearbyTown=m_livingGeography && townRecord && roadTown.compact &&
+        std::abs(baseX+128-roadTown.cx)<=roadTown.extent+248 && std::abs(baseY+128-roadTown.cy)<=roadTown.extent+248;
+    const auto pilgrimPlan=wollay::crownPlan(m_generationSeed,m_livingGeography);
+    const bool nearPilgrim=m_hasMarketWard && shownWorld() &&
+        wollay::pilgrimEdge(pilgrimPlan,wollay::crownLocal(pilgrimPlan,baseX+128,baseY+128))<wollay::PilgrimCatchment+128;
+    const auto freightYard=freight::site(*this,record);
+    std::vector<roads::Cell> cartRoad;
+    roads::RoadCutGround roadCut;
+    std::vector<legends::RoadReach> roostRoads;
+    const unsigned worldSalt=unsigned(m_generationSeed);
+    const bool surveyRoost=(wollay::landHash(worldSalt^0x4d6771u,x,y)%12==0 && legends::dragonTerritory(worldSalt,x,y,false)) ||
+        (wollay::landHash(worldSalt+191u,x,y)%103==3 && legends::dragonTerritory(worldSalt,x,y,true));
+    const bool reliefCountry=m_livingGeography && m_marketTerritories>=6 && shownWorld();
+    // Revision 7 cart roads carry signposts (RoadSignPlanting.inl), planted after the zone is built.
+    const bool signedRoads=reliefCountry && m_marketTerritories>=roadsign::Revision;
+    std::vector<roads::Route> signRoutes;
+    // Revision 7: everything in the open country is seated on the finished ground (GroundSeat.inl).
+    const bool seatedGround=m_livingGeography && m_marketTerritories>=ground_seat::Revision && shownWorld();
+    std::vector<ground_seat::Tree> seatTrees;
+    ground_seat::Watch canopyCuts;
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenPlans);
+    // The finished wild surface of a column: the column relief of the loop below without
+    // towns, the Crown or roads. Relief worlds grade their cart roads on this ground.
+    auto wildSurface=[&](int wx,int wy)->float { return wildSurfaceAt(wx,wy); };
+    if(m_livingGeography && shownWorld()) {
+        const auto crown=wollay::crownPlan(m_generationSeed,true);
+        zone->m_ropeSpans.clear();
+        cartRoad=roads::region(m_generationSeed,baseX,baseY,
+            [&](int i,int j){return getRecord(i,j);},
+            [&](int wx,int wy){
+                const auto ground=wollay::crownColumn(crown,wx,wy).ground;
+                // The route carries its own deck across a folded gorge. Survey
+                // the banks before carving so the cartway never follows the
+                // trough beneath the arch it is about to build.
+                return wollay::gorge::builtRoad(ground)
+                    ?float(wollay::crownTravelGrade(*this,crown,wx,wy)):
+                     reliefCountry?wildSurface(wx,wy):terrainProfile(wx,wy,nullptr,nullptr,false);
+            },[&](const roads::Route &road){
+                country::retain(zone->m_countryRoads,road,m_generationSeed,baseX,baseY);
+                if(signedRoads)signRoutes.push_back(road);
+                // 2.2.17b: the rope bridges the client sways (RopeSway.inl).
+                if(signedRoads)roads::ropeSpans(road,baseX,baseY,zone->m_ropeSpans);
+                // Wagons use only some roads. Every surveyed road keeps a dragon away from its verges.
+                if(!surveyRoost)return;
+                for(size_t i=1;i<road.points.size();++i) {
+                    const auto &a=road.points[i-1],&b=road.points[i];const double pad=road.width+legends::RoadClearance;
+                    if((std::max)(a.x,b.x)+pad<baseX || (std::min)(a.x,b.x)-pad>baseX+255 ||
+                       (std::max)(a.y,b.y)+pad<baseY || (std::min)(a.y,b.y)-pad>baseY+255)continue;
+                    roostRoads.push_back({a.x,a.y,b.x,b.y,road.width});
+                }
+            },signedRoads?roads::Engineered:reliefCountry?roads::Contour:roads::Straight,this,
+            // Engineered routes (revision 7) bridge river and brook channels, which the
+            // wild surface does not show (the column loop digs where 1-50*river > 0).
+            [&](int wx,int wy){ return riverDistance(wx,wy,nullptr)<.024f; });
+        // Revision 7 (2.2.8): a city's waterfront road (RoadEngineer.inl quayRoad) joins the cart
+        // roads here, so the same passes grade, verge, bridge and surface it and keep it off
+        // buildings. It leaves by a real gate and ends on the quay deck. The neighbouring
+        // squares are read too, since a surveyed road may leave its city's square.
+        if(signedRoads) {
+            const int sx=(baseX+128)/2048,sy=(baseY+128)/2048;
+            for(int i=sx-1;i<=sx+1;++i) for(int j=sy-1;j<=sy+1;++j) {
+                // Only squares of this zone's own region: a quay survey reads the ground round its
+                // city, and that ground is complete exactly when this zone's ground is.
+                if(i<0 || j<0 || i/8!=sx/8 || j/8!=sy/8) continue;
+                Region::Record *seat=getRecord(i,j);
+                if(!seat || seat->kind!=Region::Record::SceneryCity) continue;
+                const auto yard=freight::site(*this,*seat);
+                const auto &quay=yard.port;
+                // 2.2.12: a sea port's road runs to its pier as a city's does to its quay.
+                if(!yard.active || (!yard.city && !yard.seaPort) || (!quay.ux && !quay.uy)) continue;
+                const auto plan=wollay::townPlan(seat->seed,int(seat->center[0]),int(seat->center[1]),seat->radius);
+                const int deckX=quay.x-2*quay.ux,deckY=quay.y-2*quay.uy;
+                // The survey corridor reaches at most 40 lattice steps (1,280 blocks) aside.
+                const double ax=plan.cx,ay=plan.cy,qx=deckX-ax,qy=deckY-ay,cx=baseX+128-ax,cy=baseY+128-ay;
+                const double t=std::clamp((cx*qx+cy*qy)/(std::max)(1.,qx*qx+qy*qy),0.,1.);
+                if(std::hypot(cx-t*qx,cy-t*qy)>1500.) continue;
+                const roads::Town from{plan,wollay::townPublicFloor(plan,int(seat->height)),i,j,seat->seed};
+                const roads::RouteKey key{std::uintptr_t(this),m_generationSeed,plan.cx,plan.cy,deckX,deckY,from.grade,-100000-quay.water};
+                roads::Route road;bool known=false;
+                {
+                    std::lock_guard<std::mutex> hold(roads::routeLock());
+                    auto it=roads::routeBook().find(key);
+                    if(it!=roads::routeBook().end()){road=it->second;known=true;}
+                }
+                if(!known) {
+                    road=roads::quayRoad(from,deckX,deckY,quay.ux,quay.uy,quay.water+2,
+                        [&](int a,int b){return getRecord(a,b);},
+                        [&](int wx,int wy){
+                            const auto ground=wollay::crownColumn(crown,wx,wy).ground;
+                            return wollay::gorge::builtRoad(ground)?float(wollay::crownTravelGrade(*this,crown,wx,wy)):wildSurface(wx,wy);
+                        },
+                        [&](int wx,int wy){ return riverDistance(wx,wy,nullptr)<.024f; });
+                    std::lock_guard<std::mutex> hold(roads::routeLock());
+                    if(roads::routeBook().size()>=1024) roads::routeBook().clear();
+                    roads::routeBook().emplace(key,road);
+                }
+                // Patch 728: out of the gate the quay road keeps to the cart roads it shares the gate with.
+                roads::shareWays(m_generationSeed,road,[&](int a,int b){return getRecord(a,b);},
+                    [&](int wx,int wy){
+                        const auto ground=wollay::crownColumn(crown,wx,wy).ground;
+                        return wollay::gorge::builtRoad(ground)?float(wollay::crownTravelGrade(*this,crown,wx,wy)):wildSurface(wx,wy);
+                    },roads::Engineered,this,[&](int wx,int wy){ return riverDistance(wx,wy,nullptr)<.024f; },true);
+                roads::lay(road,baseX,baseY,cartRoad,26);
+                roads::ropeSpans(road,baseX,baseY,zone->m_ropeSpans);
+            }
+        }
+        const bool nearRoyal=wollay::nearRoyalJunction(crown,baseX+128,baseY+128,128);
+        if ((nearRoyal || nearPilgrim) && !cartRoad.empty()) {
+            // Each projected anchor is shared by many columns across the road.
+            // Cache within generation of this zone; independent zones derive
+            // identical elevations from the same surrounding region records.
+            std::map<std::pair<int,int>,int> royalHeights;
+            const auto royalGrade=[&](int x,int y) {
+                const auto key=std::make_pair(x,y);
+                auto it=royalHeights.lower_bound(key);
+                if(it==royalHeights.end() || it->first!=key)
+                    it=royalHeights.emplace_hint(it,key,wollay::crownTravelGrade(*this,crown,x,y));
+                return it->second;
+            };
+            for (int j=0;j<256;++j) for (int i=0;i<256;++i) {
+                auto &lane=cartRoad[i+j*256];
+                if(!lane.verge)continue;
+                const int wx=baseX+i,wy=baseY+j;
+                if(nearRoyal)lane.grade=short(wollay::cartJunctionGrade(crown,wx,wy,lane.grade,royalGrade));
+                if(nearPilgrim) {
+                    const int edge=wollay::pilgrimEdge(pilgrimPlan,wollay::crownLocal(pilgrimPlan,wx,wy));
+                    lane.grade=short(std::lround(wollay::pilgrimApproach(pilgrimPlan,wx,wy,edge,float(lane.grade))));
+                }
+            }
+        }
+    }
 
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenWildSurface);
     // The terrain parameters of each column.
+    {
+    NOVA_GEN_SPAN(DClimate);
+    // blendedHumidity and blendedTemperature share their record search and weights: both are
+    // evaluated here in one pass with the same expressions in the same order (identical values).
+    auto climate=[&](int bx,int by,float &humidity,float &temperature) {
+        humidity=temperature=0.5f;
+        int minimumX = (bx - BlocksPerRegion) / BlocksPerRegion;
+        int minimumY = (by - BlocksPerRegion) / BlocksPerRegion;
+        int maximumX = (bx + BlocksPerRegion) / BlocksPerRegion;
+        int maximumY = (by + BlocksPerRegion) / BlocksPerRegion;
+        plasma::Vector<2, float> offset = landscapeOffset(bx, by);
+        int offsetX = (int)(bx + offset[0]);
+        int offsetY = (int)(by + offset[1]);
+        RegionRecord *nearest = 0;
+        int nearestDistance = 0;
+        RegionRecord *seen[16];
+        int seenDistance[16];
+        int seenCount = 0;
+        for (int i = minimumX; i <= maximumX; i++) {
+            for (int j = minimumY; j <= maximumY; j++) {
+                RegionRecord *entry = getRegionRecord(i, j);
+                if (!entry)
+                    return;
+                int distance = (int)distanceSquared(entry->column, offsetX, offsetY);
+                if (seenCount < 16) {
+                    seen[seenCount] = entry;
+                    seenDistance[seenCount++] = distance;
+                }
+                if (!nearest || distance < nearestDistance) {
+                    nearest = entry;
+                    nearestDistance = distance;
+                }
+            }
+        }
+        if (!nearest)
+            return;
+        float weights = 0.0f, wet = 0.0f, warm = 0.0f;
+        for (int k = 0; k < seenCount; k++) {
+            {
+                RegionRecord *entry = seen[k];
+                int distance = seenDistance[k];
+                float excess = (distance - nearestDistance) * 5e-7f;
+                if (excess > 1.0f)
+                    excess = 1.0f;
+                float weight = 1.0f - excess;
+                weights += weight;
+                wet += entry->humidity * weight;
+                warm += entry->temperature * weight;
+            }
+        }
+        if (!(weights > 0.0f))
+            return;
+        float blended = wet / weights;
+        float result = blended;
+        Region::Record *square = getRecord(bx / BlocksPerSceneryRecord, by / BlocksPerSceneryRecord);
+        if (blended < 0.2f && square && square->kind == Region::Record::SceneryForest) {
+            float inside = 1.0f - square->shapeDistance(Fixed(bx), Fixed(by));
+            float weight = 0.0f >= inside ? 0.0f : inside * inside;
+            result = weight * 0.3f + blended;
+            if (result > 1.0f)
+                result = 1.0f;
+        }
+        if (m_compactSettlements) {
+            const auto land = wollay::landAt(m_generationSeed, bx, by, true, m_livingGeography);
+            humidity = wollay::localClimate(land, result, false);
+            temperature = wollay::localClimate(land, warm / weights, true);
+            if (m_livingGeography && m_marketTerritories >= 7) {
+                // The same meadow band as blendedHumidity / blendedTemperature (identical values).
+                const float meadow = wollay::starterMeadow(bx, by);
+                humidity = wollay::meadowClimate(humidity, meadow, false);
+                temperature = wollay::meadowClimate(temperature, meadow, true);
+            }
+        } else {
+            humidity = result;
+            temperature = warm / weights;
+        }
+    };
     for (int bx = baseX; bx < baseX + 256; bx++) {
         for (int by = baseY; by < baseY + 256; by++) {
             Field &field = zone->m_fields[(by % 256) * 256 + bx % 256];
-            field.humidity = blendedHumidity(bx, by);
-            field.temperature = blendedTemperature(bx, by);
+            climate(bx, by, field.humidity, field.temperature);
             field.firelands = blendedFirelands(bx, by);
         }
     }
+    }
+    // From here every column holds its climate: river, road and vegetation fields are cached.
+    ColumnCacheScope columnFields;
+    if (shownWorld()) columnFields.begin(this, baseX, baseY);
     // Terrain heights of the 257 x 257 column corners.
     float *heights = new float[257 * 257];
-    for (int bx = baseX; bx <= baseX + 256; bx++)
-        for (int by = baseY; by <= baseY + 256; by++)
-            heights[(by - baseY) * 257 + bx - baseX] = terrainHeight(bx, by, zone);
+    const bool surveyed=m_livingGeography && shownWorld();
+    std::vector<float> corridor;
+    if (surveyed) corridor.resize(257*257);
+    // 2.2.222c (the player: "World gen is still slow"): the 66,049 corner samples are independent pure
+    // functions of the column (terrainProfile reads loaded records, the zone's climate fields and
+    // locked or thread-local caches), so they are shared out over helper threads, each column of
+    // corners to one thread. Each helper takes the zone thread's town ground and road-link sources
+    // and writes the zone's column cache, so every value and cache entry is the one the single
+    // thread made.
+    {
+        const auto ground=wollay::organic::groundSource();
+        const auto links=wollay::organic::linkSource();
+        ColumnCache *zoneCache=&ownColumnCache;
+        const unsigned cores=std::thread::hardware_concurrency();
+        const int lanes=cores>=4?(std::min)(6,int(cores)-2):1;
+        auto lane=[&](int first) {
+            const auto savedGround=wollay::organic::groundSource();
+            const auto savedLinks=wollay::organic::linkSource();
+            ColumnCache *savedCache=lentColumnCache;
+            wollay::organic::groundSource()=ground;
+            wollay::organic::linkSource()=links;
+            if(zoneCache!=&ownColumnCache)lentColumnCache=zoneCache;
+            for (int bx = baseX + first; bx <= baseX + 256; bx += lanes)
+                for (int by = baseY; by <= baseY + 256; by++) {
+                    int cell=(by-baseY)*257+bx-baseX;
+                    heights[cell]=terrainProfile(bx,by,zone,surveyed?&corridor[cell]:nullptr,false);
+                }
+            wollay::organic::groundSource()=savedGround;
+            wollay::organic::linkSource()=savedLinks;
+            lentColumnCache=savedCache;
+        };
+        std::vector<std::thread> helpers;
+        for (int k = 1; k < lanes; ++k) helpers.emplace_back(lane, k);
+        lane(0);
+        for (auto &h : helpers) h.join();
+    }
+    // Long geological belts share the same corner samples on both sides of a zone seam.
+    // Between the belts, woodland rises in low hummocks and river banks keep their slope.
+    float strata[2][2]={};
+    if (surveyed) for (int i=0;i<2;++i) for (int j=0;j<2;++j)
+        strata[i][j]=noise(m_cliffNoiseOffsets[0]+(baseX+256*i)*.00024,
+                            m_cliffNoiseOffsets[1]+(baseY+256*j)*.00024);
 
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenCorners);
     bool unused1330 = true; // never read
     for (int bx = baseX; bx < baseX + 256; bx++) {
         for (int by = baseY; by < baseY + 256; by++) {
@@ -5869,11 +7321,80 @@ void World::generateZone(int x, int y)
             float sand = smoothStep(flat);
             float level = (float)((noise(bx * 0.01 + 34432.0, by * 0.01 + 8992.0) + 1.5) * 60.0) * moisture +
                           relief * 8.0f + height;
+            float outcrop=1.f;
+            // Revision 7 caves (the cliff pass below): Alpha's own hump over the terrain, and the
+            // relief's weight, so the share that roads, rivers, towns and Crown works leave is known.
+            const float alphaRise=level-height;
+            float outcropBase=1.f;
+            if (surveyed) {
+                float fx=float(bx-baseX)/256, fy=float(by-baseY)/256;
+                float belt=(strata[0][0]*(1-fx)+strata[1][0]*fx)*(1-fy)+
+                           (strata[0][1]*(1-fx)+strata[1][1]*fx)*fy;
+                float hard=(std::min)(1.f,(std::max)(0.f,(std::abs(belt)-.37f)*5.f));
+                float route=corridor[(by-baseY)*257+bx-baseX];
+                outcropBase=reliefCountry?cube::relief::outcrop(m_generationSeed,bx,by,hard):hard;
+                outcrop=outcropBase*route;
+                level=height+(level-height)*(reliefCountry?cube::relief::share(m_generationSeed,bx,by,hard):.16f+.84f*hard)*route;
+                if(nearbyTown) {
+                    // Commit the town grade after relief and terrain callbacks.
+                    // The field under the square, gate and verges must meet the
+                    // exact surface used by doors, streets and the stair tower.
+                    const float blend=wollay::settlementBlend(roadTown,bx,by);
+                    const int u=roadTown.turn?by-roadTown.cy:bx-roadTown.cx,v=roadTown.turn?bx-roadTown.cx:by-roadTown.cy;
+                    // Revision 7: the column's top block lies at the grade itself (a column
+                    // tops out one above its level), flush with streets, paths and floors.
+                    const float grade=float(wollay::townPublicFloor(roadTown,int(record.height))+wollay::terraceAt(roadTown,u,v))-
+                                      (wollay::organic::active(roadTown)?1.f:0.f);
+                    // Patch 700 (the player: "There's a random cliff edge here that looks really ugly", "A
+                    // river went through", "The road is also cutting through the land"): a revision 7
+                    // town's grade is already in `height` (terrainProfile lays it with this same
+                    // blend), so blending toward the grade a second time left the ground round a
+                    // town standing up to a quarter of the town's rise above the surface every
+                    // other pass reads. The river beside a village then cut a sheer-walled canyon
+                    // down to its own level and the country road ran in a trench. The ground now
+                    // lies on that one surface; only the wild relief fades out toward the town.
+                    // The town's own ground (blend 0) and its rim keep the exact grade, whatever a
+                    // Crown lane's verge did to the profile there.
+                    if(wollay::organic::active(roadTown)) {
+                        level=height+(level-height)*blend;
+                        level+=(grade-level)*(std::max)(0.f,1.f-8.f*blend);
+                    } else level=grade+(level-grade)*blend;
+                    outcrop*=blend;
+                }
+                if(!cartRoad.empty()) {
+                    const auto &lane=cartRoad[bx-baseX+(by-baseY)*256];
+                    // A bridge span (revision 7) leaves the valley or water beneath it as it
+                    // is; only ground standing above the deck is cut back.
+                    if(lane.verge && height>1.f && (!lane.bridge || level>float(lane.grade))) {
+                        // Relief worlds widen the verge with the height to be met, so a
+                        // cutting or embankment slopes back into the hillside.
+                        const float span=reliefCountry?std::clamp(6.f+std::abs(level-float(lane.grade))*1.25f,8.f,26.f):10.f;
+                        float t=std::clamp(lane.distance/span,0.f,1.f);
+                        t=t*t*(3.f-2.f*t);level=lane.grade+(level-lane.grade)*t;outcrop*=t;
+                    }
+                }
+            }
+            if (nearPilgrim) {
+                const int edge=wollay::pilgrimEdge(pilgrimPlan,wollay::crownLocal(pilgrimPlan,bx,by));
+                level=wollay::pilgrimApproach(pilgrimPlan,bx,by,edge,level);
+                outcrop*=std::clamp((edge-12.f)/72.f,0.f,1.f);
+            }
+            wollay::gorge::Column fissure;
+            const int oldSurface=int(level);
+            if(folded && std::abs(bx-folded.cx)<=folded.reach && std::abs(by-folded.cy)<=folded.reach &&
+               !wollay::crownCivicGround(bx,by)) {
+                const bool royal=wollay::gorge::builtRoad(wollay::crownColumn(pilgrimPlan,bx,by).ground);
+                const bool cart=!cartRoad.empty() && cartRoad[bx-baseX+(by-baseY)*256].verge;
+                const float road=royal || cart?0.f:roadDistance(bx,by,zone);
+                fissure=wollay::gorge::section(folded,bx,by,level,road,riverDistance(bx,by,zone)*4.f,royal||cart);
+                if(fissure.drop) {level-=float(fissure.drop);outcrop=0;}
+            }
             int z = (int)level;
             Block block = terrainBlock(bx, by, z, field->humidity, field->temperature, zone);
             if (sand > 0.5f)
                 block.type = BlockBuilding;
-            block.color = plasma::Vector<3, unsigned char>(rockColor(bx, by, z, zone) * sand +
+            const plasma::Vector<3, float> surfaceRock = rockColor(bx, by, z, zone);
+            block.color = plasma::Vector<3, unsigned char>(surfaceRock * sand +
                                                            plasma::Vector<3, float>(block.color) * (1.0f - sand));
             field->m_baseZ = z;
             if ((float)minimumZ > level)
@@ -5889,29 +7410,56 @@ void World::generateZone(int x, int y)
                 plasma::Vector<3, float> color = groundColor(bx, by, z, zone) * (1.0f - grass);
                 field->setBlock(
                     0, Block(plasma::Vector<3, unsigned char>(
-                                 (plasma::Vector<3, float>(block.color) + rockColor(bx, by, z, zone)) * (grass * 0.5f) +
+                                 (plasma::Vector<3, float>(block.color) + surfaceRock) * (grass * 0.5f) +
                                  color),
                              BlockBuilding));
             }
             field->setBlock(1, block);
+            if(fissure.drop) {
+                const Block surface=block;
+                auto stone=[&](int h) {
+                    const int band=wollay::gorge::exposedCourse(bx,by,h,folded.salt);
+                    const int grain=int(wollay::landHash(folded.salt,bx/2,by/2)%11)-5;
+                    const int pale=band==3?19:band==4?10:band==9?-12:0;
+                    return Block(plasma::Vector<3,unsigned char>(static_cast<unsigned char>(119+pale+grain),static_cast<unsigned char>(106+pale+grain),
+                                  static_cast<unsigned char>(89+pale+grain)),BlockRock);
+                };
+                // Exposed sides retain bedding even where the neighbor falls several cells in a single step.
+                field->resize(field->m_size+8,8);
+                for(int h=field->m_baseZ;h<=z+1;++h)field->setBlock(h-field->m_baseZ,stone(h));
+                if(fissure.deck) {
+                    const int top=oldSurface-fissure.lip+1;
+                    for(int h=(std::max)(z+2,top-fissure.arch);h<top;++h)field->setBlock(h-field->m_baseZ,stone(h));
+                    field->setBlock(top-field->m_baseZ,surface);
+                    maximumZ=(std::max)(maximumZ,top);
+                }
+            }
             if ((block.type & BlockTypeMask) == BlockGrass)
                 grassColumnCount++;
             // Cliff base noise, ridges, slope transition, rise and shelf tuning.
             field->m_groundZ = field->m_baseZ - InitialGroundDepth;
             // Rock rises above the terrain where the cliff noise allows it.
             float cliffBase = (noise(bx * 0.01 + 435.0, by * 0.01 + 847.0) + 1.0f) * 20.0f + height;
-            if (level > cliffBase) {
+            // 2.2.9 (revision 7): Alpha's overworld caves. The ledges, overhangs and caves are shaped
+            // over Alpha's own ground (cliffLevel) and laid into the calmer real ground by the same
+            // ratio (relief::caveDepth), away from roads, rivers, towns and Crown works (caveGuard).
+            // Older revisions keep the pass exactly as it was (cliffLevel is their level).
+            const bool alphaCaves=surveyed && m_marketTerritories>=7;
+            const float caveGuard=alphaCaves && outcropBase>0.f ? outcrop/outcropBase : 0.f;
+            const float cliffLevel=alphaCaves ? height+alphaRise : level;
+            if (alphaCaves ? (cliffLevel > cliffBase && caveGuard>.15f) : (level > cliffBase && outcrop>.15f)) {
+                NOVA_GEN_SPAN(DCliff);
                 float ridge =
                     1.0f - (float)fabs(noise(bx * 0.005 + m_cliffNoiseOffsets[0], by * 0.005 + m_cliffNoiseOffsets[1]) +
                                        noise(m_cliffNoiseOffsets[0] + bx * 0.01, m_cliffNoiseOffsets[1] + by * 0.01)) *
                                4.0f;
                 if (ridge >= 0.0f) {
-                    ridge *= ridge;
+                    ridge *= ridge*(alphaCaves ? cube::relief::caveWeight(bx,by,caveGuard,outcropBase,true) : outcrop);
                     float rise = 1.0f - (1.0f - ridge) * (1.0f - ridge);
                     float rest = 1.0f - ridge;
                     float overhang = 1.0f - rest * rest * rest * rest;
                     float steepness =
-                        (noise(bx * 0.03 + 7635.0, by * 0.03 + 123847.0) * 10.0f + (level - cliffBase - 20.0f)) / 10.0f;
+                        (noise(bx * 0.03 + 7635.0, by * 0.03 + 123847.0) * 10.0f + (cliffLevel - cliffBase - 20.0f)) / 10.0f;
                     if (steepness < 0.0f)
                         steepness = 0.0f;
                     else if (steepness > 1.0f)
@@ -5920,9 +7468,19 @@ void World::generateZone(int x, int y)
                     float fall = 1.0f - steepness;
                     float fall7 = fall * fall * fall * fall * fall * fall * fall;
                     float top =
-                        ((moisture * 20.0f + 4.0f) * rise + cliffBase) * (1.0f - fall7) + (level + 2.0f) * fall7;
+                        ((moisture * 20.0f + 4.0f) * rise + cliffBase) * (1.0f - fall7) + (cliffLevel + 2.0f) * fall7;
                     float shelf = roughness * moisture * 6.0f + cliffBase;
-                    float bottom = (1.0f - overhang) * level + overhang * shelf + 2.0f;
+                    float bottom = (1.0f - overhang) * cliffLevel + overhang * shelf + 2.0f;
+                    if (alphaCaves) {
+                        // 2.2.17: a cave keeps most of Alpha's headroom under a sound roof
+                        // (LandRelief.h caveSpan), and the weight above no longer counts the
+                        // river field twice (notes2216/world-content.md).
+                        shelf = cube::relief::caveDepth(shelf, height, alphaRise, level - height);
+                        cube::relief::caveSpan(top, bottom, height, alphaRise, level - height);
+                        // A roofed seam too low to walk (a cave's thin rim pressed flat) stays rock.
+                        if (level > top && level - top < 3.f) top = level + 2.f;
+                        if (level > top && top - bottom < 3.0f) bottom = top;
+                    }
                     if (level - 2.0f > shelf) {
                         int z = (int)level;
                         for (int i = 0; i < 2; i++, z++) {
@@ -6033,6 +7591,10 @@ void World::generateZone(int x, int y)
                     }
                 }
             }
+            if(signedRoads && !cartRoad.empty()) {
+                const auto &lane=cartRoad[(bx-baseX)+(by-baseY)*256];
+                if(lane.distance<=6.f)roadCut.remember(bx,by,lane.grade,*field);
+            }
             // Region structures that cover this column.
             if (record.kind == Region::Record::SceneryLake) {
                 if (record.shapeDistance(Fixed(bx), Fixed(by)) < 0.25f) {
@@ -6050,10 +7612,107 @@ void World::generateZone(int x, int y)
         }
     }
     delete[] heights;
+    // Patch 725 (CliffSteps.inl): the terrain's own tops, before anything is built on them.
+    std::vector<short> cliffGround;
+    if (seatedGround) cliff_steps::survey(*zone, cliffGround);
 
     int cellIndex = (x % ZonesPerRegion) * ZonesPerRegion + y % ZonesPerRegion;
     zone->cell = region->m_cells[cellIndex];
     std::list<plasma::Vector<3, Fixed>> structures;
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenColumns);
+    // A summed-area table lets every obstacle reserve its complete footprint.
+    // Road distances are reused by the paving pass. No per-tree scan of the world.
+    std::vector<int> clearance;
+    std::vector<float> paved;
+    std::vector<int> approachFloors;
+    const bool compactTerrain=m_compactSettlements && shownWorld();
+    wollay::TownApproaches approaches;
+    const bool atTown = m_livingGeography && townRecord && roadTown.compact &&
+        std::abs(baseX+128-roadTown.cx)<=apronLimit+128 && std::abs(baseY+128-roadTown.cy)<=apronLimit+128;
+    if (atTown && m_marketTerritories>=7 && shownWorld()) {
+        // Revision 7: aprons only where a linked cart road or a Crown lane leaves the
+        // town. Every zone of the town derives the same exits from its own record.
+        approaches.exitsOnly=true;
+        const int rx=baseX/BlocksPerSceneryRecord,ry=baseY/BlocksPerSceneryRecord;
+        const auto places=roads::towns(rx,ry,[&](int i,int j){return getRecord(i,j);});
+        for(const auto &self:places) {
+            if(self.rx!=rx || self.ry!=ry)continue;
+            for(const auto &other:places) {
+                if(&other==&self || !roads::linked(self,other,places))continue;
+                const auto gate=roads::end(self,other,0);
+                approaches.exitAt(roadTown,wollay::wardLocal(roadTown,int(gate.x),int(gate.y)));
+            }
+        }
+        if(m_hasMarketWard) {
+            const auto crown=wollay::crownPlan(m_generationSeed,true);
+            for(int side=0;side<4;++side)for(int avenue=-1;avenue<=1;++avenue) {
+                const auto p=wollay::gatePoint(side,roadTown.extent+wollay::TownRoadApron+6,avenue*roadTown.spacing);
+                const auto ground=wollay::crownColumn(crown,wollay::wardX(roadTown,p),wollay::wardY(roadTown,p)).ground;
+                if(ground!=wollay::RoadSurface::Wild && ground!=wollay::RoadSurface::Shoulder)
+                    approaches.exitAt(roadTown,wollay::gatePoint(side,roadTown.extent,avenue*roadTown.spacing));
+            }
+        }
+        approachFloors.assign(256*256,-1);
+    } else if (atTown) {
+        approaches.survey(roadTown,
+            [&](int x,int y) { return roadDistance(x,y,nullptr)<=.02f; },
+            [&](int x,int y) { return (std::max)(1,int(terrainHeight(x,y,nullptr))); });
+        approachFloors.assign(256*256,-1);
+    }
+    if (compactTerrain) {
+        const bool hillSite=hill::candidate(*this,*zone);
+        const auto cave=hillSite ? wollay::caveSite(*this,*zone) : wollay::CaveSite{};
+        clearance.resize(257*257);
+        paved.resize(256*256);
+        const auto crown=wollay::crownPlan(m_generationSeed,m_livingGeography);
+        const bool nearCrown=wollay::crownZone(crown,baseX,baseY);
+        const int sx=int(m_spawnPoint[0]), sy=int(m_spawnPoint[1]);
+        const int gateX=sx/2048*2048+1152, gateY=sy/2048*2048+1152;
+        for (int by=0;by<256;++by) for (int bx=0;bx<256;++bx) {
+            const int wx=baseX+bx,wy=baseY+by;
+            float edge=1.f-roadDistance(wx,wy,zone)*50.f;
+            // The starting road previously ended at the arrival clearing, over a thousand
+            // blocks short of the settlement. The bridleway joins its west avenue.
+            const int along=wy-sy;
+            const int bend=along>=0 && along<=gateY-sy ? (along<512 ? along : gateY-sy-along)/8 : 0;
+            if (!m_livingGeography && ((wy>=sy && wy<=gateY && std::abs(wx-(sx+bend))<=3) ||
+                (wx>=sx && wx<=gateX && std::abs(wy-gateY)<=3))) edge=1.f;
+            bool built=hillSite && std::abs(wx-cave.blastX)<=21 && std::abs(wy-cave.blastY)<=23;
+            if(townRecord) {
+                const auto c=wollay::streetAt(roadTown,wx,wy);
+                // Revision 7: the country (its trees and rocks) comes up to the town's own outline.
+                const bool townLand=!wollay::organic::active(roadTown) || c.road || c.wall ||
+                                    wollay::organic::outside(roadTown,c.u,c.v)<=12.f;
+                built|=(c.within && townLand) || wollay::wardApproach(roadTown,{c.u,c.v});
+                if(c.within) edge=-1.f; // Authored streets meet the country paths at their outer lane.
+                if (atTown && wollay::largest(std::abs(c.u),std::abs(c.v))<=apronLimit) {
+                    int floor=approaches.floor(roadTown,{c.u,c.v},wollay::townPublicFloor(roadTown,int(record.height)));
+                    approachFloors[bx+by*256]=floor;
+                    built |= floor>=0;
+                    edge=-1.f;
+                }
+            }
+            if(nearCrown) {
+                const auto ground=wollay::crownColumn(crown,wx,wy).ground;
+                built |= ground!=wollay::RoadSurface::Wild && ground!=wollay::RoadSurface::Shoulder;
+                const auto q=wollay::crownLocal(crown,wx,wy);
+                if (m_livingGeography && wollay::pilgrimWorks(crown,q.u,q.v)) built=true;
+            }
+            if(freightYard.active && freight::reserved(freightYard,wx,wy))built=true;
+            paved[bx+by*256]=edge;
+            // Trees keep clear of a bridge deck as well as of the roadway (revision 7 spans).
+            if(!cartRoad.empty() && cartRoad[bx+by*256].distance<=(cartRoad[bx+by*256].bridge?9.f:2.f)) built=true;
+            const int k=bx+1+(by+1)*257;
+            clearance[k]=int(built || edge>=0.f)+clearance[k-1]+clearance[k-257]-clearance[k-258];
+        }
+    }
+    auto obstructsRoad=[&](int px,int py,int rx,int ry) {
+        if (!compactTerrain) return false;
+        int x0=(std::max)(0,px-baseX-rx), y0=(std::max)(0,py-baseY-ry);
+        int x1=(std::min)(256,px-baseX+rx+1), y1=(std::min)(256,py-baseY+ry+1);
+        if(x0>=x1 || y0>=y1) return false;
+        return clearance[x1+y1*257]-clearance[x1+y0*257]-clearance[x0+y1*257]+clearance[x0+y0*257]>0;
+    };
     terrainHumidity(baseX + (BlocksPerZone / 2), baseY + (BlocksPerZone / 2), zone);
     float temperature = terrainTemperature(baseX + (BlocksPerZone / 2), baseY + (BlocksPerZone / 2), zone);
     float humidity = terrainHumidity(baseX + (BlocksPerZone / 2), baseY + (BlocksPerZone / 2), zone);
@@ -6065,6 +7724,11 @@ void World::generateZone(int x, int y)
                     continue;
                 int px = zone->m_position[0] * 256 + i / CanyonRockLatticeDivisor + CanyonRockLatticeInset;
                 int py = zone->m_position[1] * 256 + j / CanyonRockLatticeDivisor + CanyonRockLatticeInset;
+                if(folded && std::abs(px-folded.cx)<=folded.reach+25 && std::abs(py-folded.cy)<=folded.reach+25) {
+                    const int u=folded.reverse?-(folded.turns?py-folded.cy:px-folded.cx):(folded.turns?py-folded.cy:px-folded.cx);
+                    const int v=folded.turns?px-folded.cx:py-folded.cy;
+                    if(std::abs(v)<folded.width+64 && (std::abs(u-folded.rib)<28 || roadDistance(px,py,zone)<.3f))continue;
+                }
                 float inside = 1.0f - record.shapeDistance(Fixed(px), Fixed(py));
                 if (inside <= 0.0f || inside * inside < 0.5f)
                     continue;
@@ -6087,6 +7751,9 @@ void World::generateZone(int x, int y)
                 float sy = py - m_spawnPoint[1];
                 if (sx * sx + sy * sy < 3600.0f)
                     continue;
+                if(obstructsRoad(px,py,2*sizeX,2*sizeY)) continue;
+                // Revision 7: the river pass would cut the rock's foot and leave it hanging.
+                if(seatedGround && ground_seat::rockOverWater(*this,zone,px,py,sizeX+10.f,sizeY+10.f)) continue;
                 Field *ground = getField(px, py, zone);
                 buildRock(px, py, ground->m_baseZ + ground->m_size, sizeX, sizeY, sizeZ, zone);
             }
@@ -6112,7 +7779,8 @@ void World::generateZone(int x, int y)
             int py = zone->m_position[1] * 256 + (BlocksPerZone / 2);
             int height = rand() % LandmarkRockHeightRange + LandmarkRockMinimumHeight;
             Field *ground = getField(px, py, zone);
-            buildRock(px, py, ground->m_baseZ + ground->m_size, 100, 100, height, zone);
+            if(!obstructsRoad(px,py,200,200))
+                buildRock(px, py, ground->m_baseZ + ground->m_size, 100, 100, height, zone);
             placed = true;
         }
     } else if (recordType == Region::Record::SceneryTree) {
@@ -6123,7 +7791,8 @@ void World::generateZone(int x, int y)
             int py = zone->m_position[1] * 256 + (BlocksPerZone / 2);
             rand();
             Field *ground = getField(px, py, zone);
-            buildTree(px, py, ground->m_baseZ + ground->m_size, LandmarkTreeRadius, LandmarkTreeHeight, 6, zone);
+            if(!obstructsRoad(px,py,LandmarkTreeRadius*2,LandmarkTreeRadius*2))
+                buildTree(px, py, ground->m_baseZ + ground->m_size, LandmarkTreeRadius, LandmarkTreeHeight, 6, zone);
             int z = ground->m_baseZ + ground->m_size;
             while (!getBlock(px, py, z, zone).isSolid())
                 z--;
@@ -6170,6 +7839,10 @@ void World::generateZone(int x, int y)
                     continue;
                 if (1.0f - riverDistance(px, py, zone) * 50.0f >= 0.0f)
                     continue;
+                if(obstructsRoad(px,py,2*sizeX,2*sizeY)) continue;
+                // Revision 7: no boulder or arch over a river or brook channel (the river pass
+                // below clears only the channel, leaving the rock above it in the air).
+                if(seatedGround && ground_seat::rockOverWater(*this,zone,px,py,sizeX*1.5f+10.f,sizeY*1.5f+10.f)) continue;
                 float moisture = vegetationDensity(px, py, zone);
                 Field *ground = getField(px, py, zone);
                 int top = ground->m_baseZ + ground->m_size;
@@ -6181,10 +7854,11 @@ void World::generateZone(int x, int y)
         }
     }
 
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenLandforms);
     // Paved paths: stone along the path, cleared above it.
     for (int bx = baseX; bx < baseX + 256; bx++) {
         for (int by = baseY; by < baseY + 256; by++) {
-            float edge = 1.0f - roadDistance(bx, by, zone) * 50.0f;
+            float edge = compactTerrain ? paved[bx-baseX+(by-baseY)*256] : 1.0f-roadDistance(bx,by,zone)*50.0f;
             float influence = recordInfluence(bx, by);
             if (edge < 0.0f)
                 continue;
@@ -6198,9 +7872,20 @@ void World::generateZone(int x, int y)
             float lift = 1.0f - rest * rest * rest;
             // The lift is added to the ground before the noise.
             int top = (int)((noise(bx * 0.02 + 55432.0, by * 0.02 + 974.0) + 1.0f) * 4.0f + (lift * 5.0f + ground));
-            if (!getBlock(bx, by, z, zone).isSolid() || (getBlock(bx, by, z, zone).type & (1 << BlockFlagInterior)))
-                // Road stone palette and patch noise parameters.
-                continue;
+            const auto &atGrade=getBlock(bx,by,z,zone);
+            if (atGrade.isInterior()) continue;
+            if (!atGrade.isSolid()) {
+                if (!compactTerrain || atGrade.blockType()==BlockWater) continue;
+                // At a crest the surveyed road may be one or two blocks above the solid
+                // hillside. Follow that surface instead of punching holes in the bridleway.
+                const auto *field=getField(bx,by,zone);
+                int surface=z-1;
+                const int limit=(std::max)(field->m_baseZ,z-16);
+                while(surface>=limit && getBlock(bx,by,surface,zone).blockType()==BlockAir) --surface;
+                if(surface<limit || !getBlock(bx,by,surface,zone).isSolid() ||
+                   getBlock(bx,by,surface,zone).isInterior()) continue;
+                z=surface+1;
+            }
             // Paved-road stone starts from neutral gray RGB (140, 140, 140).
             plasma::Vector<3, float> stone =
                 plasma::Vector<3, float>(40.0f, 40.0f, 40.0f) * noise(bx * 0.05 + 843.0, by * 0.05 + 984.0) +
@@ -6218,7 +7903,7 @@ void World::generateZone(int x, int y)
             }
             // Road width scale, headroom noise and centre clearing threshold.
             setBlock(bx, by, z - 1, Block(plasma::Vector<3, unsigned char>(color), BlockRoad), zone);
-            if (influence > 0.92f) {
+            if (compactTerrain || influence > 0.92f) {
                 Field *column = getField(bx, by, zone);
                 top = column->m_baseZ + column->m_size;
             }
@@ -6229,31 +7914,117 @@ void World::generateZone(int x, int y)
         }
     }
 
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenPaths);
     // Rivers: water in steps of five blocks, banks of wet earth.
     std::list<plasma::Vector<3, int>> reeds;
+    std::vector<shore_banks::Reach> riverReaches;
+    // Revision 7: every channel column holds water, its surface falling in single blocks
+    // along the channel and identical across zone seams (RiverChannel.h).
+    const bool continuousRivers=river::continuous(*this);
+    river::ChannelGrid channelGround(*this,baseX,baseY);
+    if(continuousRivers){channelGround.surveyBanks(baseX,baseY);channelGround.surveyLaid(baseX,baseY);}
+    // Patch 731: a wide capital with no river of its own lets the country's rivers through its outer ground:
+    // only its heart (where the field is lifted, riverDistance) is the town's to keep dry.
+    const bool naturalSeatWater=townRecord && roadTown.extent>=wollay::GrandExtent && wollay::grandCapital(roadTown) &&
+        !wollay::townriver::flows(roadTown);
+    auto townKeepsDry=[&](int bx,int by,float limit) {
+        if(recordInfluence(bx,by)<=limit)return false;
+        if(townRecord && wollay::townriver::flows(roadTown))return false;
+        if(naturalSeatWater) {
+            const float dx=float(bx-roadTown.cx),dy=float(by-roadTown.cy);
+            const float core=float(wollay::GrandDryCore+wollay::GrandDryFade);
+            return dx*dx+dy*dy<core*core;
+        }
+        return true;
+    };
     for (int bx = baseX; bx < baseX + 256; bx++) {
         for (int by = baseY; by < baseY + 256; by++) {
-            float edge = 1.0f - riverDistance(bx, by, zone) * 50.0f;
+            float edge = continuousRivers?channelGround.edgeAt(bx,by):1.0f-riverDistance(bx,by,zone)*50.0f;
+            if(continuousRivers && channelGround.native[(by&255)*256+(bx&255)]<0.f) {
+                const int dist=channelGround.distanceAt(bx,by);
+                const bool nearBank=dist<3*(river::BankReach+5);
+                // Patch 707: a grand capital's river keeps its low bank through the city too.
+                if(dist>=63 || townKeepsDry(bx,by,.82f) || obstructsRoad(bx,by,1,1))continue;
+                if(edge<0.f) {
+                    // A rising bank outside the last wet cell meets the undisturbed grass over five
+                    // blocks. Leave occupied land and steep rock bluffs alone.
+                    Field *bank=getField(bx,by,zone);
+                    if(!bank || !bank->m_blocks || bank->m_size<1)continue;
+                    int top=bank->m_size-1;
+                    while(top>0 && !bank->m_blocks[top].isSolid())--top;
+                    const auto cap=bank->m_blocks[top];
+                    if(cap.isInterior() || (cap.blockType()!=BlockGrass && cap.blockType()!=BlockGround &&
+                       cap.blockType()!=BlockSand && cap.blockType()!=BlockSnow && cap.blockType()!=BlockRock))continue;
+                    const int old=bank->m_baseZ+top;
+                    if(nearBank) {
+                        const auto profile=channelGround.channel(bx,by,terrainHeight(bx,by,zone),0.f);
+                        const int level=profile.water+(dist-3*river::BankReach)/3+1;
+                        if(level<1 || old<=level)continue;
+                        if(old-level<=7) {
+                            for(int z=level+1;z<=old;++z)setBlock(bx,by,z,airCube,zone);
+                            setBlock(bx,by,level,cap,zone);continue;
+                        }
+                    }
+                    // Patch 700: a taller soil bank (the uphill side of a river on a slope) is laid
+                    // back from the water instead of standing as a sheer wall (RiverChannel.h
+                    // surveyLaid): a block up for each block out, in ledges broken two blocks at a
+                    // time, the country's own turf on top. Rock bluffs, town ground, town
+                    // approaches and a road's own bank are left as they are.
+                    int level=channelGround.laidLevel(bx,by);
+                    if(level>=river::ChannelGrid::Unlaid || level<1 || cap.blockType()==BlockRock)continue;
+                    level+=int(wollay::landHash(unsigned(m_generationSeed)^0x6c616964u,bx/3,by/3)%2u);
+                    if(old<=level+1)continue;
+                    const int cell=bx-baseX+(by-baseY)*256;
+                    if(!approachFloors.empty() && approachFloors[cell]>=0)continue;
+                    if(!cartRoad.empty() && (cartRoad[cell].bridge || cartRoad[cell].distance<=4.f))continue;
+                    if(townRecord && wollay::streetAt(roadTown,bx,by).within)continue;
+                    for(int z=level+1;z<=old;++z)setBlock(bx,by,z,airCube,zone);
+                    setBlock(bx,by,level,cap,zone);continue;
+                }
+            }
             if (edge < 0.0f)
                 continue;
-            if (recordInfluence(bx, by) > 0.95f)
+            // Patch 707: no wild river reaches a city's heart (its field is lifted there); a grand capital's
+            // own river (TownRiver.inl) runs straight through it.
+            if (townKeepsDry(bx, by, 0.95f))
                 continue;
-            float ground = terrainHeight(bx, by, zone);
-            if (ground < 0.0f)
-                ground = 0.0f;
-            int surface = (int)ground / RiverTerraceStepBlocks * RiverTerraceStepBlocks;
-            float depth = (ground - surface) / 5.0f;
-            if (depth < 0.5f) {
-                depth *= 2.0f;
-            } else {
-                depth = 1.0f - (depth - 0.5f) * 4.0f;
-                if (depth < 0.0f)
-                    depth = (depth + 1.0f) * (depth + 1.0f) - 1.0f;
+            if (continuousRivers) {
+                const auto t=channelGround.channel(bx,by,terrainHeight(bx,by,zone),edge);
+                if(t.water>0 && t.water>=t.firstWet)zone->markRiverWater(bx,by);
+                if(t.water>0 && !obstructsRoad(bx,by,1,1))
+                    riverReaches.push_back({bx,by,t,edge});
+                const plasma::Vector<3,unsigned char> blue(plasma::Vector<3,float>(0.0f,0.0f,255.0f)*(1.0f-t.depth));
+                for (int z=t.firstWet;z<=t.water;++z)
+                    if (!(getBlock(bx,by,z,zone).type & (1<<BlockFlagInterior)))
+                        setBlock(bx,by,z,Block(blue,BlockWater),zone);
+                // Where the finished ground lies lower than the bed (a cut), the water reaches
+                // down to it rather than hang over an air gap.
+                for (int z=t.firstWet-1;z>t.firstWet-16;--z) {
+                    const Block below=getBlock(bx,by,z,zone);
+                    if (below.isSolid() || below.isInterior() || below.blockType()==BlockWater) break;
+                    setBlock(bx,by,z,Block(blue,BlockWater),zone);
+                }
+                // Open air above the water up to Alpha's headroom over the ground. Ground a
+                // verge or terrace raised over the channel (at most 24 above) is cut back too,
+                // so a road over the water meets it and builds a span instead of a dam.
+                const float rest=1.0f-edge;
+                int top=(int)((noise(bx*0.02+55432.0,by*0.02+974.0)+1.0f)*2.0f+((1.0f-rest*rest*rest)*5.0f+t.ground));
+                if (const Field *column=getField(bx,by,zone)) {
+                    const int raised=column->m_baseZ+column->m_size;
+                    if(raised>top && raised<=int(t.ground)+24) top=raised;
+                }
+                for (int z=t.water+1;z<top;z++)
+                    if (!(getBlock(bx,by,z,zone).type & (1<<BlockFlagInterior)))
+                        setBlock(bx,by,z,airCube,zone);
+                continue;
             }
-            int bed = surface;
-            if (depth < 0.0f)
-                bed = (int)(surface - depth * 5.0f);
-            for (int z = (int)(surface - depth * 5.0f + 2.0f); z <= surface; z++) {
+            const auto terrace=river::column(terrainHeight(bx,by,zone));
+            if(terrace.water>0 && terrace.water>=terrace.firstWet)zone->markRiverWater(bx,by);
+            if(m_livingGeography && terrace.water>0 && !obstructsRoad(bx,by,1,1))
+                riverReaches.push_back({bx,by,terrace,edge});
+            const auto ground=terrace.ground,depth=terrace.depth;
+            const int surface=terrace.water,bed=terrace.bed;
+            for (int z=terrace.firstWet;z<=surface;++z) {
                 if (!(getBlock(bx, by, z, zone).type & (1 << BlockFlagInterior))) {
                     // River water blue endpoint palette.
                     setBlock(bx, by, z,
@@ -6283,6 +8054,29 @@ void World::generateZone(int x, int y)
         }
     }
 
+    // Patch 725 (CliffSteps.inl; the player: sheer walls "look buggy instead of intentional"): once the ground
+    // is shaped and before anything is planted or built on it, every sheer wall of the open country gets
+    // a rim that steps back, a ledge part way down and a step at its foot. Roads, bridges, towns, Crown
+    // works and yards keep their ground.
+    if (seatedGround) {
+        const bool crownWorks=m_hasMarketWard && shownWorld();
+        cliff_steps::grade(*this,*zone,baseX,baseY,cliffGround,[&](int lx,int ly)->bool {
+            const int cell=lx+ly*256,wx=baseX+lx,wy=baseY+ly;
+            if(!clearance.empty()) {
+                const int k=lx+1+(ly+1)*257;
+                if(clearance[k]-clearance[k-1]-clearance[k-257]+clearance[k-258])return true;
+            } else if(roadDistance(wx,wy,zone)*50.f<1.f)return true;
+            if(!cartRoad.empty() && (cartRoad[cell].verge || cartRoad[cell].distance<=6.f))return true;
+            if(nearbyTown && wollay::settlementBlend(roadTown,wx,wy)<1.f)return true;
+            if(wollay::crownCivicGround(wx,wy))return true;
+            if(crownWorks) {
+                if(wollay::crownColumn(pilgrimPlan,wx,wy).ground!=wollay::RoadSurface::Wild)return true;
+                if(nearPilgrim && wollay::pilgrimEdge(pilgrimPlan,wollay::crownLocal(pilgrimPlan,wx,wy))<84)return true;
+            }
+            return false;
+        });
+    }
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenRivers);
     // The cell's dungeon.
     if (region->m_cells[cellIndex].kind == Region::Cell::StructureDungeon)
         generateDungeon(zone, region, baseX + DungeonPlacementInset, baseY + DungeonPlacementInset,
@@ -6298,6 +8092,7 @@ void World::generateZone(int x, int y)
         int radiusX = rand() % ReedMoundRadiusRange + 2;
         int radiusY = rand() % ReedMoundRadiusRange + 2;
         int radiusZ = rand() % ReedMoundRadiusRange + 2;
+        if(obstructsRoad(cx,cy,radiusX,radiusY)) continue;
         for (int i = cx - radiusX; i <= cx + radiusX; i++) {
             // Noise field coefficients: coordinate frequency, independent channel offsets and output
             // amplitude.
@@ -6326,6 +8121,7 @@ void World::generateZone(int x, int y)
         int radiusX = rand() % 4 + 4;
         int radiusY = rand() % 4 + 4;
         int radiusZ = rand() % 6 + 4;
+        if(obstructsRoad(cx,cy,radiusX,radiusY)) continue;
         for (int i = cx - radiusX; i <= cx + radiusX; i++) {
             for (int j = cy - radiusY; j <= cy + radiusY; j++) {
                 float wobble = noise(i * 0.05, j * 0.05) * 0.8f;
@@ -6346,12 +8142,13 @@ void World::generateZone(int x, int y)
         }
     }
 
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenDungeons);
     // The world's start: a statue at the spawn point of a nameless world.
-    if (m_name.empty() && x == (int)m_spawnPoint[0] / 256 && y == (int)m_spawnPoint[1] / 256) {
+    if (m_name.empty() && !m_showcase && x == (int)m_spawnPoint[0] / 256 && y == (int)m_spawnPoint[1] / 256) {
         Field *ground = getField((int)m_spawnPoint[0], (int)m_spawnPoint[1], zone);
-        if (ground) {
+        Sprite *statue = m_spriteManager.sprite(SpriteCharacterPlatform);
+        if (ground && statue) {
             int top = ground->m_baseZ + ground->m_size;
-            Sprite *statue = m_spriteManager.sprite(SpriteCharacterPlatform);
             plasma::Vector<4, int> placementMargins(plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f));
             plasma::Vector<3, int> position((int)m_spawnPoint[0] - statue->m_size[0] / 2,
                                             (int)m_spawnPoint[1] - statue->m_size[1] / 2, top);
@@ -6372,6 +8169,7 @@ void World::generateZone(int x, int y)
             Field *ground = getField((int)position[0], (int)position[1], zone);
             if (ground)
                 position[2] = Fixed(ground->m_baseZ + ground->m_size);
+            if (obstructsRoad(int(position[0]),int(position[1]),16,16)) continue;
             if (placeCamp(zone, position)) {
                 structures.push_back(position);
                 break;
@@ -6413,6 +8211,7 @@ void World::generateZone(int x, int y)
         }
         if (crowded)
             continue;
+        if (obstructsRoad(px,py,radiusX,radiusY)) continue;
         if (recordInfluence(px, py) > 0.25f)
             continue;
         Field *ground = getField(px, py, zone);
@@ -6431,22 +8230,43 @@ void World::generateZone(int x, int y)
                 float wobble = noise(i * 0.05, j * 0.05) * 0.8f;
                 float dx = (float)(i - px) / radiusX;
                 float dy = (float)(j - py) / radiusY;
+                int lowest = (std::numeric_limits<int>::max)();
                 for (int k = top + radiusZ * 2; k >= top - radiusZ * 2; k--) {
                     float dz = (float)(k - top) / radiusZ + wobble;
                     if (dz * dz + (dx * dx + dy * dy) > 1.0f)
                         continue;
-                    if (!(getBlock(i, j, k, zone).type & (1 << BlockFlagInterior)))
+                    if (!(getBlock(i, j, k, zone).type & (1 << BlockFlagInterior))) {
                         setBlock(i, j, k,
                                  Block(plasma::Vector<3, unsigned char>(rockColor(i, j, k, zone)),
                                        BlockBuilding | (1 << BlockFlagDestructible)),
                                  zone);
+                        lowest = k;
+                    }
+                }
+                // Revision 7: on a slope the downhill side of the mound reaches the ground
+                // instead of hanging over it.
+                if (seatedGround && lowest != (std::numeric_limits<int>::max)()) {
+                    int floor = lowest - 1;
+                    const int limit = lowest - 2 * radiusZ - 8;
+                    while (floor > limit && !getBlock(i, j, floor, zone).isSolid() &&
+                           !getBlock(i, j, floor, zone).isInterior())
+                        floor--;
+                    if (floor > limit && getBlock(i, j, floor, zone).isSolid() &&
+                        !getBlock(i, j, floor, zone).isInterior())
+                        for (int k = floor + 1; k < lowest; k++)
+                            setBlock(i, j, k,
+                                     Block(plasma::Vector<3, unsigned char>(rockColor(i, j, k, zone)),
+                                           BlockBuilding | (1 << BlockFlagDestructible)),
+                                     zone);
                 }
             }
         }
     }
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenCamps);
     // Settlements.
     if (record.kind == Region::Record::SceneryCity || record.kind == Region::Record::SceneryRuins)
-        generateHouse(zone, &record);
+        generateHouse(zone, &record, approachFloors.empty() ? nullptr : &approachFloors);
+    zone->m_plotBeingBuilt=-1;
     // A ring of earth pillars around a cell of type 4, with a shrine.
     if (region->m_cells[cellIndex].kind == Region::Cell::StructurePortal) {
         int cx = baseX + (BlocksPerZone / 2);
@@ -6502,6 +8322,7 @@ void World::generateZone(int x, int y)
         zone->m_objects.push_back(shrine);
     }
 
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenSettlements);
     // Trees on a jittered grid of 14 x 14 places.
     for (int gx = 0, cx = baseX; gx < 14; gx++, cx += 18) {
         for (int gy = 0, cy = baseY + TreeGridRows; gy < 14; gy++, cy += 18) {
@@ -6598,16 +8419,36 @@ void World::generateZone(int x, int y)
             z++;
             if (terrainTemperature(px, py, zone) > 0.8f && terrainHumidity(px, py, zone) < 0.2f)
                 kind = 3;
-            if (ground == BlockGrass || ground == BlockSnow || (ground == BlockSand && z <= 2))
-                buildTree(px, py, z, radius < 1 ? 1 : radius, height, kind, zone);
+            // Revision 7: inside a country border belt the trees of both sides mingle.
+            const auto treeLand = wollay::landAt(m_generationSeed, px, py,m_compactSettlements,m_livingGeography);
+            wollay::Biome biome = wollay::scatterBiome(treeLand, wollay::landHash(0x54524545u, px, py));
+            if (column->firelands > 0.4f || z < 4) biome = wollay::Native;
+            // Palm crowns lean as much as half their height. Use their entire
+            // envelope when reserving a later cut, including the hanging foliage.
+            int spread=(std::max)(16,radius*2);
+            if (m_livingGeography && kind==3) spread=(std::max)(spread,radius+height/2+4);
+            if (obstructsRoad(px,py,spread,spread)) continue;
+            if (ground == BlockGrass || ground == BlockSnow || (ground == BlockSand && z <= 2) ||
+                (biome == wollay::DeadLands && ground == BlockRock)) {
+                if (!wollay::placeBiomeTree(*this,*zone,biome,px,py,z,radius,height))
+                    buildTree(px, py, z, radius < 1 ? 1 : radius, height, kind, zone);
+                if (seatedGround) seatTrees.push_back({px,py,z,(std::max)(radius,9),kind==1 ? 2*height : height});
+            }
         }
     }
     // A signpost in every other zone.
+    // 2.2.9: this is Alpha's goddess (angel) statue, the respawn shrine of the open country
+    // (surface_shrines::revival), not the hated block waypost; 2.2.8 skipped it in revision 7
+    // worlds, which left the wilds with no statue to wake at. Revision 7 builds it again, with
+    // the same rand() draws, but appends it after every other object of the zone (below, before
+    // the cell lists) so the object ordinals of 2.2.8 revision 7 saves stay where they were.
+    std::vector<Zone::Object> lateStatues;
     if ((x + y) % 2 == 0) {
         int px = baseX + SignpostZoneMargin + rand() % SignpostZoneRandomRange;
         int py = baseY + 16 + rand() % 224;
         Field *column = getField(px, py, zone);
-        if (column) {
+        const bool appendedStatue = m_livingGeography && m_marketTerritories >= 7;
+        if (column && !obstructsRoad(px,py,2,2)) {
             int z = column->m_baseZ + column->m_size;
             while (!getBlock(px, py, z, zone).isSolid())
                 z--;
@@ -6617,9 +8458,13 @@ void World::generateZone(int x, int y)
             sign.position = plasma::Vector<3, Fixed>(Fixed(px) - Fixed(-0.5), Fixed(py) - Fixed(-0.5), Fixed(z + 1));
             sign.size = plasma::Vector<3, float>(2.0f, 2.0f, 8.0f);
             sign.rotation = rand() % 4;
-            zone->m_objects.push_back(sign);
+            if (appendedStatue) lateStatues.push_back(sign);
+            else zone->m_objects.push_back(sign);
         }
     }
+    // From here on, every pass that cuts a trunk or foliage marks its column (GroundSeat.inl).
+    if (seatedGround) canopyCuts.arm(baseX, baseY);
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenTrees);
     // The record's creatures, on a grid inside its shape.
     if (record.kind != Region::Record::SceneryNone && record.kind != Region::Record::SceneryPortal &&
         record.kind != Region::Record::SceneryCastle && record.kind != Region::Record::SceneryCity &&
@@ -6679,6 +8524,9 @@ void World::generateZone(int x, int y)
     }
     std::sort(nearby.begin(), nearby.end(),
               [](const CellDistance &a, const CellDistance &b) { return a.distanceSquared < b.distanceSquared; });
+    // Keep the original vector indices (including saved deaths and quest occupants)
+    // when a completed Crown street occupies an old wilderness spawn.
+    const std::size_t firstWildernessSpawn=zone->m_spawns.size();
     // Wild creatures and their groups, at most one per ninth of the zone.
     for (int gi = 0; gi < WildCreatureGridWidth; gi++) {
         for (int gj = 0; gj < WildCreatureGridHeight; gj++) {
@@ -6716,11 +8564,13 @@ void World::generateZone(int x, int y)
                 continue;
             if (roadDistance(px, py, zone) < 1.0f)
                 continue;
+            const bool aquatic=getBlock(px,py,z,zone).blockType()==BlockWater;
+            if (compactTerrain && z<0 && (!aquatic || getBlock(px,py,z+1,zone).blockType()!=BlockWater)) continue;
             Spawn *leader = new Spawn;
             leader->position = plasma::Vector<3, Fixed>(Fixed(px) + Fixed(0.5f), Fixed(py) + Fixed(0.5f), Fixed(z));
             leader->rotation = rand() * 360.0f / float(RAND_MAX);
             leader->level = 1;
-            leader->race = randomCreatureRace(px, py, z, 0);
+            leader->race = randomCreatureRace(px,py,z,false,zone);
             if (ground == BlockRock) {
                 leader->race = rand() % 2 != 0 ? RaceFireScrub : RaceThornTree;
                 leader->hostilityType = HostilityAttackableObject;
@@ -6792,8 +8642,10 @@ void World::generateZone(int x, int y)
                 int minimum;
                 int maximum;
                 raceLevelRange(leader->race, minimum, maximum);
-                leader->level = rand() % (maximum - minimum + 1) + minimum;
-                if (square && minimum <= square->level && maximum >= square->level) {
+                leader->level = wollay::encounterLevel(m_generationSeed, (int)leader->position[0],
+                                                       (int)leader->position[1], rand(),m_compactSettlements,m_livingGeography);
+                leader->level = farmAnimalLevel(leader->race, leader->level, m_livingGeography);
+                if (square && square->kind) {
                     float inside = 1.0f - square->shapeDistance(leader->position[0], leader->position[1]);
                     if (inside > 0.0f && inside * inside > 0.0f)
                         leader->rarity = (unsigned char)square->rarity;
@@ -6816,12 +8668,18 @@ void World::generateZone(int x, int y)
                 plasma::Vector<3, Fixed> offset(Fixed(cos(angle) * 8.0f), Fixed(sin(angle) * 8.0f),
                                                 Fixed((long long)0));
                 follower->position = leader->position + offset;
+                if(compactTerrain && aquatic && getBlock(follower->position[0],follower->position[1],follower->position[2],zone).blockType()!=BlockWater) {
+                    delete follower;
+                    continue;
+                }
                 follower->race = randomRaceVariant((int)follower->position[0], (int)follower->position[1],
                                                    (int)follower->position[2], leader->race);
                 follower->appearance.appearanceFlags &= ~(1 << AppearanceFlagTinted);
                 if (follower->hostilityType != HostilityAttackableObject) {
                     raceLevelRange(follower->race, minimum, maximum);
-                    follower->level = rand() % (maximum - minimum + 1) + minimum;
+                    follower->level = wollay::encounterLevel(m_generationSeed, (int)follower->position[0],
+                                                             (int)follower->position[1], rand(),m_compactSettlements,m_livingGeography);
+                    follower->level = farmAnimalLevel(follower->race, follower->level, m_livingGeography);
                     follower->rarity = leader->rarity;
                 }
                 follower->rotation = rand() * 360.0f / float(RAND_MAX);
@@ -6829,6 +8687,130 @@ void World::generateZone(int x, int y)
             }
         }
     }
+    // 2.2.9, revision 7: Alpha turns two grass cells in three into a harvestable bush, cotton,
+    // ginseng or cobweb plant, so the open meadow (all grass) kept about two wild groups a zone
+    // against one zone-wide humanoid band. Every other such plant cell (seeded by its place)
+    // holds a wild group of the country instead: one draw of World::randomCreatureRace and its
+    // Alpha group size, appended at the end of the wilderness range (notes229/ambushes.md).
+    if (m_livingGeography && m_marketTerritories >= 7 && shownWorld()) {
+        const std::size_t gridEnd = zone->m_spawns.size();
+        for (std::size_t i = firstWildernessSpawn; i < gridEnd; ++i) {
+            Spawn *plant = zone->m_spawns[i];
+            const int kind = plant->race;
+            if (plant->hostilityType != HostilityAttackableObject ||
+                (kind != RaceBush && kind != RaceCottonPlant && kind != RaceGinseng && kind != RaceCobwebScrub))
+                continue;
+            const int px = int(plant->position[0]), py = int(plant->position[1]), pz = int(plant->position[2]);
+            const unsigned key = wollay::landHash(unsigned(m_generationSeed) ^ 0x77696c64u, px, py);
+            if (key % 2u) continue;
+            plant->race = randomCreatureRace(px, py, pz, false, zone);
+            plant->hostilityType = HostilityEnemy;
+            plant->multipliers = Spawn().multipliers;
+            plant->level = farmAnimalLevel(plant->race, wollay::encounterLevel(m_generationSeed, px, py, key >> 3,
+                                           m_compactSettlements, m_livingGeography), m_livingGeography);
+            if (record.kind && record.shapeDistance(plant->position[0], plant->position[1]) < 1.0f)
+                plant->rarity = (unsigned char)record.rarity;
+            plant->activeFrom = 21600000;
+            plant->activeUntil = 86400000;
+            int minimum, maximum;
+            raceGroupSizeRange(plant->race, minimum, maximum);
+            const int followers = int((key >> 7) % unsigned(maximum - minimum + 1)) + minimum - 1;
+            for (int f = 0; f < followers; ++f) {
+                Spawn *follower = new Spawn;
+                const float angle = float(f) * 6.2831853f / float(followers) + float(key % 360) * .0174533f;
+                follower->position = plant->position + plasma::Vector<3, Fixed>(Fixed(std::cos(angle) * 6.0f),
+                                                                                Fixed(std::sin(angle) * 6.0f), Fixed(0));
+                follower->race = plant->race;
+                follower->level = plant->level;
+                follower->rarity = plant->rarity;
+                follower->activeFrom = plant->activeFrom;
+                follower->activeUntil = plant->activeUntil;
+                follower->rotation = float((key >> (11 + f)) % 360u);
+                zone->m_spawns.push_back(follower);
+            }
+        }
+        // Day and night (NightRoster.h): the day's fighters keep 5:00-20:00; the night's own
+        // groups follow in six appended slots (2.2.11; four before), half at dusk and half in the
+        // small hours, 2-4 levels above the country, each led by its first member.
+        for (std::size_t i = firstWildernessSpawn; i < zone->m_spawns.size(); ++i) {
+            Spawn *wild = zone->m_spawns[i];
+            if (wild->hostilityType == HostilityEnemy && !night::peaceful(wild->race) &&
+                wild->activeFrom == 21600000 && wild->activeUntil == 86400000) {
+                wild->activeFrom = night::DayFrom;
+                wild->activeUntil = night::DayUntil;
+            }
+        }
+        for (int slot = 0; slot < night::NightSlots; ++slot) {
+            const unsigned key = wollay::landHash(unsigned(m_generationSeed) ^ 0x6e696768u, x * 8 + slot, y);
+            const int px = baseX + 24 + int(key % 208u), py = baseY + 24 + int((key >> 8) % 208u);
+            const auto dropped = [&](const char *why) {
+                if (night::tracing()) night::trace("gen\t%d\t%d\t%d\t%s\t\t\t\t\t%d\t%d", x, y, slot, why, px, py);
+            };
+            if (record.kind != Region::Record::SceneryNone && record.kind != Region::Record::SceneryPortal) {
+                const float inside = 1.0f - record.shapeDistance(Fixed(px), Fixed(py));
+                if (inside > 0.0f && inside * inside > 0.3f) { dropped("record"); continue; }
+            }
+            if (recordInfluence(px, py) > 0.0f) { dropped("town"); continue; }
+            Field *column = getField(px, py, zone);
+            if (!column) { dropped("field"); continue; }
+            int pz = column->m_groundZ;
+            while (getBlock(px, py, pz, zone).isSolid()) pz++;
+            const int floor = getBlock(px, py, pz - 1, zone).blockType();
+            if (getBlock(px, py, pz, zone).blockType() == BlockWater || (compactTerrain && pz < 0)) { dropped("water"); continue; }
+            if (floor != BlockGrass && floor != BlockGround && floor != BlockSand && floor != BlockSnow && floor != BlockRock) {
+                dropped("floor");
+                continue;
+            }
+            const bool starter = bands::starterSafe(px, py);
+            // 2.2.11: in the starter meadow the odd slots hold a gentle hostile row, held back
+            // while a traveler below level 3 is near (WorldUpdate.cpp); the even ones owls and moths.
+            const bool starterRow = starter && slot % 2 == 1;
+            const night::Country country = starter ? (starterRow ? night::StarterNight : night::Starter) :
+                night::countryOf(wollay::landAt(m_generationSeed, px, py, m_compactSettlements, m_livingGeography).biome,
+                                 terrainTemperature(px, py, zone), terrainHumidity(px, py, zone), column->firelands);
+            int members = 1;
+            const night::Pick kind = night::pick(country, key >> 5, members);
+            const bool gentle = night::peaceful(kind.race);
+            const int level = wollay::encounterLevel(m_generationSeed, px, py, key >> 3, m_compactSettlements,
+                                                     m_livingGeography) + night::levelOffset(key, starterRow, gentle);
+            const bool dusk = slot % 2 == 0;
+            if (night::tracing())
+                night::trace("gen\t%d\t%d\t%d\tplaced\t%d\t%d\t%d\t%s\t%d\t%d\t%d", x, y, slot, kind.race, members,
+                             (std::max)(1, level), dusk ? "dusk" : "deep", px, py, pz);
+            for (int m = 0; m < members; ++m) {
+                Spawn *walker = new Spawn;
+                const float angle = float(m) * 6.2831853f / float(members) + float(key % 360u) * .0174533f;
+                const float reach = m ? 5.0f : 0.0f;
+                walker->position = plasma::Vector<3, Fixed>(Fixed(px) + Fixed(0.5f) + Fixed(std::cos(angle) * reach),
+                                                            Fixed(py) + Fixed(0.5f) + Fixed(std::sin(angle) * reach), Fixed(pz));
+                walker->race = kind.race;
+                walker->level = (std::max)(1, level);
+                walker->rotation = float((key >> (9 + m)) % 360u);
+                walker->activeFrom = dusk ? night::DuskFrom : night::DeepFrom;
+                walker->activeUntil = dusk ? night::DuskUntil : night::DeepUntil;
+                walker->questZone = plasma::Vector<3, int>(x, y, night::Tag | slot | (m == 0 ? night::LeaderBit : 0) |
+                                                                 (starterRow ? night::StarterHostileBit : 0));
+                if (record.kind && record.shapeDistance(walker->position[0], walker->position[1]) < 1.0f)
+                    walker->rarity = (unsigned char)record.rarity;
+                zone->m_spawns.push_back(walker);
+            }
+        }
+    }
+    if (m_livingGeography) {
+        for (std::size_t i=firstWildernessSpawn;i<zone->m_spawns.size();++i) {
+            Spawn *spawn=zone->m_spawns[i];
+            const int wx=int(spawn->position[0]),wy=int(spawn->position[1]);
+            // This range contains only the native surface wilderness groups created above.
+            // Native strongholds, mine wildlife, named shopkeepers and event parties own
+            // separate slots. Keep this slot (and saved respawn timers) in the same order.
+            const bool inTown=townRecord && roadTown.compact && spawn->hostilityType==HostilityEnemy &&
+                              wollay::inhabitedApproach(roadTown,freightYard,wx,wy);
+            const bool atCouncil=nearPilgrim && spawn->hostilityType==HostilityEnemy && wollay::pilgrimYard(pilgrimPlan,wx,wy);
+            if(inTown || atCouncil || wollay::crownCivicGround(wx,wy))
+                spawn->spawnRadius=0.f;
+        }
+    }
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenSpawns);
     // Decoration of the surface blocks: lamps beside paved paths, reeds on wet ground, water plants,
     // plants on the grass, sand, snow and underwater ground, and materials lying on grass and snow.
     for (int bx = baseX; bx < baseX + 256; bx++) {
@@ -6841,6 +8823,7 @@ void World::generateZone(int x, int y)
                 int above = column->getMutableBlock(i + 1).blockType();
                 int z = column->getBaseZ() + i + 1;
                 if (above == BlockAir && type == BlockRoad) {
+                    if(compactTerrain && paved[bx-baseX+(by-baseY)*256]>.2f) continue;
                     // A street lamp on some paved columns near a record's centre, where seven blocks above are free.
                     if (recordInfluence(bx, by) <= 0.75f ||
                         (by * RoadLampLatticeYPhase + bx) % RoadLampLatticeModulus != 0 ||
@@ -6881,7 +8864,9 @@ void World::generateZone(int x, int y)
                     reed.rotation = rand() * 360.0f / float(RAND_MAX);
                     reed.type = PlantReed;
                     reed.flags = (1 << PlantFlagSway);
-                    zone->m_plants.push_back(reed);
+                    // Keep the native random draws for later scenery and spawns.
+                    // Living worlds grow these plants from the finished shore below.
+                    if(!m_livingGeography)zone->m_plants.push_back(reed);
                 } else if (above == BlockAir && type == BlockWater) {
                     // Plants floating on the water surface above ground.
                     if (terrainTemperature(bx, by, zone) <= 0.2f || z <= 0)
@@ -6895,7 +8880,7 @@ void World::generateZone(int x, int y)
                     lily.scale = 0.09f;
                     lily.rotation = rand() * 360.0f / float(RAND_MAX);
                     lily.type = rand() % 2 + PlantWaterLily01;
-                    zone->m_plants.push_back(lily);
+                    if(!m_livingGeography)zone->m_plants.push_back(lily);
                 } else if (type == BlockGrass || type == BlockSand || type == BlockRock || type == BlockSnow) {
                     if (fabs(noise(bx * 0.05f + 9843.0f, by * 0.05f + 8437.0f)) <= 0.6f || rand() % 8 != 0)
                         continue;
@@ -7064,6 +9049,553 @@ void World::generateZone(int x, int y)
         }
     }
 
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenDecoration);
+    // All native random placement is done. Preserve the original positions
+    // and save slots of the fauna; road and building footprints take priority.
+    for(const auto &reach:riverReaches) {
+        bool reserved=false;
+        for(const auto &r:zone->m_builtParcels) {
+            if(reach.x>=r[0]-1 && reach.x<=r[2]+1 && reach.y>=r[1]-1 && reach.y<=r[3]+1) {
+                reserved=true;break;
+            }
+        }
+        if(!reserved)shore_banks::drainShelf(*this,*zone,reach);
+    }
+    if(compactTerrain) {
+        zone->m_plants.remove_if([&](const Zone::Plant &plant) {
+            return (plant.type<PlantInnSign || plant.type==PlantLiana || plant.type>=PlantLeafEmitter) && obstructsRoad(int(plant.position[0]),int(plant.position[1]),1,1);
+        });
+    }
+    roads::ParcelRoads publicWays;
+    if(m_livingGeography && compactTerrain) {
+        std::vector<wollay::StreetParcel> parcels;
+        for(const auto &r:zone->m_builtParcels)parcels.push_back({r[0],r[1],r[2],r[3]});
+        if(atTown && m_hasMarketWard) {
+            const auto low=wollay::wardLocal(roadTown,baseX,baseY);
+            const auto claim=[&](const wollay::StreetParcel &r){
+                if(r.left<=baseX+259 && r.right>=baseX-4 && r.bottom<=baseY+259 && r.top>=baseY-4)parcels.push_back(r);
+            };
+            for(const auto &h:wollay::wardBuildings(roadTown))
+                claim(wollay::streetParcel(roadTown,h.u-h.halfU-1,h.v-h.halfV-1,h.u+h.halfU+1,h.v+h.halfV+1));
+            wollay::frontageSeats(roadTown,low,6,[&](const wollay::FrontageSeat &s){wollay::protectFrontage(parcels,roadTown,s);});
+            // 2.2.9: a revision-7 town's guild hall is 32 x 22 (WollayLands.h guildHall*).
+            if(roadTown.revision>=7)claim(wollay::streetParcel(roadTown,wollay::townGuildU-22,wollay::townGuildV+wollay::guildHallSouth-1,-5,wollay::townGuildV+9));
+            else claim(wollay::streetParcel(roadTown,wollay::townGuildU-10,wollay::townGuildV-9,-5,wollay::townGuildV+9));
+            // This tower stands at the center of four public avenues. Mark the building,
+            // not the entire square, so five-block pilings need no miles of detour.
+            claim(wollay::streetParcel(roadTown,-12,-11,12,11));
+            if(wollay::startingCapital(roadTown)) {
+                const int x=wollay::homeX(roadTown),y=wollay::homeY(roadTown);
+                claim({x-16,y-14,x+16,y+14});
+            }
+        }
+        const bool royalEstate=m_hasMarketWard && shownWorld() && wollay::crownZone(pilgrimPlan,baseX,baseY);
+        if((royalEstate || freightYard.active) && (!cartRoad.empty() || !parcels.empty())) {
+            // Include a halo so both halves of a building that straddles a zone agree
+            // where the road leaves that boundary. A row span is cheaper than a parcel
+            // per column and keeps the real footprint of a porch, eave or cargo scale.
+            for(int y=baseY-4;y<baseY+260;++y) {
+                int start=-1;
+                for(int x=baseX-4;x<=baseX+260;++x) {
+                    bool built=false;
+                    if(x<baseX+260) {
+                        if(royalEstate) {
+                            const auto c=wollay::crownColumn(pilgrimPlan,x,y);
+                            built=c.house || c.ruin || c.awning || c.coveredBerth || c.rearCourt;
+                        }
+                        if(freightYard.active) {
+                            int u=freightYard.turn?y-freightYard.tableY:x-freightYard.tableX;
+                            int v=freightYard.turn?x-freightYard.tableX:y-freightYard.tableY;
+                            built|=std::abs(u)<=(freightYard.city?9:6) && v>=-4 && v<=12;
+                        }
+                    }
+                    if(built && start<0)start=x;
+                    if(!built && start>=0){parcels.push_back({start,y,x-1,y});start=-1;}
+                }
+            }
+        }
+        if(!parcels.empty()) {
+            std::vector<short> grade(256*256,roads::ParcelRoads::None);
+            const bool royal=wollay::crownZone(pilgrimPlan,baseX,baseY);
+            for(int i=0;i<256*256;++i) {
+                const int x=baseX+i%256,y=baseY+i/256;
+                if(!paved.empty() && paved[i]>=0)grade[i]=short(terrainHeight(x,y,zone));
+                if(!approachFloors.empty() && approachFloors[i]>=0)grade[i]=short(approachFloors[i]);
+                if(!cartRoad.empty() && cartRoad[i].distance<=0)grade[i]=cartRoad[i].grade;
+                if(atTown) {
+                    const auto c=wollay::streetAt(roadTown,x,y);
+                    if(c.within && (c.road || c.crossing) && !wollay::townPublicPlot(c.u,c.v) && !wollay::civicHallPlot(roadTown,c.u,c.v))
+                        grade[i]=short(wollay::townPublicFloor(roadTown,int(record.height))+(c.crossing?wollay::bridgeLift(c):wollay::terraceAt(roadTown,c.u,c.v)));
+                }
+                if(royal) {
+                    const auto c=wollay::crownColumn(pilgrimPlan,x,y);
+                    if(!c.house && !c.ruin && !c.outerWall && (c.ground==wollay::RoadSurface::Track || c.ground==wollay::RoadSurface::Paving || c.ground==wollay::RoadSurface::Setts))
+                        grade[i]=short(wollay::crownTravelGrade(*this,pilgrimPlan,x,y));
+                }
+                if(nearPilgrim) {
+                    const auto q=wollay::crownLocal(pilgrimPlan,x,y);
+                    if(wollay::pilgrimWorks(pilgrimPlan,q.u,q.v) && wollay::pilgrimEdge(pilgrimPlan,q)==0 && q.v>=3 && q.v<=9)
+                        grade[i]=short(wollay::pilgrimFloor(pilgrimPlan,x,y));
+                }
+            }
+            publicWays=roads::divertStreets(baseX,baseY,grade,parcels);
+            zone->m_roadProtected=std::move(publicWays.protectedColumns);
+        }
+        zone->m_builtParcels.clear();
+    }
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenCompact);
+    if (atTown) {
+        using Color = plasma::Vector<3,unsigned char>;
+        for (int by=0; by<256; ++by) for (int bx=0; bx<256; ++bx) {
+            const int floor=approachFloors[bx+by*256];
+            if (floor<0 || zone->roadParcel(baseX+bx,baseY+by)) continue;
+            const int wx=baseX+bx, wy=baseY+by;
+            Field &field=zone->m_fields[bx+by*256];
+            int top=field.m_baseZ+field.m_size-1;
+            for (int z=top; z>floor; --z) setBlock(wx,wy,z,airCube,zone);
+            int bed=(std::min)(top,floor-1);
+            while (bed>=field.m_baseZ && !getBlock(wx,wy,bed,zone).isSolid()) --bed;
+            bool water=false;
+            for(int z=bed+1;z<=floor && !water;++z) {
+                const int type=getBlock(wx,wy,z,zone).blockType();
+                water=type==BlockWater || type==BlockWet;
+            }
+            // Revision 7: the approach spans any water below it instead of filling it.
+            const bool span=water && bed<floor-(signedRoads?1:3);
+            // Stone abutments when the grade meets the bank. Timber spans leave
+            // water flowing between full-height trestles instead of damming it.
+            if (!span || wx%9==0 || wy%9==0)
+                for (int z=bed+1; z<floor; ++z)
+                    setBlock(wx,wy,z,Block(span?Color(100,78,56):Color(137,119,91),span?BlockBuilding:BlockGround),zone);
+            const int shade=int(wollay::landHash(roadTown.key,wx/2,wy/2)%10);
+            const Color surface=span ? Color(128+(wx+wy)%3*4,100,70) :
+                                       Color(164+shade,150+shade,123+shade);
+            setBlock(wx,wy,floor,Block(surface,BlockRoad),zone);
+        }
+    }
+    // 2.2.9 (the player, FEEDBACK 55: "The guild ... spawned inside of a bridge ... The building got
+    // cut into stripes"): inside a revision 7 town's own outline only its streets, square and
+    // crossings carry a road. A cart road, quay road, bridge or later diversion never carves
+    // the town's lots, yards or halls (the guild hall is built after the carve; the diversion
+    // pass below ran after it and cut every column without a fixed roof, its span posts
+    // standing on every eighth row).
+    auto townInterior=[&](int wx,int wy)->bool {
+        if(!signedRoads || !atTown || !wollay::organic::active(roadTown)) return false;
+        const auto c=wollay::streetAt(roadTown,wx,wy);
+        // 2.2.9: the guild hall stands on public ground (townPublicPlot marks it plaza), so it is
+        // kept out by its own box (WollayLands.h guildHallColumn, two blocks to spare).
+        if(wollay::guildHallColumn(roadTown,c.u,c.v,2)) return true;
+        if(c.road || c.plaza || c.crossing) return false;
+        return wollay::organic::outside(roadTown,c.u,c.v)<0.f;
+    };
+    if(!cartRoad.empty()) {
+        using Color=plasma::Vector<3,unsigned char>;
+        // Revision 7 (2.2.8): the road takes its country's surface and its towns' rank, and
+        // wears into the verge (RoadSurface.h). Older worlds keep the plain gravel below.
+        const bool countrySurface=signedRoads;
+        const unsigned surfaceSalt=unsigned(m_generationSeed)^0x524f4144u;
+        // The natural top block of a column (the colour a road blends into), or false.
+        auto naturalTop=[&](int wx,int wy,const Field &f,int &z,Block &out) {
+            for(z=f.m_baseZ+f.m_size-1;z>=f.m_baseZ && z>=f.m_baseZ+f.m_size-4;--z) {
+                const auto &b=getBlock(wx,wy,z,zone);
+                if(!b.isSolid()) { if(b.blockType()==BlockWater) return false; continue; }
+                const int t=b.blockType();
+                if(t==BlockBuilding && roadCut.natural(wx,wy,z,b)) {
+                    out=Block(b.color,BlockRock);return true;
+                }
+                if(b.isInterior() || (t!=BlockGrass && t!=BlockSnow && t!=BlockSand && t!=BlockRock &&
+                                      t!=BlockGround && t!=BlockWet)) return false;
+                out=b;return true;
+            }
+            return false;
+        };
+        auto countryOf=[&](int wx,int wy,const Field &f,int top) {
+            const int biome=wollay::landAt(m_generationSeed,wx,wy,m_compactSettlements,m_livingGeography).biome;
+            return roadsurf::classify(top,f.temperature,f.humidity,f.firelands,biome);
+        };
+        for(int by=0;by<256;++by) for(int bx=0;bx<256;++bx) {
+            const auto &lane=cartRoad[bx+by*256];
+            if(lane.distance>0) {
+                // The worn verge: a noisy band of soil, gravel and the odd stone that fades into the
+                // natural ground; its inner edge is trodden down flush with the road (rev 7 only).
+                if(!countrySurface || !seatedGround || !lane.verge || lane.bridge) continue;
+                const int wx=baseX+bx,wy=baseY+by,grade=lane.grade;
+                const float wobble=roadsurf::edgeWobble(wx,wy,surfaceSalt);
+                const float band=roadsurf::vergeBand(lane.rank,lane.trail!=0)+wobble*.6f;
+                if(lane.distance>band) continue;
+                if(zone->roadParcel(wx,wy) || townInterior(wx,wy) || roads::standingBuilding(*this,*zone,wx,wy,grade,&roadCut))continue;
+                auto &f=zone->m_fields[bx+by*256];
+                int z;Block ground;
+                if(!naturalTop(wx,wy,f,z,ground) || z<grade)continue;
+                // Where the cartway cuts native stone, grade its shoulders outwards
+                // one course at a time. A roof, river or constructed wall stays intact.
+                const int slope=grade+int(std::floor(lane.distance+.45f));
+                if(z>slope && roadCut.natural(wx,wy,z,getBlock(wx,wy,z,zone))) {
+                    for(int h=z;h>slope;--h)setBlock(wx,wy,h,airCube,zone);
+                    z=slope;
+                } else if(z>grade+2)continue;
+                const auto country=countryOf(wx,wy,f,ground.blockType());
+                const float out=std::clamp(lane.distance/(std::max)(.5f,band),0.f,1.f);
+                const Block worn(roadsurf::verge(country,lane.rank,out,wx,wy,surfaceSalt,ground.color,lane.trail!=0),ground.type);
+                const bool flush=z==grade+1 && lane.distance<.6f+(wobble+1.f)*.55f &&
+                                 !getBlock(wx,wy,z+1,zone).isSolid() && getBlock(wx,wy,z+1,zone).blockType()!=BlockWater;
+                if(flush) { setBlock(wx,wy,z,airCube,zone); setBlock(wx,wy,grade,worn,zone); }
+                else setBlock(wx,wy,z,worn,zone);
+                continue;
+            }
+            const int wx=baseX+bx,wy=baseY+by,grade=lane.grade;
+            if(zone->roadParcel(wx,wy) || townInterior(wx,wy) || roads::standingBuilding(*this,*zone,wx,wy,grade,&roadCut))continue;
+            auto &f=zone->m_fields[bx+by*256];
+            int top=f.m_baseZ+f.m_size-1,bed=(std::min)(top,grade-1);
+            int naturalZ=0;Block natural;
+            const bool hasNatural=countrySurface && !lane.bridge && naturalTop(wx,wy,f,naturalZ,natural);
+            bool water=bed<0;
+            while(bed>=f.m_baseZ) {
+                const auto &block=getBlock(wx,wy,bed,zone);
+                if(block.blockType()==BlockWater || block.blockType()==BlockWet) water=true;
+                if(block.isSolid()) break;
+                --bed;
+            }
+            if(lane.bridge && lane.deck!=roads::NoDeck) {
+                // 2.2.9: the span is built by the civilization its road serves (OrdinaryRoads.h
+                // spanStyle): a sagging rope bridge for hamlets and villages, a railed timber
+                // trestle for a market town, stone arches for a city. Supports are spaced evenly
+                // between the two abutments (spanAt/spanLength), every abutment stands on the
+                // ground, every pier and bent reaches the bed, and the water runs on beneath.
+                // The highest water under the grade (else the bed): no deck or beam goes below it.
+                int surface=bed;
+                for(int z=grade-1;z>bed;--z) {
+                    const int type=getBlock(wx,wy,z,zone).blockType();
+                    if(type==BlockWater || type==BlockWet) { surface=z; break; }
+                }
+                bridge::Column deck;
+                deck.style=static_cast<bridge::Deck>(lane.deck);deck.length=lane.spanLength;deck.at=lane.spanAt;deck.sag=lane.sag;
+                deck.rail=lane.distance>-1.f;deck.inner=lane.distance<-2.f && lane.distance>-3.f;
+                deck.grade=grade;deck.bed=bed;deck.surface=surface;deck.top=top;
+                deck.shade=int(wollay::landHash(m_generationSeed,wx/3,wy/3)%9)-4;deck.plankTone=(wx+wy)%4;
+                bridge::column(deck,[&](int z,bridge::Kind kind,bridge::Rgb c) {
+                    if(kind==bridge::Air) setBlock(wx,wy,z,airCube,zone);
+                    else setBlock(wx,wy,z,Block(Color(c.r,c.g,c.b),kind==bridge::Deckway?BlockRoad:BlockBuilding),zone);
+                });
+                continue;
+            }
+            if(lane.bridge) {
+                // Revision 7 bridge spans (RoadEngineer.inl): a timber trestle on bents every
+                // 12 blocks, or stone arches on piers every 28, with rails on both sides.
+                for(int z=top;z>grade;--z) setBlock(wx,wy,z,airCube,zone);
+                const int shade=int(wollay::landHash(m_generationSeed,wx/3,wy/3)%9)-4;
+                const bool rail=lane.distance>-1.f;
+                const int mile=lane.mile;
+                if(lane.bridge==2) {
+                    const Color ashlar(146+shade,141+shade,131+shade),cap(171+shade,167+shade,155+shade);
+                    const int p=mile%28,e=(std::min)(p,28-p);
+                    int under=grade-bed;                      // a pier stands on the ground
+                    if(e>2) { const int c=14-e; under=1+(c*c)/11; } // the arch rises to midspan
+                    for(int z=(std::max)(bed+1,grade-under);z<grade;++z) setBlock(wx,wy,z,Block(ashlar,BlockBuilding),zone);
+                    setBlock(wx,wy,grade,Block(rail?cap:Color(152+shade,146+shade,134+shade),BlockRoad),zone);
+                    if(rail) setBlock(wx,wy,grade+1,Block(cap,BlockBuilding),zone);
+                } else {
+                    const Color beam(100,76,54),post(86,64,44);
+                    const int p=mile%12;
+                    if(bed<grade-1) setBlock(wx,wy,grade-1,Block(beam,BlockBuilding),zone);
+                    if(p==0 && bed<grade-2) setBlock(wx,wy,grade-2,Block(beam,BlockBuilding),zone);
+                    if(p<2 && (rail || (lane.distance<-2.f && lane.distance>-3.f)))
+                        for(int z=bed+1;z<grade-1;++z) setBlock(wx,wy,z,Block(post,BlockBuilding),zone);
+                    const Color plank(142+(wx+wy)%4*4,111+(wx+wy)%4*2,76);
+                    setBlock(wx,wy,grade,Block(plank,BlockRoad),zone);
+                    if(rail) {
+                        setBlock(wx,wy,grade+1,Block(beam,BlockBuilding),zone);
+                        if(mile%4==0) setBlock(wx,wy,grade+2,Block(post,BlockBuilding),zone);
+                    }
+                }
+                continue;
+            }
+            for(int z=top;z>grade;--z) setBlock(wx,wy,z,airCube,zone);
+            // Revision 7: any water under the grade keeps flowing beneath planks (a single
+            // course of water used to be filled with ground, damming the brook at the road).
+            bool bridge=water && bed<grade-(countrySurface?1:2);
+            // 2.2.9: a brook under cobbled or dressed road near a city passes a stone culvert
+            // (stone piers and a flagged deck); every humbler road keeps its plank crossing.
+            const bool culvert=bridge && countrySurface && lane.rank>=roadsurf::Dressed;
+            const Color pierStone(132+(wx*7+wy)%3*4,128+(wx*7+wy)%3*4,120+(wx*7+wy)%3*4);
+            // 2.2.9 (the player, FEEDBACK 64: "This bridge that goes over a river looks really ugly"): the
+            // 2.2.8 crossing was a dark slab flush on the water, posts on a world grid, no edge. A
+            // revision 7 crossing is a built little bridge: pilings under both edges every 4 blocks
+            // along the road (none across the channel), boards laid across in alternating tones,
+            // and a log kerb (a stone parapet on a culvert) along both sides over the water.
+            const bool edgeCell=lane.distance>-1.f;
+            const bool built=countrySurface && bridge;
+            if(!bridge || (built ? edgeCell && lane.mile%4==0 : ((wx%9==0 && wy%3==0) || (wy%9==0 && wx%3==0))))
+                for(int z=bed+1;z<grade;++z)
+                    setBlock(wx,wy,z,Block(culvert?pierStone:bridge?Color(100,76,54):Color(123,107,83),bridge?BlockBuilding:BlockGround),zone);
+            if(built && edgeCell) {
+                const Color kerb=culvert?Color(160,156,146):Color(96+(lane.mile%3)*4,72+(lane.mile%3)*3,48);
+                if(!getBlock(wx,wy,grade+1,zone).isSolid()) setBlock(wx,wy,grade+1,Block(kerb,BlockBuilding),zone);
+            }
+            const int shade=int(wollay::landHash(m_generationSeed,wx/3,wy/3)%13)-6;
+            Color gravel=lane.distance>-.9f?Color(141+shade,133+shade,98+shade):Color(163+shade,147+shade,117+shade);
+            // A minor road thins to a trodden footpath between villages.
+            if(lane.trail)gravel=lane.distance>-.9f?Color(112+shade,100+shade,70+shade):Color(124+shade,107+shade,77+shade);
+            Color plank(142+(wx+wy)%4*4,111+(wx+wy)%4*2,76);
+            if(built) { const int board=lane.mile%3; plank=board==2?Color(118,88,58):Color(160+board*8,126+board*6,86+board*4); }
+            if(countrySurface && !bridge) {
+                const auto country=countryOf(wx,wy,f,hasNatural?natural.blockType():-1);
+                const Color local=hasNatural?natural.color:roadsurf::soil(country);
+                const float half=(std::max)(1.f,lane.half/8.f);
+                const float wobble=roadsurf::edgeWobble(wx,wy,surfaceSalt)*.6f;
+                const float across=(lane.distance+half-wobble)/half;
+                gravel=roadsurf::tread(country,lane.rank,lane.trail!=0,false,across,half,wx,wy,surfaceSalt,local,lane.mile);
+            }
+            setBlock(wx,wy,grade,Block(culvert?Color(150+(wx+wy)%3*4,146+(wx+wy)%3*4,136+(wx+wy)%3*4):bridge?plank:gravel,BlockRoad),zone);
+        }
+    }
+    if (record.kind == Region::Record::SceneryCity) {
+        wollay::buildCivicWorks(*this, *zone, record);
+        // Patch 725: the supply orders' herbs round the town (TownGuildGoods.cpp orderStands). A town's zones
+        // never reached wildHarvest, which is why none grew within a town's own square of the map.
+        ::cube::guild::wildHarvest(*this, *zone, record);
+    } else
+        wollay::buildBiomeLandmark(*this, *zone, record);
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenTownRoads);
+    wollay::generateCaves(*this,*zone);
+    if(m_hasMarketWard) heights::buildSky(*this,*zone);
+    wollay::generateArena(*this,*zone);
+    // Patch 697 (the player: "This road into the village went over water and there's no support beams
+    // under it"): any paved deck left hanging over water, whoever laid it (cart road, ward street,
+    // frontage lane), stands on joists every fourth block and piles driven to the bed where the
+    // joists cross. Styled bridge spans (OrdinaryRoads.h) keep their own trestles, arches and ropes.
+    for(int by=0;by<256;++by) for(int bx=0;bx<256;++bx) {
+        if(!cartRoad.empty()) { const auto &lane=cartRoad[bx+by*256]; if(lane.distance<=0 && lane.bridge) continue; }
+        const int wx=baseX+bx,wy=baseY+by;
+        const bool joist=wx%4==0 || wy%4==0;
+        if(!joist) continue;
+        auto &f=zone->m_fields[bx+by*256];
+        for(int z=f.m_baseZ+f.m_size-1;z>f.m_baseZ+1;--z) {
+            const auto &deck=getBlock(wx,wy,z,zone);
+            if(deck.blockType()!=BlockRoad || deck.isInterior()) continue;
+            if(getBlock(wx,wy,z-1,zone).isSolid()) break;
+            int bed=z-1,surface=-1;
+            for(;bed>=f.m_baseZ && z-bed<=48;--bed) {
+                const auto &b=getBlock(wx,wy,bed,zone);
+                if(b.isSolid()) break;
+                if(surface<0 && (b.blockType()==BlockWater || b.blockType()==BlockWet)) surface=bed;
+            }
+            if(surface<0 || bed<f.m_baseZ || z-bed>48) break;
+            const auto c=deck.color;
+            const bool stone=std::abs(int(c[0])-int(c[1]))<16 && std::abs(int(c[1])-int(c[2]))<22 && c[0]>104;
+            using Tone=plasma::Vector<3,unsigned char>;
+            const Tone beam=stone?Tone(128,124,116):Tone(100,76,54),pile=stone?Tone(116,112,105):Tone(86,64,44);
+            if(z-1>surface) setBlock(wx,wy,z-1,Block(beam,BlockBuilding),zone);
+            if(wx%4==0 && wy%4==0)
+                for(int h=bed+1;h<z-1 || (h==z-1 && h<=surface);++h) setBlock(wx,wy,h,Block(pile,BlockBuilding),zone);
+            break;
+        }
+    }
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenCaves);
+    nova::fire(nova::Zone,0,{this,nullptr,zone},{{"x",x},{"y",y}});
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenLua);
+    // Append after pre-existing native and Lua spawns so their persistent slot indices survive.
+    unsigned faunaKey = wollay::landHash(unsigned(m_generationSeed) ^ 0x4d6771u, x, y);
+    if (faunaKey % 12 == 0) {
+        int reserved=-1;
+        for (int probe = 0; probe <= 12; ++probe) {
+            // Prefer a natural habitat outside a guarded ruin. If the zone offers
+            // no replacement, keep the original save slot dormant.
+            if (probe==12 && reserved<0) break;
+            unsigned key = wollay::landHash(faunaKey, probe==12?reserved:probe, 39);
+            int bx = baseX + 24 + int(key % 208);
+            int by = baseY + 24 + int((key >> 16) % 208);
+            Field *field = getField(bx, by, zone);
+            if (!field) continue;
+            int z = field->m_baseZ + field->m_size - 1;
+            while (z >= field->m_baseZ && !getBlock(bx,by,z,zone).isSolid()) --z;
+            if (z < field->m_baseZ) continue;
+            int floor = getBlock(bx, by, z, zone).blockType();
+            if (floor != BlockGrass && floor != BlockRock && floor != BlockSand && floor != BlockSnow)
+                continue;
+            bool space = true;
+            for (int h = 1; h <= 10; ++h)
+                if (getBlock(bx,by,z+h,zone).isSolid()) { space = false; break; }
+            if (!space) continue;
+            bool shore = z <= 0;
+            const int offsets[][2] = {{18,0},{-18,0},{0,18},{0,-18}};
+            for (const auto &offset : offsets) {
+                Field *bank = getField(bx + offset[0], by + offset[1], zone);
+                if (bank && getBlock(bx+offset[0],by+offset[1],0,zone).blockType() == BlockWater)
+                    shore = true;
+            }
+            const auto land = wollay::landAt(m_generationSeed,bx,by,m_compactSettlements,m_livingGeography);
+            float inside = record.shapeDistance(Fixed(bx),Fixed(by));
+            wollay::Habitat site = {land.biome,z,shore,field->firelands > 0.4f,
+                record.kind == Region::Record::SceneryRuins && inside < 1.1f,
+                record.kind == Region::Record::SceneryCity && inside < 1.0f};
+            int race = wollay::encounterSpecies(site,faunaKey >> 8);
+            if (race < 0) continue;
+            const bool claimed=m_livingGeography && wollay::isReconstructionBoss(race) &&
+                voices::occupiesProcession(wollay::crownPlan(m_generationSeed,true),bx,by);
+            if (claimed && probe<12) {
+                if (reserved<0) reserved=probe;
+                continue;
+            }
+            auto *animal = new Spawn;
+            animal->race = race;
+            // Keep the historical slot; admission is decided against the finished landscape.
+            if(race==RaceDragon)animal->questZone={x,y,legends::HighlandRoost};
+            if (claimed || (m_livingGeography && wollay::crownCivicGround(bx,by)) ||
+                (nearPilgrim && wollay::isReconstructionBoss(race) && wollay::pilgrimYard(pilgrimPlan,bx,by)))
+                animal->spawnRadius=0.f;
+            // A habitat holds its species only one time in the tier's KeepOneIn
+            // (rare 1/3, very rare 1/4). Dragons follow legends::settleRoosts.
+            if (race!=RaceDragon &&
+                !rarity::keeps(rarity::ofRace(race),wollay::landHash(unsigned(m_generationSeed)^0x74696572u,x,y)))
+                animal->spawnRadius=0.f;
+            animal->position = plasma::Vector<3,Fixed>(Fixed(bx)+0.5f,Fixed(by)+0.5f,Fixed(z+1));
+            animal->rotation = float(key % 360);
+            animal->level = (std::max)(1,record.level);
+            const char *name = race == RaceSeaCrab ? "Reefbreaker" : race == RaceRuneGiant ? "Rune Giant" :
+                race == RaceDragon ? "Highland Dragon" : race == RaceMireOracle ? "Mire Oracle" :
+                race == RaceCinderHart ? "Cinder Hart" : race == RaceMammothCalf ? "Mammoth Calf" :
+                race == RaceLumenMoth ? "Lumen Moth" : "Shepherd Dog";
+            animal->setName(name);
+            if (wollay::isReconstructionBoss(race)) {
+                animal->rarity = ItemRarityBlue;
+                animal->appearance.appearanceFlags |= (1 << AppearanceFlagTinted);
+                Item spirit;
+                spirit.category = ItemCategoryMaterial;
+                spirit.id = MaterialItemSpirit;
+                spirit.material = race == RaceSeaCrab ? ItemMaterialIceSpirit :
+                    race == RaceMireOracle ? ItemMaterialUnholySpirit :
+                    race == RaceRuneGiant ? ItemMaterialWindSpirit : ItemMaterialFireSpirit;
+                spirit.level = (short)animal->level;
+                spirit.rarity = ItemRarityBlue;
+                animal->inventory.add(spirit);
+                if (race == RaceSeaCrab) {
+                    Item egg;
+                    egg.category = ItemCategoryPet;
+                    egg.id = PetItemEgg;
+                    egg.level = 1;
+                    animal->inventory.add(egg);
+                }
+            }
+            zone->m_spawns.push_back(animal);
+            break;
+        }
+    }
+    ensureSurfaceDungeonLeader(*this, *zone, record);
+    if(m_livingGeography && wollay::hasDungeon(record.kind)) {
+        const auto name=keeper_names::name(m_generationSeed,keeper_names::siteCode(int(record.center[0]),int(record.center[1])));
+        for(auto *resident:zone->m_spawns)
+            if(resident && resident->missionResident && resident->hostilityType==HostilityEnemy)resident->setName(name.c_str());
+    }
+
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFauna);
+    // Append after 1.0 land, quest, dungeon and animal spawns to preserve their save slots.
+    if (m_hasMarketWard)
+        wollay::spawnWardResidents(*this,*zone,record);
+    wollay::buildCrownRoads(*this,*zone);
+    if (m_hasMarketWard)
+        angling::populate(*this,*zone);
+    if(m_hasMarketWard) heights::populate(*this,*zone);
+    if(m_hasMarketWard) legends::populate(*this,*zone);
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenCrown);
+    hill::build(*this,*zone);
+    if(m_hasMarketWard) journey::furnish(*this,*zone);
+    wollay::buildScar(*this,*zone);
+    bool townGround=record.kind==Region::Record::SceneryCity;
+    if(townGround && m_marketTerritories>=2) {
+        auto plan=wollay::townPlan(record.seed,int(record.center[0]),int(record.center[1]),record.radius);
+        int dx=std::abs(baseX+BlocksPerZone/2-plan.cx),dy=std::abs(baseY+BlocksPerZone/2-plan.cy);
+        // The farthest outlying pavilion is the bell beyond the town wall.
+        // A town's 2,048-block cadastral square also contains ordinary wilderness.
+        int keep=plan.extent+104+BlocksPerZone/2;
+        townGround=(std::max)(dx,dy)<=keep;
+    }
+    sky::seedSite(*this,*zone,townGround,record.level);
+    omen::seed(*this,*zone,townGround,record.level);
+    wollay::buildPilgrimRoad(*this,*zone);
+    if(!publicWays.diversion.empty()) {
+        using Color=plasma::Vector<3,unsigned char>;
+        for(int i=0;i<256*256;++i) {
+            const auto floor=publicWays.diversion[i];if(floor==roads::ParcelRoads::None)continue;
+            const int x=baseX+i%256,y=baseY+i/256;
+            // Pilgrim, crown and landmark builders ran after the survey; never cut them.
+            if(zone->roadParcel(x,y) || townInterior(x,y) || roads::standingBuilding(*this,*zone,x,y,floor,&roadCut))continue;
+            auto &f=zone->m_fields[i];const int top=f.m_baseZ+f.m_size-1;
+            int bed=(std::min)(top,int(floor));
+            while(bed>=f.m_baseZ && !getBlock(x,y,bed,zone).isSolid())--bed;
+            const bool span=bed<floor-3 && (getBlock(x,y,(std::min)(top,int(floor)),zone).blockType()==BlockWater || getBlock(x,y,(std::min)(top,int(floor)),zone).blockType()==BlockWet);
+            for(int z=top;z>floor;--z)setBlock(x,y,z,airCube,zone);
+            if(!span || x%8==0 || y%8==0)for(int z=bed+1;z<floor;++z)
+                setBlock(x,y,z,Block(span?Color(103,78,55):Color(128,112,88),span?BlockBuilding:BlockGround),zone);
+            int grain=int(wollay::landHash(m_generationSeed,x/3,y/3)%9);
+            setBlock(x,y,floor,Block(span?Color(143,110,73):Color(160+grain,147+grain,119+grain),BlockRoad),zone);
+        }
+    }
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenHillScar);
+    voices::build(*this,*zone);
+    ecology::populate(*this,*zone,record.level);
+    local::build(*this,*zone);
+    if(m_hasMarketWard) angling::newWaters(*this,*zone,record.seed,int(record.center[0]),int(record.center[1]),
+        record.radius,int(record.height),record.kind==Region::Record::SceneryCity);
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenEcology);
+    // Wild ground pickups are a separate vector from decorative plants. Their original
+    // height belongs to the grass column, which the road builders can raise or lower.
+    auto clearPavedForage=[&] {
+        if (!m_livingGeography) return false;
+        const auto pavedWildPlant=[&](const Zone::ZoneItem &drop) {
+            if (drop.flags!=(1<<ZoneItemFlagGeneratedMaterial) || drop.dropDay!=-1 ||
+                drop.item.category!=ItemCategoryMaterial ||
+                (drop.item.id!=MaterialItemHeartflower && drop.item.id!=MaterialItemFrozenHeartflower &&
+                 drop.item.id!=MaterialItemMushroom)) return false;
+            const int wx=int(drop.position[0]),wy=int(drop.position[1]),z=int(drop.position[2]);
+            if (wx<baseX || wx>=baseX+BlocksPerZone || wy<baseY || wy>=baseY+BlocksPerZone)
+                return false;
+            // 2.2.5: Alpha strews a mushroom or heartflower on 1 grass column in 150 (about
+            // 400 in an open zone) and a frozen heartflower on 1 snow column in 300. Worlds from
+            // revision 6 keep 1 in 5 of the grass finds and 1 in 2 of the snow ones, chosen by
+            // position hash after Alpha's own draws, so no later rand() shifts. Saved zones keep
+            // what they hold.
+            if (m_marketTerritories>=6) {
+                const unsigned keep=drop.item.id==MaterialItemFrozenHeartflower?2u:5u;
+                if (wollay::landHash(m_generationSeed^0x464c5752,wx,wy)%keep!=0u) return true;
+            }
+            // This also covers country paths and weathered stones outside town plans.
+            if (getBlock(wx,wy,z-1,zone).blockType()==BlockRoad ||
+                getBlock(wx,wy,z,zone).blockType()==BlockRoad) return true;
+            if(freight::reserved(freightYard,wx,wy) && z>=-1)return true;
+            if (!atTown) return false;
+            const auto column=wollay::streetAt(roadTown,wx,wy);
+            int grade=approachFloors[wx-baseX+(wy-baseY)*BlocksPerZone];
+            if (column.within && (column.road || column.plaza || column.crossing)) {
+                const int base=wollay::townPublicFloor(roadTown,int(record.height));
+                grade=base+(column.crossing ? wollay::bridgeLift(column) : wollay::terraceAt(roadTown,column.u,column.v));
+            }
+            if (grade<0 || std::abs(z-grade-1)>6) return false;
+            const int footing=getBlock(wx,wy,grade,zone).blockType();
+            return footing==BlockRoad || footing==BlockBuilding;
+        };
+        auto &drops=zone->m_items;
+        const auto end=std::remove_if(drops.begin(),drops.end(),pavedWildPlant);
+        if (end==drops.end()) return false;
+        drops.erase(end,drops.end());
+        return true;
+    };
+    // Migration of pre-cavern loot records depends on the subsequent depth-item range.
+    clearPavedForage();
+    town_depths::build(*this,*zone,record);
+    fieldcraft::plots(*this,*zone,record);
+    if (m_livingGeography && record.kind==Region::Record::SceneryCity)
+        angling::pondKeeper(*this,*zone,record.seed,int(record.center[0]),int(record.center[1]),record.radius,int(record.height));
+    ecology::seedRoostVisitors(*this,*zone,record.level);
+    // Append this new school after the existing actors so their saved spawn slots keep their identities.
+    if(m_livingGeography && m_hasMarketWard)angling::fordSchool(*this,*zone);
+    // The Mushroom Woods' own creatures and forage (Mycology.h), after every other actor.
+    mycology::populate(*this,*zone,record.level,zone->cell.kind==Region::Cell::StructureNone && record.kind!=Region::Record::SceneryCity);
+    // Revision 7: river and brook schools follow, again after every existing actor.
+    if(m_hasMarketWard && river::continuous(*this))angling::riverSchools(*this,*zone);
+    // Revision 7: a hostile settlement in the wild (WildCamps.h), its people after every other actor.
+    wildcamps::build(*this,*zone);
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenDepths);
     // Keys for the airships and the spawns, then the spawns' looks and gear.
     for (int i = 0; i < (int)zone->m_airships.size(); i++) {
         if (zone->m_airships[i]->id == 0)
@@ -7072,8 +9604,36 @@ void World::generateZone(int x, int y)
     for (int i = 0; i < (int)zone->m_spawns.size(); i++) {
         if (zone->m_spawns[i]->creatureId == 0)
             zone->m_spawns[i]->creatureId = generationKey(x, y, i);
+        if(zone->m_spawns[i]->questZone[2]==(legends::Tag|legends::Whale))
+            zone->m_moonwakeId=zone->m_spawns[i]->creatureId;
+        const Creature::Appearance bare = zone->m_spawns[i]->appearance;
         fillAppearance(zone->m_spawns[i]->race, zone->m_spawns[i]->appearance, 0);
+        folkAbroad(*this, *zone->m_spawns[i], bare);
+        if (zone->m_spawns[i]->questZone[2]==(angling::FishTag|angling::Leviathan)) {
+            auto &a=zone->m_spawns[i]->appearance;
+            a.size*=1.7f;
+            a.chestScale*=1.7f;
+            a.headScale*=1.7f;
+        }
+        angling::breed(*zone->m_spawns[i]);   // patch 723: mixed breeds of perch and char
+        auto &siteSpawn=*zone->m_spawns[i];
+        if(siteSpawn.questZone[2]==sky::SandFlower) {
+            siteSpawn.appearance.chestModel=nova::modelSlot("zz-nova-fieldcraft","zzzzzzzzzzzzzzzz-painted-pear.cub",siteSpawn.appearance.chestModel);
+            siteSpawn.appearance.size={2.3f,1.3f,2.8f};
+        } else if(siteSpawn.questZone[2]==omen::Pollen) {
+            siteSpawn.appearance.chestModel=nova::modelSlot("zz-nova-fieldcraft","zzzzzzzzzzzzzzzzzzz-orchard-spray.cub",siteSpawn.appearance.chestModel);
+            siteSpawn.appearance.size={1.8f,1.4f,1.8f};
+        } else if(siteSpawn.questZone[2]==omen::TideQuartz) {
+            siteSpawn.appearance.chestModel=nova::modelSlot("zz-nova-fieldcraft","zzzzzzzzzzzzzzzz-moonwash-crystal.cub",siteSpawn.appearance.chestModel);
+        }
+        legends::dress(*zone->m_spawns[i]);
+        ecology::dress(*zone->m_spawns[i],m_livingGeography && m_marketTerritories>=7);
         equip(zone->m_spawns[i], false);
+        night::dress(*zone->m_spawns[i]); // 2.2.11: night groups' stats, leader size and name; no rand()
+        wollay::dressScar(*zone->m_spawns[i]);
+        fieldcraft::dress(*zone->m_spawns[i]);
+        mycology::dress(*zone->m_spawns[i]);
+        wildcamps::dress(*this,*zone->m_spawns[i]);
         // Elite creatures (AppearanceFlagTinted) carry a coin.
         if (zone->m_spawns[i]->appearance.appearanceFlags & (1 << AppearanceFlagTinted)) {
             Item coin;
@@ -7109,6 +9669,22 @@ void World::generateZone(int x, int y)
             !(zone->m_spawns[i]->appearance.appearanceFlags & (1 << AppearanceFlagTinted)))
             rand();
     }
+    // 2.2.11 census: a town resident's clothes, tools and age follow their job (WollayResidents.cpp
+    // dressCensus, revision 7 only, no rand()).
+    for (auto *spawn : zone->m_spawns) wollay::dressCensus(*this, *spawn);
+    // 2.2.10, revision 7: rare elite groups, a region's legendary beast and night hunters above the
+    // region's band (RareElites.h), after every base spawn and without a rand() draw.
+    elites::populate(*this, *zone, compactTerrain, townRecord && (!roadTown.compact || nearbyTown), [&](int wx, int wy) {
+        return (townRecord && roadTown.compact && wollay::inhabitedApproach(roadTown, freightYard, wx, wy)) ||
+               (nearPilgrim && wollay::pilgrimYard(pilgrimPlan, wx, wy));
+    });
+    // 2.2.16, revision 7: roaming day groups of the country's fighting wildlife (FoeDensity.inl), after the
+    // elites and still before the base count, without a rand() draw.
+    roam::populate(*this, *zone, compactTerrain, townRecord && (!roadTown.compact || nearbyTown), structures,
+                   [&](int wx, int wy) {
+        return (townRecord && roadTown.compact && wollay::inhabitedApproach(roadTown, freightYard, wx, wy)) ||
+               (nearPilgrim && wollay::pilgrimYard(pilgrimPlan, wx, wy));
+    });
     // Materials lying in the zone, counted by kind; the loose ones (bit 0 of flags clear) drop until
     // they rest on a solid block. A kind of category 1 or 11 lying eight or more times becomes a type
     // 9 record at the zone centre.
@@ -7157,19 +9733,303 @@ void World::generateZone(int x, int y)
         }
     }
 
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenSpawnGear);
+    wollay::beacon_boundary::moveSurfaceDens(*this,*zone);
+    wollay::installHome(*this,*zone,record);
     zone->m_baseSpawnCount = (int)zone->m_spawns.size();
     refreshZonePopulation(zone);
+    wollay::populateCrownHomes(*this,*zone);
+    town_depths::populate(*this,*zone,record);
+    if(m_hasMarketWard && m_livingGeography && townRecord)redwatch::furnish(*this,*zone,roadTown,record.level);
+    // All native and dungeon slots precede this new station, including on old town saves.
+    if (m_hasMarketWard && record.kind==Region::Record::SceneryCity)
+        wollay::furnishInnHearth(*zone,record);
+    hill::furnishGallery(*this,*zone);
+    // Keep all older fixed object indices. The portable camp assigns its dynamic range afterward.
+    town_depths::furnishSurveyFinds(*zone);
+    // Append after existing permanent furnishings so earlier saved object slots still match.
+    wollay::furnishTradeProcessing(*this,*zone,record);
+    if (m_hasMarketWard && townRecord && (roadTown.compact || roadTown.size!=wollay::Village)) {
+        const auto bell=wollay::wardBell(roadTown);
+        const int wx=wollay::wardX(roadTown,bell),wy=wollay::wardY(roadTown,bell);
+        if (wx/BlocksPerZone==x && wy/BlocksPerZone==y) {
+            Zone::Object rope;
+            rope.type=StaticObjectLever;
+            rope.unused38=wollay::WardBellRope;
+            rope.position={Fixed(wx)+.5f,Fixed(wy)+.5f,Fixed(wollay::wardFloor(roadTown,int(record.height),bell)+1)};
+            rope.size={.65f,.65f,2.8f};
+            rope.rotation=roadTown.turn?1:0;
+            rope.active=StaticObjectInactive;
+            zone->m_objects.push_back(rope);
+        }
+    }
+    // New stationary furnishings follow the complete pre-cove object prefix.
+    town_depths::furnishShoreCamp(*zone);
+    freight::furnish(*this,*zone,record);
+    wollay::furnishHamletGateYards(*this,*zone,record);
+    country::planFittings(*this,*zone);
+    wollay::fitCrossingWork(*this,*zone,record);
+    // Revision 7: great falls (Waterfalls.h), built after every object before them is placed.
+    wollay::buildWaterfall(*this,*zone);
+    // 2.2.9: a sky cluster's sanctuary chest follows them.
+    if(m_hasMarketWard) heights::furnish(*this,*zone);
+    // Signposts stand on the finished ground, before saved edits can take them down.
+    if(signedRoads)roadsign::plant(*this,*zone,signRoutes);
+    // 2.2.9: a revision-7 guild hall's tables and benches, after every older object of the zone.
+    if(townRecord)::cube::guild::furnishHall(*this,*zone,record);
+    // Revision 7 towns: every standing prop and ground plant sits on its column's finished ground.
+    if(townRecord)wollay::reassertTownBuildings(*this,*zone,false);
+    if(townRecord)wollay::seatTownProps(*this,*zone,record);
+    // Revision 7 open country, roadsides and caverns: trees cut by later passes lose their loose
+    // canopy; plants, pickups, small props and bushes rest on the finished ground.
+    if(seatedGround) {
+        const bool organicTown=townRecord && wollay::organic::active(roadTown);
+        ground_seat::finish(*this,*zone,seatTrees,canopyCuts,[&](int wx,int wy) {
+            return organicTown && (wollay::streetAt(roadTown,wx,wy).within ||
+                                   wollay::wardApproach(roadTown,wollay::wardLocal(roadTown,wx,wy)));
+        });
+    }
+    // 2.2.15: the ward forge's customization bench (CustomizationBench.h), the last fixed object
+    // before the saved changes, so a zone saved before it still reads its object states.
+    if(m_hasMarketWard && townRecord)wollay::furnishCustomizationBench(*this,*zone,record);
+    // 2.2.17: a grand walled city's squares, finds, sewers and night streets, and wild produce in
+    // open country (CityQuarters.inl), after every other fixed object and spawn of the zone.
+    const std::size_t lateFirst=zone->m_spawns.size();   // patch 723: every spawn from here on is kept by a refresh
+    if(townRecord) city_quarters::furnish(*this,*zone,record);
+    else wild_produce::grow(*this,*zone,false);
+    // 2.2.16: the doors of the zone's houses, shops, inn and smithies (HouseDoors.h), after it, so a
+    // zone saved before them still reads every other object's state (Serializer.cpp).
+    house_doors::finish(*zone);
+    town_depths::furnishWorksites(*this,*zone);
+    if(m_livingGeography && m_marketTerritories>=7) {
+        const auto first=zone->m_spawns.size();
+        reef::populate(*this,*zone);
+        for(auto i=first;i<zone->m_spawns.size();++i) {
+            auto *s=zone->m_spawns[i];
+            s->creatureId=lateSpawnKey(x,y,int(i));
+            fillAppearance(s->race,s->appearance,0);
+            equip(s,true);
+        }
+    }
+    // 2.2.39: the old peoples' ruins, keystones and sealed gates (AncientLayers.h), after every older
+    // object and spawn and before the saved changes (an opened door is a saved change).
+    if(m_livingGeography && m_marketTerritories>=7) {
+        const auto first=zone->m_spawns.size(),firstObject=zone->m_objects.size();
+        ancients::build(*this,*zone,record.level);
+        if(zone->m_objects.size()>firstObject)zone->m_ancientFirstObject=int(firstObject); // Serializer::loadZone
+        if(zone->m_spawns.size()>first)zone->m_ancientFirstSpawn=int(first);
+        for(auto i=first;i<zone->m_spawns.size();++i) {
+            auto *s=zone->m_spawns[i];
+            s->creatureId=lateSpawnKey(x,y,int(i));
+            fillAppearance(s->race,s->appearance,0);
+            equip(s,true);
+        }
+    }
+    // 2.2.40: a world-scale landmark (WorldLandmarks.h): the Elder Tree, the Stair to Nowhere, the Hanging
+    // Keep, the Long Span or a Bone Field, one of a handful per world, after every older object and spawn,
+    // before the airways (which skip its zone) and the saved changes.
+    if(m_livingGeography && m_marketTerritories>=7) {
+        const auto first=zone->m_spawns.size(),firstObject=zone->m_objects.size();
+        landmarks::build(*this,*zone,record.level);
+        if(zone->m_objects.size()>firstObject)zone->m_landmarkFirstObject=int(firstObject); // Serializer::loadZone
+        if(zone->m_spawns.size()>first)zone->m_landmarkFirstSpawn=int(first);
+        for(auto i=first;i<zone->m_spawns.size();++i) {
+            auto *s=zone->m_spawns[i];
+            s->creatureId=lateSpawnKey(x,y,int(i));
+            fillAppearance(s->race,s->appearance,0);
+            equip(s,true);
+        }
+    }
+    // 2.2.39: a rare rope ladder, old stone lift or zipline in the open country (AirWays.h). Blocks
+    // only, from hashes, after every object and spawn and before the saved changes.
+    if(!townRecord)airways::build(*this,*zone);
+    // 2.2.40: a sky cluster's upper reaches (WollayHeights.h, SkyReaches.inl): blocks, plants, pickups, two
+    // chests and two inscription stones, after every older object and spawn and before the saved changes.
+    if(m_hasMarketWard) {
+        const int firstReach=int(zone->m_objects.size());
+        heights::buildReaches(*this,*zone);
+        if(int(zone->m_objects.size())>firstReach)zone->m_reachFirstObject=firstReach; // Serializer::loadZone
+    }
+    // 2.2.40: the Endless Tower (EndlessTower.h): the tower in its one zone, a floor in each of its atlas zones
+    // (blocks, its stations, lamps and creatures), after every older object and spawn and before the saved changes.
+    if(m_hasMarketWard) {
+        const int firstObject=int(zone->m_objects.size()), firstSpawn=int(zone->m_spawns.size());
+        endless_tower::build(*this,*zone);
+        if(int(zone->m_objects.size())>firstObject)zone->m_towerFirstObject=firstObject; // Serializer::loadZone
+        if(int(zone->m_spawns.size())>firstSpawn)zone->m_towerFirstSpawn=firstSpawn;
+    }
+    // Patch 708: an overworld place (WildPlaces.h): one of fifty kinds of place to explore, five to each kind of
+    // country, in about one open wild zone in ten (it keeps clear of towns itself); after every older object and
+    // spawn and before the saved changes.
+    if(m_hasMarketWard) {
+        const auto first=zone->m_spawns.size();
+        wildplaces::build(*this,*zone,record.level);
+        for(auto i=first;i<zone->m_spawns.size();++i) {
+            auto *s=zone->m_spawns[i];
+            s->creatureId=lateSpawnKey(x,y,int(i));
+            fillAppearance(s->race,s->appearance,0);
+            equip(s,true);
+        }
+    }
+    // Patch 723: shoals of the sea and the great lakes (WollayFishing.cpp openWaterShoals), after every older spawn.
+    if(m_hasMarketWard && m_livingGeography) {
+        const auto first=zone->m_spawns.size();
+        angling::openWaterShoals(*this,*zone);
+        if(zone->m_spawns.size()>first)zone->m_shoalFirstSpawn=int(first); // Serializer::loadZone
+        for(auto i=first;i<zone->m_spawns.size();++i) {
+            auto *s=zone->m_spawns[i];
+            // Ids of their own range: a band's ids are slot numbers and could reach a late slot's.
+            s->creatureId=0x5348000000000000LL+((long long)y*GeneratedCreatureZoneRadix+x)*GeneratedCreatureIndexRadix+(long long)(i-first);
+            fillAppearance(s->race,s->appearance,0);
+            equip(s,true);
+            angling::breed(*s);
+        }
+    }
+    // Patch 723: the late fixed spawns, which a population refresh keeps (LateSpawns.h).
+    if(zone->m_spawns.size()>lateFirst && lateFirst>=std::size_t((std::max)(0,zone->m_baseSpawnCount)))
+        zone->m_lateSpawns.assign(zone->m_spawns.begin()+lateFirst,zone->m_spawns.end());
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);
     // The zone's saved changes.
     if (!m_client && !m_name.empty()) {
         std::stringstream key;
         key << "zone" << x << "_" << y;
         BytesIO savedZoneData;
-        if (m_database.read(key.str(), savedZoneData))
+        if (m_database.read(key.str(), savedZoneData)) {
             Serializer(&savedZoneData).loadZone(this, zone);
+            if(m_hasMarketWard && m_livingGeography)wollay::restoreLampGlass(*this,*zone);
+            // Read the historic item list and saved terrain first. Player drops, goods
+            // on the market tables, underground caches and garden harvests keep their places.
+            if (clearPavedForage()) zone->m_modified=true;
+            if (m_hasMarketWard && journey::restoreHollowHook(*this,*zone)) zone->m_modified=true;
+        }
     }
+    wollay::restoreHome(*this,*zone);
+    town_depths::restore(*this,*zone);
+    hill::restore(*this,*zone);
+    sky::moveWeather(*this,*zone,sky::at(m_generationSeed,m_day,m_time),nullptr,false);
+    omen::tick(*this,*zone,omen::window(m_generationSeed,m_day,m_time),false,nullptr);
+    freight::restore(*this,*zone);
+    wollay::installDeepScar(*this,*zone);
+    if (!m_client && !m_name.empty()) bank_catch::restore(m_database,*zone,m_day);
+    wollay::furnishFoundryPump(*this,*zone);
+    country::furnish(*this,*zone);
+    // 2.2.39: the Crown ring houses' furniture (never saved: Zone::m_townLifeFirst caps the save).
+    wollay::furnishRingHouses(*this,*zone);
+    wollay::prepareCamp(*this,*zone);
+    legends::settleRoosts(*this,*zone,roostRoads);
+    if(m_livingGeography)surface_shrines::settle(*this,*zone);
+    if(m_hasMarketWard)shore_banks::grow(*this,*zone);
+    if(m_livingGeography)growRiverMargin(*this,*zone);
+    // Revision 7 towns: the closing passes never leave a generated house cut open.
+    wollay::reassertTownBuildings(*this,*zone,true);
+    // The player, 2026-12-06: "Chests keep spawning in collision and turning black". After everything is
+    // built, a plain chest whose own block is filled, that is buried, or that is boxed in on three
+    // sides or more moves to the nearest open floor within three blocks (same list slot, so a saved
+    // chest's state still matches). Tagged chests (caches, quest and town fittings) stay where
+    // their own code put them; the dungeon's own chests are seated by town_depths::seatChest. Done
+    // while a town's floors are still carved, so a chest below reads the same blocks every time.
+    for (auto &chest : zone->m_objects) {
+        if (chest.type != StaticObjectChest || chest.unused38) continue;
+        const int cx = int(chest.position[0]), cy = int(chest.position[1]), cz = int(chest.position[2]);
+        if (cx < baseX + 4 || cy < baseY + 4 || cx >= baseX + 252 || cy >= baseY + 252) continue;
+        auto solid = [&](int bx, int by, int bz) { return getBlock(bx, by, bz, zone).isSolid(); };
+        const int walls = int(solid(cx + 1, cy, cz)) + int(solid(cx - 1, cy, cz)) + int(solid(cx, cy + 1, cz)) +
+                          int(solid(cx, cy - 1, cz));
+        if (!solid(cx, cy, cz) && !solid(cx, cy, cz + 1) && walls < 3) continue;
+        auto open = [&](int bx, int by, int bz) {
+            if (!solid(bx, by, bz - 1)) return false;
+            for (int dx = -1; dx <= 1; ++dx)
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dz = 0; dz <= 1; ++dz)
+                        if (solid(bx + dx, by + dy, bz + dz) || getBlock(bx + dx, by + dy, bz + dz, zone).blockType() == BlockWater)
+                            return false;
+            return true;
+        };
+        int best = 1 << 30, mx = 0, my = 0, mz = 0;
+        for (int dz : {0, 1, -1, 2})
+            for (int dx = -3; dx <= 3; ++dx)
+                for (int dy = -3; dy <= 3; ++dy) {
+                    const int cost = dx * dx + dy * dy + 3 * dz * dz;
+                    if (cost < best && open(cx + dx, cy + dy, cz + dz)) { best = cost; mx = dx; my = dy; mz = dz; }
+                }
+        if (best == 1 << 30) continue;
+        chest.position[0] += Fixed(mx); chest.position[1] += Fixed(my); chest.position[2] += Fixed(mz);
+    }
+    // Give the public descent and its landing final say after saved edits and town buildings.
+    town_depths::secureStair(*zone);
+    town_depths::growFoliage(*this,*zone);   // 2.2.226: dungeon ground growth, while the floors are carved
+    // A town's carved floors stay stored only while a traveler is near its tower or below.
+    town_depths::settleDepths(*this,*zone);
+    // Patch 700 (the player: "there's a hole in the bridge"): a road deck over water is made whole. Where
+    // a town's approach, a cart road and a river meet, each pass leaves the other's columns alone
+    // and a few deck columns over the water could be left open. An open column over water that is
+    // ringed by deck (five of its eight neighbours carry road at one height, two of them square on)
+    // takes a deck block of its neighbour's make; a wider hole closes from its rim inward. Only
+    // columns the road plans call roadway are closed.
+    if(!cartRoad.empty() || !approachFloors.empty()) {
+        std::vector<short> deckTop(256*256,short(-1));
+        bool anyDeck=false;
+        for(int by=0;by<256;++by)for(int bx=0;bx<256;++bx) {
+            const Field &f=zone->m_fields[bx+by*256];
+            if(!f.m_blocks || f.m_size<1)continue;
+            int seen=0;
+            for(int i=f.m_size-1;i>=0 && seen<5;--i) {
+                if(!f.m_blocks[i].isSolid())continue;
+                ++seen;
+                if(f.m_blocks[i].blockType()==BlockRoad){deckTop[bx+by*256]=short(f.m_baseZ+i);anyDeck=true;break;}
+                if(f.m_blocks[i].blockType()!=BlockBuilding)break; // a rail or kerb may stand on the deck
+            }
+        }
+        static const int ring[8][2]={{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
+        for(int pass=0;anyDeck && pass<6;++pass) {
+            struct Plank{int cell,z;Block block;};
+            std::vector<Plank> planks;
+            for(int by=1;by<255;++by)for(int bx=1;bx<255;++bx) {
+                if(deckTop[bx+by*256]>=0)continue;
+                // Only a column the road plans themselves call roadway (never a well or a fountain).
+                const int cell=bx+by*256;
+                if(!((!cartRoad.empty() && cartRoad[cell].distance<=0.f) ||
+                     (!approachFloors.empty() && approachFloors[cell]>=0) || zone->roadParcel(baseX+bx,baseY+by)))continue;
+                int level=-1,count=0,square=0,from=-1;
+                for(int n=0;n<8;++n) {
+                    const int h=deckTop[bx+ring[n][0]+(by+ring[n][1])*256];
+                    if(h<0)continue;
+                    if(level<0)level=h;
+                    if(h!=level)continue;
+                    ++count;
+                    if(n<4){++square;if(from<0)from=n;}
+                }
+                if(count<5 || square<2 || from<0)continue;
+                const int wx=baseX+bx,wy=baseY+by;
+                if(getBlock(wx,wy,level,zone).isSolid() || getBlock(wx,wy,level+1,zone).isSolid())continue;
+                // Only over open water: nothing solid between the deck and the water under it.
+                bool water=false;
+                for(int z=level;z>=level-16 && z>0;--z) {
+                    const Block below=getBlock(wx,wy,z,zone);
+                    if(below.blockType()==BlockWater){water=true;break;}
+                    if(below.isSolid())break;
+                }
+                if(!water)continue;
+                planks.push_back({bx+by*256,level,getBlock(wx+ring[from][0],wy+ring[from][1],level,zone)});
+            }
+            if(planks.empty())break;
+            for(const auto &plank:planks) {
+                setBlock(baseX+plank.cell%256,baseY+plank.cell/256,plank.z,plank.block,zone);
+                deckTop[plank.cell]=short(plank.z);
+            }
+        }
+    }
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenRestore);
     computeLight(baseX, baseY, baseX + 256, baseY + 256, 0, zone);
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenLight);
     for (std::list<Zone::Plant>::iterator it = zone->m_plants.begin(); it != zone->m_plants.end(); ++it)
         it->daylight = (float)cubeLight((int)it->position[0], (int)it->position[1], (int)it->position[2], zone, 0);
+    // 2.2.9: revision 7's goddess statue (see lateStatues above) joins last, seated on dry,
+    // level ground off every road and street.
+    for (auto &statue : lateStatues) {
+        zone->m_objects.push_back(statue);
+        surface_shrines::seat(*this,*zone,zone->m_objects.back(),true);
+    }
     // Every placed object joins the list of its 8 x 8 column cell.
     for (int i = 0; i < (int)zone->m_objects.size(); i++) {
         std::list<Zone::CellRecord> *cell =
@@ -7177,7 +10037,385 @@ void World::generateZone(int x, int y)
         if (cell)
             cell->push_back(Zone::CellRecord(&zone->m_objects[i], plasma::Vector<3, int>(x, y, i)));
     }
+    // The skyline the far-terrain pass draws in place of any chunk without a mesh. A local
+    // (hosting) game draws too: without it every chunk not yet meshed, or past the chunk
+    // vertex budget, inside a partly meshed zone showed the sky straight through the land.
+#ifndef CUBE_SERVER
+    if(m_livingGeography && shownWorld()) {
+#else
+    if(m_client && m_livingGeography && !m_name.empty()) {
+#endif
+        auto skyline=std::make_shared<country_view::Surface>();
+        for(int i=0;i<64;++i)country_view::refreshChunk(*skyline,zone->m_fields,i);
+        zone->m_countrySurface=std::move(skyline);
+    }
+    ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFinish);
     region->m_zones[x % 64][y % 64] = zone;
+}
+
+// In 2.1.1 physics lifted the zero-height launch point onto a road voxel.
+// The column itself can be open while all of its exits are cut into a slope.
+static int obstructedLaunchRoad(World &w,int x,int y)
+{
+    // The old spawn is a zone corner. Test all terrain around that corner even on
+    // the first load, when the streaming worker has only generated the origin zone.
+    constexpr int reach=14;
+    for(int zx=(x-reach-3)/256;zx<=(x+reach+3)/256;++zx)
+        for(int zy=(y-reach-3)/256;zy<=(y+reach+3)/256;++zy)
+            if(!w.zone(zx,zy)) w.generateZone(zx,zy);
+    auto *zone=w.zone(x/256,y/256);
+    auto *field=w.getField(x,y,zone);
+    if (!field || !zone) return -1;
+    const int top=field->m_baseZ+field->m_size-1;
+    for (int h=top;h>=field->m_baseZ && h>=0;--h) {
+        if (w.getBlock(x,y,h,zone).blockType()!=BlockRoad) continue;
+        int townX=0,townY=0,floor=0;
+        if (town_depths::locate(w,{Fixed(x),Fixed(y),Fixed(h+2)},townX,townY,floor)) continue;
+        // The historical position lies at a four-column corner, not a cell center.
+        for (int i=-1;i<=0;++i) for (int j=-1;j<=0;++j) {
+            const Field *adjacent=w.getField(x+i,y+j);
+            if (!adjacent) continue;
+            for (int z=h+2;z<adjacent->m_baseZ+adjacent->m_size;++z)
+                if (w.getBlock(x+i,y+j,z,nullptr).isSolid()) return h;
+        }
+        // A road cut into a steep bowl can lead out through one narrow notch
+        // while almost every camera bearing looks into a wall. Count continuous
+        // rock faces on distinct bearings, ignoring trunks, foliage and water.
+        int walls=0;
+        for(int dx=-1;dx<=1;++dx) for(int dy=-1;dy<=1;++dy) {
+            if(!dx && !dy) continue;
+            bool wall=false;
+            for(int d=2;d<=12 && !wall;++d) {
+                const int wx=x+d*dx,wy=y+d*dy;
+                wall=true;
+                for(int z=h+2;z<=h+6 && wall;++z) {
+                    const auto &b=w.getBlock(wx,wy,z,nullptr);
+                    wall=b.isSolid() && b.blockType()!=BlockTree && b.blockType()!=BlockLeaves;
+                }
+            }
+            if(wall) ++walls;
+        }
+        if(walls>=5) return h;
+        // A roofed shaft or a cliff with no walkable open-sided exit is unsafe too.
+        constexpr int width=2*reach+1;
+        bool visited[width][width]={};
+        struct Step {int dx,dy,z;};
+        std::vector<Step> queue{{0,0,h}};
+        visited[reach][reach]=true;
+        for(size_t n=0;n<queue.size();++n) {
+            const auto at=queue[n];
+            if (std::abs(at.dx)==reach || std::abs(at.dy)==reach) {
+                int open=0;
+                for (int ax=-1;ax<=1;++ax) for(int ay=-1;ay<=1;++ay) {
+                    int wx=x+at.dx+ax*3,wy=y+at.dy+ay*3;
+                    const auto *f=w.getField(wx,wy);
+                    if (!f) continue;
+                    bool sky=true;
+                    for(int z=at.z+4;z<f->m_baseZ+f->m_size && sky;++z) sky=!w.getBlock(wx,wy,z,nullptr).isSolid();
+                    open+=sky;
+                }
+                if (open>=7) return -1;
+                continue;
+            }
+            constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
+            for(int i=0;i<4;++i) {
+                int nx=at.dx+dx[i],ny=at.dy+dy[i];
+                if(visited[nx+reach][ny+reach]) continue;
+                const int wx=x+nx,wy=y+ny;
+                // Adjacent ground must support a normal player's clearance, not just a head ray.
+                for(int z=at.z+1;z>=at.z-1;--z) {
+                    if (!w.getBlock(wx,wy,z,nullptr).isSolid()) continue;
+                    bool clear=true;
+                    for(int hz=1;hz<=3 && clear;++hz) clear=w.getBlock(wx,wy,z+hz,nullptr).blockType()==BlockAir;
+                    if(clear) {visited[nx+reach][ny+reach]=true;queue.push_back({nx,ny,z});}
+                    break;
+                }
+            }
+        }
+        return h;
+    }
+    return -1;
+}
+
+#include "ArrivalStreets.inl"
+void World::prepareArrival()
+{
+    // Generation uses m_spawnPoint as an immutable regional anchor. A player's
+    // standing position is a different value and must retain sub-block precision.
+    m_obstructedLegacyRoad=-1;
+    m_arrivalPosition = plasma::Vector<3,Fixed>(m_spawnPoint);
+    if (m_name.empty()) return;
+    const int cx=int(m_spawnPoint[0]), cy=int(m_spawnPoint[1]);
+    auto ensureField=[&](int x,int y) {
+        if (!zone(x/256,y/256)) generateZone(x/256,y/256);
+        return getField(x,y);
+    };
+    auto settle=[&](int x,int y,int z) {
+        m_arrivalPosition={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(z+1)};
+    };
+    auto outsideSurface=[&](int x,int y) {
+        return surface_shrines::exterior(ensureField(x,y));
+    };
+    if (m_compactSettlements && !m_livingGeography) {
+        ensureField(cx,cy);
+        const int failedRoad=obstructedLaunchRoad(*this,cx,cy);
+        auto *record=getRecord(cx/BlocksPerSceneryRecord,cy/BlocksPerSceneryRecord);
+        if (failedRoad>=0 && record && record->kind==Region::Record::SceneryCity) {
+            const auto town=wollay::townPlan(record->seed,int(record->center[0]),int(record->center[1]),record->radius);
+            // A legacy town has its own footprint and streets. Search its existing
+            // avenue, with a five-wide open-air lane continuing in both directions.
+            for (int side=0;side<4;++side) for (int out=town.extent-18;out>20;out-=10) {
+                int center=-1,prev=-1;
+                bool clear=true;
+                for (int d=-8;d<=8 && clear;++d) {
+                    int row=-1;
+                    for (int v=-2;v<=2 && clear;++v) {
+                        const auto local=wollay::gatePoint(side,out+d,v);
+                        const int wx=wollay::wardX(town,local),wy=wollay::wardY(town,local);
+                        const int z=outsideSurface(wx,wy);
+                        clear=z>=1 && getBlock(wx,wy,z,nullptr).blockType()==BlockRoad &&
+                              (row<0 || std::abs(row-z)<=1) && (prev<0 || std::abs(prev-z)<=1);
+                        if (v==0) {row=z;if(d==0) center=z;}
+                        else if(row<0) row=z;
+                    }
+                    prev=row;
+                }
+                if (clear && center>=1) {
+                    const auto point=wollay::gatePoint(side,out,0);
+                    settle(wollay::wardX(town,point),wollay::wardY(town,point),center);
+                    m_obstructedLegacyRoad=failedRoad;
+                    return;
+                }
+            }
+        }
+    }
+    if (m_livingGeography) {
+        // A new traveller wakes in open country, a few hundred blocks from the first
+        // town, and finds it on the map. The spot is dry, open to the sky, level enough to
+        // stand on, off every road and inside the starting land. Deterministic per world;
+        // the host sends it to clients with the seed. Saved positions are untouched.
+        generateRegion(cx/BlocksPerRegion,cy/BlocksPerRegion);
+        const auto *home=getRecord(cx/BlocksPerSceneryRecord,cy/BlocksPerSceneryRecord);
+        int extent=130;
+        if(home && home->kind==Region::Record::SceneryCity)
+            extent=wollay::townPlan(home->seed,int(home->center[0]),int(home->center[1]),home->radius,true).extent;
+        const auto crown=wollay::crownPlan(m_generationSeed,true);
+        const int homeLevel=levelAt(Fixed(cx),Fixed(cy));
+        const unsigned key=wollay::landHash(unsigned(m_generationSeed)^0x57494c44u,cx/64,cy/64);
+        auto openCountry=[&](int x,int y) {
+            if(x/BlocksPerSceneryRecord!=cx/BlocksPerSceneryRecord || y/BlocksPerSceneryRecord!=cy/BlocksPerSceneryRecord)return false;
+            if(wollay::crownCivicGround(x,y) || wollay::crownColumn(crown,x,y).ground!=wollay::RoadSurface::Wild)return false;
+            if(wollay::pilgrimEdge(crown,wollay::crownLocal(crown,x,y))<96)return false;
+            if(levelAt(Fixed(x),Fixed(y))>homeLevel+1)return false;
+            const float h=terrainHeight(x,y,nullptr);
+            if(h<6.f || 1.f-riverDistance(x,y,nullptr)*50.f>-3.f)return false;
+            for(int d:{-10,10})
+                if(std::abs(terrainHeight(x+d,y,nullptr)-h)>7.f || std::abs(terrainHeight(x,y+d,nullptr)-h)>7.f)return false;
+            for(int i=-1;i<=1;++i)for(int j=-1;j<=1;++j) {
+                const auto *other=getRecord(x/BlocksPerSceneryRecord+i,y/BlocksPerSceneryRecord+j);
+                if(!other || other==home || other->kind!=Region::Record::SceneryCity)continue;
+                const auto town=wollay::townPlan(other->seed,int(other->center[0]),int(other->center[1]),other->radius,true);
+                if((std::max)(std::abs(x-town.cx),std::abs(y-town.cy))<town.extent+220)return false;
+            }
+            return true;
+        };
+        auto wildBank=[&](int x,int y) {
+            const int z=outsideSurface(x,y);
+            if(z<3 || getBlock(x,y,z,nullptr).blockType()==BlockRoad)return false;
+            const int above=getBlock(x,y,z+1,nullptr).blockType();
+            if(above==BlockWater || above==BlockWet)return false;
+            for(int a=-1;a<=1;++a)for(int b=-1;b<=1;++b) {
+                const int next=outsideSurface(x+a,y+b);
+                if(next<1 || std::abs(next-z)>1)return false;
+            }
+            for(int a=-8;a<=8;a+=4)for(int b=-8;b<=8;b+=4) {
+                const int g=outsideSurface(x+a,y+b);
+                if(g>=1 && getBlock(x+a,y+b,g,nullptr).blockType()==BlockRoad)return false;
+            }
+            if(!arrival_streets::bodyFits(*this,x,y,z) ||
+               !arrival_streets::outdoorWalk(*this,x,y,z,outsideSurface,false))return false;
+            settle(x,y,z);return true;
+        };
+        // The map reveals Alpha's regions (the landscape cells around each region record's
+        // column, World::findNearestRegion). The first town stands at its region's column,
+        // but the neighbouring columns can lie only a few thousand blocks off, so a spot on
+        // the wrong side of the town woke the traveler where three or four regions meet.
+        // Rank every candidate by how far inside the town's region it lies (blocks to the
+        // nearest region border, on the same warped point findNearestRegion measures):
+        // first only spots at least InteriorWanted inside, nearest-the-middle first, then
+        // any spot inside the region, then the old order as a last resort.
+        const auto homeCell=findNearestRegion(cx,cy);
+        const RegionRecord *homeSite=homeCell[0]>=0 ? getRegionRecord(homeCell[0],homeCell[1]) : nullptr;
+        auto interior=[&](int x,int y)->double {
+            if(!homeSite)return 0.;
+            const auto warp=landscapeOffset(x,y);
+            const double px=int(x+warp[0]),py=int(y+warp[1]);
+            const double ax=homeSite->column[0],ay=homeSite->column[1];
+            double margin=1e9;
+            const int rx=x/BlocksPerRegion,ry=y/BlocksPerRegion;
+            for(int i=rx-2;i<=rx+2;++i)for(int j=ry-2;j<=ry+2;++j) {
+                const RegionRecord *site=getRegionRecord(i,j);
+                if(!site || site==homeSite)continue;
+                const double bx=site->column[0],by=site->column[1];
+                const double gap=std::sqrt((bx-ax)*(bx-ax)+(by-ay)*(by-ay));
+                if(gap<1.)continue;
+                margin=(std::min)(margin,((px-bx)*(px-bx)+(py-by)*(py-by)-(px-ax)*(px-ax)-(py-ay)*(py-ay))/(2.*gap));
+            }
+            return margin;
+        };
+        constexpr double InteriorWanted=1200.,InteriorEnough=2400.;
+        struct Spot { double inside; int x,y,order; };
+        auto rank=[&](std::vector<Spot> &spots) {
+            for(auto &s:spots)s.inside=(std::min)(interior(s.x,s.y),InteriorEnough);
+            std::stable_sort(spots.begin(),spots.end(),[](const Spot &a,const Spot &b){return a.inside>b.inside;});
+        };
+        std::vector<Spot> roadside,rings;
+        if(m_marketTerritories>=roadsign::Revision) {
+            // Revision 7: wake within sight of a cart road, beside one of the approach
+            // signposts about 250 blocks out from the first town, so the signs (not the
+            // map) show the way. Generating the town's own zone surveys all its roads.
+            ensureField(cx,cy);
+            const auto ways=roadsign::approaches(*this,cx/BlocksPerSceneryRecord,cy/BlocksPerSceneryRecord);
+            for(size_t n=0;n<ways.size();++n) {
+                const auto &way=ways[(n+key%7u)%ways.size()];
+                const double nx=-way.uy,ny=way.ux;
+                for(int side:{1,-1})for(double off:{36.,48.,62.})for(double along:{0.,-18.,18.}) {
+                    const int x=int(std::floor(way.x+nx*side*(way.width+off)+way.ux*along));
+                    const int y=int(std::floor(way.y+ny*side*(way.width+off)+way.uy*along));
+                    roadside.push_back({0.,x,y,int(roadside.size())});
+                }
+            }
+            rank(roadside);
+        }
+        for(int ring:{380,440,330,500,560,300}) {
+            const int reach=(std::max)(ring,extent+190);
+            for(int k=0;k<16;++k) {
+                const int bearing=int((key+unsigned(k)*5u)%16u);
+                const double angle=(bearing*22.5+double((key>>8)%13))*3.14159265358979/180.0;
+                const int x=cx+int(std::lround(std::cos(angle)*reach)),y=cy+int(std::lround(std::sin(angle)*reach));
+                rings.push_back({0.,x,y,int(rings.size())});
+            }
+        }
+        rank(rings);
+        auto tryRoadside=[&](double least) {
+            for(const auto &s:roadside)
+                if(s.inside>=least && openCountry(s.x,s.y) && wildBank(s.x,s.y))return true;
+            return false;
+        };
+        auto tryRings=[&](double least) {
+            for(const auto &s:rings) {
+                if(s.inside<least || !openCountry(s.x,s.y))continue;
+                for(const auto &step:{std::make_pair(0,0),std::make_pair(6,0),std::make_pair(-6,0),std::make_pair(0,6),std::make_pair(0,-6)})
+                    if(wildBank(s.x+step.first,s.y+step.second))return true;
+            }
+            return false;
+        };
+        if(tryRoadside(InteriorWanted) || tryRings(InteriorWanted) ||
+           tryRoadside(0.) || tryRings(0.))return;
+        std::sort(roadside.begin(),roadside.end(),[](const Spot &a,const Spot &b){return a.order<b.order;});
+        std::sort(rings.begin(),rings.end(),[](const Spot &a,const Spot &b){return a.order<b.order;});
+        if(tryRoadside(-1e18) || tryRings(-1e18))return;
+    }
+    if (m_livingGeography) {
+        generateRegion(cx/BlocksPerRegion,cy/BlocksPerRegion);
+        Region::Record *record=getRecord(cx/BlocksPerSceneryRecord,cy/BlocksPerSceneryRecord);
+        if (record && record->kind==Region::Record::SceneryCity) {
+            const auto town=wollay::townPlan(record->seed,int(record->center[0]),int(record->center[1]),record->radius);
+            const int base=wollay::townPublicFloor(town,int(record->height));
+            // Revision 7 gates face the town's roads (organic::Gate), in any direction.
+            const bool organicGates=wollay::organic::active(town);
+            auto exitPoint=[&](int side,int out,int across)->wollay::WardPoint {
+                if(!organicGates) return wollay::gatePoint(side,out,across);
+                const auto q=wollay::organic::gateFrame(town,wollay::organic::net(town).gates[size_t(side)],out-town.extent,across);
+                return {q.u,q.v};
+            };
+            const int exits=organicGates?int(wollay::organic::net(town).gates.size()):4;
+            for (int side=0;side<exits;++side) for (int offset : {0,-2,2}) {
+                const auto start=exitPoint(side,town.extent+19,offset);
+                const int sx=wollay::wardX(town,start), sy=wollay::wardY(town,start);
+                int arrival=outsideSurface(sx,sy);
+                if (arrival<1) continue;
+                bool clear=true;
+                int previous=arrival;
+                for (int out=town.extent+19;out>=town.extent-15 && clear;--out) {
+                    int centerHeight=previous;
+                    for (int i=-1;i<=1 && clear;++i) {
+                        const auto p=exitPoint(side,out,offset+i);
+                        const int x=wollay::wardX(town,p), y=wollay::wardY(town,p);
+                        ensureField(x,y);
+                        // Restrict the search to the street grade. A tower roof or
+                        // an underground floor below an empty column cannot pass.
+                        const int grade=base+wollay::terraceAt(town,p.u,p.v);
+                        int z=grade+1;
+                        while (z>=grade-1 && getBlock(x,y,z,nullptr).blockType()!=BlockRoad) --z;
+                        clear=z>=grade-1 && std::abs(z-previous)<=1;
+                        for (int h=1;clear && h<=5;++h)
+                            clear=getBlock(x,y,z+h,nullptr).blockType()==BlockAir;
+                        if(clear && i==0)clear=arrival_streets::bodyFits(*this,x,y,z,true);
+                        if (i==0) centerHeight=z;
+                    }
+                    previous=centerHeight;
+                }
+                if (clear && arrival_streets::bodyFits(*this,sx,sy,arrival)) {
+                    settle(sx,sy,arrival);return;
+                }
+            }
+            // A cut or a cart can block the middle avenue while the next
+            // street remains open. Follow the finished public road out from
+            // well inside the walls, including turns around a saved edit.
+            plasma::Vector<3,Fixed> bank;
+            if(arrival_streets::gateWalk(*this,town,int(record->height),bank)) {
+                m_arrivalPosition=bank;return;
+            }
+        }
+    }
+    // A surviving outside road can still serve a town whose gates were all
+    // deliberately sealed. It must offer a real walk beyond the standing spot.
+    const int distance=m_livingGeography?168:0;
+    auto walkBank=[&](int x,int y,bool needRoad) {
+        if(x<35 || y<35 || x>=BlocksPerWorld-35 || y>=BlocksPerWorld-35)return false;
+        const int z=outsideSurface(x,y);
+        if(z<1 || (needRoad && getBlock(x,y,z,nullptr).blockType()!=BlockRoad))return false;
+        for(int a=-1;a<=1;++a)for(int b=-1;b<=1;++b) {
+            const int next=outsideSurface(x+a,y+b);
+            if(next<1 || std::abs(next-z)>1)return false;
+        }
+        if(!arrival_streets::bodyFits(*this,x,y,z) ||
+           !arrival_streets::outdoorWalk(*this,x,y,z,outsideSurface,needRoad))return false;
+        settle(x,y,z);return true;
+    };
+    auto perimeter=[&](int x,int y,int radius,int step,bool needRoad) {
+        for(int t=-radius;t<=radius;t+=step) {
+            if(walkBank(x-radius,y+t,needRoad) || walkBank(x+radius,y+t,needRoad))return true;
+            if(t!=-radius && t!=radius && (walkBank(x+t,y-radius,needRoad) || walkBank(x+t,y+radius,needRoad)))return true;
+        }
+        return false;
+    };
+    for(int ring=distance;ring<=distance+96;ring+=4)
+        if(perimeter(cx,cy,ring,4,m_livingGeography))return;
+    // If every local road was removed, try a neighboring settlement before
+    // settling on open country. The records are cheap; generate a street
+    // only for an existing city record, using its own seed, turn and size.
+    if(m_livingGeography) {
+        const int rx=cx/BlocksPerSceneryRecord,ry=cy/BlocksPerSceneryRecord;
+        for(int ring=1;ring<=2;++ring)for(int dx=-ring;dx<=ring;++dx)for(int dy=-ring;dy<=ring;++dy) {
+            if((std::max)(std::abs(dx),std::abs(dy))!=ring)continue;
+            generateRegion((rx+dx)/SceneryRecordsPerRegionAxis,(ry+dy)/SceneryRecordsPerRegionAxis);
+            const auto *other=getRecord(rx+dx,ry+dy);
+            if(!other || other->kind!=Region::Record::SceneryCity || other->level>4)continue;
+            const auto town=wollay::townPlan(other->seed,int(other->center[0]),int(other->center[1]),other->radius);
+            plasma::Vector<3,Fixed> bank;
+            if(arrival_streets::gateWalk(*this,town,int(other->height),bank)){m_arrivalPosition=bank;return;}
+        }
+    }
+    // Probe actual generated land in expanding rings. Nothing is placed in
+    // the saved world. A flooded or enclosed island must yield to the next
+    // candidate; an unchecked zero-height world anchor is never accepted.
+    for(int radius=0;radius<=640;radius+=32) {
+        if(perimeter(cx,cy,radius,radius<256?8:24,false))return;
+    }
+    m_arrivalPosition[2]=Fixed(NoOutdoorArrival);
+
 }
 
 // The box of a marker's voxels: from (x, y, z), which must be the box's lowest corner (no voxel of
@@ -7301,9 +10539,14 @@ void World::initCompanion(long long ownerId, Creature *companion)
         companion->m_entityData.multipliers.resistance = 5.0f;
         companion->m_entityData.multipliers.damage = 0.1f;
         break;
+    case RaceLumenMoth:
     case RaceSpitter:
         companion->m_entityData.classType = ClassMage;
         companion->m_entityData.specialization = SpecializationWater;
+        break;
+    case RaceMammothCalf:
+        companion->m_entityData.multipliers.hp *= 1.5f;
+        companion->m_entityData.multipliers.armor *= 1.5f;
         break;
     case RaceSnoutBeetle:
         companion->m_entityData.classType = ClassRanger;
@@ -7331,6 +10574,11 @@ static float segmentDistanceSquared(const plasma::Vector<2, double> &a, const pl
 // missing).
 float World::roadNetworkDistance(int x, int y)
 {
+    // Relief worlds keep only roads with two real ends: cart roads between towns, the
+    // Crown roads and the pilgrim lane. Alpha's region-to-region network joined jittered
+    // region centres and crossed open country to nowhere.
+    if (m_livingGeography && m_marketTerritories >= 6 && shownWorld())
+        return 1.0e4f;
     plasma::Vector<2, int> cell = findNearestRegion(x, y);
     RegionRecord *record = getRegionRecord(cell[0], cell[1]);
     if (!record)
@@ -7392,8 +10640,8 @@ plasma::Vector<2, float> World::landscapeOffset(int x, int y)
 {
     // Landscape coordinate jitter noise and amplitude.
     plasma::Vector<2, float> offset;
-    offset[0] = noise(y * 0.0005, 3423.0) * 3.0f * 256.0f;
-    offset[1] = noise(x * 0.0005, 23421.0) * 3.0f * 256.0f;
+    offset[0] = rowWarpNoise(y) * 3.0f * 256.0f;
+    offset[1] = columnWarpNoise(x) * 3.0f * 256.0f;
     return offset;
 }
 
@@ -7454,8 +10702,12 @@ float World::blendedFirelands(int x, int y)
                 value += weight;
         }
     }
-    if (weights > 0.0f)
+    if (weights > 0.0f) {
+        // Revision 7: a neighbouring fire-land region never reaches the first town's meadow.
+        if (m_livingGeography && m_marketTerritories >= 7)
+            return value / weights * (1.0f - wollay::starterMeadow(x, y));
         return value / weights;
+    }
     return 0.0f;
 }
 
@@ -7556,6 +10808,10 @@ float World::colorBlend(int x, int y, int z, Zone *zone)
 float World::vegetationDensity(int x, int y, Zone *zone)
 // Vegetation ridge/patch noise parameters.
 {
+    float *memo=columnCacheHere().slot(columnCacheHere().vegetation,this,x,y);
+    if(memo && *memo==*memo) return *memo;
+    const float result=[&]()->float {
+    NOVA_GEN_SPAN(DVegetation);
     float ridge = noise(x * 0.01, y * 0.01);
     float edge = 1.0f - ridge * ridge;
     float patches = (float)fabs(
@@ -7563,6 +10819,8 @@ float World::vegetationDensity(int x, int y, Zone *zone)
         noise(x * 0.0025 + m_vegetationNoiseOffsets[0], y * 0.0025 + m_vegetationNoiseOffsets[1]));
     float density = (1.0f - patches * ((1.0f - edge * edge) * 1.3f + 2.0f)) *
                     (noise(x * 0.005 + 94.0, y * 0.005 + 874.0) * 0.4f + 0.6f);
+    if (m_livingGeography && m_marketTerritories >= 7 && shownWorld())
+        density = relief::grove(m_generationSeed, x, y, density); // groves and glades near the start
     Region::Record *record = getRecord(x / BlocksPerSceneryRecord, y / BlocksPerSceneryRecord);
     if (record && (record->kind == Region::Record::SceneryCanyon || record->kind == Region::Record::SceneryValley)) {
         // Dense towards the record's centre, thinning out at its edge.
@@ -7627,6 +10885,9 @@ float World::vegetationDensity(int x, int y, Zone *zone)
         }
     }
     return smoothStep(density);
+    }();
+    if(memo) *memo=result;
+    return result;
 }
 
 #ifndef CUBE_SERVER
@@ -7743,7 +11004,24 @@ void World::placeSprite(Sprite *sprite, const plasma::Vector<3, int> &position, 
             origin[1] >= zone->m_position[1] * BlocksPerZone + BlocksPerZone)
             return;
     }
+    if(zone && zone->m_plotBeingBuilt>=0 && sizeX>0 && sizeY>0) {
+        // Eaves and the original rotated entrance stair can extend past the general
+        // plot inset. Capture the actual native kit that this house emitted.
+        auto &lot=zone->m_builtParcels[zone->m_plotBeingBuilt];
+        lot[0]=(std::min)(lot[0],int(origin[0])); lot[1]=(std::min)(lot[1],int(origin[1]));
+        lot[2]=(std::max)(lot[2],int(origin[0])+sizeX-1); lot[3]=(std::max)(lot[3],int(origin[1])+sizeY-1);
+    }
     float temperature = terrainTemperature(position[0], position[1], zone);
+    bool tintedRoof = false;
+    plasma::Vector<3,unsigned char> roofColor;
+    if (zone && style == PlacementHouse && blockType == 14) {
+        auto *r = getRecord(zone->m_position[0]/8,zone->m_position[1]/8);
+        if (r && r->kind == Region::Record::SceneryCity && wollay::townSize(r->radius)==wollay::Capital) {
+            auto town = wollay::townPlan(r->seed,int(r->center[0]),int(r->center[1]),r->radius);
+            roofColor = wollay::civicRoof(town.key);
+            tintedRoof = true;
+        }
+    }
     int startX = 0;
     int startY = 0;
     int endX = sprite->m_size[0];
@@ -8488,6 +11766,11 @@ void World::placeSprite(Sprite *sprite, const plasma::Vector<3, int> &position, 
                     setBlock(target[0], target[1], target[2], water, zone);
                 } else {
                     Block block(color, (unsigned char)(blockType | (1 << BlockFlagInterior)));
+                    if (tintedRoof) {
+                        int brightness = (int(color[0])+int(color[1])+int(color[2]))/3;
+                        for (int channel=0;channel<3;++channel)
+                            block.color[channel]=static_cast<unsigned char>(roofColor[channel]*(135+brightness)/270);
+                    }
                     if (updates) {
                         ServerUpdates::BlockPacket packet;
                         packet.position = target;
@@ -8606,7 +11889,7 @@ Item World::randomArmor(int level, int rarity, int classType)
         item.modifier = rand() % 100;
         items.push_back(item);
     }
-    if (classType == ClassRanger || classType < 0) {
+    if (classType == ClassRanger || classType == ClassRunekeeper || classType < 0) {
         item.material = ItemMaterialLinen;
         item.category = ItemCategoryShoulder;
         item.modifier = rand() % 100;
@@ -8657,14 +11940,27 @@ Item World::randomArmor(int level, int rarity, int classType)
 // 0.2, desert fauna from 0.8 where blendedHumidity, the humidity, is below 0.2, jungle fauna where
 // both reach 0.6) and blendedFirelands as the fire lands (fire creatures above 0.1). Sea-level
 // blocks (z below 4) get shore creatures. A fly when no candidate applies.
-int World::randomCreatureRace(int x, int y, int z, bool humanoids)
+int World::randomCreatureRace(int x, int y, int z, bool humanoids, Zone *site)
 {
     float temperature = blendedTemperature(x, y);
     float humidity = blendedHumidity(x, y);
     float firelands = blendedFirelands(x, y);
+    if (z >= 4 && !humanoids && firelands <= 0.4f) {
+        wollay::Biome biome = wollay::landAt(m_generationSeed,x,y,m_compactSettlements,m_livingGeography).biome;
+        if (biome != wollay::Native && rand() % 4 != 0)
+            return wollay::regionalAnimal(biome, (unsigned)rand());
+    }
     float vegetation = vegetationDensity(x, y, 0);
     std::vector<int> races;
-    if (z < 0) {
+    bool wet=z<0;
+    if (m_compactSettlements && wet) {
+        // A mission can select a race before its target zone has streamed. Verify its
+        // actual terrain there; ordinary wild groups already have the completed column.
+        if (site || getField(x,y))
+            wet=getBlock(x,y,z,site).blockType()==BlockWater && getBlock(x,y,z+1,site).blockType()==BlockWater;
+        else wet=terrainHeight(x,y,nullptr)<-3.f;
+    }
+    if (wet && (!m_compactSettlements || !humanoids)) {
         races.push_back(RaceSapphireFish);
         races.push_back(RaceLemonFish);
         races.push_back(RaceSeahorse);
@@ -8791,7 +12087,9 @@ int World::randomCreatureRace(int x, int y, int z, bool humanoids)
     }
     if (races.empty())
         return RaceFly;
-    return races[rand() % races.size()];
+    // One draw, as before, weighted by each species' rarity tier: wildlife is
+    // the norm and an ogre or skull bull an occasional surprise.
+    return rarity::pickRace(races.data(), int(races.size()), unsigned(rand()));
 }
 
 Item World::randomFormula(int level, int rarity)
@@ -8913,7 +12211,7 @@ int World::randomHostileRace(int x, int y, int level)
     races.push_back(RaceWizard);
     races.push_back(RaceWitch);
     races.push_back(RaceInsectoid);
-    return races[rand() % races.size()];
+    return rarity::pickRace(races.data(), int(races.size()), unsigned(rand()));
 }
 
 namespace {
@@ -8974,7 +12272,9 @@ int World::randomMonsterRace(int x, int y, int level)
     }
     if (level > HellDemonUnlockLevel)
         races.push_back(RaceHellDemon);
-    return races[rand() % races.size()];
+    // A troll, yeti or saurian is the usual regional brute; a lich, golem or
+    // demon is the exceptional one.
+    return rarity::pickRace(races.data(), int(races.size()), unsigned(rand()));
 }
 
 Item World::randomPetFood(int level, int rarity)
@@ -9201,6 +12501,9 @@ Item randomInventoryItem(int level, int rarity)
                 item.level = level;
                 item.category = ItemCategoryConsumable;
                 item.id = ConsumableBomb;
+                // 2.2.222: a dungeon's bombs are as strong as its finds (a bomb's rarity is its
+                // strength against ore, MiningStrike.h). No rand() is drawn.
+                item.rarity = static_cast<unsigned char>((std::clamp)(rarity, 0, int(ItemRarityYellow)));
                 break;
             case 4:
                 item.category = ItemCategoryConsumable;
@@ -9293,6 +12596,12 @@ Item World::randomWeapon(int level, int rarity, int classType)
     item.rarity = rarity;
     item.material = ItemMaterialIron;
     item.category = ItemCategoryWeapon;
+    if (classType == ClassRunekeeper) {
+        item.id = rand() % 2 == 0 ? WeaponMace : WeaponStaff;
+        item.material = item.id == WeaponMace ? ItemMaterialIron : ItemMaterialWood;
+        item.modifier = rand() % WeaponModifierRange;
+        return item;
+    }
     if (classType == ClassWarrior || classType < 0) {
         item.id = rand() % (WeaponMace - WeaponSword + 1);
         item.modifier = rand() % WeaponModifierRange;
@@ -9347,11 +12656,43 @@ Item World::randomWeapon(int level, int rarity, int classType)
 // The squared distance from the record's centre relative to its radius (1 on the rim). Records of
 // kinds 11, 12 and 14 are round; the others' shapes are warped by noise, 100 blocks deep for kind
 // 13 and 256 blocks for the rest. 0 for a record without a radius.
+// The outline warp's two noises depend on the column alone (not on the record), and
+// terrainProfile, recordInfluence, riverDistance and others ask for the same column's shape
+// distance several times in a row. A four-entry memo per thread returns the identical values.
+static void shapeWarp(const Fixed &x, const Fixed &y, float &first, float &second)
+{
+    struct Entry { long long x, y; float first, second; bool used; };
+    thread_local Entry entries[4] = {};
+    thread_local unsigned next = 0;
+    for (const auto &e : entries)
+        if (e.used && e.x == x.raw && e.y == y.raw) {
+            first = e.first;
+            second = e.second;
+            return;
+        }
+    first = noise(toBlocks(Fixed(8432984) - scaled(x, -0.0025)), toBlocks(Fixed(90493) - scaled(y, -0.0025)));
+    second = noise(toBlocks(Fixed(3423) - scaled(x, -0.0025)), toBlocks(Fixed(112) - scaled(y, -0.0025)));
+    entries[next] = {x.raw, y.raw, first, second, true};
+    next = (next + 1) & 3u;
+}
+
 float Region::Record::shapeDistance(const Fixed &x, const Fixed &y)
 {
     float radius = this->radius;
     if (radius < 0.001f)
         return 0.0f;
+    // Patch 709: a revision-7 seat's wall stands 800 to 820 from its square, past the 704 its record keeps
+    // (which names it on disk and on the wire). What the record's shape decides - the quiet country of a
+    // town, its gentler ground, no wild river through it - covers the wide city.
+    if (kind == Region::Record::SceneryCity && radius == wollay::confluence::SeatRadius && wollay::grandWide()) {
+        // A round shape with no warp: town all the way to the wall, and eased out over the ninety blocks past
+        // it, so that none of it is left at the short sides of the seat's square (896 from its middle).
+        const float dx = x - center[0], dy = y - center[1];
+        const float d = std::sqrt(dx * dx + dy * dy), in = d / float(wollay::GrandExtent);
+        if (in <= 1.f) return .1f * in * in;
+        const float t = std::clamp((d - float(wollay::GrandExtent)) / 90.f, 0.f, 1.f);
+        return .1f + .9f * t * t * (3.f - 2.f * t);
+    }
     if (kind == Region::Record::SceneryRock || kind == Region::Record::SceneryTree ||
         kind == Region::Record::SceneryCastle) {
         float dx = x - center[0];
@@ -9360,24 +12701,28 @@ float Region::Record::shapeDistance(const Fixed &x, const Fixed &y)
     }
     // Scenery outline warp noise channel offsets/frequency.
     if (kind == Region::Record::SceneryPeak) {
+        float warpX, warpY;
+        shapeWarp(x, y, warpX, warpY);
         float dx =
             x +
-            Fixed(noise(toBlocks(Fixed(8432984) - scaled(x, -0.0025)), toBlocks(Fixed(90493) - scaled(y, -0.0025))) *
+            Fixed(warpX *
                   100.0f) -
             center[0];
         float dy = y +
-                   Fixed(noise(toBlocks(Fixed(3423) - scaled(x, -0.0025)), toBlocks(Fixed(112) - scaled(y, -0.0025))) *
+                   Fixed(warpY *
                          100.0f) -
                    center[1];
         return (dx * dx + dy * dy) / (radius * radius);
     }
+    float warpX, warpY;
+    shapeWarp(x, y, warpX, warpY);
     float dx = x +
-               Fixed(noise(toBlocks(Fixed(8432984) - scaled(x, -0.0025)), toBlocks(Fixed(90493) - scaled(y, -0.0025))) *
+               Fixed(warpX *
                      256.0f) -
                center[0];
     float dy =
         y +
-        Fixed(noise(toBlocks(Fixed(3423) - scaled(x, -0.0025)), toBlocks(Fixed(112) - scaled(y, -0.0025))) * 256.0f) -
+        Fixed(warpY * 256.0f) -
         center[1];
     return (dx * dx + dy * dy) / (radius * radius);
 }
@@ -9386,15 +12731,54 @@ float Region::Record::shapeDistance(const Fixed &x, const Fixed &y)
 float World::riverDistance(int x, int y, Zone *zone)
 // River field noise frequencies, width modulation and road-network suppression.
 {
-    float river = (float)fabs(noise(m_riverNoiseOffsets[2] + x * 0.01, m_riverNoiseOffsets[3] + y * 0.01) * 0.1f +
-                              noise(m_riverNoiseOffsets[0] + x * 0.001, m_riverNoiseOffsets[1] + y * 0.001));
-    river *= (noise(x * 0.001, y * 0.001) + 1.0f) * 0.1f + 0.8f;
+    float *memo=columnCacheHere().slot(columnCacheHere().river,this,x,y);
+    if(memo && *memo==*memo) return *memo;
+    const float result=[&]()->float {
+    NOVA_GEN_SPAN(DRiver);
+    // Patch 746 (the player: the wagon camp's ground "intersects a river and it looks really ugly"): where a
+    // channel would cross a pilgrim court's terrace, the field is read through a bend that carries the
+    // river round the court (CourtRiverBend.h); courtLift keeps the terrace itself dry. Every other
+    // column, and every world whose courts no channel comes near, reads Alpha's field as before.
+    const bool pilgrimCourts = m_livingGeography && m_marketTerritories >= 7 && m_hasMarketWard && shownWorld();
+    float river = 0.0f, courtLift = 0.0f;
+    if (!(pilgrimCourts && wollay::courtbend::bent(m_riverNoiseOffsets, x, y, river, courtLift))) {
+        river = (float)fabs(noise(m_riverNoiseOffsets[2] + x * 0.01, m_riverNoiseOffsets[3] + y * 0.01) * 0.1f +
+                            noise(m_riverNoiseOffsets[0] + x * 0.001, m_riverNoiseOffsets[1] + y * 0.001));
+        river *= (noise(x * 0.001, y * 0.001) + 1.0f) * 0.1f + 0.8f;
+    }
     float road = 1.0f - roadNetworkDistance(x, y) * 0.75f;
     if (road > 0.0f)
         river += road * road * 0.05f;
+    if (pilgrimCourts) {
+        // Revision 7: brooks in the first country (LandRelief.h). They fade out
+        // across the Crown lane verges and the pilgrim courts so no road is cut.
+        float brook = relief::brook(m_generationSeed, x, y);
+        if (brook < river && brook < .3f) {
+            const auto crown = wollay::crownPlan(m_generationSeed, true);
+            const auto lane = wollay::crownColumn(crown, x, y);
+            if (lane.ground != wollay::RoadSurface::Wild)
+                brook += lane.ground == wollay::RoadSurface::Shoulder ? .3f * (std::max)(0.f, 1.f - lane.edge / 24.f) : .3f;
+            const int court = wollay::pilgrimEdge(crown, wollay::crownLocal(crown, x, y));
+            brook += .3f * (std::max)(0.f, 1.f - court / 72.f);
+            river = (std::min)(river, brook);
+        }
+    }
+    river += courtLift;
     Region::Record *record = getRecord(x / BlocksPerSceneryRecord, y / BlocksPerSceneryRecord);
+    // Patch 731: a wide capital makes no water of its own and keeps the country's rivers out of its heart only
+    // (WollayLands.h GrandDryCore); past that they run where the land sends them, through its outer ground.
+    const bool naturalSeat = record && record->kind == Region::Record::SceneryCity &&
+        record->radius == wollay::confluence::SeatRadius && m_livingGeography && wollay::grandWide() &&
+        !wollay::townriver::flows(wollay::townPlan(record->seed, int(record->center[0]), int(record->center[1]),
+                                                   record->radius, m_livingGeography));
     if (record) {
         int kind = record->kind;
+        if (naturalSeat) {
+            const float dx = float(x) - float(record->center[0]), dy = float(y) - float(record->center[1]);
+            const float inside = std::clamp((float(wollay::GrandDryCore + wollay::GrandDryFade) - std::sqrt(dx * dx + dy * dy)) /
+                                            float(wollay::GrandDryFade), 0.f, 1.f);
+            river += inside * inside;
+        } else
         if (kind == Region::Record::SceneryCity || kind == Region::Record::SceneryMountain ||
             kind == Region::Record::SceneryLake || kind == Region::Record::SceneryPeak) {
             float inside = 1.0f - record->shapeDistance(Fixed(x), Fixed(y));
@@ -9406,14 +12790,48 @@ float World::riverDistance(int x, int y, Zone *zone)
             river += square * 0.5f;
         }
     }
+    // Confluence worlds: a regional seat's outflow and tributaries meet beside it.
+    // Roads still lift the field, so crossings stay dry exactly as for wild rivers.
+    if (m_marketTerritories >= 5 && record && record->kind == Region::Record::SceneryCity &&
+        record->radius == wollay::confluence::SeatRadius && !naturalSeat) {
+        const auto seat = wollay::confluence::plan(unsigned(m_generationSeed), int(record->center[0]),
+                                                   int(record->center[1]), record->seed);
+        river = (std::min)(river, wollay::confluence::field(seat, x, y) + (road > 0.0f ? road * road * 0.05f : 0.0f));
+        // Patch 707 (the player: "Why is it isolated within the kingdom? Shouldn't it be flowing through the
+        // land??"): a grand capital's river (TownRiver.inl) comes down from a spring in the hills, runs
+        // through the city and on to the confluence pool. Beyond the walls the old roads still ford it
+        // dry, as they do every wild river; inside, the streets cross on their bridges.
+        const auto town = wollay::townPlan(record->seed, int(record->center[0]), int(record->center[1]), record->radius,
+                                           m_livingGeography);
+        if (m_livingGeography && wollay::townriver::flows(town)) {
+            const int u = town.turn ? y - town.cy : x - town.cx, v = town.turn ? x - town.cx : y - town.cy;
+            if (wollay::magnitude(u) < 1160 && wollay::magnitude(v) < 1160) {
+                const float dx = seat.px - float(town.cx), dy = seat.py - float(town.cy);
+                const float gap = wollay::townriver::gap(town, seat.active, seat.active ? (town.turn ? dy : dx) : 0.f,
+                                                         seat.active ? (town.turn ? dx : dy) : 0.f, u, v);
+                if (gap < 200.f) {
+                    const bool inTown = wollay::magnitude(u) <= wollay::townriver::reach(town) &&
+                                        wollay::magnitude(v) <= town.extent + 60;
+                    river = (std::min)(river, wollay::townriver::fieldOf(gap) +
+                                                  (road > 0.0f && !inTown ? road * road * 0.05f : 0.0f));
+                }
+            }
+        }
+    }
     Field *field = getField(x, y, zone);
+    // Widen existing drainage lines in swamp country, retaining their connections.
+    river *= wollay::marshDrainage(m_generationSeed,x,y,m_compactSettlements,m_livingGeography);
     return (field ? field->firelands : blendedFirelands(x, y)) + river;
+    }();
+    if(memo) *memo=result;
+    return result;
 }
 
 // Rock color combines gray stone and vertical noise shading, shifting blue in cold terrain, red in heat and burnt orange in firelands.
 plasma::Vector<3, float> World::rockColor(int x, int y, int z, Zone *zone)
 // Rock palette noise parameters.
 {
+    NOVA_GEN_SPAN(DRockColor);
     float shade = ((noise(y * 0.1 + 98984.0, z * 0.4) + noise(x * 0.1, z * 0.4)) * 0.5f + 1.0f) * 0.5f;
     float temperature = terrainTemperature(x, y, zone);
     // Rock climate/firelands palette.
@@ -9494,10 +12912,19 @@ plasma::Vector<3, float> World::snowColor(int x, int y)
 // centre, and raised inside records of kinds 2 and 4.
 float World::roadDistance(int x, int y, Zone *zone)
 {
+    float *memo=columnCacheHere().slot(columnCacheHere().road,this,x,y);
+    if(memo && *memo==*memo) return *memo;
+    NOVA_GEN_SPAN(DRoad);
     float influence = recordInfluence(x, y);
-    plasma::Vector<2, double> direction = jitter(x, y);
     float distance = roadNetworkDistance(x, y);
+    // Revision 7 living towns are fully authored: Alpha's two noisy street lines
+    // through each city's influence (and its paved centre) no longer pave, flatten
+    // or clear a grid of stripes through the country around them.
+    if (m_livingGeography && m_marketTerritories >= 7 && shownWorld())
+        influence = 0.0f;
     if (influence > 0.0f) {
+        // The street jitter is read only here (four noises), not for every column.
+        const plasma::Vector<2, double> direction = jitter(x, y);
         float t = influence * 3.0f;
         if (t > 1.0f)
             t = 1.0f;
@@ -9521,6 +12948,7 @@ float World::roadDistance(int x, int y, Zone *zone)
         float square = 0.0f >= inside ? 0.0f : inside * inside;
         distance += square * 2.0f;
     }
+    if (memo) *memo = distance;
     return distance;
 }
 

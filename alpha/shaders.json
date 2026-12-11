@@ -135,6 +135,51 @@
       "header": "plasma/shaders/HorizontalBlurPixelShader.h",
       "array": "horizontalBlurPixelShader",
       "role": "D3D9Engine m_horizontalBlurPixelShader"
+    },
+    {
+      "source": "src/cube/shaders/BloomBrightPixelShader.hlsl",
+      "target": "ps_2_0",
+      "entry": "main",
+      "flags": 0,
+      "header": "cube/shaders/BloomBrightPixelShader.h",
+      "array": "bloomBrightPixelShader",
+      "role": "NovaBloom.inl bright pass"
+    },
+    {
+      "source": "src/cube/shaders/BloomBlurPixelShader.hlsl",
+      "target": "ps_2_0",
+      "entry": "main",
+      "flags": 0,
+      "header": "cube/shaders/BloomBlurPixelShader.h",
+      "array": "bloomBlurPixelShader",
+      "role": "NovaBloom.inl gaussian blur"
+    },
+    {
+      "source": "src/cube/shaders/BloomShaftPixelShader.hlsl",
+      "target": "ps_2_0",
+      "entry": "main",
+      "flags": 0,
+      "header": "cube/shaders/BloomShaftPixelShader.h",
+      "array": "bloomShaftPixelShader",
+      "role": "NovaBloom.inl light shafts"
+    },
+    {
+      "source": "src/cube/shaders/BloomCompositePixelShader.hlsl",
+      "target": "ps_2_0",
+      "entry": "main",
+      "flags": 0,
+      "header": "cube/shaders/BloomCompositePixelShader.h",
+      "array": "bloomCompositePixelShader",
+      "role": "NovaBloom.inl composite and grade"
+    },
+    {
+      "source": "src/cube/shaders/ShadowDepthPixelShader.hlsl",
+      "target": "ps_3_0",
+      "entry": "main",
+      "flags": 0,
+      "header": "cube/shaders/ShadowDepthPixelShader.h",
+      "array": "shadowDepthPixelShader",
+      "role": "NovaShadows.inl shadow map depth pass"
     }
   ]
 }

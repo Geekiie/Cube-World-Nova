@@ -3,5 +3,6 @@
 #include <windows.h>
 #include <functional>
 
-// Returns the thread handle so callers can wait for completion.
+// The caller owns a joinable handle. JoinThread waits and closes it.
 HANDLE StartThread(const std::function<void()> &function);
+void JoinThread(HANDLE thread);

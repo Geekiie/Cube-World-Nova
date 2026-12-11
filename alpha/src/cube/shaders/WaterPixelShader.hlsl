@@ -10,9 +10,10 @@
 
 float4 main(PixelInput input) : COLOR0
 {
-    float2 amounts = float2(input.fog.z - 0.5, input.fog.y + 1);
+    // 2.2.222e: the land's later fog (WorldPixelShader.hlsl).
+    float2 amounts = float2(input.fog.z - 0.72, input.fog.y + 1);
     float depthAmount = saturate(amounts.y);
-    float skyAmount = saturate(amounts.x + amounts.x);
+    float skyAmount = saturate(amounts.x * 3.6);
     float3 sky = lerp(skyColor1.rgb, skyColor2.rgb, smoothCurve(saturate(0.6 * input.fog.y)));
     float horizonAmount = smoothCurve(saturate(2 * input.fog.y + 1));
     float3 horizon = 0.2 * skyColor1.rgb + 0.8 * fogColor.rgb;
@@ -21,7 +22,7 @@ float4 main(PixelInput input) : COLOR0
     float3 specular = pow(saturate(halfway.z), 10) * input.color.a * skyColor1.rgb;
     float3 color = input.color.b * water + specular;
     sky = lerp(horizon, sky, horizonAmount);
-    color = lerp(color, fogColor.rgb, saturate(input.fog.z));
+    color = lerp(color, fogColor.rgb, saturate((input.fog.z - 0.2) * 1.6));
     // The opacity is computed here, in the return: as an earlier statement it changes the schedule.
     return float4(lerp(color, sky, skyAmount), dot(input.cameraDirection, input.cameraDirection) * 0.0001 + 0.8);
 }

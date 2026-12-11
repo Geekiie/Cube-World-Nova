@@ -1,0 +1,6 @@
+{
+  "id": "wollay-combat",
+  "version": "1.0.0",
+  "api": 1,
+  "requires": { "combat-events": "1.0.0" }
+}

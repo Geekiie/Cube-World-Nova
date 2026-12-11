@@ -2,6 +2,11 @@
 #include "cube/WorldDimensions.h"
 #include "cube/Creature.h"
 #include "cube/WorldBlocks.h"
+#include "cube/TownWorkTiming.h"
+#include "cube/HouseDoors.h"
+#include "cube/WindowPane.h"
+#include "cube/FleePace.h" // patch 714
+#include <algorithm>
 
 namespace cube {
 // The path search's and the steering's values (anonymous: this file's own): distances in blocks,
@@ -50,13 +55,16 @@ enum {
 // parent, at most one step more than there are discovered blocks.
 void World::finishPathSearch(Creature *creature)
 {
+    if(creature->m_pathRebuilt && !creature->m_path.empty())return;
+    town_work::Measure timing(town_work::PathRebuild,creature->m_id);
+    creature->m_pathRebuilt=true;
     plasma::Vector<3, int> start = toBlock(creature->m_pathStart);
     // The goal block first, then each block's parent.
     plasma::Vector<3, int> next = toBlock(creature->m_pathGoal);
     creature->m_path.clear();
     plasma::Vector<3, int> block = next;
     if (creature->m_nearestPathNode != creature->m_pathNodes.end()) {
-        const std::vector<int> &key = creature->m_nearestPathNode->first;
+        const auto &key = creature->m_nearestPathNode->first;
         block = plasma::Vector<3, int>(key[0], key[1], key[2]);
     }
     creature->m_path.push_front(block);
@@ -80,6 +88,7 @@ void World::finishPathSearch(Creature *creature)
 // pending nodes whose parent chains reach it.
 bool World::followPath(Creature *creature, int elapsed)
 {
+    town_work::Measure timing(town_work::PathFollow,creature->m_id);
     Creature::EntityData &entity = creature->m_entityData;
     entity.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
     plasma::Vector<3, float> offset(0.0f, 0.0f, 0.5f - entity.appearance.size[2] * 0.5f);
@@ -101,11 +110,8 @@ bool World::followPath(Creature *creature, int elapsed)
     std::list<plasma::Vector<3, int>>::iterator closest = creature->m_path.begin();
     int nearestDistance = -1;
     if (!creature->m_path.empty()) {
-        for (std::list<plasma::Vector<3, int>>::iterator it = creature->m_path.begin(); it != creature->m_path.end();
-             ++it) {
-            plasma::Vector<3, int> foot =
-                toBlock(entity.position -
-                        plasma::Vector<3, Fixed>(Fixed(0.0), Fixed(0.0), Fixed(entity.appearance.size[2] * 0.5f)));
+        const auto foot=toBlock(entity.position-plasma::Vector<3,Fixed>(Fixed(0),Fixed(0),Fixed(entity.appearance.size[2]*.5f)));
+        for(auto it=creature->m_path.begin();it!=creature->m_path.end();++it) {
             int distance = (foot - *it).squaredLength();
             if (nearestDistance < 0 || distance <= nearestDistance) {
                 nearestDistance = distance;
@@ -123,68 +129,47 @@ bool World::followPath(Creature *creature, int elapsed)
     } else if (nearestDistance == 0 && *closest != creature->m_pathStartBlock) {
         creature->m_pathStartBlock = *closest;
         creature->m_pathStart = *closest;
-        std::set<std::vector<int>> retained;
-        int count = RetainedPendingNodes;
-        if ((int)creature->m_pendingPathNodes.size() < count)
-            count = (int)creature->m_pendingPathNodes.size();
-        for (int i = 0; i < count; i++) {
-            std::set<std::vector<int>>::iterator best = creature->m_pendingPathNodes.end();
-            int heuristic = -1;
-            for (std::set<std::vector<int>>::iterator it = creature->m_pendingPathNodes.begin();
-                 it != creature->m_pendingPathNodes.end(); ++it) {
-                Creature::PathNode *node = creature->findPathNode((*it)[0], (*it)[1], (*it)[2]);
-                if (node && (heuristic < 0 || node->heuristic < heuristic)) {
-                    heuristic = node->heuristic;
-                    best = it;
-                }
-            }
-            if (heuristic >= 0) {
-                retained.insert(*best);
-                creature->m_pendingPathNodes.erase(best);
-            }
+        // Keep the same best heuristic candidates and lexical tie order
+        // without rescanning the entire open frontier for each of the 70.
+        using Key=Creature::PathKey;
+        std::vector<std::pair<int,Key>> candidates;
+        candidates.reserve(creature->m_pendingPathNodes.size());
+        for(const auto &candidate:creature->m_pendingPathNodes) {
+            const auto found=creature->m_pathNodes.find(candidate.second);
+            if(found!=creature->m_pathNodes.end())candidates.emplace_back(found->second.heuristic,candidate.second);
         }
-        creature->m_pendingPathNodes = retained;
-        std::list<std::set<std::vector<int>>::iterator> disconnected;
-        std::map<std::vector<int>, Creature::PathNode> nodes;
-        Creature::PathNode *root = creature->findPathNode((*closest)[0], (*closest)[1], (*closest)[2]);
-        for (std::set<std::vector<int>>::iterator it = creature->m_pendingPathNodes.begin();
-             it != creature->m_pendingPathNodes.end(); ++it) {
-            Creature::PathNode *node = creature->findPathNode((*it)[0], (*it)[1], (*it)[2]);
-            std::map<std::vector<int>, Creature::PathNode> chain;
-            std::vector<int> key(3);
-            key = *it;
-            while (node && node != root) {
-                Creature::PathNode *parent = creature->findPathNode(node->parent[0], node->parent[1], node->parent[2]);
-                if (parent == node || !parent)
-                    break;
-                chain[key] = *node;
-                key[0] = node->parent[0];
-                key[1] = node->parent[1];
-                key[2] = node->parent[2];
-                node = parent;
+        const auto count=(std::min)(size_t(RetainedPendingNodes),candidates.size());
+        std::partial_sort(candidates.begin(),candidates.begin()+count,candidates.end());
+        candidates.resize(count);
+        std::map<Key,Creature::PathNode> kept;
+        const Key root={(*closest)[0],(*closest)[1],(*closest)[2]};
+        auto rootNode=creature->m_pathNodes.find(root);
+        if(rootNode==creature->m_pathNodes.end()) {creature->clearPath();return false;}
+        kept.emplace(root,rootNode->second).first->second.parent=*closest;
+        creature->m_pendingPathNodes.clear();
+        std::vector<Key> chain;
+        for(const auto &candidate:candidates) {
+            chain.clear();
+            Key key=candidate.second;
+            while(kept.find(key)==kept.end()) {
+                auto cursor=creature->m_pathNodes.find(key);
+                if(cursor==creature->m_pathNodes.end() || chain.size()>=creature->m_pathNodes.size())break;
+                const auto &parent=cursor->second.parent;
+                const Key previous={parent[0],parent[1],parent[2]};
+                if(previous==key)break;
+                chain.push_back(key);
+                key=previous;
             }
-            if (node != root)
-                disconnected.push_back(it);
-            else
-                nodes.insert(chain.begin(), chain.end());
+            if(kept.find(key)==kept.end())continue;
+            for(const auto &step:chain)kept.emplace(step,creature->m_pathNodes.at(step));
+            creature->m_pendingPathNodes.emplace(kept.at(candidate.second).totalCost,candidate.second);
         }
-        std::vector<int> key(3);
-        key[0] = (*closest)[0];
-        key[1] = (*closest)[1];
-        key[2] = (*closest)[2];
-        nodes[key] = *root;
-        nodes[key].parent = *closest;
-        for (std::list<std::set<std::vector<int>>::iterator>::iterator it = disconnected.begin();
-             it != disconnected.end(); ++it)
-            creature->m_pendingPathNodes.erase(*it);
-        creature->m_pathNodes = nodes;
-        creature->m_nearestPathNode = creature->m_pathNodes.end();
-        for (std::map<std::vector<int>, Creature::PathNode>::iterator it = creature->m_pathNodes.begin();
-             it != creature->m_pathNodes.end(); ++it) {
-            if (creature->m_nearestPathNode == creature->m_pathNodes.end() ||
-                it->second.heuristic < creature->m_nearestPathNode->second.heuristic)
-                creature->m_nearestPathNode = it;
-        }
+        creature->m_pathNodes.swap(kept);
+        creature->m_pathRebuilt=false;
+        creature->m_nearestPathNode=creature->m_pathNodes.end();
+        for(auto it=creature->m_pathNodes.begin();it!=creature->m_pathNodes.end();++it)
+            if(creature->m_nearestPathNode==creature->m_pathNodes.end() ||
+               it->second.heuristic<creature->m_nearestPathNode->second.heuristic)creature->m_nearestPathNode=it;
     }
 
     const plasma::Vector<3, int> *target = &*closest;
@@ -273,6 +258,16 @@ bool World::followPath(Creature *creature, int elapsed)
                             entity.position[2] - Fixed(entity.appearance.size[2] * 0.5f) >=
                                 object->position[2] + Fixed(size[2]))
                             continue;
+                        // 2.2.18 (HouseDoors.h): a town door is opened by house_doors::tend for the
+                        // townsfolk (both leaves of a pair, sent, with its sound) and closes behind
+                        // them. Anyone else who bumps it opens that leaf as in Alpha, marked so that
+                        // tend closes it (and joins its pair) again.
+                        if (house_doors::is(*object)) {
+                            // Patch 737: nor does anyone push an inn's guest room door open.
+                            if (entity.hostilityType == HostilityFriendlyNpc || (object->unused38 & house_doors::GuestRoom))
+                                continue;
+                            object->unused38 = (object->unused38 | house_doors::ResidentOpened) & ~house_doors::PlayerSet;
+                        }
                         object->active = false;
                         object->transitionTime = 0;
                     }
@@ -289,7 +284,7 @@ bool World::followPath(Creature *creature, int elapsed)
                     for (int i = 0; i < elapsed; i++)
                         entity.velocity[2] += (direction[2] * ClimbSpeed - entity.velocity[2]) * 0.05f;
                 }
-                float speed = entity.binaryToggles.fastMovement ? 12.0f : 6.0f;
+                float speed = flee_pace::cap(*creature, entity.binaryToggles.fastMovement ? 12.0f : 6.0f); // patch 714
                 if (unsupported) {
                     for (int i = 0; i < elapsed; i++)
                         entity.velocity[0] += (direction[0] * UnsupportedPathSpeed - entity.velocity[0]) * 0.01f;
@@ -313,11 +308,9 @@ bool World::followPath(Creature *creature, int elapsed)
 
 bool Creature::isPathNodePending(int x, int y, int z)
 {
-    std::vector<int> key(3);
-    key[0] = x;
-    key[1] = y;
-    key[2] = z;
-    return m_pendingPathNodes.find(key) != m_pendingPathNodes.end();
+    const PathKey key={x,y,z};
+    const auto node=m_pathNodes.find(key);
+    return node!=m_pathNodes.end() && m_pendingPathNodes.count({node->second.totalCost,key})!=0;
 }
 
 // Diagonal horizontal steps cost 28, axial steps 20, and vertical steps 20.
@@ -336,26 +329,24 @@ int pathDistance(const plasma::Vector<3, int> &offset)
 
 Creature::PathNode *Creature::findPathNode(int x, int y, int z)
 {
-    std::vector<int> key(3);
-    key[0] = x;
-    key[1] = y;
-    key[2] = z;
-    std::map<std::vector<int>, PathNode>::iterator it = m_pathNodes.find(key);
-    if (it == m_pathNodes.end())
-        return 0;
-    return &it->second;
+    const auto found=m_pathNodes.find({x,y,z});
+    return found==m_pathNodes.end()?nullptr:&found->second;
 }
 
 void Creature::setPathNode(int x, int y, int z, const PathNode &node)
 {
-    std::vector<int> key(3);
-    key[0] = x;
-    key[1] = y;
-    key[2] = z;
-    m_pathNodes[key] = node;
-    m_pendingPathNodes.insert(key);
-    if (m_nearestPathNode == m_pathNodes.end() || node.heuristic < m_nearestPathNode->second.heuristic)
-        m_nearestPathNode = m_pathNodes.find(key);
+    const PathKey key={x,y,z};
+    auto placed=m_pathNodes.emplace(key,node);
+    if(!placed.second) {
+        m_pendingPathNodes.erase({placed.first->second.totalCost,key});
+        placed.first->second=node;
+        m_pathRebuilt=false; // A cheaper parent can shorten an existing route.
+    }
+    m_pendingPathNodes.emplace(node.totalCost,key);
+    if(m_nearestPathNode==m_pathNodes.end() || node.heuristic<m_nearestPathNode->second.heuristic) {
+        m_nearestPathNode=placed.first;
+        m_pathRebuilt=false;
+    }
 }
 
 // Starts the creature's path search from m_pathStart towards m_pathGoal: the start block becomes
@@ -475,19 +466,11 @@ bool World::continuePathSearch(Creature *creature)
     if (creature->m_pendingPathNodes.empty())
         return false;
 
-    std::set<std::vector<int>>::iterator best = creature->m_pendingPathNodes.begin();
-    Creature::PathNode *bestNode = 0;
-    int lowestCost = -1;
-    for (std::set<std::vector<int>>::iterator it = creature->m_pendingPathNodes.begin();
-         it != creature->m_pendingPathNodes.end(); ++it) {
-        Creature::PathNode *node = creature->findPathNode((*it)[0], (*it)[1], (*it)[2]);
-        if (node && (!bestNode || node->totalCost < lowestCost)) {
-            lowestCost = node->totalCost;
-            best = it;
-            bestNode = node;
-        }
-    }
-    plasma::Vector<3, int> block((*best)[0], (*best)[1], (*best)[2]);
+    town_work::Measure timing(town_work::PathExpand,creature->m_id);
+    const auto best=creature->m_pendingPathNodes.begin();
+    const auto key=best->second;
+    auto *bestNode=creature->findPathNode(key[0],key[1],key[2]);
+    const plasma::Vector<3,int> block(key[0],key[1],key[2]);
     creature->m_pendingPathNodes.erase(best);
     if (block == goal)
         return false;
@@ -529,7 +512,8 @@ bool World::continuePathSearch(Creature *creature)
                 if (x > x0 && x < x1 && y > y0 && y < y1 && z > z0 && z < z1)
                     continue;
                 int type = getBlock(x, y, z, 0).type & ~BlockFlagMask;
-                if (type == BlockAir || type == BlockWater)
+                // Patch 732 (WindowPane.h): a lattice window is a wall to the path search.
+                if ((type == BlockAir && !window_panes::pane(getBlock(x, y, z, 0))) || type == BlockWater)
                     continue;
                 if (x == x0 && y == y0 && z == z0)
                     floorSW = true;

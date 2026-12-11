@@ -1,0 +1,2 @@
+-- Native world generation, combat and pet simulation load this pack's voxel models.
+-- This pack has no per-frame Lua handlers.

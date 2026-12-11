@@ -7,7 +7,8 @@ class GameController;
 enum SystemMenuButton {
     SystemMenuOptions = 0,
     SystemMenuStartMenu = 1,
-    SystemMenuExit = 2
+    SystemMenuExit = 2,
+    SystemMenuResume = 3 // closes the menu (GameController::handleButtonDown closes it on any entry)
 };
 class SystemWidget : public plasma::Widget {
 public:

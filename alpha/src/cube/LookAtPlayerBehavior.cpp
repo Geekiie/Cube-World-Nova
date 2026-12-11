@@ -5,6 +5,8 @@
 #include "cube/DefaultBlocks.h"
 #include "cube/World.h"
 
+#include <cmath>
+
 namespace cube {
 
 LookAtPlayerBehavior::LookAtPlayerBehavior() {}
@@ -30,9 +32,35 @@ bool LookAtPlayerBehavior::Update(Creature *creature, World *world, int elapsed,
     }
     Creature::EntityData &entity = creature->m_entityData;
     entity.binaryToggles.faceAim = 0;
-    if (nearest && entity.currentAbility != AbilitySit && entity.currentAbility != AbilitySleep) {
+    // 2.2.17 (the player: NPCs "just standing" in the forest and on the roads "don't do anything"): every
+    // friendly traveller, party and wanderer froze facing the player for as long as the player
+    // stood within eight blocks, so walking up to anyone stopped them dead. A friendly NPC now
+    // looks for up to six seconds, then goes on with its walk for half a minute before it looks
+    // again (a conversation still holds it: TalkHold.h).
+    if (entity.hostilityType == HostilityFriendlyNpc) {
+        if (m_calmMs > 0)
+            m_calmMs -= elapsed;
+        if (!nearest)
+            m_lookMs = 0;
+        else if (m_calmMs > 0)
+            return false;
+        else if ((m_lookMs += elapsed) > 6000) {
+            m_lookMs = 0;
+            m_calmMs = 30000;
+            return false;
+        }
+    }
+    if (nearest &&entity.currentAbility != AbilitySit && entity.currentAbility != AbilitySleep) {
         entity.binaryToggles.faceAim = 1;
         entity.attackRotation = nearest->m_entityData.position - entity.position;
+        // 2.2.20 (the player: NPCs "do animations in place for no reason"): a friendly NPC that looked at the
+        // traveler keeps that facing when the look ends, instead of swinging back to its old heading on
+        // the spot (look, turn away, look again every half minute).
+        if (entity.hostilityType == HostilityFriendlyNpc) {
+            const plasma::Vector<3, float> toward(entity.attackRotation);
+            if (toward[0] * toward[0] + toward[1] * toward[1] > 0.04f)
+                entity.rotation[2] = std::atan2(-toward[0], toward[1]) * 57.29578f;
+        }
         entity.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
         creature->clearPath();
         return true;
