@@ -1,14 +1,16 @@
-# Cube World Nova: the installer of a ready-built package. "Install Nova.cmd" runs it.
+# Cube World Nova: the installer. "Install Nova.cmd" at the top of this download runs it.
 #
-# Put the package's folder inside your Cube World Alpha folder and run "Install Nova.cmd". The installer
-#   1. checks that every file of the package arrived whole,
-#   2. copies your own game's data files beside Nova (your game folder is only read),
+# Drag this download's files, or its whole folder, into your Cube World Alpha folder and run "Install Nova.cmd".
+# Nothing else is needed. The installer
+#   1. makes a "Play Nova" folder inside your Cube World Alpha folder and copies Nova into it
+#      (the ready-built programs from nova\prebuilt and the content from nova\mods), checking every file,
+#   2. copies your own game's data files beside Nova (your game itself is only read, never changed),
 #   3. rebuilds the models that start from the game's own models, from your data1.db
-#      (the package holds only Nova's changes to them, see nova\vanilla-models),
+#      (this download holds only Nova's changes to them, see nova\vanilla-models),
 #   4. checks that the result is the build everyone else has, so you can play together.
-# It installs nothing outside this folder and can be run again at any time.
+# It installs nothing outside "Play Nova" and can be run again at any time, also to update.
 [CmdletBinding()]
-param([string]$Game)
+param([string]$Game, [switch]$Open)
 $ErrorActionPreference = 'Stop'
 if (-not ('Nova.Setup' -as [type])) {
     Add-Type -ReferencedAssemblies 'System.Web.Extensions' -TypeDefinition @'
@@ -169,6 +171,8 @@ namespace Nova {
         [DllImport("winsqlite3",CallingConvention=CallingConvention.StdCall)] static extern int sqlite3_column_bytes(IntPtr statement,int column);
         [DllImport("winsqlite3",CallingConvention=CallingConvention.StdCall)] static extern int sqlite3_finalize(IntPtr statement);
 
+        [DllImport("kernel32",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool RemoveDirectoryW(string name);
+
         static byte[] Utf8(string text) { return Encoding.UTF8.GetBytes(text+"\0"); }
         static string Hex(byte[] hash) { return BitConverter.ToString(hash).Replace("-","").ToLowerInvariant(); }
         static Dictionary<string,object> Json(string text) {
@@ -180,15 +184,58 @@ namespace Nova {
             using(var hash=SHA256.Create()) using(var file=NovaDisk.OpenRead(path)) return Hex(hash.ComputeHash(file));
         }
 
-        // Every file the package lists, against its recorded SHA-256. Returns what is missing or damaged.
-        public static List<string> Verify(string root) {
-            var problems=new List<string>();
-            foreach(var entry in Json(NovaDisk.Text(NovaDisk.Join(root,"nova/distribution-sha256.json")))) {
-                string path=NovaDisk.Join(root,entry.Key);
-                if(!NovaDisk.FileExists(path)) problems.Add("missing: "+entry.Key);
-                else if(Sha256(path)!=(string)entry.Value) problems.Add("damaged: "+entry.Key);
+        static Dictionary<string,object> Manifest(string root) { return Json(NovaDisk.Text(NovaDisk.Join(root,"nova/prebuilt/manifest.json"))); }
+        public static string Detail(string root,string key) { return Convert.ToString(Manifest(root)[key]); }
+
+        // Copies every file the manifest lists into the play folder, each checked against its recorded SHA-256.
+        // Returns copied, already there. Missing or damaged files of the download are listed in problems.
+        public static int[] Copy(string root,string target,List<string> problems,List<string> installed) {
+            var files=(Dictionary<string,object>)Manifest(root)["files"];
+            int copied=0,same=0,done=0;
+            using(var hash=SHA256.Create())
+            foreach(var entry in files) {
+                var place=(object[])entry.Value;
+                string from=NovaDisk.Join(root,(string)place[0]),want=(string)place[1],to=NovaDisk.Join(target,entry.Key);
+                if(++done%1500==0) Console.WriteLine("  "+done+" of "+files.Count+" files ...");
+                installed.Add(entry.Key);
+                if(NovaDisk.FileExists(to) && Sha256(to)==want) { ++same; continue; }
+                if(!NovaDisk.FileExists(from)) { problems.Add("missing: "+place[0]); continue; }
+                byte[] data=NovaDisk.Bytes(from);
+                if(Hex(hash.ComputeHash(data))!=want) { problems.Add("damaged: "+place[0]); continue; }
+                if(NovaDisk.FileExists(to)) NovaDisk.DeleteFile(to);
+                NovaDisk.MakeDirectory(NovaDisk.Parent(to));
+                using(var file=NovaDisk.CreateNew(to)) file.Write(data,0,data.Length);
+                ++copied;
             }
-            return problems;
+            return new int[] { copied, same };
+        }
+
+        // Removes what an earlier install put there and this one no longer has, then records this install's files.
+        // A player's saves, settings and own mods are never in the record, so they are never touched.
+        public static int Forget(string target,List<string> installed) {
+            string record=NovaDisk.Join(target,"nova/installed-files.txt");
+            var now=new HashSet<string>(installed,StringComparer.OrdinalIgnoreCase);
+            int removed=0;
+            if(NovaDisk.FileExists(record)) {
+                foreach(string line in NovaDisk.Text(record).Split('\n')) {
+                    string name=line.Trim();
+                    if(name.Length==0 || now.Contains(name) || name.Contains("..") || name.Contains(":") || name.StartsWith("/") || name.StartsWith("\\")) continue;
+                    if(System.Text.RegularExpressions.Regex.IsMatch(name,@"^(Save/|nova/(state|logs)/|options\.cfg$|server\.cfg$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
+                    string path=NovaDisk.Join(target,name);
+                    if(!NovaDisk.FileExists(path)) continue;
+                    NovaDisk.DeleteFile(path);
+                    ++removed;
+                    // A folder the earlier Nova leaves empty goes too (it fails, harmlessly, while anything is in it).
+                    string folder=NovaDisk.Parent(path),top=NovaDisk.Full(target).TrimEnd('\\');
+                    while(folder!=null && folder.Length>top.Length && folder.StartsWith(top+"\\",StringComparison.OrdinalIgnoreCase)
+                          && RemoveDirectoryW(NovaDisk.Physical(folder))) folder=NovaDisk.Parent(folder);
+                }
+                NovaDisk.DeleteFile(record);
+            }
+            byte[] text=Encoding.UTF8.GetBytes(String.Join("\n",installed.ToArray())+"\n");
+            NovaDisk.MakeDirectory(NovaDisk.Parent(record));
+            using(var file=NovaDisk.CreateNew(record)) file.Write(text,0,text.Length);
+            return removed;
         }
 
         static byte[] Unscramble(byte[] data,int[] offsets) {
@@ -254,8 +301,9 @@ namespace Nova {
             return true;
         }
 
-        // Rebuilds every model listed in nova/vanilla-models from the game's data1.db. Returns total, written, already there.
-        public static int[] Models(string game,string root) {
+        // Rebuilds every model listed in nova/vanilla-models from the game's data1.db, into the play folder's content.
+        // Returns total, written, already there.
+        public static int[] Models(string game,string root,string target,List<string> installed) {
             const string wrongGame=" Your copy of the game may be a different version than the one Nova is made for (the 2013 Alpha).";
             string store=NovaDisk.Join(root,"nova/vanilla-models");
             var index=Json(NovaDisk.Text(NovaDisk.Join(store,"index.json")));
@@ -302,13 +350,15 @@ namespace Nova {
                     if(Hex(hash.ComputeHash(finished))!=(string)entry["sha256"])
                         throw new InvalidDataException(path+": the rebuilt model differs from the recorded one (game model "+name+")."+wrongGame);
                     ++total;
-                    string target=NovaDisk.Join(root,path);
-                    if(NovaDisk.FileExists(target)) {
-                        if(Same(NovaDisk.Bytes(target),finished)) { ++same; continue; }
-                        NovaDisk.DeleteFile(target);
+                    if(!path.StartsWith("mods/",StringComparison.Ordinal)) throw new InvalidDataException("Unexpected model path: "+path);
+                    string play="nova/content/"+path.Substring(5),place=NovaDisk.Join(target,play);
+                    installed.Add(play);
+                    if(NovaDisk.FileExists(place)) {
+                        if(Same(NovaDisk.Bytes(place),finished)) { ++same; continue; }
+                        NovaDisk.DeleteFile(place);
                     }
-                    NovaDisk.MakeDirectory(NovaDisk.Parent(target));
-                    using(var file=NovaDisk.CreateNew(target)) file.Write(finished,0,finished.Length);
+                    NovaDisk.MakeDirectory(NovaDisk.Parent(place));
+                    using(var file=NovaDisk.CreateNew(place)) file.Write(finished,0,finished.Length);
                     ++written;
                 }
             } finally {
@@ -330,43 +380,51 @@ function Test-Game([string]$folder) {
 }
 try {
     $root = [NovaDisk]::Full([NovaDisk]::Join($PSScriptRoot,'..\..'))
-    if (-not [NovaDisk]::FileExists([NovaDisk]::Join($root,'nova/distribution-sha256.json'))) {
-        throw 'This installer belongs to a ready-built Nova package. To build Nova from the source, run Build-Nova.cmd instead.'
+    if (-not [NovaDisk]::FileExists([NovaDisk]::Join($root,'nova/prebuilt/manifest.json'))) {
+        throw 'This copy has no ready-built programs. Download the repository again, or build from the source with nova\Build-From-Source.cmd.'
     }
     if ($Game) {
         $Game = $Game.Trim().Trim('"')
         if ($Game -notmatch '^(?:[A-Za-z]:[\\/]|[\\/]{2})') { $Game = [NovaDisk]::Join($PWD.ProviderPath,$Game) }
         $Game = [NovaDisk]::Full($Game)
     } else {
-        $folder = [NovaDisk]::Parent($root)
-        for ($i = 0; $i -lt 3 -and $folder; $i++) {
+        # The files may have been dropped straight into the game folder, or the folder may sit inside it.
+        $folder = $root
+        for ($i = 0; $i -lt 4 -and $folder; $i++) {
             if (Test-Game $folder) { $Game = $folder; break }
             $folder = [NovaDisk]::Parent($folder)
         }
         if (-not $Game) {
-            Write-Host 'This folder is not inside a Cube World Alpha folder.'
-            Write-Host 'Type or paste the path of your Cube World Alpha folder (the one with data1.db), then press Enter:'
-            $Game = [NovaDisk]::Full((Read-Host).Trim().Trim('"'))
+            Write-Host 'These files are not inside a Cube World Alpha folder.'
+            Write-Host 'Drag them into your Cube World Alpha folder (the one with Cube.exe and data1.db) and run this again,'
+            Write-Host 'or type or paste the path of that folder here and press Enter:'
+            $answer = "$(Read-Host)".Trim().Trim('"')
+            if (-not $answer) { throw 'No Cube World Alpha folder was given.' }
+            $Game = [NovaDisk]::Full($answer)
         }
     }
     $missing = @($owned | Where-Object { -not [NovaDisk]::FileExists([NovaDisk]::Join($Game,$_)) })
     if ($missing.Count) { throw "$Game is not a complete Cube World Alpha folder. Missing: $($missing -join ', ')" }
-    if ($Game.TrimEnd('\') -eq $root.TrimEnd('\')) { throw 'Keep Nova in its own folder, inside or beside the game folder.' }
-    Write-Host "Cube World Alpha: $Game"
-    Write-Host "Cube World Nova:  $root"
+    $target = [NovaDisk]::Join($Game,'Play Nova')
+    Write-Host ([Nova.Setup]::Detail($root,'name'))
+    Write-Host "Your Cube World Alpha: $Game"
+    Write-Host "Nova goes into:        $target"
     Write-Host ''
 
-    Write-Host 'Checking the download ...'
-    $problems = [Nova.Setup]::Verify($root)
+    Write-Host 'Copying Nova ...'
+    $problems = New-Object 'System.Collections.Generic.List[string]'
+    $installed = New-Object 'System.Collections.Generic.List[string]'
+    $copied = [Nova.Setup]::Copy($root,$target,$problems,$installed)
     if ($problems.Count) {
         $problems | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" }
-        throw "The package is incomplete or damaged ($($problems.Count) files). Extract the ZIP again, or download it again."
+        throw "The download is incomplete or damaged ($($problems.Count) files). Download it again and replace these files."
     }
+    Write-Host "  $($copied[0]) files copied, $($copied[1]) already in place."
 
-    Write-Host "Copying your game's own files ..."
+    Write-Host "Copying your game's own data files ..."
     foreach ($name in $owned) {
         $from = [NovaDisk]::Join($Game,$name)
-        $to = [NovaDisk]::Join($root,$name)
+        $to = [NovaDisk]::Join($target,$name)
         if ([NovaDisk]::FileExists($to)) {
             if ([Nova.Setup]::Sha256($from) -eq [Nova.Setup]::Sha256($to)) { continue }
             [NovaDisk]::DeleteFile($to)
@@ -375,26 +433,34 @@ try {
     }
 
     Write-Host "Rebuilding the models that start from the game's own ..."
-    $models = [Nova.Setup]::Models($Game,$root)
+    $models = [Nova.Setup]::Models($Game,$root,$target,$installed)
     Write-Host "  $($models[0]) models: $($models[1]) written, $($models[2]) already in place."
+    $installed.Add('NOVA-VERSION.txt')
+    $removed = [Nova.Setup]::Forget($target,$installed)
+    if ($removed) { Write-Host "  $removed files of an earlier Nova removed." }
 
     Write-Host 'Checking the result ...'
-    $expected = [NovaDisk]::Text([NovaDisk]::Join($root,'PACK-FINGERPRINT.txt')).Trim()
+    $expected = [Nova.Setup]::Detail($root,'fingerprint')
     $actual = $null
     try {
-        $planner = [Reflection.Assembly]::Load([NovaDisk]::Bytes([NovaDisk]::Join($root,'nova/bin/NovaPlan.exe')))
+        $planner = [Reflection.Assembly]::Load([NovaDisk]::Bytes([NovaDisk]::Join($target,'nova/bin/NovaPlan.exe')))
         $resolver = $planner.GetType('Launcher',$true).GetMethod('FingerprintAt',[Reflection.BindingFlags]'NonPublic,Static')
-        $actual = [string]$resolver.Invoke($null,[object[]]@($root))
+        $actual = [string]$resolver.Invoke($null,[object[]]@($target))
     } catch {
         Write-Host "  The multiplayer check could not run: $($_.Exception.GetBaseException().Message)"
     }
+    $stamp = [NovaDisk]::Join($target,'NOVA-VERSION.txt')
+    if ([NovaDisk]::FileExists($stamp)) { [NovaDisk]::DeleteFile($stamp) }
+    $note = [Text.Encoding]::UTF8.GetBytes("$([Nova.Setup]::Detail($root,'name')), built $([Nova.Setup]::Detail($root,'built'))`r`nmultiplayer fingerprint $actual`r`n")
+    $file = [NovaDisk]::CreateNew($stamp)
+    try { $file.Write($note,0,$note.Length) } finally { $file.Dispose() }
     Write-Host ''
     if ($actual -eq $expected) {
         Write-Host 'Cube World Nova is installed, and it is the same build other players have.'
     } else {
         Write-Host 'Cube World Nova is installed, but it is not identical to the published build.'
-        Write-Host 'Your Cube World files may be another version than the one Nova is made for (the 2013 Alpha).'
-        Write-Host 'You can play alone. Joining other players may be refused.'
+        Write-Host 'Your Cube World files may be another version than the one Nova is made for (the 2013 Alpha),'
+        Write-Host 'or there are other mods in Play Nova. You can play alone. Joining other players may be refused.'
     }
     $audio = if ([Environment]::Is64BitOperatingSystem) { 'SysWOW64' } else { 'System32' }
     if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $env:SystemRoot $audio) 'XAudio2_7.dll'))) {
@@ -403,11 +469,17 @@ try {
         Write-Host 'Get it from https://www.microsoft.com/en-us/download/details.aspx?id=8109 before you start.'
     }
     Write-Host ''
-    Write-Host "To play, start NovaCube.exe in $root"
+    Write-Host "To play, start NovaCube.exe in $target"
     Write-Host 'To host a server for friends, start NovaServer.exe there.'
+    Write-Host 'Your original game was not changed. Nova keeps its own saves in Play Nova.'
+    if ($Open -and -not $env:NOVA_NO_OPEN) { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $target + '"') }
     exit 0
 } catch {
     Write-Host ''
-    Write-Host "Cube World Nova could not be installed: $($_.Exception.GetBaseException().Message)"
+    $reason = $_.Exception.GetBaseException().Message
+    Write-Host "Cube World Nova could not be installed: $reason"
+    if ($reason -match 'being used by another process|Access is denied') {
+        Write-Host 'If Nova is running, close it and run this again.'
+    }
     exit 1
 }

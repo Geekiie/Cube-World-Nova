@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "name": "Cube World Nova - Living World 2.2.221",
+  "mods": [
+    {
+      "id": "lantern-vale",
+      "path": "../../mods/lantern-vale",
+      "native": [
+        {
+          "side": "client",
+          "module": "vale_client",
+          "source": "vale_world.cpp"
+        },
+        {
+          "side": "server",
+          "module": "vale_server",
+          "source": "vale_world.cpp"
+        },
+        {
+          "side": "client",
+          "module": "vale_draw",
+          "source": "native/vale_draw.cpp"
+        }
+      ]
+    },
+    {
+      "id": "combat-events",
+      "path": "../../mods/combat-events"
+    },
+    {
+      "id": "damage-display",
+      "path": "../../mods/damage-display"
+    },
+    {
+      "id": "wollay-combat",
+      "path": "../../mods/wollay-combat"
+    },
+    {
+      "id": "wollay-fauna",
+      "path": "../../mods/wollay-fauna"
+    },
+    {
+      "id": "wollay-quests",
+      "path": "../../mods/wollay-quests",
+      "native": [
+        {
+          "side": "client",
+          "module": "quest_client",
+          "source": "quests.cpp",
+          "libraries": [
+            "user32.lib"
+          ]
+        },
+        {
+          "side": "server",
+          "module": "quest_server",
+          "source": "quests.cpp"
+        }
+      ]
+    },
+    {
+      "id": "wollay-items",
+      "path": "../../mods/wollay-items"
+    },
+    {
+      "id": "wollay-pvp",
+      "path": "../../mods/wollay-pvp"
+    },
+    {
+      "id": "zz-nova-fieldcraft",
+      "path": "../../mods/zz-nova-fieldcraft"
+    },
+    {
+      "id": "zzz-nova-motion",
+      "path": "../../mods/zzz-nova-motion"
+    }
+  ]
+}

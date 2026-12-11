@@ -8,8 +8,9 @@ expects them. Every result is checked against a recorded SHA-256.
 
     python nova/tools/restore_vanilla_models.py --game "C:\\Games\\Cube World Alpha"
 
---check verifies that every model can be rebuilt and matches, without writing anything. Build-Nova.cmd runs this
-for you. A ready-built Nova package does the same work in its installer (nova/setup/Install-Nova.ps1).
+--check verifies that every model can be rebuilt and matches, without writing anything. A build from the source
+(nova/Build-From-Source.cmd) runs this for you. The player's installer (Install Nova.cmd) does the same work
+itself, in nova/setup/Install-Nova.ps1, so players need no Python.
 """
 import argparse
 import hashlib

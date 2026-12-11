@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 /build-nova/
+/Play Nova/
 
 # Rebuilt from your own game by nova/tools/restore_vanilla_models.py:
 /nova/mods/lantern-vale/models/lantern.cub

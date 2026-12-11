@@ -1,7 +1,7 @@
 """Build Cube World Nova from this repository and your own Cube World Alpha, into a folder you can play from.
 
-    Build-Nova.cmd                      (this repository sits inside your Cube World Alpha folder)
-    Build-Nova.cmd --game "C:\\Games\\Cube World Alpha" --output "D:\\Games\\Play Nova"
+    nova\\Build-From-Source.cmd                      (this repository sits in or inside your Cube World Alpha folder)
+    nova\\Build-From-Source.cmd --game "C:\\Games\\Cube World Alpha" --output "D:\\Games\\Play Nova"
 
 Steps: rebuild the models that start from the game's own (restore_vanilla_models.py), compile the two programs
 from alpha/ with the SDK (nova/sdk/build.py, one compiler job at below-normal priority), then lay the result
@@ -54,9 +54,9 @@ def main():
     parser.add_argument("--output", type=Path, help='The play folder to make or update. Default: "Play Nova" in the game folder')
     parser.add_argument("--work", type=Path, default=REPO / "build-nova", help="Scratch folder for the build")
     args = parser.parse_args()
-    game = args.game.resolve() if args.game else find_game(REPO.parent)
+    game = args.game.resolve() if args.game else find_game(REPO)
     if game is None:
-        raise SystemExit("Put this folder inside your Cube World Alpha folder, or pass --game with that folder.")
+        raise SystemExit("Put these files in or inside your Cube World Alpha folder, or pass --game with that folder.")
     missing = [name for name in OWNED if not (game / name).is_file()]
     if missing:
         raise SystemExit(f"{game} is not a complete Cube World Alpha folder. Missing: {', '.join(missing)}")
