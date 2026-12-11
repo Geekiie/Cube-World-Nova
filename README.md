@@ -38,11 +38,11 @@ Nova is still growing, so this is a list of the kinds of things it adds rather t
 
 Everything is in this one repository. Nova is built on your own computer from the source here and your own copy of the game. Nothing from the game is downloaded: the build reads what it needs from your copy.
 
-1. **Get the tools.** [Python](https://www.python.org/downloads/) 3.12 or later, and [Visual Studio 2022](https://visualstudio.microsoft.com/downloads/) with the "Desktop development with C++" workload. The free Build Tools or Community edition is enough. It brings the compiler, the Windows SDK, CMake and Ninja.
+1. **Get the tools.** [Python](https://www.python.org/downloads/) 3.12 or later, and [Visual Studio](https://visualstudio.microsoft.com/downloads/) 2022 or later with the "Desktop development with C++" workload. The free Build Tools or Community edition is enough. It brings the compiler, the Windows SDK, CMake and Ninja.
 2. **Download this repository** (the green Code button, then Download ZIP, or `git clone`) and put its folder inside your Cube World Alpha folder, the one that holds `data1.db`.
 3. **Run `Build-Nova.cmd`** in that folder.
 
-The build rebuilds a set of models from your own game (see [Models based on the game's own models](#models-based-on-the-games-own-models)), compiles the game from `alpha/`, and makes a `Play Nova` folder inside your Cube World Alpha folder with a copy of the game data it needs. It uses a single compiler job at below-normal priority so the computer stays usable, which means the first build takes a long time.
+The build rebuilds a set of models from your own game (see [Models based on the game's own models](#models-based-on-the-games-own-models)), compiles the game from `alpha/`, and makes a `Play Nova` folder inside your Cube World Alpha folder with a copy of the game data it needs. It uses a single compiler job at below-normal priority so the computer stays usable; expect roughly a quarter of an hour on a recent computer.
 
 To play, start `NovaCube.exe` in `Play Nova`, create a character and begin a new world. `NovaServer.exe` is the dedicated server. `nova\docs\NOVA-START-HERE.md` in the same folder covers controls, special items, and how to carry an earlier Nova world forward.
 

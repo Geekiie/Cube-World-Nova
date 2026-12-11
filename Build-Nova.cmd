@@ -16,7 +16,7 @@ if /i not "%VSCMD_ARG_TGT_ARCH%"=="x86" goto no_compiler
 python -B "%~dp0nova\tools\build_nova.py" %*
 exit /b %errorlevel%
 :no_compiler
-echo Visual Studio 2022 with the "Desktop development with C++" workload is needed to build Nova.
+echo Visual Studio 2022 or later with the "Desktop development with C++" workload is needed to build Nova.
 echo The free Build Tools are enough: https://visualstudio.microsoft.com/downloads/
 echo Install them, then run this again.
 exit /b 1
