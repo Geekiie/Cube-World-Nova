@@ -12,7 +12,7 @@ tech=re.findall(r'\bTk\w+',skills.split('enum TechniqueIndex {')[1].split('Techn
 labels={k:n for k,n in re.findall(r'KindActive,[^\n]*?tid\((\w+)\), L"([^"]+)"',skills)}
 arts={int(k):n for k,n in re.findall(r'KindActive,[^\n]*?, (32\d\d), L"([^"]+)"',skills)}
 arts.update({112:'Assassinate',113:'Heroic Shout',114:'Rock Fist',115:'Entangle',116:'Arcane Bind',117:'Shadow Bind',
- 1:'Greatsword  /  Thrust finish',2:'Greatsword  /  Overhead finish',4001:'Sword Beam',4002:'Thrown Spear',
+ 1:'Greatsword  /  Repeated taps',2:'Greatsword  /  Hold to turn',4001:'Sword Beam',4002:'Thrown Spear',
  4003:'Earth Pillar',4005:'Holy Hammer',4011:'Awakened Wave',4021:'Comet Shot',4022:'Great Orb',4023:'Spirit Art',
  4024:'Concord Circle',4025:'Concord Skyfall',4026:'Concord Cross',4027:'Concord Riposte'})
 roles='Warrior Ranger Mage Rogue Runekeeper'.split()
@@ -62,6 +62,9 @@ for row in np.loadtxt(DATA/'catalog.txt',ndmin=2):
  c.gear=gear(c)
  two=int(c.gear in ['Greatsword','Greatmace','Staff','Bow'] and i>2)
  c.data=np.fromfile(DATA/f'{i}-{two}.bin',np.float32).reshape(-1,27)
+ if i<=2:
+  c.strokes=np.loadtxt(DATA/f'great-{i}.txt',dtype=int,ndmin=2)
+  c.hit=int(c.strokes[0,2])
  assert len(c.data) and np.isfinite(c.data).all()
  clips[i]=c
 for c in clips.values():

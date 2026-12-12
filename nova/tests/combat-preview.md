@@ -8,10 +8,7 @@ Reference measurements from the local Alpha data1.db are in voxels. The iron gre
 
 Use the starter Greatsword and a forged greatsword. Check that ordinary axes and maces keep their own chain.
 
-* GS1 cuts from the right shoulder through the left knee line.
-* GS2 carries the low guard into a rising return.
-* GS3 pushes the point straight out on a tap.
-* GS4 brings the blade overhead and drives it down on a hold.
+The current greatsword pass replaces the original three-hit sequence. Follow [GS01–08](../COMBAT-AND-CAVES.md#follow-up-to-c01-and-c02--continuous-greatsword). Hold for the turning sweep or queue a short tap for the direct backhand. Verify that a missed strike keeps the same pace.
 
 Check chaining through misses, pausing, switching weapons, rolling, dashing and jumping.
 
@@ -162,4 +159,4 @@ Build the preview from this branch with nova/tools/build_nova.py. Pass the origi
 
 Compile nova/tools/NovaCodex.cs as an x86 Windows application using the .NET Framework compiler and alpha/platform/Nova.ico. Place NovaCodex.exe alongside the original NovaCube.exe. It resolves the sibling folder from its own path and runs the preview client with that folder as the working directory. Only copy saves and settings on first setup. Never synchronize saves back automatically.
 
-The standalone combat_preview.cpp check uses the player compilation include paths and defines with assertions enabled. It samples every millisecond of the skill poses, checks the two-handed grip and verifies both greatsword endings and the charge-to-release transitions. The offline pass covered 94 technique entries, 10 elemental attacks, six class arts and 12 Journey transitions. Sound playback, perceived timing and co-op still need a live play pass.
+The standalone combat_preview.cpp check uses the player compilation include paths and defines with assertions enabled. It samples every millisecond of the skill poses, checks the two-handed grip and verifies both greatsword loops and the charge-to-release transitions. The offline pass covered 94 technique entries, 10 elemental attacks, six class arts and 12 Journey transitions. Sound playback, perceived timing and co-op still need a live play pass.

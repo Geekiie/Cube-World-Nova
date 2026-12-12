@@ -85,16 +85,28 @@ int main() {
     assert(std::abs(distance-14.f)<.001f);
     using namespace combo;
     for (bool held : {false,true}) {
-        auto first=greatStep(0,held), second=greatStep(first,held), third=greatStep(second,held);
-        assert(first==GreatCross && second==GreatReturn && third==(held?GreatBreaker:GreatPoint));
-        assert(greatStep(third,held)==first);
-        assert(!(find(first)->flags&Finisher) && !(find(second)->flags&Finisher) && (find(third)->flags&Finisher));
-        for (int id : {first,second,third}) {
-            auto move=find(id);
-            assert(move && move->pose==AnimationNovaCombo && move->hits==1 && move->damage>0.f);
-            assert(move->a>0 && move->s>0 && move->h>=move->lock);
+        const int moves[]={GreatReturn,GreatBreaker,GreatReap,GreatWheel,GreatBackhand,GreatCascade};
+        int current=greatStep(0,held);
+        assert(current==GreatCross);
+        for(int pass=0;pass<12;pass++) {
+            int cycle=0;
+            float power=0;
+            for(int next:moves) {
+                if(next==GreatWheel && !held)continue;
+                current=greatStep(current,held);
+                const Move *m=find(current);
+                assert(current==next && m && m->pose==AnimationNovaCombo);
+                assert(m->hits==1 && !m->lock && !(m->flags & Finisher));
+                const int link=greatLinkTime(m->a,m->s);
+                for(int dt:{8,16,33,50})for(int t=dt;t<link;t+=dt)
+                    assert(greatQueue(t,link,dt)>link-t+dt);
+                assert(link>=330 && link<=560);
+                cycle+=link;power+=m->damage;
+            }
+            assert(cycle==(held?2574:2014));
+            assert(power*1000/cycle>2.4f && power*1000/cycle<2.8f);
         }
     }
-    std::printf("%d techniques, %d elemental attacks, %d class arts, 12 Journey transitions, %d poses, both greatsword endings passed\n",
+    std::printf("%d techniques, %d elemental attacks, %d class arts, 12 Journey transitions, %d poses, 12 greatsword loops per input passed\n",
                 techniques,elemental,arts,samples);
 }

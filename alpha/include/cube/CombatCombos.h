@@ -8,7 +8,7 @@
 // Alpha: each weapon alternates two or three abilities (Creature::nextAttackSkill); a strike that
 // misses ends the combo and plays the whole half-second hold before the next swing; the two-handed
 // chain ends in an 800 ms windup. Here:
-// - Melee chains are combo moves, ability ids 160-199. They travel in EntityData::currentAbility like
+// - Melee chains are combo moves, ability ids 160-230. They travel in EntityData::currentAbility like
 //   any ability, so every client animates them; their timings come from the table below (scaled by
 //   tempo and attack speed like Alpha's) and are the same on every client. Each step can be cut at
 //   its cancel point (the end of the strike) by the next press, a dash, a roll or the right button;
@@ -81,9 +81,10 @@ enum MoveId : unsigned char {
     // 2.2.20: the forward air cut (a tap holding forward in the air): pitched ahead, it strikes in the air
     // and does not plunge. Only a held press holding forward dives (AirDive), and that one gently.
     AirLunge = 223,
-    // The warrior starter club and forged greatswords share this three-beat string.
-    GreatCross = 224, GreatReturn = 225, GreatPoint = 226, GreatBreaker = 227,
-    Last = GreatBreaker
+    // First draw, then a continuous six-cut cycle. The wheel is optional.
+    GreatCross = 224, GreatReturn = 225, GreatBreaker = 226, GreatReap = 227,
+    GreatWheel = 228, GreatBackhand = 229, GreatCascade = 230,
+    Last = GreatCascade
 };
 // The case labels of every move that strikes, for the ability switches (WorldUpdate's melee block).
 // AirLand (216) is a recovery with no strike and is left out.
@@ -94,7 +95,7 @@ enum MoveId : unsigned char {
     case 192: case 193: case 194: case 195: case 196: case 197: case 198: case 168: case 169: case 199: \
     case 200: case 201: case 202: case 203: case 204: case 205: case 206: case 207: case 208: case 209: \
     case 210: case 211: case 212: case 213: case 214: case 215: case 217: case 218: case 219: case 220: \
-    case 221: case 222: case 223: case 224: case 225: case 226: case 227
+    case 221: case 222: case 223: case 224: case 225: case 226: case 227: case 228: case 229: case 230
 
 enum MoveFlag : unsigned char {
     Spin = 1,     // hits all round the attacker
@@ -218,13 +219,17 @@ inline const Move *find(int ability)
         {AirSpinLeft,    70, 240, 180,   0,   0, 0.85f,  7.f, 0.f, 0.f,  2.6f, 0.3f, 1, Paced | Aerial | Spin | Juggle, AnimationNovaCombo},
         {AirSpinRight,   70, 240, 180,   0,   0, 0.85f,  7.f, 0.f, 0.f,  2.6f, 0.3f, 1, Paced | Aerial | Spin | Juggle, AnimationNovaCombo},
         {AirLand,        20,   0, 130,   0,   0, 0.00f,  0.f, 0.f, 0.f,  1.0f, 0.0f, 1, Paced, AnimationNovaCombo},
-        // 2.2.20: the forward air cut: no plunge, a short carry ahead, it keeps a juggled foe up.
-        // These clocks already include the weight of the blade. Apply tempo once, not the
-        // multiplier shared with the axe and mace. A shallow return keeps the target in reach.
-        {GreatCross,   405, 330, 265,   0, 165, 1.70f,  5.f, 0.f, 0.f,  2.7f, 1.0f, 1, 0, AnimationNovaCombo},
-        {GreatReturn,  230, 310, 265,   0, 155, 1.38f,  4.f, 0.f, 0.f,  2.6f, 1.0f, 1, Juggle, AnimationNovaCombo},
-        {GreatPoint,   275, 240, 405, 170, 125, 1.96f, 11.f, 0.f, .12f, 2.3f, 1.65f,1, Finisher, AnimationNovaCombo},
-        {GreatBreaker, 470, 360, 495, 260, 180, 2.85f, 14.f, 0.f, .32f, 2.7f, 1.1f, 1, Finisher | Spike, AnimationNovaCombo},
+        // Greatsword timing includes weight. Only a released button plays the hold.
+        // Lower push on linking cuts keeps a normal target in the next arc.
+        // Six sustained cuts total 6.60 damage in 2574 ms at base speed.
+        {GreatCross,    220,272,340, 0,104, 1.29f,3.4f,0.f, .00f, 2.75f,1.0f, 1, 0,     AnimationNovaCombo},
+        {GreatReturn,   115,265,340, 0,  0,  .92f,2.4f,0.f, .00f, 2.60f,1.0f, 1, Juggle,AnimationNovaCombo},
+        {GreatBreaker,  165,296,340, 0, 74, 1.55f,4.2f,0.f, .15f, 2.65f,1.2f, 1, Spike, AnimationNovaCombo},
+        {GreatReap,     125,268,340, 0,  0,  .94f,2.6f,0.f, .00f, 2.95f, .8f, 1, 0,     AnimationNovaCombo},
+        {GreatWheel,    260,300,340, 0,  0, 1.17f,4.6f,0.f, .04f, 3.10f, .3f, 1, Spin,  AnimationNovaCombo},
+        {GreatBackhand, 100,250,340, 0,  0,  .85f,2.5f,0.f, .00f, 2.80f,1.0f, 1, 0,     AnimationNovaCombo},
+        {GreatCascade,  150,280,340, 0, 76, 1.17f,3.6f,0.f, .08f, 2.80f,1.1f, 1, 0,     AnimationNovaCombo},
+        // Forward air cut with a short carry.
         {AirLunge,       90, 200, 180,   0, 100, 0.85f,  6.f, 0.f, 0.f,  2.5f, 1.0f, 1, Paced | Aerial | Juggle, AnimationNovaCombo},
     };
     for (const Move &move : table)
@@ -232,15 +237,26 @@ inline const Move *find(int ability)
             return &move;
     return nullptr;
 }
-inline bool greatCut(int id) { return id >= GreatCross && id <= GreatBreaker; }
+inline bool greatCut(int id) { return id >= GreatCross && id <= GreatCascade; }
 inline unsigned char greatStep(int previous, bool held)
 {
     switch (previous) {
     case DashLunge: case SweepLeft: case SweepRight: case BackstepCounter:
-    case GreatCross: return GreatReturn;
-    case GreatReturn: return held ? GreatBreaker : GreatPoint;
+    case GreatCross: case GreatCascade: return GreatReturn;
+    case GreatReturn: return GreatBreaker;
+    case GreatBreaker: return GreatReap;
+    case GreatReap: return held ? GreatWheel : GreatBackhand;
+    case GreatWheel: return GreatBackhand;
+    case GreatBackhand: return GreatCascade;
     default: return GreatCross;
     }
+}
+// One buffered press. Discard it on an interrupt, and start fresh once the
+// two hands have begun to settle back to guard after a deliberate pause.
+constexpr int GreatCoastMs = 130;
+inline int greatLinkTime(int anticipation, int strike) { return anticipation + strike; }
+inline int greatQueue(int time, int link, int frameMs) {
+    return (std::max)(260, link - time + (std::max)(50, frameMs * 2));
 }
 inline bool isMove(int ability) { return find(ability) != nullptr; }
 
@@ -498,7 +514,11 @@ inline int cancelPoint(Creature &c)
     if (const Move *move = find(e.currentAbility)) {
         if (move->id == RollStrike || move->id == AirLand)
             return c.attackDuration(); // 2.2.16: its whole follow-through (it ends the string); the landing
-        // 2.2.18: a great weapon's short recovery after its strike (recovery) before the next step.
+        // A continuous greatsword stroke hands over as the blade leaves the
+        // target, on the same clock for an empty swing or a connected swing.
+        if (greatCut(move->id))
+            return greatLinkTime(c.anticipationTime(), c.strikeTime());
+        // Other heavy weapons keep their recovery after the strike.
         int point = c.anticipationTime() + c.strikeTime() + timing(c, *move, move->lock, PhaseHold) +
                     recovery(c, *move);
         if (!c.m_strikeLanded)
@@ -542,7 +562,14 @@ inline bool locked(Creature &c)
 inline bool lunging(Creature &c)
 {
     const Move *move = find(c.m_entityData.currentAbility);
-    return move && c.m_entityData.timeSinceAbility < timing(c, *move, move->travel, PhaseTravel);
+    if (!move || !move->travel) return false;
+    const int travel = timing(c, *move, move->travel, PhaseTravel);
+    if (greatCut(move->id)) {
+        // Only step into a planted cut, leaving the other beats free to steer.
+        const int remaining = c.anticipationTime() + c.strikeTime()/2 - c.m_entityData.timeSinceAbility;
+        return remaining > 0 && remaining <= travel;
+    }
+    return c.m_entityData.timeSinceAbility < travel;
 }
 // Several hits over the strike (WorldUpdate's repeating strikes).
 inline int hits(int ability)
@@ -887,7 +914,7 @@ inline unsigned char finisherStep(int style, int dir, int prevDir, int guard, in
 //   shield     forehand, backhand, shield punch -> heavy chop (held: turning sweep)
 //   daggers    forehand, backhand, stab, falling cut -> flurry (held: eviscerate)
 //   longsword  draw cut, rising reverse, falling cut -> spinning cut (held: Alpha's lunge) (2.2.222)
-//   greatsword descending cut, rising return, point or overhead breaker (greatStep)
+//   greatsword continuous ground chain (greatStep)
 //   greataxe   falling cut, low hooking return -> spinning sweep (held: overhead chop)
 //   greatmace  rising lift, shoulder sweep -> downward smash (held: turning sweep)
 // prevMove is the previous step's strike (0 when the string starts; a dash attack may stand in for the
@@ -1490,6 +1517,15 @@ inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bo
         s.chargeMs = 0, s.chargeAbility = 0;
     if (pressed)
         s.bufferMs = BufferMs;
+    if (greatCut(s.prevMove)) {
+        if (e.currentAbility != s.prevMove || e.stunTime > 0 || e.rollTime != 0 ||
+            c.m_moves.dashMs > 0 || skillInput || e.hp <= 0.f || style(c) != StyleGreatsword) {
+            if (!pressed || skillInput || e.stunTime > 0) s.bufferMs = 0;
+            s.prevMove = 0;
+        } else if (pressed) {
+            s.bufferMs = greatQueue(e.timeSinceAbility, cancelPoint(c), ms);
+        }
+    }
     // A roll: pressing during it queues the rising strike for its end.
     if (e.rollTime != 0) {
         if (pressed)
@@ -1650,8 +1686,9 @@ inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bo
                 startMove(c, dash == 0 ? DashLunge : dash == 1 ? SweepLeft : dash == 2 ? SweepRight : BackstepCounter);
                 s.step = 1; // the chain carries on with its second step
             } else if (style(c) == StyleGreatsword) {
-                // prevMove resets on idle, landing and interruption. Never inherit a mace's step.
-                startMove(c, greatStep(s.prevMove, held));
+                const bool rested = greatCut(s.prevMove) &&
+                    e.timeSinceAbility > cancelPoint(c) + scaled(c, GreatCoastMs);
+                startMove(c, greatStep(rested ? 0 : s.prevMove, held));
                 s.step = 0;
             } else {
                 // 2.2.20: the class's one natural string (naturalStep): the key held plays no part in a

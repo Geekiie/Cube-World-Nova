@@ -144,7 +144,7 @@ def layout(c):
     im=Image.new('RGB',(1280,720),BG);d=ImageDraw.Draw(im)
     line(d,(34,28),f'NOVA  /  {c.num:03} OF {getattr(c,"series",len(sequence))}     ·     {c.family.upper()}    /    {c.kind.upper()}     ·     60 FPS',17,'#ffcc74')
     title=c.name.replace('  /  ','   —   ').replace(' / ','   —   ')
-    if c.id<3:title+='   ·   3-hit string'
+    if c.id<3:title+=f'   ·   {len(c.strokes)} strikes at normal speed'
     elif c.kind!='Follow-up':title+='   —   '+c.verb
     line(d,(33,65),title,31,WHITE,'bahnschrift',1204)
     line(d,(37,120),'Hero 3/4   ·   Practice arena',18,AMBER,'bahnschrift')
@@ -228,6 +228,7 @@ class Studio:
         self.add('dummy',dummy,[7,4,0])
         self.add('white',np.full((1,1,1,3),255,np.uint8))
     def prepare(self,c):
+        self.great=c.id in (1,2)
         if hasattr(self,'ui'):self.ui.release()
         self.ui=self.texture(layout(c))
         for label in self.labels.values():label.release()
@@ -240,13 +241,16 @@ class Studio:
         for pan in range(2):
             ctx.viewport=(1192*pan,0,1192,1028)
             az,elev,span=(-.50,.291,90.) if pan==0 else (.79,.32,68.)
+            # Leave clearance for the point behind the body during the wheel.
+            shift=5. if self.great and pan else 0.
+            if shift:span=74.
             span*=wide
             a=math.sin(az);b=math.cos(az);s=math.sin(elev);t=math.cos(elev)
             # The framebuffer's first row is the top of the movie.
             mat=vec([a,-b,0],[-b*s,-a*s,-t],[-b*t,-a*t,s])
             for program in (pr,self.fx):
                 program['camera'].write(mat.T.copy().tobytes())
-                program['centre']=(0.,-3.5*pan,13.7+1.1*pan)
+                program['centre']=(a*shift,-3.5*pan-b*shift,13.7+1.1*pan)
                 program['scale']=(2./span,2.*596/(514*span))
                 program['lamp']=lamp
                 program['hero']=tuple(hero);program['target']=tuple(target);program['hue']=tuple(hue)

@@ -46,47 +46,91 @@
         m_animation = AnimationNone;
         break;
     }
-    if(combo::greatCut(nMove)) {
-        // A single two-handed track. The hips lead the hands, which lead the
-        // point. Each stroke inherits the previous planted stance and grip.
-        struct Key {float x,y,z,rx,ry,rz,hip,lean,sink,step,advance;};
-        const Key guard{3,5,1,-24,10,10,-6,0,0,.15f,0};
-        const Key high{5,2,6,0,43,28,-41,7,-1.25f,-.85f,-.14f};
-        const Key low{-5,4,-.4f,0,98,143,39,-5,-1.85f,1,.29f};
-        const Key shoulder{5,3,6,0,44,37,-36,4,-.4f,-.92f,.18f};
-        Key start=guard,load=high,contact{0,9,2,0,84,83,8,-5,-1,1,.27f},finish=low;
-        const bool breaker=nMove==combo::GreatBreaker,point=nMove==combo::GreatPoint;
-        if(nMove==combo::GreatReturn) {
-            start=low;load={-6,2,-.75f,0,99,157,49,-3,-2.45f,1.1f,.12f};
-            contact={.5f,9,1,0,86,99,-10,-2,-1,-.8f,.32f};finish=shoulder;
-        } else if(point) {
-            start=shoulder;load={4,1,1,0,92,106,-24,-1,-1.6f,-1,-.14f};
-            contact={0,11,2,0,85,82,8,-5,-1.4f,1.18f,.43f};
-            finish={0,12,2,0,84,78,12,-6,-1.6f,1.3f,.52f};
-        } else if(breaker) {
-            start=shoulder;load={1,2,10,32,0,0,-9,13,-.5f,-.8f,-.18f};
-            contact={0,9,2,-80,0,0,0,-10,-2,1,.39f};
-            finish={0,8,-1,-85,0,0,0,-14,-2.8f,1.12f,.42f};
+    if (combo::greatCut(nMove)) {
+        // A knot stores the grip, the cutting plane, the hips and the planted
+        // foot. Each outgoing tangent is reused by every legal next cut.
+        struct Key { float x,y,z,rx,ry,rz,hip,lean,sink,step,advance; };
+        struct Join { Key pose, velocity; }; // deltas per 100 base milliseconds
+        const Join ready{{3,5,1,-24,10,10,-6,0,0,.15f,0},{}};
+        const Join leftLow{{-5,4,.6f,-144,85,-6,35,-3,-1.5f,1,.19f},
+                           {-1.7f,-2,-.4f,-23,3,-2,13,1,-.6f,.1f,-.07f}};
+        const Join crown{{2,4,7,-12,22,3,-16,5,-.3f,-.87f,.13f},
+                         {-.5f,-2,2,41,-14,-2,-2,6,.2f,-.15f,-.09f}};
+        const Join rightLow{{4,7,.2f,-89,-35,-17,-12,-6,-2.3f,1.12f,.31f},
+                            {3,-2,-.2f,-1,37,-28,-15,2,-.4f,-.2f,-.06f}};
+        const Join outside{{-6,4,2,-147,93,3,37,0,-1,-.8f,.17f},
+                           {-1.4f,-3,1,-21,5,4,18,3,.55f,-.32f,-.07f}};
+        const Join rightHigh{{6,4,4,-31,67,0,-30,2,-.6f,.75f,.14f},
+                             {1,-2,2,17,-14,-3,-13,3,.25f,.2f,-.08f}};
+        Join start=ready, finish=leftLow;
+        Key load{5,1,6,-4,47,5,-41,7,-1.25f,-.88f,-.13f};
+        Key hit{0,9,1.8f,-90,61,-9,5,-4,-1.2f,.86f,.23f};
+        switch(nMove) {
+        case combo::GreatReturn:
+            start=leftLow; finish=crown;
+            load={-6,2,.7f,-155,88,0,43,-1,-2.1f,.90f,.06f};
+            hit={0,9,1.8f,-90,50,9,-5,-2,-1.3f,-.62f,.26f};
+            break;
+        case combo::GreatBreaker:
+            start=crown; finish=rightLow;
+            load={0,1,10,38,-4,0,-9,13,.1f,-1,-.09f};
+            hit={0,10,2,-84,-5,0,2,-8,-1.6f,.80f,.36f};
+            break;
+        case combo::GreatReap:
+            start=rightLow; finish=outside;
+            load={6,3,-.1f,-77,42,-44,-35,-3,-2.5f,1,.12f};
+            hit={0,10,.2f,-90,92,-10,4,-3,-2.3f,-.5f,.26f};
+            break;
+        case combo::GreatWheel:
+            start=outside; finish=outside;
+            // The trailing blade stays out while the hips step round it.
+            load={5,5,3,-31,94,9,-31,-2,-1.4f,.97f,.02f};
+            hit={0,11,3,-90,83,-6,4,-2,-1,-.42f,.23f};
+            break;
+        case combo::GreatBackhand:
+            start=outside; finish=rightHigh;
+            load={-6,2,3,-160,95,6,46,3,-.8f,-1,.04f};
+            hit={0,9,3,-90,81,11,-6,-3,-1.1f,.47f,.22f};
+            break;
+        case combo::GreatCascade:
+            start=rightHigh;
+            load={5,1,7,-5,33,-3,-46,6,-.85f,.94f,-.06f};
+            hit={0,10,2,-90,52,-10,4,-4,-1.1f,1.12f,.26f};
+            break;
         }
-        auto ramp=[](float t){t=std::clamp(t,0.f,1.f);return t*t*(3.f-2.f*t);};
-        const float u=(nT-nA)/nS;
-        const float coil=ramp(nT/nA);
-        const float recover=ramp((nT-nA-nS-55.f)/(std::max)(1.f,nD-nA-nS-55.f));
-        auto channel=[&](float Key::*member,float lead) {
-            const float a=start.*member,b=load.*member,c=contact.*member,d=finish.*member;
-            const float phase=u+lead*std::sin(3.14159265f*std::clamp(u*2.f,0.f,1.f));
-            // Cubic Hermite through contact: finite tip speed across the hit,
-            // zero speed at the loaded extreme and the end of the follow-through.
-            const float v=std::clamp(phase,0.f,1.f);
-            const float t=v<.5f?2.f*v:2.f*v-1.f;
-            const float tangent=(c-b)*(d-c)>0.f?2.f*(c-b)*(d-c)/(d-b):0.f;
-            const float strike=v<.5f?b+(c-b)*ramp(t)+t*t*(t-1)*tangent:
-                c+(d-c)*ramp(t)+t*(1-t)*(1-t)*tangent;
-            const float value=u<0?a+(b-a)*coil:strike;
-            return value+((point||breaker?guard.*member:d)-value)*recover;
+        const auto &move=*combo::find(nMove);
+        const float wind=(float)move.a, half=.5f*move.s;
+        const float t=nT<nA ? wind*nT/(std::max)(1.f,nA) :
+            nT<=nA+nS ? wind+move.s*(nT-nA)/nS :
+            wind+move.s+move.h*(nT-nA-nS)/(std::max)(1.f,nD-nA-nS);
+        const float past=t-wind-move.s;
+        auto smooth=[](float x){x=std::clamp(x,0.f,1.f);return x*x*(3-2*x);};
+        auto tangent=[](float x,float y){return x*y>0 ? 2*x*y/(x+y) : 0.f;};
+        auto curve=[](float a,float b,float da,float db,float span,float x) {
+            const float u=x/span;
+            return a+(b-a)*u*u*(3-2*u)+u*(1-u)*span*((1-u)*da-u*db);
         };
-        const float lead=.085f;
-        const NovaV3 hand(channel(&Key::x,lead),channel(&Key::y,lead),channel(&Key::z,lead));
+        auto channel=[&](float Key::*k,float lead) {
+            const float a=start.pose.*k, b=load.*k, c=hit.*k, d=finish.pose.*k;
+            const float entry=start.velocity.*k*.01f, exit=finish.velocity.*k*.01f;
+            if (past>0) {
+                // Coast briefly on release. Only a stopped chain settles to rest.
+                const float coast=(float)combo::GreatCoastMs;
+                const float x=(std::min)(past,coast);
+                const float stopped=d+exit*x*(1.f-.5f*x/coast);
+                return stopped+(ready.pose.*k-stopped)*smooth((past-coast)/(move.h-coast));
+            }
+            // Let hips and hands start the arc. The offset and its derivative
+            // vanish at the joins so the pace of both neighbours agrees.
+            const float pulse=sinf(3.14159265f*t/(wind+move.s));
+            const float at=t+lead*pulse*pulse;
+            const float v0=(b-a)/wind,v1=(c-b)/half,v2=(d-c)/half;
+            const float coil=tangent(v0,v1),through=tangent(v1,v2);
+            if(at<wind)return curve(a,b,entry,coil,wind,at);
+            if(at<wind+half)return curve(b,c,coil,through,half,at-wind);
+            return curve(c,d,through,exit,half,at-wind-half);
+        };
+        const NovaV3 hand(channel(&Key::x,10),channel(&Key::y,10),channel(&Key::z,10));
         const NovaV3 wrist(channel(&Key::rx,0),channel(&Key::ry,0),channel(&Key::rz,0));
         const float a=wrist[0]*.017453293f,b=wrist[1]*.017453293f,c=wrist[2]*.017453293f;
         const NovaV3 blade(cosf(a)*sinf(b)*cosf(c)+sinf(a)*sinf(c),
@@ -95,14 +139,23 @@
         leftHandOffset=hand-blade*2.15f-leftHandPosition;
         rightHandRotation=leftHandRotation=wrist;
         leftShoulderPosition[1]+=10.f;leftShoulderPosition[2]-=4.f;
-        const float hip=channel(&Key::hip,.14f),step=channel(&Key::step,.14f);
+        const float hip=channel(&Key::hip,29),step=channel(&Key::step,24);
+        // Keep the full rotation on the visual root. Combat aim stays steerable.
+        if(nMove==combo::GreatWheel) {
+            const float u=std::clamp(t/(wind+half),0.f,1.f);
+            creatureRotation[2]+=360*(smooth(u)+2.8f*u*u*(1-u)*(1-u)*(1-u));
+        }
         creatureRotation[2]+=.3f*hip;bodyRotation[2]+=.7f*hip;
-        headRotation[2]-=.74f*hip;bodyRotation[0]+=channel(&Key::lean,.12f);
-        bodyOffset[2]+=channel(&Key::sink,.13f);
-        creatureOffset[1]+=channel(&Key::advance,.14f);
+        headRotation[2]-=.74f*hip;bodyRotation[0]+=channel(&Key::lean,22);
+        bodyOffset[2]+=channel(&Key::sink,23);
+        creatureOffset[1]+=channel(&Key::advance,20);
         rightFootPosition[1]+=step*2.6f;leftFootPosition[1]-=step*2.6f;
-        const float plant=2.4f*ramp((u+.35f)/.28f)*(1-ramp((u+.07f)/.43f));
-        if(nMove==combo::GreatReturn)leftFootLift+=plant;else rightFootLift+=plant;
+        const float plant=2.5f*smooth(t/(wind*.78f))*(1-smooth((t-wind*.78f)/half));
+        if(nMove==combo::GreatReturn || nMove==combo::GreatReap || nMove==combo::GreatWheel)
+            leftFootLift+=plant;
+        else rightFootLift+=plant;
+        if(nMove==combo::GreatWheel)
+            rightFootLift+=2.2f*smooth(t/92.f)*(1-smooth((t-92.f)/129.f));
         pairedStrike=true;blendRate=.105f;
         break;
     }

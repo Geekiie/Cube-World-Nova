@@ -42,7 +42,7 @@ struct Preview {
         p.wrist=rightHandRotation;p.off=leftHandRotation;
         p.twist=bodyRotation[2];p.turn=creatureRotation[2];p.bank=creatureRotation[1];
         p.lean=bodyRotation[0]+creatureRotation[0];p.dip=bodyOffset[2];p.stride=rightFootPosition[1]/2.6f;
-        p.lift=rightFootLift;p.trail=m_animationTime>=move->a && m_animationTime<=move->a+move->s;
+        p.lift=rightFootLift-leftFootLift;p.trail=m_animationTime>=move->a && m_animationTime<=move->a+move->s;
         p.grip=true;shift=creatureOffset;
         m_novaSwing.sinceMs+=milliseconds;
         return p;
@@ -68,10 +68,25 @@ int main(){
         if(!m && !great)continue;
         Technique t;
         if(key>=TechniqueFirst && key<TechniqueFirst+TechniqueTotal)t=technique(key-TechniqueFirst);
-        const int finish=great?combo::greatStep(combo::GreatReturn,key==2):0;
-        const int moves[]={combo::GreatCross,combo::GreatReturn,finish};
+        // Export two passes over the loop. Use the actual input transition,
+        // cancellation clock and hit times for each move, including the seam.
+        int moves[13]{}, links[13]{}, total=0;
         int length=art?duration+prep:m.length;
-        if(great)for(int id:moves){auto a=combo::find(id);length+=a->a+a->s+(id==finish?a->h:0);}
+        if (great) {
+            length=0;
+            FILE *timing=nullptr;
+            fopen_s(&timing,key==1?"great-1.txt":"great-2.txt","w");
+            if (!timing) return 3;
+            total=key==1?11:13;
+            for (int j=0;j<total;++j) {
+                moves[j]=combo::greatStep(j?moves[j-1]:0,key==2);
+                auto a=combo::find(moves[j]);
+                links[j]=combo::greatLinkTime(a->a,a->s);
+                fprintf(timing,"%d %d %d %d\n",moves[j],length,length+a->a+a->s/2,length+links[j]);
+                length+=links[j]+(j==total-1?a->h:0);
+            }
+            fclose(timing);
+        }
         printf("%d %d %d %d %d %d %d %d %d %d %.3f %.3f %.3f %d %d %d %d %d %d %d\n",
             key,length,int(m.action),int(m.accent),art?prep+m.release-clock:m.release,m.period,m.beats,t.look,t.delayMs,t.pulses,
             t.r,t.g,t.b,t.pulseMs,t.then<0?0:tid(t.then),t.thenMs,t.shape,int(t.flags),int(t.leap),prep);
@@ -87,11 +102,11 @@ int main(){
                 int beat=0;
                 if(great){
                     int local=ms;
-                    for(int id:moves){
-                        auto a=combo::find(id);
-                        if(local<a->a+a->s || id==finish){p=preview.great(id,local,ms-prev,shift);break;}
-                        local-=a->a+a->s;beat++;
+                    while(beat+1<total && local>=links[beat]) {
+                        local-=links[beat];
+                        ++beat;
                     }
+                    p=preview.great(moves[beat],local,ms-prev,shift);
                 }else if(art){
                     int at=0;
                     auto cue=journeyProfile(art,ms<prep,ms<prep?ms:ms-prep,ms<prep?2000:duration,at);

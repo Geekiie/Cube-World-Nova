@@ -3650,10 +3650,11 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 sound.pitch = (float)rand() * 0.2f / float(RAND_MAX) + 0.9f;
                 int swingAbility = creature->m_entityData.currentAbility;
                 if (combo::greatCut(swingAbility)) {
-                    sound.sound = swingAbility == combo::GreatPoint ? SoundSwing :
-                                  swingAbility == combo::GreatReturn ? SoundLongBlade2 : SoundLongBlade1;
-                    sound.pitch *= swingAbility == combo::GreatBreaker ? .68f :
-                                   swingAbility == combo::GreatCross ? .84f : 1.04f;
+                    const bool reverse = swingAbility == combo::GreatReturn || swingAbility == combo::GreatBackhand;
+                    sound.sound = reverse ? SoundLongBlade2 : swingAbility == combo::GreatReap ? SoundSwing : SoundLongBlade1;
+                    sound.pitch *= swingAbility == combo::GreatBreaker ? .72f :
+                                   swingAbility == combo::GreatWheel ? .79f : reverse ? 1.04f :
+                                   swingAbility == combo::GreatReap ? .95f : .86f;
                 } else if (swingAbility == AbilityBlockJab) {
                     sound.sound = SoundShieldSwing;
                 } else if (swingAbility == AbilitySwirlStrike) {
@@ -4108,7 +4109,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                                        creature->m_entityData.position, push, outgoing, &changedZones, magical,
                                        creature->m_entityData.currentAbility, 0, true)) {
                         if (combo::greatCut(strikeAbility)) {
-                            const bool breaker = strikeAbility == combo::GreatBreaker;
+                            const bool breaker = strikeAbility == combo::GreatBreaker || strikeAbility == combo::GreatWheel;
                             const bool water = target->m_entityData.flags & (1 << CreatureFlagInWater);
                             ServerUpdates::ParticlePacket spark{};
                             spark.position = target->m_entityData.position;

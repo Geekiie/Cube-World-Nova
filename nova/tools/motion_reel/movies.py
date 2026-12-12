@@ -22,7 +22,7 @@ class Movie:
         self.c=c
         self.gs=c.id<=2
         self.hop=bool(c.flags&1024)
-        self.hits=([570,1120,1670 if c.id==1 else 1925] if self.gs else
+        self.hits=(c.strokes[:,2].tolist() if self.gs else
             [c.hit+j*c.period for j in range(c.beats)] if c.beats>1 else
             [max(c.hit,c.delay)+j*c.every for j in range(c.count)])
         # Charged ranged arts need flight time after the release pose.
@@ -32,10 +32,10 @@ class Movie:
         if c.id==3202:self.hits=[c.hit+400]
         if c.id==3224:self.hits=[c.hit+740]
         self.span=max(c.length,self.hits[-1]+500)
-        self.replay=self.span<=2250 or self.gs
+        self.replay=self.span<=2250
         self.second=max(1950,self.span+660)
         self.speed=2. if self.span<=1270 or self.gs else 1.5
-        self.trim=1275 if self.gs else 0
+        self.trim=0
         self.frames=round(max(4500,self.second+(self.span-self.trim)*self.speed+340 if self.replay else self.span+900)*.06)
         self.total=self.frames/60.
         self.sparks=[]
@@ -67,8 +67,9 @@ class Movie:
         w=d[12] if local>=0 and local<c.length else 0.
         if self.gs:w=1.
         if self.gs and ms>=0:
-            label=['M1   ·   Hit 1   /   Descending cut','M1   ·   Hit 2   /   Rising return',
-                   'M1   ·   Hit 3   /   '+('Tap thrust' if c.id==1 else 'Held overhead slam')][int(d[26])]
+            beat=int(d[26])
+            move=['Opening cut','Rising lift','Overhead drop','Low reap','Turning sweep','Backhand','Shoulder cut'][c.strokes[beat,0]-224]
+            label=('Held' if c.id==2 else 'Taps')+f'   ·   Hit {beat+1:02d}   /   {move}'
         elif ms<0:label='Ready   ·   '+c.gear
         elif ms<c.prep:label='Charge   ·   '+c.name
         elif ms<c.hit-80:label='Windup   ·   '+c.verb
@@ -89,7 +90,7 @@ class Movie:
         pale=.4*hue+.6
         hot=vec(1.,.81,.46)
         if self.gs:
-            hue=vec(1.,.54,.16) if c.id!=2 or ms<1275 else hot
+            hue=hot if c.strokes[int(d[26]),0] in (226,228) else vec(1.,.54,.16)
             pale=.4*hue+.6
         # Distances on the compact demonstration plinth are scaled to keep both actors visible.
         near=self.gs or c.act in ['Chop','Stab','Bash','LowCut','Cross','Sweep','Spin','Flurry','Rush','Leap']
@@ -116,7 +117,7 @@ class Movie:
         obj('head'+str(c.role),chest+body@vec(0,0,5)+head@vec(0,0,4.15),head,1.02)
         for side in [-1,1]:
             foot=root@vec(2.6*side,side*d[17]*w*2.5,0.)
-            foot[2]=1.53+max(0,d[18]*w*(1 if side>0 else .6))
+            foot[2]=1.53+max(0,d[18]*w*(side if self.gs else (1 if side>0 else .6)))
             obj('foot',base+foot,root@rot(z=-side*9),.77)
         # Real pose rotation, model offset and separate left and right weapon frames.
         palms=[];ends=[]
@@ -311,7 +312,7 @@ def effects(c,ms,hits,dt,hit,base,aim,hands,ends,hue,particles,cube,bar,obj,spar
         if look=='Runes':ring(floor,7,active,ms*.002,24)
     if 0<=dt<=490:
         t=dt/490
-        if look in ('Quake','Shock','Splash','Burst','Rocks','LowCut') or (c.id==2 and hit==hits[-1]):
+        if look in ('Quake','Shock','Splash','Burst','Rocks','LowCut') or (c.id<=2 and c.strokes[hits.index(hit),0]==226):
             ring(floor,3+24*(1-(1-t)**2),1.4*(1-t),t)
         for j,(x,y,z,s) in enumerate(sparks):
             v=t/s

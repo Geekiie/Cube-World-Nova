@@ -4,8 +4,8 @@ from pathlib import Path
 from copy import copy
 import sys
 
-def highlights(dest):
-    ids=[1,2,3005,3007,3010,3018,3038,3040,3046,3051,3202,3224]
+def highlights(dest,great_only=False):
+    ids=[2,1] if great_only else [2,1,3005,3007,3010,3018,3038,3040,3046,3051,3202,3224]
     selection=[copy(next(c for c in sequence if c.id==key)) for key in ids]
     studio=Studio()
     i=0
@@ -40,4 +40,4 @@ def highlights(dest):
         assert j+1==i
     print(i,'frames verified')
 
-if __name__=='__main__':highlights(Path(sys.argv[1]))
+if __name__=='__main__':highlights(Path(sys.argv[1]),'--greatsword' in sys.argv[2:])

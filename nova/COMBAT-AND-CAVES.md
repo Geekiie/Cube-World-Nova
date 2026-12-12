@@ -13,6 +13,23 @@ References for this pass are the supplied Amberstone capture (Near Reach), the A
 
 Whole-build play review is pending. This desktop pass uses the standalone sampler, file checks and builds only.
 
+## Follow-up to C01 and C02 · continuous greatsword
+
+The previous build returned to ready after a thrust or an overhead. The player reported that the three swings still felt slow and disconnected. Use the same 3 × 13 × 37 Alpha iron greatsword and detached hands at normal speed. Try both the starter and a forged sword.
+
+* GS01. Press to draw across from high right, landing with the weight on the front foot.
+* GS02. Carry the low left guard up into an underhand lift. The tip passes the shoulder and keeps climbing.
+* GS03. Let the raised blade fall into a vertical cleave. The contact drives airborne targets down. Keep moving out to the right as the knees bend.
+* GS04. Cut low from that crouch and feed the tip out to the left. Test an early tap to queue one more cut.
+* GS05. Hold through the low cut to turn all the way around and clear space. A tapped follow-up skips the rotation and goes straight to GS06.
+* GS06. Draw back across at chest height and bring the trailing foot through. Enter from either GS04 or GS05.
+* GS07. Carry the sword over the shoulder and back down diagonally. It feeds directly into GS02. Hold through two turns, then try a miss and change targets.
+* GS08. Release after each beat, then test rolling, dashing, parrying and using a skill. No extra attack should be stored beyond a single queued press.
+
+The isolated input replay exercises the actual combo driver with a test creature. All 96 combinations of a starter or forged sword, hold or tap, hit or miss, four frame intervals and three attack speeds ran through two cycles, release and an interrupted queue. At base speed the opening cut connects at 356 ms. The six held attacks then repeat every 2,574 ms. The five tapped continuations repeat every 2,014 ms if queued.
+
+Live verification remains pending. Check cadence, silhouette, blade edge, steering, audio and effects as one sequence.
+
 ## Chamber designs
 
 |ID|Floor|Outline|Clear passage width|Vault height|

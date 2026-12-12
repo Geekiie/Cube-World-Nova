@@ -30,13 +30,13 @@ enum Weight { Light=0, Medium=1, Heavy=2 };
 inline int abilityWeight(int ability)
 {
     switch(ability) {
-    case 226: case 227: // GreatPoint, GreatBreaker
+    case 226: case 228: // GreatBreaker, GreatWheel
     case AbilitySmash: case Ability47: case AbilityCrush: case AbilityCrushStrike: case AbilityGuardianCrushStrike:
     case AbilityTwoHandedSlam: case AbilityOverheadChop: case AbilityRockFist: case AbilityChargedShotRelease:
     case AbilityFireball: case AbilityExplosion: case AbilityFireExplosion: case AbilityAssassinate:
     case AbilityAmbush: case AbilityQuake: case AbilityStomp: case AbilityMonsterChargeStrike:
         return Heavy;
-    case 224: case 225: // GreatCross, GreatReturn
+    case 224: case 225: case 227: case 229: case 230: // linking greatsword cuts
     case AbilityPerforate: case AbilityCrossedWeaponSweep: case AbilityLeftSweep: case AbilityRightSweep:
     case AbilitySwirlStrike: case AbilityTwoHandedSweep: case AbilityTwoHandedThrust: case AbilityTwoHandedSpin:
     case AbilityTwoHandedSwing: case AbilitySalvo: case AbilitySalvoRelease: case AbilityShuriken:
@@ -142,7 +142,11 @@ void onHit(World &world,Creature *player,const HitPacket &hit,std::list<Particle
     static constexpr int hold[3]={0,45,80};
     const int stop=hold[weight]+(hit.critical?15:0)+(blocked?40:0);
     if(stop>0) {
-        auto &ma=mark(attacker->m_id,now); ma.holdMs=stop;
+        auto &ma=mark(attacker->m_id,now);
+        // Let the target sell the impact. The local swing clock keeps running
+        // during hit-stop, so a long freeze skips most of the follow-through.
+        const bool great=a.currentAbility>=224 && a.currentAbility<=230;
+        ma.holdMs=great ? (std::min)(stop,weight==Heavy?28:12) : stop;
     }
     // The target: hold, white flash, shove along the blow and spring back.
     {
