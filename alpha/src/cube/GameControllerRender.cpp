@@ -1448,7 +1448,7 @@ void GameController::render()
     // covered faces, and local lamps keep their native radius and falloff.
     plasma::Vector<4,float> terrainAmbient=fogColor;
     if(archiveAir || impactAir || mineAir || basinAir || starAir) for(int i=0;i<3;++i)
-        terrainAmbient[i]+=(mineAir?.63f:basinAir?.56f:.52f)*backLight[i];
+        terrainAmbient[i]+=(mineAir?.39f:basinAir?.56f:.52f)*backLight[i];
     if (cavernAir) {
         tint[3]=1.f; // The underground palette comes from the gallery, independent of the surface sun.
     } else if (m_world.m_livingGeography && !underwater && !m_mapOpen) {
@@ -2819,7 +2819,8 @@ void GameController::render()
     }
     if(lampDark>0.f) {
         NOVA_SCOPE(LampGlow);
-        for(auto &light:lights) if(!light.flash) lamp_glow::shape(&light.color[0],light.radius,lampDark);
+        for(auto &light:lights) if(!light.flash) lamp_glow::shape(&light.color[0],light.radius,
+            mineAir && cavernAir ? lampDark*.32f : lampDark);
     }
     // 2.2.19 (RENDER C, white flashes): a point light whose colour or reach is not a number lights every
     // surface of its chunk (and, among the nearest sixteen, every creature) to the cap for the frame; a
@@ -2844,6 +2845,22 @@ void GameController::render()
             }
             for(int k=0;k<3;++k) light.color[k]=std::clamp(light.color[k],0.f,2.5f);
             light.radius=(std::min)(light.radius,128.f);
+            if(mineAir && cavernAir) {
+                // Limit both the footprint and the total energy near a lamp.
+                // Preserve hue and fade the contribution of overlapping sources.
+                light.radius=(std::min)(light.radius,light.flash?9.f:15.f);
+                float energy=0.f;
+                const float peak=(std::max)({light.color[0],light.color[1],light.color[2]});
+                for(size_t j=0;j<kept && energy<2.f;++j) {
+                    const auto &other=lights[j];
+                    const float d2=plasma::Vector<3,float>(light.position-other.position).squaredLength();
+                    if(d2>=other.radius*other.radius)continue;
+                    const float w=1.f-std::sqrt(d2)/other.radius;
+                    energy+=w*w*(std::max)({other.color[0],other.color[1],other.color[2]});
+                }
+                const float ceiling=(light.flash?.74f:.62f)/(1.f+energy*1.35f);
+                if(peak>ceiling)light.color*=ceiling/peak;
+            }
             if(kept!=i) lights[kept]=light;
             ++kept;
         }

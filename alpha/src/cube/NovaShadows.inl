@@ -271,6 +271,8 @@ Cast prepare(GameController &g,const Frame &f)
         float bestScore=1e9f,currentScore=1e9f;
         for(const auto &light:*f.lights) {
             if(!light.steady || light.flash || light.radius<5.f) continue;
+            if(f.cavern && g.m_world.getBlock(int(std::floor(float(light.position[0]))),
+                    int(std::floor(float(light.position[1]))),int(std::floor(float(light.position[2]))),nullptr).isSolid())continue;
             const float strength=(std::max)(light.color[0],(std::max)(light.color[1],light.color[2]));
             if(strength<.10f || light.distanceSquared>34.f*34.f) continue;
             const float score=light.distanceSquared/(light.radius*light.radius);
@@ -548,7 +550,8 @@ Cast prepare(GameController &g,const Frame &f)
         // 2.2.19: the same light as the last frame redraws two faces in turn (each face every third
         // frame; the walls never move and a creature's shadow lags at most two frames); a new light, or a
         // new cube, draws all six.
-        const bool keep=g_cubeValid && plasma::Vector<3,float>(chosen->position-g_cubeAt).squaredLength()<.01f &&
+        // In caves moving silhouettes cross face boundaries at very short range.
+        const bool keep=!f.cavern && g_cubeValid && plasma::Vector<3,float>(chosen->position-g_cubeAt).squaredLength()<.01f &&
                         std::fabs(lift-g_cubeLift)<.01f;
         int firstFace=0,faceCount=6;
         if(keep) { firstFace=g_cubeNext; faceCount=2; g_cubeNext=(g_cubeNext+2)%6; }
@@ -601,7 +604,7 @@ Cast prepare(GameController &g,const Frame &f)
     const float ps[2][4]={
         // 2.2.17 (the player: the fires' shadows "are really hard to see"): the point shadow takes back 92%
         // of its light (was 80%), now exactly the share it gave (WorldVertexShader).
-        {cast.sun?sunStrength:0.f,cast.point?.92f*g_pointFade:0.f,texel,sunBias},
+        {cast.sun?sunStrength:0.f,cast.point?(f.cavern?.68f:.92f)*g_pointFade:0.f,texel,sunBias},
         {high?1.f:0.f,.25f/CubeReach,12.f,1.f/CubeReach}};
     device->SetPixelShaderConstantF(10,ps[0],2);
     for(int s=4;s<=5;++s) {

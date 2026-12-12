@@ -24,6 +24,8 @@ static void check(int id) {
             if (p.grip) assert(std::fabs((p.right-p.left).length()-1.8f)<.001f);
             if (ms>0) {
                 const Pose before=at(ms-1);
+                if((p.right-before.right).length()>=.5f || (p.left-before.left).length()>=.5f)
+                    std::fprintf(stderr,"Discontinuous hand: ability %d, variant %d at %d ms\n",id,variant,ms);
                 assert((p.right-before.right).length()<.5f && (p.left-before.left).length()<.5f);
                 assert(std::fabs(p.turn-before.turn)<2.f && std::fabs(p.lean-before.lean)<2.f);
             }
@@ -67,6 +69,20 @@ int main() {
     const auto club=starter::piece(gear[0].right);
     assert(club.isTwoHanded() && starter::index(club)==starter::KnottedClub);
     assert(starter::piece(starter::RibGreatblade).isTwoHanded());
+    for(int id:{603,627,686,726,745,749,789,790,808,825,868,883}) {
+        assert(node(id) && node(id)->kind!=KindActive);
+    }
+    const Profile volley=profile(tid(TkVolley));
+    assert(volley.release<technique(TkVolley).delayMs);
+    assert(sample(volley,volley.release-1,true,true,false).arrow);
+    assert(!sample(volley,volley.release,true,true,false).arrow);
+    for(int id:{TkHamstring,TkReave,TkRuneBlade}) {
+        auto m=profile(tid(id));
+        assert(std::abs(sample(m,m.release,true,true,false).wrist[1]-90.f)<10.f);
+    }
+    float distance=0;
+    for(int t=0;t<1000;t+=17)distance+=14.f*(chargeFraction(t+17)-chargeFraction(t));
+    assert(std::abs(distance-14.f)<.001f);
     using namespace combo;
     for (bool held : {false,true}) {
         auto first=greatStep(0,held), second=greatStep(first,held), third=greatStep(second,held);

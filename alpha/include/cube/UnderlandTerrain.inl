@@ -1,5 +1,6 @@
 // The floor's geological process and local growth. Lengths are world blocks. The height
 // functions share a continuous watershed across an entire floor, including old region edges.
+#include "cube/ChamberDesign.inl"
 enum GroundWater : unsigned char {DryFloor,SpringWater,MudWater,Brine,Resin,HotRock,DeepWater,FrozenWater};
 struct Underland {
     int look;
@@ -457,17 +458,8 @@ inline void shapeUnderland(Grid &G,const Plan &p) {
         previousX=x;
     }
     chamfer(spine,W,H);
-    // 2.2.226 (the player's dungeon playtest: messy cave water, sideways paths, cramped ceilings and sharp little hills):
-    // every underland floor now takes the grotto's chamber country below. The old watershed's folds ran across the
-    // journey as long east-west bands of rock, zig-zag rivers and ridges on every floor. Each floor's chambers are
-    // sized by its own wavelength, its pools hold its own liquid, and court floors pave their chamber hearts.
-    // 2.2.225 (the player on the Glowworm Grotto: "always the same shape", long messy east-west bands round a round entry
-    // chamber; "natural, open" dungeons): the grotto's country is not the watershed's banded valleys and ridges below
-    // (their folds run across the journey, so they read as streaks east to west) but a field of round glowing chambers
-    // of its own, placed by the floor's seed: one to a 64-block square (some squares hold none), each 16 to 30
-    // blocks round with a ragged edge, joined to its neighbours by broad passes, around the floor's designed way,
-    // regions and camps, which keep their own ground. A new chamber's floor eases out of the designed ground it meets
-    // and settles into a shallow bowl with the odd pool; its roof stands high over the middle.
+    const auto style=chamberDesign(G.look);
+    // Keep the protected sockets of the route and carve a floor-specific network around them.
     std::vector<float> chamber;
     std::vector<float> nearGround,nearDistance;
     {
@@ -487,16 +479,17 @@ inline void shapeUnderland(Grid &G,const Plan &p) {
             q.y=float(cj*Cell64-4096+Cell64/2)+float(int((h>>14)%39u)-19);
             q.r=(16.f+float((h>>20)%15u))*scale;
         }
-        auto stampDisc=[&](float cx,float cy,float r){
-            const int R=int(std::ceil(r))+1;
+        auto stampDisc=[&](float cx,float cy,float r,bool hall=false){
+            const float aspect=hall?style.aspect*.01f:1.f;
+            const int R=int(std::ceil(r*(hall?1.8f:1.f)))+1;
             for(int dy=-R;dy<=R;++dy)for(int dx=-R;dx<=R;++dx) {
                 const int x=int(std::lround(cx))+dx,y=int(std::lround(cy))+dy;
                 if(!G.inside(x,y))continue;
-                const float d=std::sqrt(float(dx*dx+dy*dy))/r;
+                const float d=hall?roomRadius(style.form,dx/(aspect*r),dy/r):std::sqrt(float(dx*dx+dy*dy))/r;
                 float &f=chamber[std::size_t(id(x,y))];f=std::min(f,d);
             }
         };
-        for(const auto &q:rooms)if(q.on)stampDisc(q.x,q.y,q.r);
+        for(const auto &q:rooms)if(q.on)stampDisc(q.x,q.y,q.r,true);
         // Passes to the neighbour east and north (and now and then the diagonal), most of them kept.
         for(int cj=cj0;cj<=cj1;++cj)for(int ci=ci0;ci<=ci1;++ci) {
             const Room &a=rooms[std::size_t((cj-cj0)*cw+(ci-ci0))];
@@ -507,11 +500,11 @@ inline void shapeUnderland(Grid &G,const Plan &p) {
                 if(ni>ci1 || nj>cj1)continue;
                 const Room &b=rooms[std::size_t((nj-cj0)*cw+(ni-ci0))];
                 const unsigned h=hash(cs^0x51u*unsigned(l+1),ci,cj);
-                if(!b.on || h%100u>=(l==2?22u:72u))continue;
-                const float half=5.f+float(h>>9&3u);
+                if(!b.on || h%100u>=unsigned(l==2?style.diagonal:style.link))continue;
+                const float half=style.half+float(h>>9&1u);
                 const float len=std::hypot(b.x-a.x,b.y-a.y);
                 // A pass bows a little to one side, a disc of its half width every block along it.
-                const float bow=(float(int(h>>12&15u))-7.5f)*.9f;
+                const float bow=(float(int(h>>12&15u))-7.5f)*style.bend/7.5f;
                 for(float t=0.f;t<=len;t+=1.f) {
                     const float u2=t/std::max(1.f,len),side=std::sin(u2*3.14159f)*bow;
                     const float px=a.x+(b.x-a.x)*u2-(b.y-a.y)/std::max(1.f,len)*side;
@@ -596,26 +589,25 @@ inline void shapeUnderland(Grid &G,const Plan &p) {
             G.art[i]&=static_cast<unsigned char>(ArtRoute|ArtSide|ArtChamber);
             continue;
         }
-        const float inside=chamber[i]-.16f*noise-.06f*warp;
+        const float inside=chamber[i]-style.erosion*(.024f*noise+.009f*warp);
         if(inside>=1.f || outline>rimShape || secret[i]<10.f || reserved[i]<2.f)continue;
         if(!divide.empty() && divide[i]<5.f)continue;
         const int datum=-landDescent(G,y),bottom=datum-9,top=datum+(p.top?landToe-16:landPitch-10);
-        // A gentle bowl: a block or two of swell, rising only near the walls, so a chamber walks easily.
-        // Patch 701: two blocks under the datum, not five, with half the swell (each chamber was a pit to climb out of).
-        const float dip=std::clamp(u.relief/21.f,.7f,1.3f);
-        const float bowl=datum-2.f+(.8f*noise+.6f*warp+2.f*ease((inside-.5f)/.5f))*dip;
+        const float r=std::clamp(inside,0.f,1.f);
+        const float grade=roomGrade(style.form,r,noise);
+        const float bowl=datum-2.f+style.rise*grade+.45f*warp;
         const float meet=nearDistance[i]<1e4f?nearGround[i]:bowl;
-        const float surface=meet+(bowl-meet)*ease(nearDistance[i]/24.f);
+        const float surface=meet+(bowl-meet)*ease(nearDistance[i]/27.f)*ease(ways[i]/12.f);
         int ground=std::clamp(int(std::lround(surface)),bottom,top-14);
-        const int lofty=(u.look==9 || u.look==10 || u.look==49 || u.look==25)?6:0;
-        const int head=std::max(20,int(std::lround(34.f-10.f*inside+3.f*noise)))+lofty;
+        const int head=std::max(15,int(std::lround(style.vault-style.arch*r*r+style.erosion*noise)));
         const int roof=std::clamp(ground+head,ground+12,top);
         if(!divide.empty())rock.push_back({i,c});
         c=Cell{};made[std::size_t(i)]=1;
         c.flags=Open;c.biome=static_cast<unsigned char>(p.theme);
         const float wetness=u.water==MudWater?-.06f:(u.water==DeepWater || u.water==Brine)?-.04f:
                             u.water==HotRock?-.24f:u.water==FrozenWater?-.12f:-.18f;
-        const bool pool=u.water!=DryFloor && inside<.5f && noise<wetness && nearDistance[i]>16.f && ways[i]>8.f;
+        const bool pool=u.water!=DryFloor && r<(style.form==Outline::Ribbon?.34f:style.form==Outline::Hollow?.42f:.50f) &&
+                        noise<wetness && nearDistance[i]>16.f && ways[i]>12.f;
         if(pool) {
             const int liquid=std::min(ground,datum-3);
             if(u.water==HotRock){ground=liquid;c.deco=DecoLava;G.landCover[i]=5;}
@@ -647,6 +639,26 @@ inline void shapeUnderland(Grid &G,const Plan &p) {
     settleCountry(G,secret,spine);
     levelPools(G,made);
     smoothSpeckle(G,reserved,secret);
+    // Grade dry approaches against their neighbours in simultaneous passes. Ignore
+    // cliffs and decks so a wall or the space under a bridge cannot pull a path down.
+    std::vector<signed char> nextGround(N);
+    for(int pass=0;pass<3;++pass) {
+        for(int i=W+1;i<N-W-1;++i) {
+            const auto &c=G.cells[i];
+            int h=c.ground;nextGround[i]=c.ground;
+            if(i%W==0 || i%W==W-1 || !(c.flags&Open) || reserved[i]<4 || secret[i]<8 ||
+               (c.flags&(Lair|Pad|Wet|Kept)) || c.more || c.deco || c.under!=-128 || c.water!=-128)continue;
+            int sum=0,n=0;
+            for(int d:{-1,1,-W,W,-W-1,-W+1,W-1,W+1}) {
+                const auto &b=G.cells[i+d];
+                if(!(b.flags&Open) || b.under!=-128 || b.water!=-128 || std::abs(h-b.ground)>4)continue;
+                sum+=b.ground;++n;
+            }
+            if(n>=5 && c.roof-h>=8 && std::abs(sum-h*n)*10>=n*(ways[i]<6.f?5:8))
+                nextGround[i]=static_cast<signed char>(std::clamp(h+(sum<h*n?-1:1),-127,126));
+        }
+        for(int i=W+1;i<N-W-1;++i)G.cells[i].ground=nextGround[i];
+    }
     // Patch 705: whatever the passes above did, no open cell is left with its roof under three blocks over its
     // floor or its water (the least the column writer takes a cell to have; saved fixtures are not touched).
     for(auto &c:G.cells) {
@@ -704,7 +716,7 @@ inline void shapeUnderland(Grid &G,const Plan &p) {
             const int x=k+int(n%unsigned(spacing-3)),y=j+int((n>>15)%unsigned(spacing-3));
             if(x>=W-10 || y>=H-10)continue;
             const int i=y*W+x;
-            if(!G.landCover[i] || reserved[i]<13.f || secret[i]<15.f || G.lanes[i] || !G.ecology[i] || G.ecology[i]&HabitatHaven)continue;
+            if(!G.landCover[i] || reserved[i]<15.f || secret[i]<15.f || ways[i]<6.f || G.lanes[i] || !G.ecology[i] || G.ecology[i]&HabitatHaven)continue;
             const int wetDepth=int(G.cells[i].water)-G.cells[i].ground;
             if(wetDepth>(u.water==MudWater?2:0))continue;
             if(ways[i]<8.f)continue;

@@ -47,6 +47,7 @@ clips={}
 for row in np.loadtxt(DATA/'catalog.txt',ndmin=2):
  i,L,a,b,hit,period,beats,look,delay,n,r,g,bl,every,then,wait,shape,flags,leap,prep=map(int,row)
  k=tech[i-3000] if 3000<=i<3200 else ''
+ if not k and i not in arts:continue
  name=labels.get(k,pretty(k)) if k else arts[i]
  role=caster(k) if k else extra.get(i,journey.get(i,2 if i>=3200 else 0))
  family='Greatsword' if i<=2 else ('Co-op' if i>=4024 else 'Weapon arts') if i>=4000 else roles[role]
@@ -71,11 +72,15 @@ for c in clips.values():
   d.name=d.parent+' / '+d.name
   if d.role==0:d.data=np.fromfile(DATA/f'{d.id}-{int(d.gear=="Greatsword")}.bin',np.float32).reshape(-1,27)
 order=['Greatsword']+roles+['Weapon arts','Co-op']
-sequence=sorted(clips.values(),key=lambda c:(order.index(c.family),c.id))
+def playable(c):
+ # Legacy techniques remain reserved in the engine. Show only learned attacks and linked phases.
+ if c.kind=='Elemental art':return c.id in arts and (', '+str(c.id)+', L"') in skills
+ return not c.key or c.key in labels or c.kind=='Follow-up'
+sequence=sorted(filter(playable,clips.values()),key=lambda c:(order.index(c.family),c.id))
 for idx,c in enumerate(sequence,1):
  c.num=idx
  short=c.name.split('  /  ')[-1] if c.id<=2 else c.name
  c.file=f'{idx:03} - {c.family} - '+re.sub(r'[<>:"/\\|?*]+','-',short)+(' (elemental)' if c.kind=='Elemental art' else '')+'.mp4'
-assert len(sequence)==124 and len(set(c.file for c in sequence))==124
+assert len(sequence)>0 and len(set(c.file for c in sequence))==len(sequence)
 if __name__=='__main__':
  for c in sequence:print(c.num,c.id,c.name,c.gear,c.look,c.length)

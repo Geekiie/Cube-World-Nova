@@ -14,7 +14,7 @@
 #include "cube/HitPacket.h"
 #include "cube/ServerUpdates.h"
 #include "cube/SkillTree.h"
-#include "cube/AttackMotion.h"
+#include "cube/ChargeTravel.h"
 #include "cube/SpellSounds.h"
 #include <algorithm>
 #include <cmath>
@@ -465,8 +465,15 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
         V3f push = pushDir;
         push[2] = 0.f;
         if (push.squaredLength() > .0001f) push.normalize();
-        push *= knock * (resists ? .4f : 1.f);
+        // The shape has already chosen the direction of a pull. Applying a
+        // negative magnitude again used to push targets out of a vortex.
+        push *= std::fabs(knock) * (resists ? .4f : 1.f);
         push[2] = knock > 0.f ? 4.f : 1.f;
+        const bool finish=index==TkHeadshot && foe->m_entityData.hp<foe->maxHP()/3.f;
+        if(index==TkFlamePillar && !foe->isBoss())push[2]=8.f;
+        if(index==TkWhirlpool) {
+            const float x=push[0];push[0]-=.62f*push[1];push[1]+=.62f*x;
+        }
         const float damage = base * t.power * power * scale * (1.15f - roll01() * .3f) * (resists ? .7f : 1.f);
         const bool critical = c.rollCritical();
         float dealt = critical ? damage * 2.f : damage;
@@ -480,11 +487,13 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
         }
         const bool dodging = foe->m_entityData.binaryToggles.dodge != 0;
         if (dodging) foe->m_entityData.setToggles(1 << CreatureToggleDodge, false);
-        const bool landed = w.attackCreature(foe, &c, dealt, critical, true, resists ? 0.f : stun, foe->m_entityData.position, push, &out,
+        const bool landed = w.attackCreature(foe, &c, dealt, critical, true, resists ? 0.f : index==TkFrostNova && !foe->isBoss()?1.f:stun, foe->m_entityData.position, push, &out,
                                              &changed, t.magical, AbilityNone, nullptr, true);
         if (dodging) foe->m_entityData.setToggles(1 << CreatureToggleDodge, true);
         // The slow, the burning and the drain only follow a blow that landed (a parried or warded one does neither).
         if (!landed) return;
+        if(finish)c.m_skillCooldowns[tid(index)]/=2;
+        if(index==TkRuneBlade && struck<3)c.m_entityData.mp=(std::min)(1.f,c.m_entityData.mp+.045f);
         if (slowMs > 0 && !w.m_client) foe->m_entityData.slowedTime = (std::max)(foe->m_entityData.slowedTime, slowMs);
         if (burnChance > 0.f && roll01() < burnChance) poison(w, c, *foe, dealt, &out);
         drained += dealt * drain;
@@ -516,6 +525,11 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
                     if (gap.length() > radius + .8f || up > 4.f || up < -(radius + 9.f)) continue;
                 } else if (!w.inRange(eye, foe->sightPosition(), true, radius + .8f)) continue;
                 V3f away(foe->m_entityData.position - centre);
+                if(index==TkRingOfFire && std::hypot(away[0],away[1])<2.f)continue;
+                if(index==TkEarthenWall) {
+                    if(std::fabs(away[0]*aim[0]+away[1]*aim[1])>1.55f)continue;
+                    away=aim;
+                }
                 if (knock < 0.f) away = away * -1.f;
                 hitOne(foe, 1.f, away);
             }
@@ -538,7 +552,9 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
             break;
         }
         case ShLine: {
-            const float length = t.range * wider, half = t.width;
+            auto &run=attack_motion::chargeTravel();
+            const bool charging=index==TkCharge;
+            const float length=charging?V3f(me.position-centre).length():t.range*wider, half=t.width;
             for (auto &entry : w.m_creatures) {
                 Creature *foe = entry.second;
                 if (!foeOf(w, c, foe)) continue;
@@ -549,6 +565,8 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
                 const float side = std::fabs(gap[0] * aim[1] - gap[1] * aim[0]);
                 if (along < -1.f || along > length + .8f || side > half + .9f || std::fabs(up) > 5.f) continue;
                 if (!(t.flags & TkLeap) && !w.inRange(c.sightPosition(), foe->sightPosition(), true, length + 2.f)) continue;
+                if(charging && (!w.inRange(c.sightPosition(),foe->sightPosition(),true,length+4.f) ||
+                   !run.struck.insert(foe->m_id).second))continue;
                 V3f side3(gap[0] - aim[0] * along, gap[1] - aim[1] * along, 0.f);
                 hitOne(foe, 1.f, (t.flags & TkLeap) ? side3 + aim * .5f : aim);
             }
@@ -615,7 +633,7 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
         cue(&out, heard, t.hitSound, .92f + roll01() * .12f, ult ? 1.f : .8f);
         if (ult) burst(&out, heard, t.r, t.g, t.b, 18, 1.6f, .16f, 3.f);
     }
-    noteCast(*b, index, true, ult && (t.shape == ShLine || t.shape == ShCone) ? centre : me.position, centre, aim, t.range * wider,
+    if(index!=TkCharge || struck)noteCast(*b, index, true, ult && (t.shape == ShLine || t.shape == ShCone) ? centre : me.position, centre, aim, t.range * wider,
              t.width * (t.shape == ShCone ? 1.f : wider));
     return struck;
 }
@@ -685,6 +703,18 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
 {
     Book *b = bookOf(c);
     if (!b) return;
+    auto &run=attack_motion::chargeTravel();
+    if(run.owner==&c) {
+        if(b->poseAnimation!=tid(TkCharge) || c.m_entityData.hp<=0 || c.m_entityData.stunTime>0)run.owner=nullptr;
+        else if(run.elapsed>=attack_motion::ChargeStart) {
+            const V3f direction(run.x,run.y,0);
+            strike(w,c,TkCharge,run.last,direction,run.power,out);
+            if(V3f(c.m_entityData.position-run.last).squaredLength()>.01f)
+                burst(&out,run.last,.72f,.61f,.48f,3,.4f,.08f,1.6f);
+            run.last=c.m_entityData.position;
+            if(run.elapsed>=attack_motion::ChargeEnd)run.owner=nullptr;
+        }
+    }
     if (b->poseAnimation) {
         const auto motion = attack_motion::profile(b->poseAnimation);
         // Use interval crossings so slow frames cannot miss a beat or play it twice.
@@ -694,8 +724,14 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
             for (int beat = 0; beat < motion.beats; ++beat) {
                 const int when = motion.release + beat * motion.period;
                 if (b->poseMs >= when || b->poseMs + ms < when) continue;
+                const int index=techniqueIndex(b->poseAnimation);
+                if(!beat && !(t.flags&TkUltimate)) {
+                    if(index!=TkCharge)noteCast(*b,index,false,c.m_entityData.position,areaCentre(w,c,t,groundAim(c),1.f),
+                        groundAim(c),t.range,t.width);
+                    if(t.sound>=0)cue(&out,c.m_entityData.position,t.sound,index==TkReave?.70f:index==TkHamstring?.88f:1.f);
+                }
                 attackFx(out, t, motion, c.m_entityData.position, groundAim(c), false, false);
-                if (t.hitSound < 0 && (beat > 0 || motion.release >= 200)) {
+                if (t.hitSound < 0 && (beat > 0 || t.sound<0)) {
                     using E = attack_motion::Accent;
                     const int sound = motion.accent == E::Arrow ? SoundSalvo2 :
                                       motion.accent == E::Steel ? SoundSwing :
@@ -715,6 +751,15 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
     }
     for (auto &f : b->fields) {
         if (f.technique < 0 || f.pulsesLeft <= 0) continue;
+        if(f.windup && !(technique(f.technique).flags&TkUltimate)) {
+            if(c.m_entityData.stunTime>0 || (b->poseAnimation!=tid(f.technique) && b->poseMs<attack_motion::profile(tid(f.technique)).release)) {
+                f.technique=-1;f.pulsesLeft=0;
+                if(c.m_entityData.stunTime>0)b->poseAnimation=0;
+                continue;
+            }
+            if(f.waitMs<=ms || b->poseMs>=attack_motion::profile(tid(f.technique)).release)
+                f.windup=false;
+        }
         // 2.2.222: a stun before an ultimate's first strike breaks it: half its mana comes back, it recovers in 20 s
         // at most, and its wind-up pose ends.
         if (f.windup && c.m_entityData.stunTime > 0) {
@@ -739,6 +784,30 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
         const int index = f.technique;
         const bool echo = f.echo;
         const float power = f.power;
+        if(!echo && (index==TkDragonBreath || index==TkBarrage)) {
+            // An actively maintained attack tracks aim. Ground fields stay
+            // where the caster put them and survive an ordinary change of aim.
+            if(c.m_entityData.stunTime>0) { f.technique=-1; f.pulsesLeft=0; continue; }
+            aim=groundAim(c);
+        }
+        if(index==TkSnareTrap && !echo) {
+            // A snare waits for a body to enter. Its dormant period is stored
+            // as negative elapsed time on this one-shot field.
+            if (f.waitMs + ms <= 0 && (f.waitMs+ms)/100 == f.waitMs/100) continue;
+            V3x eye = at;
+            eye[2] += Fixed(1.2f);
+            const float radius = t.width * (1.f + (std::max)(-.5f, techMod(c,index,AbRadius)));
+            bool sprung=false;
+            for(auto &entry:w.m_creatures) {
+                if(foeOf(w,c,entry.second) && w.inRange(eye,entry.second->sightPosition(),true,radius+.8f)){
+                    sprung=true;break;
+                }
+            }
+            if(!sprung) {
+                if(f.waitMs<=-6000){f.technique=-1;f.pulsesLeft=0;}
+                continue;
+            }
+        }
         --f.pulsesLeft;
         const int left = f.pulsesLeft;
         // 2.2.222: a hop steers by the caster's aim of the moment, swinging from side to side.
@@ -754,6 +823,12 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
         if (f.pulsesLeft <= 0) f.technique = -1;
         // (strike may queue an echo into this array; the field was updated first.)
         strike(w, c, index, at, aim, power, out);
+        if(index==TkSmokeBomb && !echo && left==0) {
+            Creature::Buff veil;
+            veil.type=t.buffType;veil.sourceId=c.m_id;veil.strength=t.buffStrength;
+            veil.timeRemaining=int(t.buffMs*(1.f+techMod(c,index,AbDuration)));
+            w.applyBuff(&c,veil,&out);
+        }
         if (!echo && !(t.flags & TkUltimate) && fx(c, FxEcho) > 0.f && roll01() < (std::min)(.6f, fx(c, FxEcho)))
             queueField(*b, index, 350, 1, at, aim, power * .7f, false, true);
         // A secondary explosion can outlive the caster's animation. Never steal
@@ -795,9 +870,13 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
     Book *b = bookOf(c);
     if (i < 0 || i >= TechniqueTotal || !b || !b->knowsTechnique[i] || c.m_entityData.hp <= 0.f) return false;
     if (c.m_entityData.stunTime > 0 || c.m_skillCooldowns[ability] > 0) return false;
+    if(strokeHeld(c))return false;
+    const auto motion=attack_motion::profile(ability);
     const float mana = techniqueMana(c, ability);
     if (c.m_entityData.mp + .0001f < mana) return false;
     const Technique &t = technique(i);
+    if(motion && i!=TkCharge && std::none_of(b->fields.begin(),b->fields.end(),
+        [](const auto &f){return f.technique<0 || f.pulsesLeft<=0;}))return false;
     const float power = techniquePower(c, i);
     c.m_entityData.mp = (std::max)(0.f, c.m_entityData.mp - mana);
     c.m_skillCooldowns[ability] = techniqueCooldown(c, ability);
@@ -848,12 +927,19 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
         }
     }
     // The strikes: at once, after a delay, or pulsing for a while (a field).
-    if (t.flags & (TkHit | TkMend)) {
+    if(i==TkCharge) {
+        auto &run=attack_motion::chargeTravel();
+        run.owner=&c;run.last=at;run.power=power;run.struck.clear();run.elapsed=0;
+        run.x=aim[0];run.y=aim[1];
+    } else if (t.flags & (TkHit | TkMend)) {
         const V3x centre = areaCentre(w, c, t, aim, wider);
         const int pulses = (std::max)(1, t.pulses + (t.shape == ShChain ? 0 : int(std::lround(techMod(c, i, AbExtra)))));
         int left = pulses;
         const bool ult = (t.flags & TkUltimate) != 0;
-        if (t.delayMs <= 0) {
+        const int delay=(std::max)(t.delayMs,motion.release);
+        const bool carried=t.follow || i==TkBloodLeap || i==TkTumbleShot ||
+            (!(t.flags&TkLeap) && (t.shape==ShCone || (t.shape==ShRing && t.pulses==1)));
+        if (delay <= 0) {
             strike(w, c, i, centre, aim, power, out);
             --left;
             if (!ult && fx(c, FxEcho) > 0.f && roll01() < (std::min)(.6f, fx(c, FxEcho)))
@@ -861,16 +947,15 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
         }
         // 2.2.222: an ultimate's wait before its first strike is its wind-up (a stun breaks it: stepFields).
         if (left > 0)
-            queueField(*b, i, t.delayMs > 0 ? t.delayMs : (t.pulseMs > 0 ? t.pulseMs : 450), left, centre, aim, power, t.follow, false,
-                       ult && t.delayMs > 0);
+            queueField(*b, i, delay > 0 ? delay : (t.pulseMs > 0 ? t.pulseMs : 450), left, centre, aim, power, carried, false, delay>0 && (ult || bool(motion)));
         else queueThen(*b, t, centre, aim, power);
-        noteCast(*b, i, false, at, centre, aim, t.range * wider, t.width);
+        if(!motion || ult)noteCast(*b, i, false, at, centre, aim, t.range * wider, t.width);
     } else {
         noteCast(*b, i, false, at, at, aim, 0.f, 0.f);
     }
     // Patch 730: a buff goes on after the strikes (Smoke Bomb's camouflage, put on first, hid the caster from
     // the very foes its cloud was to catch, so they were never struck or slowed).
-    if ((t.flags & TkBuff) && t.buffType) {
+    if ((t.flags & TkBuff) && t.buffType && i!=TkSmokeBomb) {
         Creature::Buff buff;
         buff.type = t.buffType;
         buff.timeRemaining = int(float(t.buffMs) * (1.f + techMod(c, i, AbDuration)));
@@ -879,13 +964,12 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
         w.applyBuff(&c, buff, &out);
     }
     // The leap goes last so a dash's line is measured from where it began.
-    if (t.flags & TkLeap) {
+    if ((t.flags & TkLeap) && i!=TkCharge) {
         // The world update carries the creature along `retreat` as it does for Alpha's Retreat and the
         // Assassinate art's leap (forward for a dash, back for a spring away).
         me.retreat = aim * t.leap;
         me.retreat[2] = t.lift > 0.f ? t.lift : t.leap >= 0.f ? 3.f : 8.f; // 2.2.222: an ultimate's own height
     }
-    const auto motion = attack_motion::profile(ability);
     b->poseAnimation = motion ? ability : t.pose;
     b->poseMs = 0;
     const int fieldMs = t.pulses > 1 ? t.delayMs + t.pulses * (t.pulseMs > 0 ? t.pulseMs : 450) : 0;
@@ -898,8 +982,10 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
     else if (motion.release >= 200) burst(&out, c.sightPosition(), t.r, t.g, t.b, 7, .6f, .10f, 2.f);
     // Patch 749: a weapon's swing is pitched as Alpha pitches it at the start of a strike (WorldUpdate.cpp: 1.35
     // to 1.65, an octave lower for a two-handed weapon).
-    if (i == TkPiercingArrow || i == TkHeadshot || i == TkExplosiveShot)
-        cue(&out, at, SoundSalvo2, i == TkHeadshot ? .83f : 1.15f);
+    if(motion && !(t.flags&TkUltimate)) {
+        if(i==TkCharge)cue(&out,at,SoundSmashJump,.72f);
+        if(motion.accent==attack_motion::Accent::Arrow)cue(&out,at,SoundChannel2,.76f,.24f);
+    }
     else if (t.sound == SoundSwing) cue(&out, at, t.sound, (.9f + roll01() * .2f) * (c.hasTwoHandedWeapon() ? .75f : 1.5f));
     else cue(&out, at, t.sound, 1.f + (power - 1.f) * .2f);
     return true;

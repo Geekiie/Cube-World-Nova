@@ -3921,7 +3921,7 @@ void illuminate(const Zone &z,Field &field,int px,int py) {
                 if(mat==caverns::landscape::DecoLava)marvel+=34;
                 const floor_design::Design *design=rock.look>=0?floor_design::of(rock.look):nullptr;
                 int ambient=luminance[std::clamp<int>(cell.biome,0,ThemeCount-1)];
-                int carpet=0;   // patch 701: the light of glowing ground growth (below)
+
                 namespace L=caverns::landscape;
                 // Patch 761: how dark this look keeps the ground between its lights (UnderlandLight.h gloom); the
                 // landing, the camps and the streets keep most of their light, so a traveler arrives in the light.
@@ -3942,9 +3942,16 @@ void illuminate(const Zone &z,Field &field,int px,int py) {
                     // toward rock: the foot of a wall is shaded, a corner or a three-wide crack is deep in shadow, and
                     // the middle of a chamber is the brightest ground (sixty steps between them; forty before).
                     int faces=0;
-                    for(const auto &ring:{std::array<int,2>{1,3},std::array<int,2>{2,3},std::array<int,2>{3,3},
-                                          std::array<int,2>{5,3},std::array<int,2>{8,2},std::array<int,2>{11,1}})
-                        faces+=ring[1]*(sample(sx-ring[0],y)+sample(sx+ring[0],y)+sample(sx,y-ring[0])+sample(sx,y+ring[0]));
+                    for(int dir=0;dir<8;++dir) {
+                        const int dx[]={1,1,0,-1,-1,-1,0,1},dy[]={0,1,1,1,0,-1,-1,-1};
+                        int score=0;
+                        for(int d=1;d<=10;++d) {
+                            if(!sample(sx+dx[dir]*d,y+dy[dir]*d))break;
+                            score+=d<=3?3:1;
+                        }
+                        faces+=score;
+                    }
+                    faces=(faces+1)/2;
                     const auto i=std::size_t((y-rock.y0)*rock.w+(sx-rock.x0));
                     const int marks=rock.art.empty()?0:rock.art[i];
                     const bool path=(!rock.lanes.empty() && rock.lanes[i]) || (cell.more&(L::Trail|L::Street));
@@ -3953,26 +3960,8 @@ void illuminate(const Zone &z,Field &field,int px,int py) {
                     const int way=path?8:(marks&L::ArtRoute)?5:0;
                     ambient=underland_light::exposure(*design,int(cell.roof)-cell.ground,faces,way,shine,(cell.more&L::Town)?16:0,dark,tone.room,tone.lift);
                     marvel/=2;
-                    // Patch 701 (the player: "no exciting shading or cool illuminations"): a look whose ground growth glows
-                    // (CaveFoliage.h: glowing moss, bulbs, bells, candles, crystals) lights the air over its drifts, so
-                    // the floor lies in soft pools of light a dozen blocks across with darker ground between. The same
-                    // drift noise and the same footing rules as growFoliage, so the light is where the plants are.
-                    const int li=cave_foliage::indexOf(rock.look);
-                    const int cover=rock.landCover.empty()?1:rock.landCover[i];
-                    if(li>=0 && cell.water==-128 && cell.under==-128 && mat==L::DecoNone && !path &&
-                       !(cell.flags&(L::Wet|L::Lair|L::Pad)) && !(cell.more&(L::Town|L::Street|L::Rail|L::Camp|L::Trail|L::Haven)) &&
-                       (cover==1 || cover==3 || cover==4)) {
-                        const auto *grown=&cave_foliage::growth[li*cave_foliage::Kinds];
-                        const unsigned seed=caverns::hash(rock.seed^0xf011a9eu,f,rock.look);
-                        const float drift=L::vnoise(seed^0x5eedu,float(sx)/13.f,float(y)/13.f);
-                        const float in=L::ease((drift+.08f)/.22f);
-                        carpet=int(std::lround(in*float((grown[0].glow?46:0)+(grown[1].glow?28:0))));
-                        if(grown[2].glow && (cover==4 || cover==3 || (cell.flags&L::Shore)))
-                            carpet=std::max(carpet,int(std::lround(34.f*L::ease(L::vnoise(seed^0x77e1u,float(sx)/9.f,float(y)/9.f)/.3f))));
-                        // Patch 761: in a dark land the glowing drifts are its light: a drift's heart shines brighter
-                        // and its thin edge gives none, so the light gathers where the growth is thick.
-                        if(dark>0.f)carpet=int(std::lround(float(carpet)*(1.f+.5f*dark)*L::ease((in-.25f*dark)/(1.f-.25f*dark))));
-                    }
+                    // Do not bake light from a noise mask. It used to light empty
+                    // ground, road edges and fixtures where growth never spawned.
                 }
                 const int from=cell.under!=-128?bed+cell.under+1:bed+cell.ground+1;
                 for(int h=std::max(from,field.m_baseZ);h<std::min(bed+cell.roof,field.m_baseZ+field.m_size);++h) {
@@ -3983,10 +3972,10 @@ void illuminate(const Zone &z,Field &field,int px,int py) {
                     // (underland_light::pool), so it reads as a source; it fades as fast above and below it.
                     const int lamp=design?underland_light::pool(glow.distance+.5f*float(std::abs(h-bed-glow.z))):
                         glow.value-4*std::abs(h-bed-glow.z);
-                    const int pool=std::max(lamp,carpet-7*std::max(0,above-1));
+                    const int pool=lamp;
                     const int light=design?underland_light::air(ambient,above,bed+cell.roof-h,pool,marvel,above<=0,dark,gain,tone.lift):
                         std::min(232,ambient+((cell.more&L::Town)?18:0)+marvel-(above<=0?26:0)+std::max(0,pool));
-                    air.color[0]=static_cast<unsigned char>(std::max<int>(air.color[0],light));
+                    air.color[0]=static_cast<unsigned char>(design?light:std::max<int>(air.color[0],light));
                 }
             }
         }

@@ -221,10 +221,10 @@ inline const Move *find(int ability)
         // 2.2.20: the forward air cut: no plunge, a short carry ahead, it keeps a juggled foe up.
         // These clocks already include the weight of the blade. Apply tempo once, not the
         // multiplier shared with the axe and mace. A shallow return keeps the target in reach.
-        {GreatCross,   305, 310, 255,   0, 150, 1.70f,  5.f, 0.f, 0.f,  2.7f, 1.0f, 1, 0, AnimationNovaCombo},
-        {GreatReturn,  195, 295, 255,   0, 140, 1.38f,  4.f, 0.f, 0.f,  2.6f, 1.0f, 1, Juggle, AnimationNovaCombo},
-        {GreatPoint,   215, 250, 345, 155, 255, 1.96f, 11.f, 0.f, .12f, 2.3f, 1.65f,1, Finisher, AnimationNovaCombo},
-        {GreatBreaker, 390, 325, 415, 220, 165, 2.85f, 14.f, 0.f, .32f, 2.7f, 1.1f, 1, Finisher | Spike, AnimationNovaCombo},
+        {GreatCross,   405, 330, 265,   0, 165, 1.70f,  5.f, 0.f, 0.f,  2.7f, 1.0f, 1, 0, AnimationNovaCombo},
+        {GreatReturn,  230, 310, 265,   0, 155, 1.38f,  4.f, 0.f, 0.f,  2.6f, 1.0f, 1, Juggle, AnimationNovaCombo},
+        {GreatPoint,   275, 240, 405, 170, 125, 1.96f, 11.f, 0.f, .12f, 2.3f, 1.65f,1, Finisher, AnimationNovaCombo},
+        {GreatBreaker, 470, 360, 495, 260, 180, 2.85f, 14.f, 0.f, .32f, 2.7f, 1.1f, 1, Finisher | Spike, AnimationNovaCombo},
         {AirLunge,       90, 200, 180,   0, 100, 0.85f,  6.f, 0.f, 0.f,  2.5f, 1.0f, 1, Paced | Aerial | Juggle, AnimationNovaCombo},
     };
     for (const Move &move : table)

@@ -142,7 +142,7 @@ def line(d,xy,s,size,color=WHITE,f='consolab',limit=1230):
     d.text(xy,s,font=font(size,f),fill=color,anchor='lm')
 def layout(c):
     im=Image.new('RGB',(1280,720),BG);d=ImageDraw.Draw(im)
-    line(d,(34,28),f'NOVA  /  {c.num:03} OF 124     ·     {c.family.upper()}    /    {c.kind.upper()}     ·     60 FPS',17,'#ffcc74')
+    line(d,(34,28),f'NOVA  /  {c.num:03} OF {getattr(c,"series",len(sequence))}     ·     {c.family.upper()}    /    {c.kind.upper()}     ·     60 FPS',17,'#ffcc74')
     title=c.name.replace('  /  ','   —   ').replace(' / ','   —   ')
     if c.id<3:title+='   ·   3-hit string'
     elif c.kind!='Follow-up':title+='   —   '+c.verb

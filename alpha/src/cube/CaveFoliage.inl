@@ -60,6 +60,19 @@ void growFoliage(World &w,Zone &z) {
             else if(kind==2 && sort<20u && room>=9)kind=4;
             else if(kind<0 && room>=10 && roll>=985u && roll<994u)kind=4;
             if(room>=11 && roll>=994u && (kind<0 || kind==0 || kind==3))kind=5;
+            // Guard the shoulders of the lane too. Outcrops cluster along
+            // an exposed seam, with open ground between clusters.
+            bool lane=false;
+            if(!G.lanes.empty())for(int dy=-2;dy<=2 && !lane;++dy)for(int dx=-2;dx<=2;++dx)
+                if(G.inside(sx+dx,sy+dy) && G.lanes[std::size_t((sy+dy-G.y0)*G.w+sx+dx-G.x0)]){lane=true;break;}
+            if(lane)continue;
+            if(CF::mineral(G.look)) {
+                const float seam=std::abs(L::vnoise(seed^0xcee1u,sx/23.f,sy/19.f));
+                const unsigned chance=edge?360u:seam<.115f?215u:23u;
+                if(roll>=chance)continue;
+                kind=edge && room>10 && sort<10?5:edge && sort<31?4:
+                     edge || sort<15?2:sort<38?1:sort<72?0:3;
+            } else if((h>>25)%100u>(edge?76u:drift>.10f?62u:32u))continue;
             if(kind<0)continue;
             // The footing must really be there: a natural top block with two blocks of air over it.
             const int top=bed+c.ground;
@@ -74,7 +87,7 @@ void growFoliage(World &w,Zone &z) {
             plant.scale=g.scale*(kind>=4?.9f+.3f*float((h>>21)%64u)/63.f:.72f+.56f*float((h>>21)%64u)/63.f);   // patch 712: a wider spread of sizes
             if(g.sway)plant.flags|=1<<PlantFlagSway;
             if(g.glow)plant.flags|=1<<PlantFlagEmissive;
-            plant.daylight=200.f;
+            plant.daylight=CF::mineral(G.look)?158.f:178.f;
             z.m_plants.push_back(plant);
         }
     }

@@ -14553,6 +14553,7 @@ void GameController::update(int elapsed)
                     pressed.kills.insert(pressed.kills.end(), std::next(updates.kills.begin(), killsBefore), updates.kills.end());
                 };
                 if (element_arts::isArt(m_barAbilities[i])) {
+                    if(skill_tree::strokeHeld(*m_player))continue;
                     int rank = 1;
                     if (const skill_tree::Book *book = skill_tree::bookOf(*m_player)) {
                         int count = 0;

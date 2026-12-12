@@ -46,6 +46,66 @@
         m_animation = AnimationNone;
         break;
     }
+    if(combo::greatCut(nMove)) {
+        // A single two-handed track. The hips lead the hands, which lead the
+        // point. Each stroke inherits the previous planted stance and grip.
+        struct Key {float x,y,z,rx,ry,rz,hip,lean,sink,step,advance;};
+        const Key guard{3,5,1,-24,10,10,-6,0,0,.15f,0};
+        const Key high{5,2,6,0,43,28,-41,7,-1.25f,-.85f,-.14f};
+        const Key low{-5,4,-.4f,0,98,143,39,-5,-1.85f,1,.29f};
+        const Key shoulder{5,3,6,0,44,37,-36,4,-.4f,-.92f,.18f};
+        Key start=guard,load=high,contact{0,9,2,0,84,83,8,-5,-1,1,.27f},finish=low;
+        const bool breaker=nMove==combo::GreatBreaker,point=nMove==combo::GreatPoint;
+        if(nMove==combo::GreatReturn) {
+            start=low;load={-6,2,-.75f,0,99,157,49,-3,-2.45f,1.1f,.12f};
+            contact={.5f,9,1,0,86,99,-10,-2,-1,-.8f,.32f};finish=shoulder;
+        } else if(point) {
+            start=shoulder;load={4,1,1,0,92,106,-24,-1,-1.6f,-1,-.14f};
+            contact={0,11,2,0,85,82,8,-5,-1.4f,1.18f,.43f};
+            finish={0,12,2,0,84,78,12,-6,-1.6f,1.3f,.52f};
+        } else if(breaker) {
+            start=shoulder;load={1,2,10,32,0,0,-9,13,-.5f,-.8f,-.18f};
+            contact={0,9,2,-80,0,0,0,-10,-2,1,.39f};
+            finish={0,8,-1,-85,0,0,0,-14,-2.8f,1.12f,.42f};
+        }
+        auto ramp=[](float t){t=std::clamp(t,0.f,1.f);return t*t*(3.f-2.f*t);};
+        const float u=(nT-nA)/nS;
+        const float coil=ramp(nT/nA);
+        const float recover=ramp((nT-nA-nS-55.f)/(std::max)(1.f,nD-nA-nS-55.f));
+        auto channel=[&](float Key::*member,float lead) {
+            const float a=start.*member,b=load.*member,c=contact.*member,d=finish.*member;
+            const float phase=u+lead*std::sin(3.14159265f*std::clamp(u*2.f,0.f,1.f));
+            // Cubic Hermite through contact: finite tip speed across the hit,
+            // zero speed at the loaded extreme and the end of the follow-through.
+            const float v=std::clamp(phase,0.f,1.f);
+            const float t=v<.5f?2.f*v:2.f*v-1.f;
+            const float tangent=(c-b)*(d-c)>0.f?2.f*(c-b)*(d-c)/(d-b):0.f;
+            const float strike=v<.5f?b+(c-b)*ramp(t)+t*t*(t-1)*tangent:
+                c+(d-c)*ramp(t)+t*(1-t)*(1-t)*tangent;
+            const float value=u<0?a+(b-a)*coil:strike;
+            return value+((point||breaker?guard.*member:d)-value)*recover;
+        };
+        const float lead=.085f;
+        const NovaV3 hand(channel(&Key::x,lead),channel(&Key::y,lead),channel(&Key::z,lead));
+        const NovaV3 wrist(channel(&Key::rx,0),channel(&Key::ry,0),channel(&Key::rz,0));
+        const float a=wrist[0]*.017453293f,b=wrist[1]*.017453293f,c=wrist[2]*.017453293f;
+        const NovaV3 blade(cosf(a)*sinf(b)*cosf(c)+sinf(a)*sinf(c),
+            cosf(a)*sinf(b)*sinf(c)-sinf(a)*cosf(c),cosf(a)*cosf(b));
+        rightHandOffset=hand-rightHandPosition;
+        leftHandOffset=hand-blade*2.15f-leftHandPosition;
+        rightHandRotation=leftHandRotation=wrist;
+        leftShoulderPosition[1]+=10.f;leftShoulderPosition[2]-=4.f;
+        const float hip=channel(&Key::hip,.14f),step=channel(&Key::step,.14f);
+        creatureRotation[2]+=.3f*hip;bodyRotation[2]+=.7f*hip;
+        headRotation[2]-=.74f*hip;bodyRotation[0]+=channel(&Key::lean,.12f);
+        bodyOffset[2]+=channel(&Key::sink,.13f);
+        creatureOffset[1]+=channel(&Key::advance,.14f);
+        rightFootPosition[1]+=step*2.6f;leftFootPosition[1]-=step*2.6f;
+        const float plant=2.4f*ramp((u+.35f)/.28f)*(1-ramp((u+.07f)/.43f));
+        if(nMove==combo::GreatReturn)leftFootLift+=plant;else rightFootLift+=plant;
+        pairedStrike=true;blendRate=.105f;
+        break;
+    }
     if(combo::pairedWeapons(nd)) {
         dual_blades::Cut cut=dual_blades::Across;bool left=false,paired=true;
         const bool inAir=nMove==combo::AirSlash || nMove==combo::AerialStrike || nMove==combo::AirLunge;
@@ -174,12 +234,6 @@
     };
     NovaSpec spec = {PathNone, 0, 0, 0, 0, 0, 0, 0, 0};
     switch (nMove) {
-    // Descend across the body, reverse from the low left guard, then chamber the
-    // point at the hip or shoulder the weight all the way up for the breaker.
-    case combo::GreatCross:   spec = {PathArc, -62, 35, 7.6f, 76, -23, 8.1f, -.55f, 5}; break;
-    case combo::GreatReturn:  spec = {PathArc, -63,-23, 7.4f, 58,  47, 7.5f, -.25f, 2}; side = -1.f; break;
-    case combo::GreatPoint:   spec = {PathThrust, -44,-17, 4.9f, 0, 2, 12.f, -.8f, 0}; break;
-    case combo::GreatBreaker: spec = {PathSlam, 0, 106, 7.6f, 0, -34, 8.3f, -1.6f, 0}; break;
     case combo::ArcLeft: case combo::SweepLeft: spec = {PathArc, -110, 8, 7.4f, 100, 4, 7.4f, 0, 0}; break;
     case combo::ArcRight: case combo::SweepRight: spec = {PathArc, -110, 8, 7.4f, 100, 4, 7.4f, 0, 0}; side = -1.f; break;
     case combo::ArcLeftLow: spec = {PathArc, -105, -42, 7.2f, 100, -46, 7.2f, -0.9f, 0}; break;
@@ -246,9 +300,8 @@
         // cocks 28, carries 26, trails 17 and barely whips: the weight shows in the hang of the windup,
         // the slow start of the strike and the body dragged round after it (unchanged).
         // 2.2.222: a katana cocks short, trails its blade behind the hands and whips it through (a draw cut).
-        const bool great = combo::greatCut(nMove);
-        const float cock = great ? 13.f : nKatana ? 18.f : nTwoHand ? 16.f + 14.f * nHeavy : 14.f + 30.f * nHeavy;
-        const float carry = great ? 12.f : nKatana ? 18.f : nTwoHand ? 12.f + 16.f * nHeavy : 10.f + 30.f * nHeavy;
+        const float cock = nKatana ? 18.f : nTwoHand ? 16.f + 14.f * nHeavy : 14.f + 30.f * nHeavy;
+        const float carry = nKatana ? 18.f : nTwoHand ? 12.f + 16.f * nHeavy : 10.f + 30.f * nHeavy;
         const float lag = nKatana ? 26.f : nTwoHand ? 12.f + 6.f * nHeavy : 30.f + 22.f * nHeavy;
         const float whip = nKatana ? 14.f : nTwoHand ? 6.f : 16.f - 6.f * nHeavy;
         const float cAz = az0 - ux * cock;
@@ -323,10 +376,7 @@
         // follow-through (carry past the end, then back onto the end guard).
         const float q = nA > 0.f ? smooth(nT / (nA * (1.f - 0.18f * nHeavy))) : 1.f;
         const float t = unit((nT - nA) / (nS * 0.9f));
-        // Cross the forward axis inside WorldUpdate's hit window, then brake into guard.
-        // The breaker travels much farther before reaching horizontal.
-        const float p = great ? smooth(t * (nMove == combo::GreatBreaker ? 1.45f : 1.09f))
-                              : mixf(1.f - (1.f - t) * (1.f - t), powf(t, 1.8f), nHeavy);
+        const float p = mixf(1.f - (1.f - t) * (1.f - t), powf(t, 1.8f), nHeavy);
         const float f = unit((nT - nA - nS) / (std::max)(1.f, nD - nA - nS));
         const float carryK = f < 0.3f ? smooth(f / 0.3f) : 1.f - smooth((f - 0.3f) / 0.7f);
         float az, el, r;
@@ -455,11 +505,6 @@
         case PathSlam: {
             // The forward finisher: a hop with the weapon raised high behind the head, then down with the
             // whole body into the ground in front, landing deep and wide.
-            if (nMove == combo::GreatBreaker) {
-                wide = windup ? q : 1.f;
-                pitch -= 9.f * prog * (1.f - f);
-                break;
-            }
             const float hop = unit(nT / (nA + 0.35f * nS));
             const float arc = sinf(nPi * hop);
             rise = (0.6f - 0.2f * nHeavy) * arc;

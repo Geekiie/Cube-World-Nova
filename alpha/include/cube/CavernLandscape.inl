@@ -3879,6 +3879,18 @@ inline Glow glowNear(const Grid &G,int x,int y) {
             // Patch 701: a round pool of light (the block-count distance drew every lamp's light as a diamond).
             const int d=int(std::lround(1.3f*std::sqrt(float((m.lx-x)*(m.lx-x)+(m.ly-y)*(m.ly-y)))));
             if(d>15 || 120-7*d<=best.value)continue;
+            // Reject occluded sources. Walk the ray at head height toward the
+            // emitter, keeping the same absolute coordinates across zone seams.
+            bool clear=true;
+            const int steps=std::max(std::abs(m.lx-x),std::abs(m.ly-y));
+            const float eye=float(G.at(x,y).ground)+2.f;
+            for(int j=1;j<steps && clear;++j) {
+                const float u=float(j)/steps;
+                const auto &v=G.at(x+int(std::lround((m.lx-x)*u)),y+int(std::lround((m.ly-y)*u)));
+                const float z=eye+(m.lz-eye)*u;
+                clear=(v.flags&Open) && z>v.ground && z<v.roof;
+            }
+            if(!clear)continue;
             best.value=120-7*d;best.z=m.lz;
             best.distance=std::sqrt(float((m.lx-x)*(m.lx-x)+(m.ly-y)*(m.ly-y)));
         }

@@ -281,7 +281,7 @@ inline const Technique &technique(int index)
             .look(LkMotes, AnimationDrawBow, 600, .70f, 1.f, .55f, SoundUpgrade2).t;
         t[TkCaltrops] = Make().icon(GStar, ToneNature).cost(18000, .12f).ring(5.f).field(0, 5, 1000).hit(.35f, blade).slow(1500)
             .look(LkBlades, AnimationThrow, 450, .75f, .70f, .55f, SoundSpikeTrap).t;
-        t[TkVolley] = Make().icon(GArrow, ToneNature).cost(16000, .14f).point(16.f, 3.5f).field(450, 4, 350).hit(.55f, blade)
+        t[TkVolley] = Make().icon(GArrow, ToneNature).cost(16000, .14f).point(16.f, 3.5f).field(890, 4, 350).hit(.55f, blade)
             .look(LkRain, AnimationShoot, 600, .85f, .78f, .60f, SoundSalvo2).t;
         t[TkSnareTrap] = Make().icon(GLeaf, ToneNature).cost(20000, .10f).point(6.f, 2.5f).field(800, 1, 0).hit(.4f, blade).slow(5000).stun(.8f)
             .look(LkVines, AnimationThrow, 450, .45f, .85f, .30f, SoundSpikeTrap).t;
@@ -326,7 +326,7 @@ inline const Technique &technique(int index)
             .look(LkPillar, AnimationSupportRay, 900, 1.f, .55f, .15f, SoundFireTrap).t;
         t[TkDragonBreath] = Make().icon(GFlame, ToneFire).cost(12000, .18f).cone(9.f, 35.f).field(0, 5, 220).hit(.45f, spell).burn(.35f)
             .look(LkBreath, AnimationFirebolt, 1100, 1.f, .50f, .10f, SoundFireball).t;
-        t[TkRingOfFire] = Make().icon(GSwirl, ToneFire).cost(22000, .22f).ring(5.f).field(0, 6, 700, true).hit(.45f, spell).burn(.4f)
+        t[TkRingOfFire] = Make().icon(GSwirl, ToneFire).cost(22000, .22f).ring(6.f).field(0, 6, 700, true).hit(.45f, spell).burn(.4f)
             .look(LkFlames, AnimationCastSpell, 600, 1.f, .40f, .10f, SoundFireTrap).t;
         // Water: the player on 2.2.18 "Make the healing for the water mage less strong starting out ... It should be
         // pretty bad and basic at first": the heals start small; Tidewater, Spring Tide, Monsoon and Ocean's
@@ -427,7 +427,7 @@ inline const Technique &technique(int index)
             .look(LkMotes, AnimationCastSpell, 500, .80f, .65f, 1.f, SoundMagic02).t;
         t[TkMendingRune] = Make().icon(GRune, ToneWater).cost(30000, .25f).heal(.15f, true, 10.f).boon(6000, FxRegen, .012f)
             .look(LkRunes, AnimationHealingStream, 700, .55f, 1.f, .80f, SoundUpgrade2).t;
-        t[TkStarfall] = Make().icon(GStar, ToneArcane).cost(20000, .22f).point(15.f, 4.f).field(500, 4, 400).hit(.8f, spell)
+        t[TkStarfall] = Make().icon(GStar, ToneArcane).cost(20000, .22f).point(15.f, 4.f).field(500, 4, 400).hit(.8f, spell).mend(.025f)
             .look(LkMeteor, AnimationSupportRay, 900, .80f, .70f, 1.f, SoundMagic0256).t;
         // ---- 2.2.222 ultimates ----
         // Each costs most of the mana bar and recovers in two to three minutes (Archmage and the recovery nodes move
@@ -664,14 +664,14 @@ inline const Node *catalog(int &count)
         {600, ClassWarrior, TreeClass, 1, 0, 1, 2, 0, 0, KindActive, 0, GMountain, ToneSteel, FxAbUnlock, 1.f, FxAbPoints, 5.f, A::AbilitySmash, L"Smash", L"Leap toward your aim and crush the ground where you land. Smash skill %2."},
         {601, ClassWarrior, TreeClass, 3, 0, 1, 2, 0, 0, KindActive, 0, GSword, ToneSteel, FxAbUnlock, 1.f, FxNone, 0, tid(TkHamstring), L"Hamstring", L"A low sweep through the foes before you: they are cut and slowed for 4 s."},
         {602, ClassWarrior, TreeClass, 1, 1, 1, 2, 600, 1, KindActive, 0, GSwirl, ToneSteel, FxAbUnlock, 1.f, FxAbPoints, 5.f, A::AbilityCyclone, L"Cyclone", L"Spin with your weapon out, striking all around and turning blows aside. Cyclone skill %2."},
-        {603, ClassWarrior, TreeClass, 3, 1, 1, 2, 601, 1, KindActive, 0, GAxe, ToneSteel, FxAbUnlock, 1.f, FxNone, 0, tid(TkSunder), L"Sunder", L"An overhead chop that splits the ground in front of you: a heavy blow that may stun."},
+        {603, ClassWarrior, TreeClass, 3, 1, 1, 2, 601, 1, KindUpgrade, 0, GAxe, ToneSteel, FxAbKnock, -6.f, FxNone, 0, tid(TkHamstring), L"Heel Hook", L"Hamstring draws fleeing foes back toward you by %1."},
         {604, ClassWarrior, TreeClass, 0, 1, 2, 1, 600, 1, KindUpgrade, 0, GMountain, ToneSteel, FxAbCooldown, .12f, FxAbPoints, 3.f, A::AbilitySmash, L"Earthbreaker", L"Smash recovers %1 sooner and lands harder (+%2 Smash skill)."},
         {605, ClassWarrior, TreeClass, 2, 2, 1, 2, 0, 0, KindActive, 0, GHorn, ToneSteel, FxAbUnlock, 1.f, FxNone, 0, tid(TkWarCry), L"War Cry", L"Roar: enemies within 12 blocks turn on you, and for 6 s you take 15% less damage and shake off stuns."},
         {606, ClassWarrior, TreeClass, 4, 2, 2, 1, 601, 1, KindUpgrade, 0, GSword, ToneSteel, FxAbSlow, 1500.f, FxAbRadius, .20f, tid(TkHamstring), L"Crippling Cut", L"Hamstring slows %1 longer and reaches %2 further."},
         {607, ClassWarrior, TreeClass, 0, 2, 1, 2, 604, 1, KindActive, 0, GMountain, ToneStone, FxAbUnlock, 1.f, FxNone, 0, tid(TkShockwave), L"Shockwave", L"Slam the ground: a line of stone spikes erupts along your aim, throwing back and slowing what it meets."},
-        {608, ClassWarrior, TreeClass, 1, 3, 1, 2, 602, 1, KindActive, 0, GBoot, ToneSteel, FxAbUnlock, 1.f, FxNone, 0, tid(TkCharge), L"Charge", L"Rush 14 blocks along your aim, bowling over and dazing every foe in the way."},
+        {608, ClassWarrior, TreeClass, 1, 3, 1, 2, 602, 1, KindActive, 0, GBoot, ToneSteel, FxAbUnlock, 1.f, FxNone, 0, tid(TkCharge), L"Charge", L"Brace, then rush up to 14 blocks along your aim. Only foes in your path are bowled aside."},
         {609, ClassWarrior, TreeClass, 2, 3, 2, 1, 605, 1, KindUpgrade, 0, GHorn, ToneSteel, FxAbHeal, .05f, FxAbDuration, .25f, tid(TkWarCry), L"Rallying Roar", L"War Cry also heals you for %1 of your health and its guard lasts %2 longer."},
-        {610, ClassWarrior, TreeClass, 3, 3, 2, 1, 603, 1, KindUpgrade, 0, GAxe, ToneSteel, FxAbStun, .25f, FxAbRadius, .20f, tid(TkSunder), L"Skull Splitter", L"Sunder stuns %1 more often and splits %2 wider."},
+        {610, ClassWarrior, TreeClass, 3, 3, 2, 1, 603, 1, KindUpgrade, 0, GAxe, ToneSteel, FxAbStun, .15f, FxAbCooldown, .10f, tid(TkHamstring), L"Cut the Tendon", L"Hamstring has an extra %1 chance to stun and recovers %2 sooner."},
         {611, ClassWarrior, TreeClass, 3, 4, 1, 2, 610, 1, KindActive, 0, GPlus, ToneRed, FxAbUnlock, 1.f, FxNone, 0, tid(TkSecondWind), L"Second Wind", L"Catch your breath: heal 16% of your health at once and 1.5% more every second for 6 s."},
         {612, ClassWarrior, TreeClass, 0, 4, 2, 1, 607, 1, KindUpgrade, 0, GMountain, ToneStone, FxAbExtra, 1.f, FxAbSlow, 800.f, tid(TkShockwave), L"Fissure", L"The ground keeps breaking: Shockwave erupts %1 more time and slows %2 longer."},
         {613, ClassWarrior, TreeClass, 1, 4, 2, 1, 608, 1, KindUpgrade, 0, GBoot, ToneSteel, FxAbStun, .25f, FxAbWard, .06f, tid(TkCharge), L"Unstoppable", L"Charge stuns %1 more often and wraps you in a ward worth %2 of your health."},
@@ -682,16 +682,16 @@ inline const Node *catalog(int &count)
         {618, ClassWarrior, TreeClass, 3, 6, 1, 3, 614, 1, KindKeystone, 30, GCrown, ToneSteel, FxCastWard, .08f, FxStunResist, .20f, 0, L"Iron Resolve", L"Every ability you use wraps you in a ward worth %1 of your health; stuns are %2 shorter."},
         // Berserker
         {620, ClassWarrior, TreeSpecA, 2, 0, 1, 2, 0, 0, KindActive, 0, GSkull, ToneBlood, FxAbUnlock, 1.f, FxAbPoints, 5.f, A::AbilityWarFrenzy, L"War Frenzy", L"Fly into a frenzy for 10 s. War Frenzy skill %2."},
-        {621, ClassWarrior, TreeSpecA, 1, 1, 1, 2, 620, 1, KindActive, 0, GAxe, ToneBlood, FxAbUnlock, 1.f, FxNone, 0, tid(TkReave), L"Reave", L"A wide, savage cleave: every foe before you is torn and a third of the damage heals you."},
+        {621, ClassWarrior, TreeSpecA, 1, 1, 1, 2, 620, 1, KindActive, 0, GAxe, ToneBlood, FxAbUnlock, 1.f, FxNone, 0, tid(TkReave), L"Reave", L"Draw a rising cleave across the pack. Recover 30% of damage as health."},
         {622, ClassWarrior, TreeSpecA, 3, 1, 2, 1, 620, 1, KindUpgrade, 0, GSkull, ToneBlood, FxAbDuration, .20f, FxAbCooldown, .10f, A::AbilityWarFrenzy, L"Frenzied Pace", L"War Frenzy lasts %1 longer and recovers %2 sooner."},
         {623, ClassWarrior, TreeSpecA, 2, 2, 1, 2, 620, 1, KindActive, 0, GFist, ToneBlood, FxAbUnlock, 1.f, FxAbPoints, 5.f, A::AbilityRockFist, L"Rock Fist", L"Drive through a line of enemies with a stone fist. Rock Fist skill %2."},
         {624, ClassWarrior, TreeSpecA, 0, 2, 1, 2, 621, 1, KindActive, 0, GSkull, ToneBlood, FxAbUnlock, 1.f, FxNone, 0, tid(TkBloodlust), L"Bloodlust", L"For 8 s you attack 30% faster and your hits heal you for 6% of their damage."},
         {625, ClassWarrior, TreeSpecA, 1, 3, 2, 1, 621, 1, KindUpgrade, 0, GAxe, ToneBlood, FxAbDrain, .15f, FxAbRadius, .20f, tid(TkReave), L"Gorge", L"Reave heals you for %1 more of its damage and cleaves %2 wider."},
         {626, ClassWarrior, TreeSpecA, 3, 3, 2, 1, 623, 1, KindUpgrade, 0, GFist, ToneBlood, FxAbCooldown, .12f, FxAbPoints, 3.f, A::AbilityRockFist, L"Shattering Fist", L"Rock Fist recovers %1 sooner and drives harder (+%2 Rock Fist skill)."},
-        {627, ClassWarrior, TreeSpecA, 2, 4, 1, 2, 623, 1, KindActive, 0, GMountain, ToneFire, FxAbUnlock, 1.f, FxNone, 0, tid(TkRampage), L"Rampage", L"Slam the ground: enemies within 6 blocks take a heavy blow, are thrown back and may be stunned."},
+        {627, ClassWarrior, TreeSpecA, 2, 4, 1, 2, 623, 1, KindUpgrade, 0, GMountain, ToneFire, FxAbPoints, 4.f, FxAbCooldown, .15f, A::AbilityRockFist, L"Stone Knuckle", L"Rock Fist gains %1 skill and recovers %2 sooner."},
         {628, ClassWarrior, TreeSpecA, 0, 4, 3, 1, 624, 1, KindPassive, 0, GFlame, ToneBlood, FxRage, .02f, FxNone, 0, 0, L"Rage", L"The closer to death, the harder you hit: +%1 damage for every tenth of your health missing."},
         {629, ClassWarrior, TreeSpecA, 1, 5, 1, 2, 627, 1, KindActive, 0, GFoot, ToneBlood, FxAbUnlock, 1.f, FxNone, 0, tid(TkBloodLeap), L"Blood Leap", L"Hurl yourself 12 blocks forward and come down on your foes, scattering them."},
-        {630, ClassWarrior, TreeSpecA, 3, 5, 2, 1, 627, 1, KindUpgrade, 0, GMountain, ToneFire, FxAbExtra, 1.f, FxAbStun, .15f, tid(TkRampage), L"Earthshatter", L"Rampage's ground breaks again: %1 aftershock, and it stuns %2 more often."},
+        {630, ClassWarrior, TreeSpecA, 3, 5, 2, 1, 627, 1, KindUpgrade, 0, GMountain, ToneFire, FxAbDamage, .14f, FxAbMana, .12f, A::AbilityRockFist, L"Fault Hammer", L"Rock Fist strikes %1 harder and costs %2 less mana."},
         {631, ClassWarrior, TreeSpecA, 1, 6, 1, 3, 627, 1, KindKeystone, 31, GCrown, ToneBlood, FxRage, .05f, FxLifeSteal, .04f, 0, L"Blood Rage", L"+%1 more damage for every tenth of health missing, and your hits heal %2 of their damage."},
         {632, ClassWarrior, TreeSpecA, 3, 6, 1, 3, 627, 1, KindKeystone, 31, GCrown, ToneBlood, FxAttackSpeed, .12f, FxArmor, -.10f, 0, L"Berserk", L"You attack %1 faster, but have %2 less armour."},
         // Guardian
@@ -720,7 +720,7 @@ inline const Node *catalog(int &count)
         {667, ClassRanger, TreeClass, 3, 3, 1, 2, 664, 1, KindActive, 0, GArrow, ToneNature, FxAbUnlock, 1.f, FxNone, 0, tid(TkVolley), L"Volley", L"Loose arrows high into the air: they rain on the spot ahead in four waves."},
         {668, ClassRanger, TreeClass, 1, 3, 1, 2, 662, 1, KindActive, 0, GStar, ToneNature, FxAbUnlock, 1.f, FxNone, 0, tid(TkCaltrops), L"Caltrops", L"Scatter caltrops around you: foes within 5 blocks are cut and slowed for 5 s."},
         {669, ClassRanger, TreeClass, 2, 3, 2, 1, 665, 1, KindUpgrade, 0, GLeaf, ToneNature, FxAbPoints, 3.f, FxAbCooldown, .15f, A::AbilityEntangle, L"Deep Roots", L"+%1 Entangle skill and it recovers %2 sooner."},
-        {670, ClassRanger, TreeClass, 1, 4, 1, 2, 668, 1, KindActive, 0, GLeaf, ToneNature, FxAbUnlock, 1.f, FxNone, 0, tid(TkSnareTrap), L"Snare Trap", L"Toss a snare a few blocks ahead: it springs shut, rooting and slowing what stands there."},
+        {670, ClassRanger, TreeClass, 1, 4, 1, 2, 668, 1, KindActive, 0, GLeaf, ToneNature, FxAbUnlock, 1.f, FxNone, 0, tid(TkSnareTrap), L"Snare Trap", L"Set a snare ahead. It waits up to six seconds to catch and slow intruders."},
         {671, ClassRanger, TreeClass, 3, 4, 2, 1, 667, 1, KindUpgrade, 0, GArrow, ToneNature, FxAbExtra, 1.f, FxAbRadius, .20f, tid(TkVolley), L"Arrow Storm", L"Volley rains %1 more wave and covers %2 more ground."},
         {672, ClassRanger, TreeClass, 0, 4, 2, 1, 668, 1, KindUpgrade, 0, GStar, ToneNature, FxAbBurn, .20f, FxAbExtra, 1.f, tid(TkCaltrops), L"Barbed", L"Caltrops make foes bleed (%1 chance) and bite %2 more time."},
         {673, ClassRanger, TreeClass, 2, 5, 2, 1, 667, 1, KindPassive, 0, GClock, ToneNature, FxKillRefresh, 1500.f, FxNone, 0, 0, L"Hunter's Instinct", L"Each enemy you fell takes %1 off every ability's recovery."},
@@ -728,12 +728,12 @@ inline const Node *catalog(int &count)
         {675, ClassRanger, TreeClass, 3, 6, 1, 3, 673, 1, KindKeystone, 33, GCrown, ToneNature, FxRunSpeed, .08f, FxEvasion, .06f, 0, L"Pathfinder", L"You run %1 faster and shrug off %2 of blows."},
         // Sniper
         {680, ClassRanger, TreeSpecA, 2, 0, 1, 2, 0, 0, KindActive, 0, GTarget, ToneTeal, FxAbUnlock, 1.f, FxAbPoints, 5.f, A::AbilityAim, L"Aim", L"Hold still and gather stealth for a deadly shot. Aim skill %2."},
-        {681, ClassRanger, TreeSpecA, 1, 1, 1, 2, 680, 1, KindActive, 0, GTarget, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkHeadshot), L"Headshot", L"One perfect shot at the foe nearest your aim, up to 30 blocks off: a crushing blow that may stun."},
+        {681, ClassRanger, TreeSpecA, 1, 1, 1, 2, 680, 1, KindActive, 0, GTarget, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkHeadshot), L"Headshot", L"Pick off a single target up to 30 blocks away. A shot against a foe below one third health resets half its cooldown."},
         {682, ClassRanger, TreeSpecA, 3, 1, 2, 1, 680, 1, KindUpgrade, 0, GClock, ToneTeal, FxAbCooldown, .15f, FxAbPoints, 3.f, A::AbilityAim, L"Patient Hunter", L"Aim recovers %1 sooner (+%2 Aim skill)."},
         {683, ClassRanger, TreeSpecA, 2, 2, 1, 2, 680, 1, KindActive, 0, GTarget, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkSteadyAim), L"Steady Aim", L"For 6 s: +35% ranged damage and critical hits deal 25% more."},
         {684, ClassRanger, TreeSpecA, 0, 2, 1, 2, 681, 1, KindActive, 0, GFlame, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkExplosiveShot), L"Explosive Shot", L"An arrow with a charge: it bursts on the spot ahead, throwing foes back and setting some burning."},
         {685, ClassRanger, TreeSpecA, 1, 3, 2, 1, 681, 1, KindUpgrade, 0, GSkull, ToneTeal, FxAbStun, .20f, FxAbCooldown, .15f, tid(TkHeadshot), L"Execution Round", L"Headshot stuns %1 more often and recovers %2 sooner."},
-        {686, ClassRanger, TreeSpecA, 3, 3, 1, 2, 683, 1, KindActive, 0, GArrow, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkConcussive), L"Concussive Blast", L"A burst of force throws enemies within 5 blocks away while you spring back."},
+        {686, ClassRanger, TreeSpecA, 3, 3, 1, 2, 683, 1, KindUpgrade, 0, GArrow, ToneTeal, FxAbDuration, .35f, FxAbWard, .10f, tid(TkSteadyAim), L"Hold Breath", L"Steady Aim lasts %1 longer and grants a ward worth %2 of your health."},
         {687, ClassRanger, TreeSpecA, 2, 4, 1, 2, 683, 1, KindActive, 0, GBow, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkBarrage), L"Barrage", L"Empty your quiver down a narrow cone: four quick waves of arrows."},
         {688, ClassRanger, TreeSpecA, 0, 4, 2, 1, 684, 1, KindUpgrade, 0, GFlame, ToneTeal, FxAbExtra, 1.f, FxAbBurn, .20f, tid(TkExplosiveShot), L"Cluster Bomb", L"Explosive Shot bursts %1 more time and sets %2 more foes burning."},
         {689, ClassRanger, TreeSpecA, 2, 5, 2, 1, 687, 1, KindUpgrade, 0, GBow, ToneTeal, FxAbSlow, 1200.f, FxAbExtra, 1.f, tid(TkBarrage), L"Suppressing Fire", L"Barrage slows what it hits for %1 and looses %2 more wave."},
@@ -761,12 +761,12 @@ inline const Node *catalog(int &count)
         {722, ClassMage, TreeClass, 1, 1, 1, 2, 720, 1, KindActive, 0, GStar, ToneArcane, FxAbUnlock, 1.f, FxAbPoints, 5.f, A::AbilityTeleport, L"Teleport", L"Blink a short way along your aim. Teleport skill %2."},
         {723, ClassMage, TreeClass, 3, 1, 2, 1, 721, 1, KindUpgrade, 0, GStar, ToneArcane, FxAbExtra, 1.f, FxAbCooldown, .10f, tid(TkArcaneMissiles), L"Seeking Missiles", L"Arcane Missiles leap to %1 more foe and recover %2 sooner."},
         {724, ClassMage, TreeClass, 2, 2, 1, 2, 722, 1, KindActive, 0, GRune, ToneArcane, FxAbUnlock, 1.f, FxAbPoints, 5.f, A::AbilityArcaneBind, L"Arcane Bind", L"Bind one enemy in bands of your element. Bind skill %2."},
-        {725, ClassMage, TreeClass, 0, 2, 1, 2, 720, 1, KindActive, 0, GSnow, ToneWater, FxAbUnlock, 1.f, FxNone, 0, tid(TkFrostNova), L"Frost Nova", L"A ring of frost bursts from you: enemies within 7 blocks are struck and slowed for 3 s."},
-        {726, ClassMage, TreeClass, 3, 3, 1, 2, 721, 1, KindActive, 0, GSwirl, ToneArcane, FxAbUnlock, 1.f, FxNone, 0, tid(TkArcaneOrb), L"Arcane Orb", L"A slow orb settles on the spot ahead and pulses three times, drawing foes into it."},
+        {725, ClassMage, TreeClass, 0, 2, 1, 2, 720, 1, KindActive, 0, GSnow, ToneWater, FxAbUnlock, 1.f, FxNone, 0, tid(TkFrostNova), L"Frost Nova", L"Freeze nearby foes in place, then leave them slowed for 3 s."},
+        {726, ClassMage, TreeClass, 3, 3, 1, 2, 721, 1, KindUpgrade, 0, GSwirl, ToneArcane, FxAbExtra, 1.f, FxNone, 0, tid(TkArcaneMissiles), L"Ricochet", L"Each wave of Arcane Missiles finds %1 more nearby foe."},
         {727, ClassMage, TreeClass, 1, 3, 2, 1, 720, 1, KindUpgrade, 0, GRune, ToneArcane, FxAbDuration, .25f, FxAbPoints, 3.f, A::AbilityManaShield, L"Thick Shield", L"Mana Shield lasts %1 longer and holds more (+%2 Mana Shield skill)."},
         {728, ClassMage, TreeClass, 2, 4, 1, 2, 724, 1, KindActive, 0, GBolt, ToneArcane, FxAbUnlock, 1.f, FxNone, 0, tid(TkArcaneSurge), L"Arcane Surge", L"Restore half your mana at once; +15% spell damage for 6 s."},
         {729, ClassMage, TreeClass, 0, 4, 2, 1, 725, 1, KindUpgrade, 0, GSnow, ToneWater, FxAbStun, .20f, FxAbSlow, 1500.f, tid(TkFrostNova), L"Deep Freeze", L"Frost Nova freezes foes solid (%1 more stun chance) and slows %2 longer."},
-        {730, ClassMage, TreeClass, 4, 4, 2, 1, 726, 1, KindUpgrade, 0, GSwirl, ToneArcane, FxAbKnock, -4.f, FxAbExtra, 1.f, tid(TkArcaneOrb), L"Singularity", L"Arcane Orb pulls harder and pulses %2 more time."},
+        {730, ClassMage, TreeClass, 4, 4, 2, 1, 726, 1, KindUpgrade, 0, GSwirl, ToneArcane, FxAbWard, .04f, FxNone, 0, tid(TkArcaneMissiles), L"Refracting Shell", L"Casting Arcane Missiles wards you for %1 of your health."},
         {731, ClassMage, TreeClass, 1, 5, 2, 1, 722, 1, KindUpgrade, 0, GStar, ToneArcane, FxAbCooldown, .20f, FxAbPoints, 3.f, A::AbilityTeleport, L"Blink Mastery", L"Teleport recovers %1 sooner and carries further (+%2 Teleport skill)."},
         {732, ClassMage, TreeClass, 3, 5, 2, 1, 728, 1, KindPassive, 0, GDrop, ToneArcane, FxManaOnHit, .01f, FxNone, 0, 0, L"Mana Font", L"Each hit you land returns %1 of your mana."},
         {733, ClassMage, TreeClass, 1, 6, 1, 3, 728, 1, KindKeystone, 36, GCrown, ToneArcane, FxAbilityPower, .12f, FxManaCost, -.10f, 0, L"Archmage", L"Your abilities strike %1 harder, but cost %2 more mana."},
@@ -775,14 +775,14 @@ inline const Node *catalog(int &count)
         {740, ClassMage, TreeSpecA, 2, 0, 1, 2, 0, 0, KindActive, 0, GFlame, ToneFire, FxAbUnlock, 1.f, FxAbPoints, 5.f, A::AbilityFireExplosion, L"Fire Explosion", L"Detonate the air around you in fire. Explosion skill %2."},
         {741, ClassMage, TreeSpecA, 1, 1, 1, 2, 740, 1, KindActive, 0, GFlame, ToneFire, FxAbUnlock, 1.f, FxNone, 0, tid(TkDragonBreath), L"Dragon's Breath", L"Breathe a gout of flame down a cone before you for a second, setting foes burning."},
         {742, ClassMage, TreeSpecA, 3, 1, 2, 1, 740, 1, KindUpgrade, 0, GFlame, ToneFire, FxAbDamage, .15f, FxAbCooldown, .10f, A::AbilityFireExplosion, L"Blast Radius", L"Fire Explosion strikes %1 harder and recovers %2 sooner."},
-        {743, ClassMage, TreeSpecA, 3, 2, 1, 2, 740, 1, KindActive, 0, GFlame, ToneFire, FxAbUnlock, 1.f, FxNone, 0, tid(TkFlamePillar), L"Flame Pillar", L"A column of fire roars up from the ground ahead and burns there for 2 s."},
+        {743, ClassMage, TreeSpecA, 3, 2, 1, 2, 740, 1, KindActive, 0, GFlame, ToneFire, FxAbUnlock, 1.f, FxNone, 0, tid(TkFlamePillar), L"Flame Pillar", L"A column of fire erupts ahead for 2 s. Each beat lifts enemies off their feet."},
         {744, ClassMage, TreeSpecA, 0, 2, 1, 2, 741, 1, KindActive, 0, GFlame, ToneFire, FxAbUnlock, 1.f, FxNone, 0, tid(TkCombustion), L"Combustion", L"For 8 s: +25% critical chance and half your hits set enemies burning."},
-        {745, ClassMage, TreeSpecA, 2, 3, 1, 2, 741, 1, KindActive, 0, GFlame, ToneFire, FxAbUnlock, 1.f, FxNone, 0, tid(TkFlameWave), L"Flame Wave", L"A ring of fire bursts outward: enemies within 8 blocks are thrown back and singed."},
+        {745, ClassMage, TreeSpecA, 2, 3, 1, 2, 741, 1, KindUpgrade, 0, GFlame, ToneFire, FxAbRadius, .24f, FxNone, 0, tid(TkDragonBreath), L"Bellows", L"Widen the breath cone and extend its reach by %1."},
         {746, ClassMage, TreeSpecA, 1, 3, 2, 1, 741, 1, KindUpgrade, 0, GFlame, ToneFire, FxAbBurn, .20f, FxAbExtra, 1.f, tid(TkDragonBreath), L"Searing Breath", L"Dragon's Breath sets %1 more foes burning and lasts %2 more gout."},
-        {747, ClassMage, TreeSpecA, 1, 4, 1, 2, 745, 1, KindActive, 0, GSwirl, ToneFire, FxAbUnlock, 1.f, FxNone, 0, tid(TkRingOfFire), L"Ring of Fire", L"A ring of flame circles you for 4 s, burning everything that comes close."},
+        {747, ClassMage, TreeSpecA, 1, 4, 1, 2, 745, 1, KindActive, 0, GSwirl, ToneFire, FxAbUnlock, 1.f, FxNone, 0, tid(TkRingOfFire), L"Ring of Fire", L"An orbiting band of flame burns foes between 2 and 6 blocks away for 4 s. Keep them on its rim."},
         {748, ClassMage, TreeSpecA, 3, 4, 2, 1, 743, 1, KindUpgrade, 0, GFlame, ToneFire, FxAbExtra, 1.f, FxAbRadius, .20f, tid(TkFlamePillar), L"Inferno Column", L"Flame Pillar burns %1 more time and spreads %2 wider."},
-        {749, ClassMage, TreeSpecA, 2, 5, 1, 2, 745, 1, KindActive, 0, GStar, ToneFire, FxAbUnlock, 1.f, FxNone, 0, tid(TkMeteor), L"Meteor", L"Call down a burning stone: a second later it smashes into the spot ahead, flinging foes and setting them alight."},
-        {750, ClassMage, TreeSpecA, 0, 5, 2, 1, 745, 1, KindUpgrade, 0, GFlame, ToneFire, FxAbKnock, 6.f, FxAbDrain, .10f, tid(TkFlameWave), L"Backdraft", L"Flame Wave throws foes further, and %2 of its damage flows back to you as health."},
+        {749, ClassMage, TreeSpecA, 2, 5, 1, 2, 745, 1, KindUpgrade, 0, GStar, ToneFire, FxAbWard, .14f, FxNone, 0, tid(TkDragonBreath), L"Kiln Skin", L"Ward yourself for %1 of your health as you breathe fire."},
+        {750, ClassMage, TreeSpecA, 0, 5, 2, 1, 745, 1, KindUpgrade, 0, GFlame, ToneFire, FxAbKnock, 3.f, FxAbDrain, .04f, tid(TkDragonBreath), L"Backdraft", L"The fire pushes enemies back by %1 and returns %2 of damage as health."},
         {751, ClassMage, TreeSpecA, 1, 6, 1, 3, 749, 1, KindKeystone, 37, GCrown, ToneFire, FxBurn, .15f, FxAbilityPower, .06f, 0, L"Inferno", L"%1 more chance to set enemies burning and your abilities strike %2 harder."},
         {752, ClassMage, TreeSpecA, 3, 6, 1, 3, 749, 1, KindKeystone, 37, GCrown, ToneFire, FxLastStand, .20f, FxCastHeal, .02f, 0, L"Phoenix", L"Once every three minutes a killing blow leaves you at %1 of your health; every ability you use heals %2."},
         {753, ClassMage, TreeSpecA, 4, 5, 2, 1, 743, 1, KindPassive, 0, GFlame, ToneFire, FxBurn, .04f, FxNone, 0, 0, L"Kindling", L"%1 chance that a hit sets the enemy burning."},
@@ -796,7 +796,7 @@ inline const Node *catalog(int &count)
         {766, ClassMage, TreeSpecB, 1, 3, 1, 2, 763, 1, KindActive, 0, GShield, ToneWater, FxAbUnlock, 1.f, FxNone, 0, tid(TkBubbleWard), L"Bubble Ward", L"A bubble of water takes blows worth 15% of your health for 8 s."},
         {767, ClassMage, TreeSpecB, 2, 4, 1, 2, 763, 1, KindActive, 0, GDrop, ToneWater, FxAbUnlock, 1.f, FxNone, 0, tid(TkHealingRain), L"Healing Rain", L"A soft rain falls on the spot ahead for 5 s, healing you and friends under it a little each beat."},
         {768, ClassMage, TreeSpecB, 3, 4, 2, 1, 763, 1, KindUpgrade, 0, GDrop, ToneWater, FxAbHeal, .06f, FxAbCooldown, .15f, tid(TkTidalMend), L"Spring Tide", L"Tidal Mend heals %1 more of health and recovers %2 sooner."},
-        {769, ClassMage, TreeSpecB, 0, 4, 1, 2, 764, 1, KindActive, 0, GSwirl, ToneWater, FxAbUnlock, 1.f, FxNone, 0, tid(TkWhirlpool), L"Whirlpool", L"A whirlpool opens on the spot ahead, dragging foes into its middle and slowing them."},
+        {769, ClassMage, TreeSpecB, 0, 4, 1, 2, 764, 1, KindActive, 0, GSwirl, ToneWater, FxAbUnlock, 1.f, FxNone, 0, tid(TkWhirlpool), L"Whirlpool", L"A vortex pulls enemies in a spiral toward the eye, slowing them for your next spell."},
         {770, ClassMage, TreeSpecB, 2, 5, 2, 1, 767, 1, KindUpgrade, 0, GDrop, ToneWater, FxAbExtra, 2.f, FxAbHeal, .01f, tid(TkHealingRain), L"Monsoon", L"Healing Rain falls %1 beats longer and each beat heals %2 more."},
         {771, ClassMage, TreeSpecB, 0, 5, 2, 1, 761, 1, KindUpgrade, 0, GWave, ToneWater, FxAbStun, .20f, FxAbRadius, .20f, tid(TkTidalWave), L"Breaker", L"Tidal Wave knocks foes off their feet (%1 stun chance) and rolls %2 further."},
         {772, ClassMage, TreeSpecB, 4, 5, 2, 1, 762, 1, KindPassive, 0, GPlus, ToneWater, FxHealPower, .10f, FxRegen, .003f, 0, L"Wellspring of Life", L"Your healing is %1 stronger and you recover %2 of your health a second out of combat."},
@@ -815,10 +815,10 @@ inline const Node *catalog(int &count)
         {784, ClassMage, TreeSpecC, 0, 2, 1, 2, 781, 1, KindActive, 0, GSkull, ToneStone, FxAbUnlock, 1.f, FxNone, 0, tid(TkPetrify), L"Petrify", L"Turn the foe nearest your aim to stone: it cannot move or act for a while, and stays slowed after."},
         {785, ClassMage, TreeSpecC, 3, 3, 2, 2, 782, 1, KindActive, 0, GMountain, ToneBrown, FxAbUnlock, 1.f, FxNone, 0, 3204, L"Rockfall", L"Rocks crash down on up to five foes within 16 blocks. Rank 2 strikes 20% harder."},
         {786, ClassMage, TreeSpecC, 1, 3, 2, 1, 784, 1, KindUpgrade, 0, GSkull, ToneStone, FxAbExtra, 1.f, FxAbSlow, 1500.f, tid(TkPetrify), L"Basilisk Gaze", L"Petrify spreads to %1 more foe near the first and slows %2 longer."},
-        {787, ClassMage, TreeSpecC, 2, 4, 1, 2, 783, 1, KindActive, 0, GMountain, ToneStone, FxAbUnlock, 1.f, FxNone, 0, tid(TkEarthenWall), L"Earthen Wall", L"Raise a wall of earth just ahead for 5 s: foes that reach it are shoved back."},
-        {789, ClassMage, TreeSpecC, 4, 4, 2, 2, 785, 1, KindActive, 0, GMountain, ToneBrown, FxAbUnlock, 1.f, FxNone, 0, 3205, L"Fault Line", L"Nine spikes roll out in a fast line toward your aim. Rank 2 strikes 20% harder."},
+        {787, ClassMage, TreeSpecC, 2, 4, 1, 2, 783, 1, KindActive, 0, GMountain, ToneStone, FxAbUnlock, 1.f, FxNone, 0, tid(TkEarthenWall), L"Earthen Wall", L"Raise a wide barrier across your aim for 5 s. It pushes enemies back to the far side."},
+        {789, ClassMage, TreeSpecC, 4, 4, 2, 2, 785, 1, KindPassive, 0, GMountain, ToneBrown, FxCastWard, .025f, FxNone, 0, 0, L"Basalt Shell", L"Casting a technique grants a ward worth %1 of your health."},
         {788, ClassMage, TreeSpecC, 1, 5, 2, 1, 787, 1, KindUpgrade, 0, GMountain, ToneStone, FxAbExtra, 2.f, FxAbKnock, 4.f, tid(TkEarthenWall), L"Rampart", L"Earthen Wall stands %1 beats longer and shoves foes further."},
-        {790, ClassMage, TreeSpecC, 2, 5, 1, 2, 787, 1, KindActive, 0, GMountain, ToneBrown, FxAbUnlock, 1.f, FxNone, 0, tid(TkLandslide), L"Landslide", L"Bring a hillside down the cone before you: rock and earth bury foes and hurl them away."},
+        {790, ClassMage, TreeSpecC, 2, 5, 1, 2, 787, 1, KindUpgrade, 0, GMountain, ToneBrown, FxAbSlow, 1400.f, FxAbStun, .22f, tid(TkEarthenWall), L"Gatehouse", L"Earthen Wall holds enemies for %1 longer with a %2 chance to stun on contact."},
         {791, ClassMage, TreeSpecC, 4, 5, 2, 1, 789, 1, KindPassive, 0, GAnchor, ToneStone, FxStunResist, .15f, FxArmor, .05f, 0, L"Bedrock", L"Stuns on you are %1 shorter; +%2 armour."},
         {792, ClassMage, TreeSpecC, 1, 6, 1, 3, 790, 1, KindKeystone, 39, GCrown, ToneStone, FxCastWard, .08f, FxArmor, .15f, 0, L"Mountain Heart", L"Every technique you use wards you for %1 of your health; +%2 armour."},
         {793, ClassMage, TreeSpecC, 3, 6, 1, 3, 790, 1, KindKeystone, 39, GCrown, ToneStone, FxCooldown, .08f, FxStunResist, .20f, 0, L"Tectonic", L"Abilities recover %1 sooner; stuns on you are %2 shorter."},
@@ -830,7 +830,7 @@ inline const Node *catalog(int &count)
         {804, ClassMage, TreeSpecD, 0, 2, 2, 1, 801, 1, KindUpgrade, 0, GBolt, ToneTeal, FxAbWard, .06f, FxAbCooldown, .15f, tid(TkSparkDash), L"Afterimage", L"Spark Dash leaves you warded for %1 of your health and recovers %2 sooner."},
         {805, ClassMage, TreeSpecD, 3, 3, 1, 2, 802, 1, KindActive, 0, GBolt, ToneIndigo, FxAbUnlock, 1.f, FxNone, 0, tid(TkLightningStrike), L"Lightning Strike", L"Half a second after you point, a bolt from the sky strikes the spot ahead with a stunning crash."},
         {807, ClassMage, TreeSpecD, 1, 3, 2, 2, 801, 1, KindActive, 0, GBolt, ToneArcane, FxAbUnlock, 1.f, FxNone, 0, 3223, L"Overcharge", L"For 6 s your spells leave your hands with no windup. Rank 2 is stronger still."},
-        {808, ClassMage, TreeSpecD, 0, 4, 2, 2, 807, 1, KindActive, 0, GBolt, ToneIndigo, FxAbUnlock, 1.f, FxNone, 0, 3222, L"Storm Call", L"Lightning strikes up to five foes within 16 blocks. Rank 2 strikes 20% harder."},
+        {808, ClassMage, TreeSpecD, 0, 4, 2, 2, 807, 1, KindUpgrade, 0, GBolt, ToneIndigo, FxAbSlow, 1600.f, FxAbMana, .12f, tid(TkSparkDash), L"Slipstream", L"Spark Dash leaves pursuers slowed for %1 and costs %2 less mana."},
         {810, ClassMage, TreeSpecD, 2, 4, 2, 2, 803, 1, KindActive, 0, GStar, ToneIndigo, FxAbUnlock, 1.f, FxNone, 0, 3224, L"Ball Lightning", L"A slow orb drifts out, zapping every foe within 4 blocks, then bursts. Rank 2 strikes 20% harder."},
         {806, ClassMage, TreeSpecD, 4, 4, 2, 1, 805, 1, KindUpgrade, 0, GBolt, ToneIndigo, FxAbExtra, 1.f, FxAbRadius, .25f, tid(TkLightningStrike), L"Thunderhead", L"Lightning Strike falls %1 more time and over %2 more ground."},
         {811, ClassMage, TreeSpecD, 4, 5, 2, 1, 805, 1, KindPassive, 0, GBolt, ToneIndigo, FxManaOnHit, .008f, FxNone, 0, 0, L"Conductive", L"Each hit you land returns %1 of your mana."},
@@ -843,13 +843,13 @@ inline const Node *catalog(int &count)
         {822, ClassRogue, TreeClass, 4, 0, 1, 2, 0, 0, KindActive, 0, GFist, ToneShadow, FxAbUnlock, 1.f, FxNone, 0, tid(TkGouge), L"Gouge", L"A dirty jab to the foe right before you: it is stunned and cannot act for a moment."},
         {823, ClassRogue, TreeClass, 2, 1, 1, 2, 820, 1, KindActive, 0, GFoot, ToneShadow, FxAbUnlock, 1.f, FxNone, 0, tid(TkShadowstep), L"Shadowstep", L"Dart forward in a blur; for 3 s your blows from behind or from the shadows deal 50% more."},
         {824, ClassRogue, TreeClass, 0, 1, 2, 1, 821, 1, KindPassive, 0, GFeather, ToneShadow, FxSneakSpeed, .08f, FxNone, 0, 0, L"Silent Step", L"You sneak %1 faster."},
-        {825, ClassRogue, TreeClass, 4, 1, 1, 2, 822, 1, KindActive, 0, GDagger, ToneBlood, FxAbUnlock, 1.f, FxNone, 0, tid(TkEviscerate), L"Eviscerate", L"A brutal stab at the foe before you; the wound bleeds."},
+        {825, ClassRogue, TreeClass, 4, 1, 1, 2, 822, 1, KindUpgrade, 0, GDagger, ToneBlood, FxAbBurn, .55f, FxNone, 0, tid(TkGouge), L"Open Wound", L"Gouge has a %1 chance to leave a bleeding wound."},
         {826, ClassRogue, TreeClass, 0, 2, 1, 1, 821, 2, KindPassive, 0, GFoot, ToneShadow, FxCrawl, 1.f, FxNone, 0, 0, L"Crawl", L"The sneak key with the walk key drops you to a crawl: lower, slower and quieter still."},
         {827, ClassRogue, TreeClass, 2, 2, 1, 2, 823, 1, KindActive, 0, GDagger, ToneShadow, FxAbUnlock, 1.f, FxNone, 0, tid(TkFanOfKnives), L"Fan of Knives", L"Spin and fling knives in every direction: foes within 5 blocks are cut, some left bleeding."},
         {828, ClassRogue, TreeClass, 3, 2, 2, 1, 820, 1, KindUpgrade, 0, GArrow, ToneShadow, FxAbCooldown, .15f, FxAbDamage, .20f, A::AbilityIntercept, L"Lunge", L"Intercept recovers %1 sooner and strikes %2 harder."},
         {829, ClassRogue, TreeClass, 1, 3, 2, 1, 823, 1, KindPassive, 0, GDagger, ToneShadow, FxBackstab, .10f, FxNone, 0, 0, L"Backstab", L"+%1 damage from behind an enemy or out of sneaking."},
         {830, ClassRogue, TreeClass, 3, 3, 1, 2, 823, 1, KindActive, 0, GMask, ToneShadow, FxAbUnlock, 1.f, FxNone, 0, tid(TkSmokeBomb), L"Smoke Bomb", L"Vanish in a cloud of smoke for 5 s; foes caught in it stumble, slowed."},
-        {831, ClassRogue, TreeClass, 4, 3, 2, 1, 825, 1, KindUpgrade, 0, GDagger, ToneBlood, FxAbBurn, .30f, FxAbDrain, .10f, tid(TkEviscerate), L"Hemorrhage", L"Eviscerate always leaves a wound (+%1) and %2 of its damage heals you."},
+        {831, ClassRogue, TreeClass, 4, 3, 2, 1, 825, 1, KindUpgrade, 0, GDagger, ToneBlood, FxAbDrain, .15f, FxAbCooldown, .12f, tid(TkGouge), L"Hemorrhage", L"Gouge returns %1 of damage as health and recovers %2 sooner."},
         {832, ClassRogue, TreeClass, 2, 4, 1, 2, 827, 1, KindActive, 0, GFeather, ToneShadow, FxAbUnlock, 1.f, FxNone, 0, tid(TkTumble), L"Tumble", L"Flip away from your aim; for 2 s you shrug off half of all blows."},
         {833, ClassRogue, TreeClass, 1, 4, 2, 1, 827, 1, KindUpgrade, 0, GDagger, ToneShadow, FxAbBurn, .25f, FxAbRadius, .25f, tid(TkFanOfKnives), L"Poisoned Fans", L"Fan of Knives leaves %1 more foes bleeding and flies %2 further."},
         {834, ClassRogue, TreeClass, 3, 4, 2, 1, 822, 1, KindUpgrade, 0, GFist, ToneShadow, FxAbSlow, 2000.f, FxAbCooldown, .15f, tid(TkGouge), L"Blinding Gouge", L"Gouge leaves the foe slowed for %1 after the stun and recovers %2 sooner."},
@@ -880,7 +880,7 @@ inline const Node *catalog(int &count)
         {865, ClassRogue, TreeSpecB, 3, 3, 1, 2, 863, 1, KindActive, 0, GMoon, ToneIndigo, FxAbUnlock, 1.f, FxNone, 0, tid(TkShadowLeap), L"Shadow Leap", L"Spring away, leaving your shadow behind: a moment later it bursts, stunning foes around it."},
         {866, ClassRogue, TreeSpecB, 1, 3, 2, 1, 861, 1, KindUpgrade, 0, GDagger, ToneIndigo, FxAbExtra, 1.f, FxAbSlow, 800.f, tid(TkKunaiVolley), L"Kunai Rain", L"Kunai Volley throws %1 more time and slows what it hits for %2."},
         {867, ClassRogue, TreeSpecB, 2, 4, 1, 2, 863, 1, KindActive, 0, GSwirl, ToneIndigo, FxAbUnlock, 1.f, FxNone, 0, tid(TkBladeStorm), L"Blade Storm", L"Become a whirl of steel for 2 s, cutting everything close as you move."},
-        {868, ClassRogue, TreeSpecB, 0, 4, 1, 2, 864, 1, KindActive, 0, GStar, ToneIndigo, FxAbUnlock, 1.f, FxNone, 0, tid(TkIronCaltrops), L"Iron Caltrops", L"Scatter iron spikes: foes within 6 blocks are cut and slowed, again and again."},
+        {868, ClassRogue, TreeSpecB, 0, 4, 1, 2, 864, 1, KindUpgrade, 0, GStar, ToneIndigo, FxAbStun, .28f, FxNone, 0, tid(TkKunaiVolley), L"Pinning Needles", L"Each kunai has a %1 chance to stun a pursuer."},
         {869, ClassRogue, TreeSpecB, 4, 4, 2, 1, 863, 1, KindUpgrade, 0, GMoon, ToneIndigo, FxAbPoints, 3.f, FxAbCooldown, .15f, A::AbilityShadowBind, L"Shadow Grip", L"+%1 bind skill and Shadow Bind recovers %2 sooner."},
         {870, ClassRogue, TreeSpecB, 2, 5, 2, 1, 867, 1, KindUpgrade, 0, GSwirl, ToneIndigo, FxAbExtra, 2.f, FxAbRadius, .20f, tid(TkBladeStorm), L"Tempest", L"Blade Storm spins %1 beats longer and %2 wider."},
         {871, ClassRogue, TreeSpecB, 4, 5, 2, 1, 865, 1, KindPassive, 0, GSwirl, ToneIndigo, FxParryRefresh, 1500.f, FxParryWindow, 15.f, 0, L"Counter Stance", L"Each landed parry takes %1 off every ability's recovery; your parry window is %2 wider."},
@@ -889,11 +889,11 @@ inline const Node *catalog(int &count)
 
         // ===== Runekeeper =====
         {880, ClassRunekeeper, TreeClass, 1, 0, 1, 2, 0, 0, KindActive, 0, GRune, ToneTeal, FxAbUnlock, 1.f, FxAbPoints, 5.f, A::AbilityManaShield, L"Mana Shield", L"Wrap yourself in mana that takes blows for you. Mana Shield skill %2."},
-        {881, ClassRunekeeper, TreeClass, 3, 0, 1, 2, 0, 0, KindActive, 0, GSword, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkRuneBlade), L"Rune Blade", L"Your weapon flares with runes: a wide magic cut through the foes before you."},
+        {881, ClassRunekeeper, TreeClass, 3, 0, 1, 2, 0, 0, KindActive, 0, GSword, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkRuneBlade), L"Rune Blade", L"A sweeping inscription restores mana for each foe hit, up to three."},
         {882, ClassRunekeeper, TreeClass, 1, 1, 1, 2, 880, 1, KindActive, 0, GRune, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkRuneWard), L"Rune Ward", L"A ward that takes blows worth a quarter of your health, for 8 s."},
-        {883, ClassRunekeeper, TreeClass, 3, 1, 1, 2, 881, 1, KindActive, 0, GRune, ToneArcane, FxAbUnlock, 1.f, FxNone, 0, tid(TkGlyphBurst), L"Glyph Burst", L"A glyph bursts around you: enemies within 7 blocks are struck and thrown back."},
+        {883, ClassRunekeeper, TreeClass, 3, 1, 1, 2, 881, 1, KindUpgrade, 0, GRune, ToneArcane, FxAbKnock, 11.f, FxNone, 0, tid(TkRuneBlade), L"Repulsion", L"Rune Blade drives foes back by %1 to make space."},
         {884, ClassRunekeeper, TreeClass, 2, 2, 1, 2, 880, 1, KindActive, 0, GAnchor, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkRunicChains), L"Runic Chains", L"Chains of light lash the foe nearest your aim and three more, slowing them all."},
-        {885, ClassRunekeeper, TreeClass, 3, 3, 2, 1, 883, 1, KindUpgrade, 0, GRune, ToneArcane, FxAbRadius, .25f, FxAbStun, .20f, tid(TkGlyphBurst), L"Resonance", L"Glyph Burst reaches %1 further and stuns %2 more often."},
+        {885, ClassRunekeeper, TreeClass, 3, 3, 2, 1, 883, 1, KindUpgrade, 0, GRune, ToneArcane, FxAbRadius, .20f, FxAbStun, .15f, tid(TkRuneBlade), L"Resonance", L"Rune Blade reaches %1 further and stuns %2 more often."},
         {886, ClassRunekeeper, TreeClass, 1, 3, 1, 2, 882, 1, KindActive, 0, GRune, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkRuneTrap), L"Rune Trap", L"Etch a rune on the spot ahead: a moment later it detonates, stunning foes on it."},
         {887, ClassRunekeeper, TreeClass, 0, 3, 2, 1, 880, 1, KindUpgrade, 0, GShield, ToneTeal, FxAbDuration, .25f, FxAbPoints, 3.f, A::AbilityManaShield, L"Sigil Shield", L"Mana Shield lasts %1 longer and holds more (+%2 Mana Shield skill)."},
         {888, ClassRunekeeper, TreeClass, 2, 4, 1, 2, 884, 1, KindActive, 0, GStar, ToneTeal, FxAbUnlock, 1.f, FxNone, 0, tid(TkSigilPower), L"Sigil of Power", L"Inscribe a sigil around you for 5 s: foes in it are struck each beat, and you and friends in it mend a little."},
@@ -925,7 +925,7 @@ inline const Node *catalog(int &count)
         {924, ClassRunekeeper, TreeSpecB, 0, 2, 3, 1, 921, 1, KindPassive, 0, GPlus, ToneArcane, FxHealPower, .10f, FxNone, 0, 0, L"Insight", L"Your healing is %1 stronger."},
         {925, ClassRunekeeper, TreeSpecB, 1, 3, 1, 2, 921, 1, KindActive, 0, GRune, ToneWater, FxAbUnlock, 1.f, FxNone, 0, tid(TkMendingRune), L"Mending Rune", L"Heal yourself and allies within 10 blocks for 15%, then 1.2% a second for 6 s."},
         {926, ClassRunekeeper, TreeSpecB, 4, 3, 2, 1, 922, 1, KindUpgrade, 0, GStar, ToneArcane, FxAbCooldown, .20f, FxAbPoints, 3.f, A::AbilityTeleport, L"Far Step", L"Teleport recovers %1 sooner and carries further (+%2 Teleport skill)."},
-        {927, ClassRunekeeper, TreeSpecB, 2, 4, 1, 2, 923, 1, KindActive, 0, GStar, ToneArcane, FxAbUnlock, 1.f, FxNone, 0, tid(TkStarfall), L"Starfall", L"Stars fall on the spot ahead in four waves, striking every foe beneath them."},
+        {927, ClassRunekeeper, TreeSpecB, 2, 4, 1, 2, 923, 1, KindActive, 0, GStar, ToneArcane, FxAbUnlock, 1.f, FxNone, 0, tid(TkStarfall), L"Starfall", L"Call four falling stars. Each impact also mends allies in the impact zone."},
         {929, ClassRunekeeper, TreeSpecB, 1, 5, 2, 1, 925, 1, KindUpgrade, 0, GRune, ToneWater, FxAbHeal, .05f, FxAbDuration, .40f, tid(TkMendingRune), L"Renewal", L"Mending Rune heals %1 more of health at once and its mending lasts %2 longer."},
         {930, ClassRunekeeper, TreeSpecB, 3, 5, 2, 1, 927, 1, KindUpgrade, 0, GStar, ToneArcane, FxAbExtra, 1.f, FxAbRadius, .20f, tid(TkStarfall), L"Comet Shower", L"Starfall rains %1 more wave over %2 more ground."},
         {931, ClassRunekeeper, TreeSpecB, 1, 6, 1, 3, 927, 1, KindKeystone, 46, GCrown, ToneArcane, FxHealPower, .20f, FxCooldown, .06f, 0, L"Prophet", L"Your healing is %1 stronger and abilities recover %2 sooner."},

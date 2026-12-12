@@ -975,6 +975,14 @@ void spawnLook(GameController &g, const Cast &k)
         }
     }
     if (!k.pulse) {
+        if(k.technique==TkVolley) {
+            // Draw finishes first. Lift the flight from the bow, then let
+            // the field's first pulse bring the shafts down at the destination.
+            for(int i=-2;i<=2;++i)
+                nfx::add(g,nfx::Spark,chest+aim*.85f+P3(0,0,.68f),aim*9.f+P3(0,0,20)+side*float(i),
+                         C4(.88f,.82f,.58f,1.f),.09f,355);
+            return;
+        }
         // The cast: a short flourish on the caster (and a meteor's or a boulder's flight toward its spot).
         switch (t.look) {
         case LkMeteor: {

@@ -46,7 +46,7 @@ inline Pose sample(Profile m, int ms, bool twoHands, bool bowRight, bool crossbo
     if (!m || ms < 0 || ms >= m.length) return p;
     auto ramp = [](float x) { x = std::clamp(x,0.f,1.f); return x*x*(3.f-2.f*x); };
     const float last = float(m.release + (m.beats-1)*m.period);
-    const float lead = (std::min)(m.release*.53f, 165.f);
+    const float lead = (std::min)(m.release*.53f, 205.f);
     const float age = float(ms);
     const int beat = m.period ? std::clamp(int((age-m.release+.5f*m.period)/m.period),0,m.beats-1) : 0;
     const float delta = age - float(m.release + beat*m.period);
@@ -56,7 +56,7 @@ inline Pose sample(Profile m, int ms, bool twoHands, bool bowRight, bool crossbo
     // Between repeated strokes the wrists must come back to the next cock,
     // rather than jumping there as the nearest beat changes.
     const float hit = 1.f-ramp(std::fabs(delta)/(m.period ? .47f*m.period : 145.f));
-    const float k = m.beats>1 && m.action==A::Falcon ? hit : ramp((delta+lead)/(lead+65.f));
+    const float k = m.beats>1 ? hit : ramp((delta+lead)/(lead+65.f));
     const float swing = 2.f*k-1.f;
     const float reach = std::sin(3.141593f*k);
     const float t = age/m.length;
@@ -86,16 +86,44 @@ inline Pose sample(Profile m, int ms, bool twoHands, bool bowRight, bool crossbo
     }
     case A::Sweep: case A::LowCut: {
         const bool low=m.action==A::LowCut;
-        p.right=V(-5.8f*swing,4.6f+4.f*reach,low ? -2.9f : 2.f-2.f*swing);
-        p.wrist=V(low ? -110.f : -85.f,0,68.f*swing);
-        p.left=V(-6.f,2.f-3.f*k,3.f);
-        p.twist=39.f*swing; p.turn=14.f*swing;
-        p.lean=low ? -16.f : -6.f;
-        p.dip=low ? -1.9f : -.8f; p.bank=5.f*swing;
+        // Y is the edge of the iron sword. Turn that edge into the
+        // horizontal arc, with the foot and hip arriving ahead of the hilt.
+        const float sweep=ramp(.5f+delta/(low?300.f:390.f));
+        const float hip=ramp(.5f+(delta+48.f)/(low?375.f:460.f));
+        const float step=ramp(.5f+(delta+86.f)/390.f);
+        const float arc=std::sin(3.141593f*sweep);
+        const bool rune=m.accent==Accent::Rune;
+        const float sideCut=low||rune?1.f:-1.f;
+        p.right=V(sideCut*(6.f-12.f*sweep),3.2f+5.6f*arc,
+            low?-2.4f+.65f*arc:rune?3.f-3.f*sweep:-2.2f+8.f*sweep);
+        p.wrist=V(0,low?94.f:rune?84.f:105.f-36.f*sweep,
+                  90.f+sideCut*((sweep-.5f)*(low?92.f:126.f)-11.f));
+        p.left=V(-6.f,2.f-3.f*hip,3.f);
+        p.twist=sideCut*(hip-.5f)*(low?62.f:78.f);
+        p.turn=sideCut*(hip-.5f)*29.f;
+        p.lean=low?-4.f:-6.f+8.f*sweep;
+        p.dip=low?-2.5f+.6f*sweep:-2.1f+2.45f*hip;
+        p.bank=sideCut*(low?4.f:9.f)*(2*hip-1);
+        p.stride=sideCut*(2.f*step-.9f);
+        p.lift=1.8f*std::sin(3.141593f*step);
         p.trail=true; p.grip=twoHands;
         break;
     }
-    case A::Rush: case A::Stab: case A::Bash: {
+    case A::Rush:
+        if(m.accent==Accent::Steel) {
+            const float go=ramp((age-ChargeStart+55.f)/145.f);
+            const float run=chargeFraction(ms),foot=std::sin(run*15.708f);
+            p.right=V(4.f-3.f*hit,3.f+6.f*hit,2.f+hit);
+            p.wrist=V(-28.f-38.f*go-11.f*hit,29.f*(1-hit),-12.f);
+            p.left=V(-4.f,7.f+4.f*go,3.f);
+            p.twist=-38.f+45.f*hit;p.lean=-9.f-16.f*go+11.f*hit;
+            p.stride=-.85f+go*(.85f+1.35f*foot)+.9f*hit;
+            p.lift=2.4f*std::abs(foot);p.dip=-2.4f+.65f*std::abs(foot);
+            p.grip=twoHands;p.trail=go>.5f;
+            break;
+        }
+        [[fallthrough]];
+    case A::Stab: case A::Bash: {
         const bool bash=m.action==A::Bash;
         const float drive=m.action==A::Rush ? k : hit;
         p.right=V(5.f-3.f*drive,1.f+10.5f*drive,1.f+1.6f*drive);
@@ -128,7 +156,7 @@ inline Pose sample(Profile m, int ms, bool twoHands, bool bowRight, bool crossbo
         const float weave=std::sin(3.141593f*(age-m.release)/m.period);
         both(8.f,2.f,1.f,-90.f);
         p.right[2]+=2.7f*weave; p.left[2]-=2.7f*weave;
-        p.wrist[2]=-72.f; p.off[2]=72.f;
+        p.wrist=V(0,90,18); p.off=V(0,90,162);
         p.bank=6.f*weave; p.lean=-6.f; p.dip=-1.f; p.stride=.25f;
         p.trail=true; p.grip=twoHands;
         break;
@@ -138,18 +166,22 @@ inline Pose sample(Profile m, int ms, bool twoHands, bool bowRight, bool crossbo
         both(-2.7f+10.6f*k,5.2f+3.f*reach,cut ? 3.f-3.f*k : 1.f,-84.f);
         p.left[2]-=2.5f*(1.f-k); p.right[2]+=2.5f*(1.f-k);
         p.wrist[2]=-69.f*swing; p.off[2]=69.f*swing;
+        if(cut){p.wrist=V(0,98,90.f-69.f*swing);p.off=V(0,82,90.f+69.f*swing);}
         p.lean=7.f-21.f*k; p.dip=-1.1f; p.trail=cut;
         break;
     }
     case A::Draw: case A::Volley: case A::Strafe: case A::Recoil: {
         const float mirror=bowRight ? 1.f : -1.f;
         const float high=m.action==A::Volley ? 1.f : 0.f;
-        const float pull=m.beats>1 ? 1.f-hit : 1.f-k;
+        // Keep tension until the arrow is released. Draw the next one
+        // between beats, and let the bow arm settle after the final shot.
+        const float pull=m.beats>1 ? 1.f-ramp(delta/75.f)*(1-ramp((delta-75.f)/45.f)):
+            ramp(age/(m.release*.80f))*(1.f-ramp(delta/95.f));
         const float sweep=m.action==A::Strafe ? (m.beats>1 ? t*2.f-1.f : swing) : 0.f;
         const float distance=crossbow ? 7.f : 9.6f;
-        p.twist=mirror*58.f;
+        p.twist=mirror*(45.f+13.f*pull);
         p.turn=36.f*sweep;
-        p.lean=high*24.f+hit*6.f;
+        p.lean=high*(10.f+18.f*pull)+hit*4.f;
         p.bank=m.action==A::Recoil ? -24.f*hit : -6.f*mirror;
         p.lift=m.action==A::Recoil ? 3.2f*hit : 0.f;
         p.stride=-mirror*.8f;
@@ -207,6 +239,18 @@ inline Pose sample(Profile m, int ms, bool twoHands, bool bowRight, bool crossbo
         both(2.f+radius*(3.8f+1.6f*std::cos(a)),6.f+2.f*k,2.5f,-55.f);
         p.right[2]+=4.f*std::sin(a)*radius; p.left[2]-=4.f*std::sin(a)*radius;
         p.twist=24.f*std::cos(a)*radius; p.lean=-9.f*k;
+        if(m.action==A::Orbit) {
+            if(m.accent==Accent::Water) { // low spiral, pulling toward the eye
+                p.right=V(7.f*std::cos(a),5+3*std::sin(a),-2+6*k);
+                p.left=V(-4,8-5*k,3+3*k);p.dip=-2*(1-k);p.bank=12*std::cos(a);
+            } else if(m.accent==Accent::Ember) {
+                both(2+6*k,4,7-8*k,-52);p.turn=65*swing;p.stride=1.2f*swing;
+            } else if(m.accent==Accent::Spark) {
+                both(2+4*k,5,8-11*k,20-100*k);p.dip=-2.4f*k;p.lift=3*(1-k);
+            } else if(m.accent==Accent::Arcane) {
+                both(8-6*k,6+4*k,5, -35);p.dip=-2*k;p.lean=16-28*k;
+            }
+        }
         break;
     }
     case A::Sky:
@@ -215,9 +259,16 @@ inline Pose sample(Profile m, int ms, bool twoHands, bool bowRight, bool crossbo
         break;
     default: break;
     }
+    // Weight transfer before contact and a delayed recoil on the free side.
+    const float loadBeat=std::sin(3.141593f*ramp(age/m.release));
+    const float settle=std::sin(3.141593f*out);
+    if(m.action!=A::Spin && m.action!=A::Leap) {
+        p.dip-=.95f*loadBeat+.43f*settle;
+        p.lean+=6.f*loadBeat-3.f*settle;
+        if(!p.grip)p.left[2]+=.75f*loadBeat-.5f*settle;
+    }
     if (p.grip) {
-        // The haft runs along local +Z. All braced grips above have zero Y rotation
-        // except the slight cant of an overhead cut.
+        // The haft runs along local +Z. Rotate it with the same Rz Ry Rx basis as the weapon.
         const float r=.017453293f, a=p.wrist[0]*r, b=p.wrist[1]*r, c=p.wrist[2]*r;
         const float x=std::cos(a)*std::sin(b), y=-std::sin(a);
         p.left=p.right-V(x*std::cos(c)-y*std::sin(c),x*std::sin(c)+y*std::cos(c),std::cos(a)*std::cos(b))*1.8f;

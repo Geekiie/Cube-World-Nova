@@ -135,24 +135,23 @@ inline int exposure(const floor_design::Design &design,int clearance,int open,in
     const int span=(std::clamp)(clearance-10,0,36);
     // Patch 768 (the Firefly Hollow probe: open ground between the lights still read mid grey-blue): 84 lower in
     // a dark land (761: 64), and the room counts for .3 of itself (761: .4).
-    const int base=110+int(design.light)*6-int(std::lround(84.f*dark))+lift;
+    const int base=94+int(design.light)*4-int(std::lround(56.f*dark))+lift/2;
     // Patch 761: in a dark land an open chamber is barely lighter than its corners: only what shines lights it.
     const float keep=(1.f-.7f*dark)*room;
-    return base+int(std::lround(float(span*4/5+open)*keep))+path+shore+home/3;
+    return base+int(std::lround(float(span*.44f+open*.68f)*keep))+path+shore+home/3;
 }
 inline int air(int base,int aboveGround,int belowRoof,int glow,int wonder,bool underDeck,float dark=0.f,
                float gain=0.f,int lift=0) {
     const int ceiling=(std::clamp)(14-belowRoof,0,14);
     const int height=(std::clamp)(aboveGround-4,0,24);
     const int shadow=ceiling+height/2+(underDeck?25:0);
-    // Patch 701 (the player: "no exciting shading or cool illuminations ... It's all so matte"): a glowing thing lights its
-    // surroundings at nine tenths of its strength (was seven) and may lift the air past the floor's own ceiling of
-    // 224, so a pool of light still reads in a bright chamber.
-    // Patch 768: the dark may fall to 20 (761: 30). Patch 771: a glow lights at .9 plus the look's gain (Firefly
-    // Hollow's .7 as 768), and the floor of the dark rises and falls with the look's lift.
-    const int lit=(std::max)(0,glow);
-    const int least=(std::max)(12,88-int(std::lround(68.f*dark))+lift);
-    return (std::clamp)(base-shadow+wonder+int(std::lround(float(lit)*(std::max)(.5f,.9f+gain))),least,224+(std::min)(14,lit/5));
+    // Bound ambient and give lamps only the remaining headroom. Smooth
+    // saturation keeps adjacent faces from clipping to the same white.
+    const int least=std::max(25,66-int(38.f*dark)+lift/2);
+    const int ambient=std::clamp(base-shadow+std::min(10,wonder),least,158);
+    const float headroom=202.f-ambient;
+    const float source=std::max(0,glow)*(.7f+.52f*gain);
+    return ambient+int(std::lround(headroom*source/(headroom+source)));
 }
 // Patch 761: a lit landmark's pool of baked light at a distance (blocks), strongest at the source and falling
 // away quickly, so it reads as light from a thing rather than a brighter patch (patch 701's straight fall over

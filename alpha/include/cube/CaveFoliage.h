@@ -14,12 +14,12 @@ constexpr Growth growth[Looks*Kinds]={
     {0.0514f,false,true},   // Overgrown Caverns: grass
     {0.1372f,false,true},   // Overgrown Caverns: fern
     {0.1043f,true,true},   // Overgrown Caverns: cup
-    {0.1250f,false,false},   // Dripstone Cave: lichen
-    {0.0778f,false,false},   // Dripstone Cave: caps
-    {0.0857f,false,false},   // Dripstone Cave: crystal
-    {0.0788f,false,false},   // Dripstone Cave: caps
-    {0.1036f,false,false},   // Dripstone Cave: crystal
-    {0.1062f,true,false},   // Dripstone Cave: caps
+    {0.0660f,false,false},   // Dripstone Cave: drip
+    {0.0740f,false,false},   // Dripstone Cave: drip
+    {0.0900f,false,false},   // Dripstone Cave: drip
+    {0.0600f,false,false},   // Dripstone Cave: drip
+    {0.1010f,false,false},   // Dripstone Cave: drip
+    {0.1150f,false,false},   // Dripstone Cave: drip
     {0.0727f,false,true},   // Firefly Hollow: grass
     {0.0833f,true,true},   // Firefly Hollow: bulbs
     {0.0889f,false,true},   // Firefly Hollow: reeds
@@ -32,12 +32,12 @@ constexpr Growth growth[Looks*Kinds]={
     {0.0675f,false,false},   // Mushroom Meadow: caps
     {0.3040f,false,false},   // Mushroom Meadow: caps
     {0.1350f,true,false},   // Mushroom Meadow: caps
-    {0.1250f,false,false},   // Limestone Galleries: lichen
-    {0.0857f,false,false},   // Limestone Galleries: rosette
-    {0.1182f,false,true},   // Limestone Galleries: frond
-    {0.0540f,false,false},   // Limestone Galleries: rosette
-    {0.1123f,false,true},   // Limestone Galleries: frond
-    {0.1700f,true,false},   // Limestone Galleries: rosette
+    {0.0660f,false,false},   // Limestone Galleries: plate
+    {0.0740f,false,false},   // Limestone Galleries: plate
+    {0.0900f,false,false},   // Limestone Galleries: plate
+    {0.0600f,false,false},   // Limestone Galleries: plate
+    {0.1010f,false,false},   // Limestone Galleries: plate
+    {0.1150f,false,false},   // Limestone Galleries: plate
     {0.0643f,true,false},   // Glowworm Grotto: moss
     {0.0667f,true,true},   // Glowworm Grotto: tendril
     {0.0882f,true,true},   // Glowworm Grotto: bulbs
@@ -50,18 +50,18 @@ constexpr Growth growth[Looks*Kinds]={
     {0.0450f,false,true},   // Mudroot Burrows: grass
     {0.1103f,false,true},   // Mudroot Burrows: reeds
     {0.1417f,true,false},   // Mudroot Burrows: roots
-    {0.1250f,false,false},   // Amberstone Cave: lichen
-    {0.0889f,true,false},   // Amberstone Cave: crystal
-    {0.0875f,true,true},   // Amberstone Cave: bulbs
-    {0.0720f,true,false},   // Amberstone Cave: crystal
-    {0.1565f,true,true},   // Amberstone Cave: bulbs
-    {0.1280f,true,false},   // Amberstone Cave: crystal
-    {0.0667f,false,true},   // The Brass Works: grass
-    {0.0750f,false,false},   // The Brass Works: rosette
-    {0.1000f,false,true},   // The Brass Works: frond
-    {0.0540f,false,true},   // The Brass Works: grass
-    {0.1453f,false,true},   // The Brass Works: frond
-    {0.1417f,true,false},   // The Brass Works: rosette
+    {0.0660f,false,false},   // Amberstone Cave: prism
+    {0.0740f,false,false},   // Amberstone Cave: prism
+    {0.0900f,false,false},   // Amberstone Cave: prism
+    {0.0600f,false,false},   // Amberstone Cave: prism
+    {0.1010f,false,false},   // Amberstone Cave: prism
+    {0.1150f,false,false},   // Amberstone Cave: prism
+    {0.0660f,false,false},   // The Brass Works: block
+    {0.0740f,false,false},   // The Brass Works: block
+    {0.0900f,false,false},   // The Brass Works: block
+    {0.0600f,false,false},   // The Brass Works: block
+    {0.1010f,false,false},   // The Brass Works: block
+    {0.1150f,false,false},   // The Brass Works: block
     {0.0667f,false,true},   // Stillwater Reach: grass
     {0.0714f,true,true},   // Stillwater Reach: cup
     {0.0900f,false,true},   // Stillwater Reach: reeds
@@ -86,12 +86,12 @@ constexpr Growth growth[Looks*Kinds]={
     {0.0525f,false,false},   // Beetle Hive: puffs
     {0.1216f,false,true},   // Beetle Hive: reeds
     {0.2833f,true,false},   // Beetle Hive: puffs
-    {0.0900f,false,false},   // Salt Flats: rosette
-    {0.0875f,false,false},   // Salt Flats: crystal
-    {0.0833f,false,false},   // Salt Flats: bones
-    {0.0788f,false,false},   // Salt Flats: crystal
-    {0.1056f,false,false},   // Salt Flats: bones
-    {0.1214f,true,false},   // Salt Flats: crystal
+    {0.0660f,false,false},   // Salt Flats: block
+    {0.0740f,false,false},   // Salt Flats: block
+    {0.0900f,false,false},   // Salt Flats: block
+    {0.0600f,false,false},   // Salt Flats: block
+    {0.1010f,false,false},   // Salt Flats: block
+    {0.1150f,false,false},   // Salt Flats: block
     {0.0727f,false,true},   // Sunless River: grass
     {0.0917f,true,true},   // Sunless River: bells
     {0.0900f,false,true},   // Sunless River: reeds
@@ -104,30 +104,30 @@ constexpr Growth growth[Looks*Kinds]={
     {0.0525f,false,true},   // Thornroot Tangle: grass
     {0.1267f,false,false},   // Thornroot Tangle: roots
     {0.2400f,true,false},   // Thornroot Tangle: bramble
-    {0.1250f,false,false},   // Geode Hollows: lichen
-    {0.0889f,true,false},   // Geode Hollows: crystal
-    {0.1000f,true,false},   // Geode Hollows: crystal
-    {0.0720f,true,false},   // Geode Hollows: crystal
-    {0.1169f,true,false},   // Geode Hollows: crystal
-    {0.1280f,true,false},   // Geode Hollows: crystal
+    {0.0660f,false,false},   // Geode Hollows: prism
+    {0.0740f,false,false},   // Geode Hollows: prism
+    {0.0900f,false,false},   // Geode Hollows: prism
+    {0.0600f,false,false},   // Geode Hollows: prism
+    {0.1010f,false,false},   // Geode Hollows: prism
+    {0.1150f,false,false},   // Geode Hollows: prism
     {0.0571f,false,false},   // Dripping Catacombs: moss
     {0.0778f,true,false},   // Dripping Catacombs: candles
     {0.1250f,false,false},   // Dripping Catacombs: bones
     {0.0788f,true,false},   // Dripping Catacombs: candles
     {0.1357f,false,false},   // Dripping Catacombs: bones
     {0.1062f,true,false},   // Dripping Catacombs: candles
-    {0.1250f,true,false},   // Magma Depths: lichen
-    {0.0750f,true,false},   // Magma Depths: cup
-    {0.1000f,true,false},   // Magma Depths: crystal
-    {0.0506f,true,false},   // Magma Depths: cup
-    {0.1176f,true,false},   // Magma Depths: crystal
-    {0.1271f,true,false},   // Magma Depths: cup
-    {0.0667f,false,false},   // Frozen Caverns: grass
-    {0.0917f,false,false},   // Frozen Caverns: frond
-    {0.1000f,true,false},   // Frozen Caverns: crystal
-    {0.0540f,false,false},   // Frozen Caverns: grass
-    {0.1187f,true,false},   // Frozen Caverns: crystal
-    {0.1389f,true,false},   // Frozen Caverns: frond
+    {0.0660f,false,false},   // Magma Depths: column
+    {0.0740f,false,false},   // Magma Depths: column
+    {0.0900f,false,false},   // Magma Depths: column
+    {0.0600f,false,false},   // Magma Depths: column
+    {0.1010f,false,false},   // Magma Depths: column
+    {0.1150f,false,false},   // Magma Depths: column
+    {0.0660f,false,false},   // Frozen Caverns: blade
+    {0.0740f,false,false},   // Frozen Caverns: blade
+    {0.0900f,false,false},   // Frozen Caverns: blade
+    {0.0600f,false,false},   // Frozen Caverns: blade
+    {0.1010f,false,false},   // Frozen Caverns: blade
+    {0.1150f,false,false},   // Frozen Caverns: blade
     {0.0727f,false,true},   // Sunken City: grass
     {0.0769f,true,true},   // Sunken City: coral
     {0.0944f,false,true},   // Sunken City: tendril
@@ -140,18 +140,18 @@ constexpr Growth growth[Looks*Kinds]={
     {0.0643f,true,false},   // Fungal Cathedral: caps
     {0.2714f,true,false},   // Fungal Cathedral: caps
     {0.1600f,true,false},   // Fungal Cathedral: caps
-    {0.0750f,false,true},   // Haunted Mineshaft: grass
-    {0.0818f,true,true},   // Haunted Mineshaft: bulbs
-    {0.0833f,true,false},   // Haunted Mineshaft: candles
-    {0.0540f,false,true},   // Haunted Mineshaft: grass
-    {0.1583f,true,false},   // Haunted Mineshaft: candles
-    {0.1137f,true,true},   // Haunted Mineshaft: bulbs
-    {0.0667f,false,true},   // Glass Desert Hollow: grass
-    {0.0857f,false,false},   // Glass Desert Hollow: rosette
-    {0.0923f,false,false},   // Glass Desert Hollow: crystal
-    {0.0675f,false,true},   // Glass Desert Hollow: grass
-    {0.1086f,false,false},   // Glass Desert Hollow: crystal
-    {0.1700f,true,false},   // Glass Desert Hollow: rosette
+    {0.0660f,false,false},   // Haunted Mineshaft: block
+    {0.0740f,false,false},   // Haunted Mineshaft: block
+    {0.0900f,false,false},   // Haunted Mineshaft: block
+    {0.0600f,false,false},   // Haunted Mineshaft: block
+    {0.1010f,false,false},   // Haunted Mineshaft: block
+    {0.1150f,false,false},   // Haunted Mineshaft: block
+    {0.0660f,false,false},   // Glass Desert Hollow: blade
+    {0.0740f,false,false},   // Glass Desert Hollow: blade
+    {0.0900f,false,false},   // Glass Desert Hollow: blade
+    {0.0600f,false,false},   // Glass Desert Hollow: blade
+    {0.1010f,false,false},   // Glass Desert Hollow: blade
+    {0.1150f,false,false},   // Glass Desert Hollow: blade
     {0.0700f,false,true},   // Coral Grotto: grass
     {0.0846f,false,true},   // Coral Grotto: coral
     {0.1000f,false,true},   // Coral Grotto: coral
@@ -182,24 +182,24 @@ constexpr Growth growth[Looks*Kinds]={
     {0.0630f,false,false},   // Silkweb Hollows: puffs
     {0.1209f,false,true},   // Silkweb Hollows: frond
     {0.1308f,true,false},   // Silkweb Hollows: puffs
-    {0.0800f,false,true},   // Void Gardens: grass
-    {0.0733f,true,true},   // Void Gardens: tendril
-    {0.1143f,true,true},   // Void Gardens: bulbs
-    {0.0600f,false,true},   // Void Gardens: grass
-    {0.1267f,true,true},   // Void Gardens: bulbs
-    {0.1389f,true,true},   // Void Gardens: tendril
-    {0.1250f,false,false},   // Crystal Cathedral: lichen
-    {0.0857f,true,false},   // Crystal Cathedral: rosette
-    {0.1059f,true,false},   // Crystal Cathedral: crystal
-    {0.0540f,true,false},   // Crystal Cathedral: rosette
-    {0.1267f,true,false},   // Crystal Cathedral: crystal
-    {0.1700f,true,false},   // Crystal Cathedral: rosette
-    {0.1250f,true,false},   // Heart of Magma: lichen
-    {0.0818f,true,false},   // Heart of Magma: bones
-    {0.1083f,true,false},   // Heart of Magma: cup
-    {0.0675f,true,false},   // Heart of Magma: bones
-    {0.1372f,true,false},   // Heart of Magma: cup
-    {0.1271f,true,false},   // Heart of Magma: bones
+    {0.0660f,false,false},   // Void Gardens: plate
+    {0.0740f,false,false},   // Void Gardens: plate
+    {0.0900f,false,false},   // Void Gardens: plate
+    {0.0600f,false,false},   // Void Gardens: plate
+    {0.1010f,false,false},   // Void Gardens: plate
+    {0.1150f,false,false},   // Void Gardens: plate
+    {0.0660f,false,false},   // Crystal Cathedral: prism
+    {0.0740f,false,false},   // Crystal Cathedral: prism
+    {0.0900f,false,false},   // Crystal Cathedral: prism
+    {0.0600f,false,false},   // Crystal Cathedral: prism
+    {0.1010f,false,false},   // Crystal Cathedral: prism
+    {0.1150f,false,false},   // Crystal Cathedral: prism
+    {0.0660f,false,false},   // Heart of Magma: column
+    {0.0740f,false,false},   // Heart of Magma: column
+    {0.0900f,false,false},   // Heart of Magma: column
+    {0.0600f,false,false},   // Heart of Magma: column
+    {0.1010f,false,false},   // Heart of Magma: column
+    {0.1150f,false,false},   // Heart of Magma: column
     {0.0571f,false,false},   // Dead King's Necropolis: moss
     {0.0900f,true,false},   // Dead King's Necropolis: bells
     {0.1000f,false,false},   // Dead King's Necropolis: bones
@@ -224,24 +224,24 @@ constexpr Growth growth[Looks*Kinds]={
     {0.0600f,true,false},   // The Lich Library: candles
     {0.1341f,false,true},   // The Lich Library: frond
     {0.1200f,true,false},   // The Lich Library: candles
-    {0.0833f,false,false},   // Glacial Citadel: rosette
-    {0.0857f,false,false},   // Glacial Citadel: frond
-    {0.1000f,true,false},   // Glacial Citadel: crystal
-    {0.0900f,false,false},   // Glacial Citadel: frond
-    {0.1179f,true,false},   // Glacial Citadel: crystal
-    {0.1694f,true,false},   // Glacial Citadel: frond
+    {0.0660f,false,false},   // Glacial Citadel: column
+    {0.0740f,false,false},   // Glacial Citadel: column
+    {0.0900f,false,false},   // Glacial Citadel: column
+    {0.0600f,false,false},   // Glacial Citadel: column
+    {0.1010f,false,false},   // Glacial Citadel: column
+    {0.1150f,false,false},   // Glacial Citadel: column
     {0.0667f,false,true},   // The Kraken Deep: grass
     {0.0813f,true,true},   // The Kraken Deep: tendril
     {0.1067f,true,true},   // The Kraken Deep: coral
     {0.0514f,false,true},   // The Kraken Deep: grass
     {0.1267f,true,true},   // The Kraken Deep: coral
     {0.1248f,true,true},   // The Kraken Deep: tendril
-    {0.1250f,true,false},   // Starfall Crater: lichen
-    {0.0857f,true,false},   // Starfall Crater: rosette
-    {0.1000f,true,false},   // Starfall Crater: crystal
-    {0.0540f,true,false},   // Starfall Crater: rosette
-    {0.1200f,true,false},   // Starfall Crater: crystal
-    {0.1700f,true,false},   // Starfall Crater: rosette
+    {0.0660f,false,false},   // Starfall Crater: blade
+    {0.0740f,false,false},   // Starfall Crater: blade
+    {0.0900f,false,false},   // Starfall Crater: blade
+    {0.0600f,false,false},   // Starfall Crater: blade
+    {0.1010f,false,false},   // Starfall Crater: blade
+    {0.1150f,false,false},   // Starfall Crater: blade
     {0.0667f,false,true},   // The Worldroot: grass
     {0.0714f,true,true},   // The Worldroot: cup
     {0.1000f,false,false},   // The Worldroot: roots
@@ -250,4 +250,5 @@ constexpr Growth growth[Looks*Kinds]={
     {0.1091f,true,true},   // The Worldroot: cup
 };
 inline int indexOf(int look){for(int i=0;i<Looks;++i)if(looks[i]==look)return i;return -1;}
+inline bool mineral(int look) { switch(look) { case 4: case 10: case 13: case 17: case 27: case 34: case 44: case 45: case 52: case 53: case 72: case 76: case 77: case 95: case 98: return true;default:return false;} }
 } // namespace cube::cave_foliage

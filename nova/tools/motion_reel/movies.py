@@ -22,17 +22,20 @@ class Movie:
         self.c=c
         self.gs=c.id<=2
         self.hop=bool(c.flags&1024)
-        self.hits=([447,950,1505 if c.id==1 else 1640] if self.gs else
+        self.hits=([570,1120,1670 if c.id==1 else 1925] if self.gs else
             [c.hit+j*c.period for j in range(c.beats)] if c.beats>1 else
             [max(c.hit,c.delay)+j*c.every for j in range(c.count)])
         # Charged ranged arts need flight time after the release pose.
         if c.id in (4001,4002,4011,4021,4022):self.hits=[c.hit+185]
+        if c.gear=='Bow' and c.act!='Volley' and not c.prep:self.hits=[t+100 for t in self.hits]
         if c.id==3097:self.hits=[90+330*j for j in range(5)]
+        if c.id==3202:self.hits=[c.hit+400]
+        if c.id==3224:self.hits=[c.hit+740]
         self.span=max(c.length,self.hits[-1]+500)
         self.replay=self.span<=2250 or self.gs
         self.second=max(1950,self.span+660)
         self.speed=2. if self.span<=1270 or self.gs else 1.5
-        self.trim=1105 if self.gs else 0
+        self.trim=1275 if self.gs else 0
         self.frames=round(max(4500,self.second+(self.span-self.trim)*self.speed+340 if self.replay else self.span+900)*.06)
         self.total=self.frames/60.
         self.sparks=[]
@@ -62,7 +65,7 @@ class Movie:
             local=ms-min(c.count-1,max(0,int(ms//c.every)))*c.every
         d=c.data[min(len(c.data)-1,max(0,round(local*.12)))]
         w=d[12] if local>=0 and local<c.length else 0.
-        if self.gs:w=1.-ease((ms-c.length+220.)/220.)
+        if self.gs:w=1.
         if self.gs and ms>=0:
             label=['M1   ·   Hit 1   /   Descending cut','M1   ·   Hit 2   /   Rising return',
                    'M1   ·   Hit 3   /   '+('Tap thrust' if c.id==1 else 'Held overhead slam')][int(d[26])]
@@ -86,13 +89,16 @@ class Movie:
         pale=.4*hue+.6
         hot=vec(1.,.81,.46)
         if self.gs:
-            hue=vec(1.,.54,.16) if c.id!=2 or ms<1105 else hot
+            hue=vec(1.,.54,.16) if c.id!=2 or ms<1275 else hot
             pale=.4*hue+.6
         # Distances on the compact demonstration plinth are scaled to keep both actors visible.
         near=self.gs or c.act in ['Chop','Stab','Bash','LowCut','Cross','Sweep','Spin','Flurry','Rush','Leap']
         radius=13. if self.gs or c.gear in ['Greatsword','Greatmace'] else 9.8 if near else 15.5
         travel=0.;jump=0.;strafe=0.
-        if c.act=='Leap':
+        if c.id==3005:
+            radius=12.
+            travel=30.*ease((ms-210.)/380.)-18.
+        elif c.act=='Leap':
             jump=10.*sin(pi*clip(local/max(c.hit,1)))
             travel=5.*ease(local/c.hit)*(1.-ease((local-c.hit)/330.))
         elif c.act in ['Stab','Cross','Bash','Flurry','Rush','Spin'] and c.gear!='Greatsword':
@@ -141,7 +147,7 @@ class Movie:
                 obj(held,hand,turn,sc,(1.13,1.15,1.21))
                 end=hand+axis(turn)*(sc*tip)
                 if held=='Staff':cube(end,1.7,hue,1.)
-                if held=='Bow' and d[21] and w>.3:obj('arrow',hand+vec(0,-1.,.45),rot(0,0,0),.8)
+                if held=='Bow' and d[21] and w>.3:obj('arrow',hand+vec(0,-1.,.45),rot(31 if c.act=='Volley' else 0,0,0),.8)
             else:
                 end=hand
                 if weapon in ['Rune focus','Bracelets','Gauntlets']:
@@ -161,13 +167,21 @@ class Movie:
         # Damped recoil about the dummy's planted base, independent from the character track.
         recoil=sum(sin((ms-h)*.022)*exp(-(ms-h)*.009) for h in hits if ms>h)
         target=vec(0,radius,0)
+        if c.id==3005:target[1]+=10*ease(dt/230.)
+        if c.id==3038:target[2]+=4*sin(pi*clip(dt/350.))
+        if c.id==3051:target[1]+=6*ease((ms-c.hit)/270)
+        if c.id==3046:
+            a=max(0,ms-c.hit)*.006
+            target[:2]+=vec(6*cos(a),4*sin(a))*ease((ms-c.hit+300)/300)*clip(1-a/18)
         dummy=rot(-24*recoil,8*recoil,180)
         obj('dummy',target,dummy,.89,(1.,1.,1.),.36*clip(1.-abs(dt-12.)/80.))
         aim=target+vec(0,0,10)
+        if c.id in (3038,3046,3051):aim=vec(0,radius,10)
+        if c.id==3040:aim=base+vec(0,0,10)
         if on or -180<=dt<=540:
             effects(c,ms,hits,dt,hit,base,aim,palms,ends,hue,particles,cube,bar,obj,self.sparks)
         lamp=(*aim,float(.93*pulse))
-        return stage.render(objs,particles,base,target,lamp,hue,label,now*.001,self.total,1.03 if weapon in ['Staff','Greatsword','Greatmace','Spear'] or c.act=='Leap' else 1.)
+        return stage.render(objs,particles,base,target,lamp,hue,label,now*.001,self.total,1.18 if c.id==3005 else 1.03 if weapon in ['Staff','Greatsword','Greatmace','Spear'] or c.act=='Leap' else 1.)
 
 def effects(c,ms,hits,dt,hit,base,aim,hands,ends,hue,particles,cube,bar,obj,sparks):
     look=c.look
@@ -192,10 +206,40 @@ def effects(c,ms,hits,dt,hit,base,aim,hands,ends,hue,particles,cube,bar,obj,spar
             cube(hands[j%2]+vec(x*r,y*r,(z-.6)*r*2),s*(.3+.65*t),hue)
     if ms<0:return
     active=clip((ms-hits[0]+160)/140)*clip((hits[-1]+450-ms)/330)
+    if c.id==3005 and 210<ms<680:
+        for j,(x,y,z,s) in enumerate(sparks):
+            v=(ms*.003+s*3)%1
+            cube(base+vec(x*4,y*2-v*12,1+z*v*6),1.05*(1-v)*clip((680-ms)/90),vec(.72,.55,.39),.14)
+    if c.id==3202:
+        for j in range(5):
+            age=ms-c.hit-100*j
+            if not 0<=age<=480:continue
+            root=mix(base,floor,.22+.195*j)
+            scale=ease(age/98)*(1-ease((age-220)/260))
+            for l in range(6):
+                cube(root+vec(0,.33*l,l*2*scale),scale*(4.2-.61*l),hue*(.4+.12*l),l*.1)
+        look='Burst'
+    if c.id==3224 and c.hit<=ms<hit:
+        v=clip((ms-c.hit)/740)
+        pos=mix(hands[0],aim,v)
+        obj('white',pos,rot(ms*.15,30,ms*.06),3.2,light,0,.6)
+        for j in range(14):
+            a=ms*.016+j*.45
+            cube(pos+vec(3.4*cos(a),sin(2*a),3.4*sin(a)),.83,hue)
+        if v>.58:
+            for j in range(11):
+                cube(mix(pos,aim,j/10)+vec(1.1*sin(ms*.038+j*3),0,.7*cos(ms*.048+j*4)),.88,hue)
+        return
+    if c.act=='Volley' and 0<=ms-c.hit<200:
+        u=(ms-c.hit)/200
+        for j in [-1,0,1]:
+            p=source+vec(5*j*u,16*u,34*u)
+            obj('arrow',p,rot(64,0,-10*j),.84)
+            streak(p-vec(0,6,11),p,.88)
     if -330<dt<0:
-        span=185 if c.prep else min(330,hit if hit==hits[0] else hit-hits[hits.index(hit)-1])
+        span=185 if c.prep else 100 if c.gear=="Bow" and c.act!="Volley" else 190 if c.act=="Volley" else min(330,hit if hit==hits[0] else hit-hits[hits.index(hit)-1])
         u=clip(1+dt/max(span,1))
-        if look in ('Meteor','Rain','Motes') or c.act=='Falcon':
+        if u and (look in ('Meteor','Rain','Motes') or c.act=='Falcon'):
             for j in ([-1,0,1] if look=='Rain' else [0]):
                 at=aim+vec(6*j+9*(1-u),-10*(1-u),38*(1-u*u))
                 streak(at+vec(4,-4,15),at,1.65 if look!='Rain' else .82)
@@ -258,6 +302,7 @@ def effects(c,ms,hits,dt,hit,base,aim,hands,ends,hue,particles,cube,bar,obj,spar
             size=1.3*s
             if look=='Vines':a=j*.46+ms*.002;r=5;h=.52*j*active
             if look=='Runes':h=1.+(j%6==0)*v*6;r=11
+            if c.id==3040:r=26+sin(a*6+ms*.002)*2
             if look=='Flames':size=2.9*(1.-v);h*=.8
             if look=='Smoke':size=3.6*(1-v);r*=s
             if look=='Blades' and c.act!='Spin':h=1.3;r*=s

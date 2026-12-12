@@ -11,13 +11,19 @@ enum class Action {
     Lift, Drop, Pull, Push, Breath, Orbit, Seal, Sky, Flurry, Shout
 };
 enum class Accent { Steel, Stone, Shield, Arrow, Ember, Water, Spark, Rune, Shadow, Thorn, Arcane };
+// Shared clocks for collision-resolved travel, poses and the practice view.
+constexpr int ChargeStart=210, ChargeEnd=590;
+inline float chargeFraction(int ms) {
+    const float u=std::clamp(float(ms-ChargeStart)/(ChargeEnd-ChargeStart),0.f,1.f);
+    return u*u*(3.f-2.f*u);
+}
 struct Profile {
     Action action = Action::None;
     Accent accent = Accent::Steel;
     int release = 0, length = 0; // milliseconds, including recovery
     int period = 0, beats = 1;   // only repeated physical strokes, not autonomous fields
     explicit operator bool() const { return action != Action::None; }
-    int commit() const { return (std::min)(length, release + 110); }
+    int commit() const { return (std::min)(length, release + (beats-1)*period + 110); }
 };
 inline Profile profile(int key)
 {
@@ -31,82 +37,82 @@ inline Profile profile(int key)
     case AbilityEntangle: return {A::Draw,E::Thorn,320,700};
     case AbilityArcaneBind: return {A::Seal,E::Arcane,320,700};
     case AbilityShadowBind: return {A::Cross,E::Shadow,320,700};
-    case element_arts::BoulderToss: return {A::Pitch,E::Stone,125,570};
-    case element_arts::Tremor: return {A::Stamp,E::Stone,120,570};
-    case element_arts::StoneSpikes: return {A::Lift,E::Stone,105,560};
-    case element_arts::Rockfall: return {A::Drop,E::Stone,155,790};
-    case element_arts::FaultLine: return {A::Chop,E::Stone,140,600};
-    case element_arts::ChainLightning: return {A::Bolt,E::Spark,80,410};
-    case element_arts::Thunderclap: return {A::Clap,E::Spark,115,520};
-    case element_arts::StormCall: return {A::Sky,E::Spark,140,710};
-    case element_arts::BallLightning: return {A::Orb,E::Spark,110,610};
-    case element_arts::StaticField: return {A::Orbit,E::Spark,165,840};
+    case element_arts::BoulderToss: return {A::Pitch,E::Stone,290,825};
+    case element_arts::Tremor: return {A::Stamp,E::Stone,290,830};
+    case element_arts::StoneSpikes: return {A::Lift,E::Stone,290,835};
+    case element_arts::Rockfall: return {A::Drop,E::Stone,290,1015};
+    case element_arts::FaultLine: return {A::Chop,E::Stone,290,840};
+    case element_arts::ChainLightning: return {A::Bolt,E::Spark,290,710};
+    case element_arts::Thunderclap: return {A::Clap,E::Spark,210,705};
+    case element_arts::StormCall: return {A::Sky,E::Spark,290,950};
+    case element_arts::BallLightning: return {A::Orb,E::Spark,290,880};
+    case element_arts::StaticField: return {A::Orbit,E::Spark,455,965};
 
-    case tid(TkShockwave): return {A::Stamp,E::Stone,150,630};
-    case tid(TkCharge): return {A::Rush,E::Steel,90,460};
-    case tid(TkSunder): return {A::Chop,E::Stone,180,660};
-    case tid(TkHamstring): return {A::LowCut,E::Steel,155,620};
-    case tid(TkRampage): return {A::Open,E::Stone,145,650};
-    case tid(TkReave): return {A::Sweep,E::Steel,145,590};
+    case tid(TkShockwave): return {A::Stamp,E::Stone,380,890};
+    case tid(TkCharge): return {A::Rush,E::Steel,590,980};
+    case tid(TkSunder): return {A::Chop,E::Stone,290,860};
+    case tid(TkHamstring): return {A::LowCut,E::Steel,355,865};
+    case tid(TkRampage): return {A::Open,E::Stone,290,885};
+    case tid(TkReave): return {A::Sweep,E::Steel,425,990};
     case tid(TkBloodLeap): return {A::Leap,E::Stone,520,830};
-    case tid(TkShieldBash): return {A::Bash,E::Shield,105,480};
-    case tid(TkBastion): return {A::Guard,E::Shield,140,810};
+    case tid(TkShieldBash): return {A::Bash,E::Shield,245,630};
+    case tid(TkBastion): return {A::Guard,E::Shield,290,1050};
 
-    case tid(TkCaltrops): return {A::Scatter,E::Steel,110,490};
-    case tid(TkVolley): return {A::Volley,E::Arrow,245,700};
-    case tid(TkSnareTrap): return {A::Pitch,E::Thorn,225,570};
-    case tid(TkPiercingArrow): return {A::Draw,E::Arrow,105,490};
-    case tid(TkConcussive): return {A::Recoil,E::Arrow,90,520};
-    case tid(TkHeadshot): return {A::Draw,E::Arrow,160,680};
-    case tid(TkExplosiveShot): return {A::Draw,E::Ember,235,640};
-    case tid(TkBarrage): return {A::Strafe,E::Arrow,85,1090,250,4};
-    case tid(TkSweepingShot): return {A::Strafe,E::Arrow,130,540};
-    case tid(TkFalconStrike): return {A::Falcon,E::Thorn,110,650};
-    case tid(TkTumbleShot): return {A::Recoil,E::Arrow,125,590};
+    case tid(TkCaltrops): return {A::Scatter,E::Steel,290,760};
+    case tid(TkVolley): return {A::Volley,E::Arrow,530,1000};
+    case tid(TkSnareTrap): return {A::Pitch,E::Thorn,290,725};
+    case tid(TkPiercingArrow): return {A::Draw,E::Arrow,365,805};
+    case tid(TkConcussive): return {A::Recoil,E::Arrow,290,810};
+    case tid(TkHeadshot): return {A::Draw,E::Arrow,560,1040};
+    case tid(TkExplosiveShot): return {A::Draw,E::Ember,415,925};
+    case tid(TkBarrage): return {A::Strafe,E::Arrow,305,1450,250,4};
+    case tid(TkSweepingShot): return {A::Strafe,E::Arrow,320,850};
+    case tid(TkFalconStrike): return {A::Falcon,E::Thorn,335,900};
+    case tid(TkTumbleShot): return {A::Recoil,E::Arrow,345,870};
 
-    case tid(TkArcaneMissiles): return {A::Bolt,E::Arcane,90,950,280,3};
-    case tid(TkFrostNova): return {A::Open,E::Water,125,590};
+    case tid(TkArcaneMissiles): return {A::Bolt,E::Arcane,270,1220,280,3};
+    case tid(TkFrostNova): return {A::Open,E::Water,255,765};
     case tid(TkArcaneOrb): return {A::Orb,E::Arcane,445,830};
-    case tid(TkFlameWave): return {A::Push,E::Ember,125,610};
+    case tid(TkFlameWave): return {A::Push,E::Ember,290,865};
     case tid(TkMeteor): return {A::Drop,E::Ember,780,1220};
-    case tid(TkFlamePillar): return {A::Lift,E::Ember,250,685};
-    case tid(TkDragonBreath): return {A::Breath,E::Ember,100,1230,220,5};
-    case tid(TkRingOfFire): return {A::Orbit,E::Ember,140,870};
-    case tid(TkUndertow): return {A::Pull,E::Water,140,620};
-    case tid(TkTidalWave): return {A::Push,E::Water,165,745};
+    case tid(TkFlamePillar): return {A::Lift,E::Ember,375,860};
+    case tid(TkDragonBreath): return {A::Breath,E::Ember,335,1570,220,5};
+    case tid(TkRingOfFire): return {A::Orbit,E::Ember,460,1050};
+    case tid(TkUndertow): return {A::Pull,E::Water,345,820};
+    case tid(TkTidalWave): return {A::Push,E::Water,405,995};
     case tid(TkWhirlpool): return {A::Orbit,E::Water,400,1040};
-    case tid(TkStoneSpikes): return {A::Lift,E::Stone,120,590};
+    case tid(TkStoneSpikes): return {A::Lift,E::Stone,290,850};
     case tid(TkBoulderToss): return {A::Pitch,E::Stone,350,755};
-    case tid(TkEarthquake): return {A::Stamp,E::Stone,165,820};
-    case tid(TkEarthenWall): return {A::Guard,E::Stone,155,710};
-    case tid(TkPetrify): return {A::Seal,E::Stone,140,625};
-    case tid(TkLandslide): return {A::Drop,E::Stone,140,670};
-    case tid(TkChainLightning): return {A::Bolt,E::Spark,90,470};
-    case tid(TkThunderclap): return {A::Clap,E::Spark,120,545};
-    case tid(TkStaticField): return {A::Orbit,E::Spark,140,750};
+    case tid(TkEarthquake): return {A::Stamp,E::Stone,290,1035};
+    case tid(TkEarthenWall): return {A::Guard,E::Stone,460,975};
+    case tid(TkPetrify): return {A::Seal,E::Stone,290,865};
+    case tid(TkLandslide): return {A::Drop,E::Stone,290,910};
+    case tid(TkChainLightning): return {A::Bolt,E::Spark,290,760};
+    case tid(TkThunderclap): return {A::Clap,E::Spark,210,725};
+    case tid(TkStaticField): return {A::Orbit,E::Spark,455,965};
     case tid(TkLightningStrike): return {A::Sky,E::Spark,500,860};
     case tid(TkBallLightning): return {A::Orb,E::Spark,310,725};
-    case tid(TkSparkDash): return {A::Rush,E::Spark,75,430};
+    case tid(TkSparkDash): return {A::Rush,E::Spark,235,640};
 
-    case tid(TkSmokeBomb): return {A::Stamp,E::Shadow,100,505};
-    case tid(TkFanOfKnives): return {A::Scatter,E::Steel,90,485};
-    case tid(TkGouge): return {A::Stab,E::Steel,75,390};
-    case tid(TkEviscerate): return {A::Cross,E::Steel,115,540};
-    case tid(TkToxicCloud): return {A::Pitch,E::Thorn,170,585};
-    case tid(TkAmbushStrike): return {A::Stab,E::Shadow,105,510};
-    case tid(TkIronCaltrops): return {A::Scatter,E::Shadow,105,520};
-    case tid(TkBladeStorm): return {A::Spin,E::Steel,115,2120,350,6};
-    case tid(TkKunaiVolley): return {A::Bolt,E::Steel,70,635,180,3};
+    case tid(TkSmokeBomb): return {A::Stamp,E::Shadow,290,785};
+    case tid(TkFanOfKnives): return {A::Scatter,E::Steel,290,775};
+    case tid(TkGouge): return {A::Stab,E::Steel,210,615};
+    case tid(TkEviscerate): return {A::Cross,E::Steel,290,805};
+    case tid(TkToxicCloud): return {A::Pitch,E::Thorn,290,795};
+    case tid(TkAmbushStrike): return {A::Stab,E::Shadow,210,705};
+    case tid(TkIronCaltrops): return {A::Scatter,E::Shadow,290,795};
+    case tid(TkBladeStorm): return {A::Spin,E::Steel,280,2390,350,6};
+    case tid(TkKunaiVolley): return {A::Bolt,E::Steel,215,890,180,3};
     case tid(TkShadowLeap): return {A::Leap,E::Shadow,600,865};
 
-    case tid(TkGlyphBurst): return {A::Open,E::Rune,120,620};
-    case tid(TkRuneTrap): return {A::Seal,E::Rune,335,780};
-    case tid(TkRunicChains): return {A::Pull,E::Rune,115,610};
-    case tid(TkSigilPower): return {A::Orbit,E::Rune,150,805};
-    case tid(TkRuneBlade): return {A::Sweep,E::Rune,125,590};
-    case tid(TkEarthGrasp): return {A::Lift,E::Thorn,145,655};
-    case tid(TkBastionRune): return {A::Guard,E::Rune,165,830};
-    case tid(TkStarfall): return {A::Sky,E::Arcane,360,860};
+    case tid(TkGlyphBurst): return {A::Open,E::Rune,290,880};
+    case tid(TkRuneTrap): return {A::Seal,E::Rune,515,1030};
+    case tid(TkRunicChains): return {A::Pull,E::Rune,290,875};
+    case tid(TkSigilPower): return {A::Orbit,E::Rune,290,1035};
+    case tid(TkRuneBlade): return {A::Sweep,E::Rune,330,845};
+    case tid(TkEarthGrasp): return {A::Lift,E::Thorn,290,890};
+    case tid(TkBastionRune): return {A::Guard,E::Rune,290,1045};
+    case tid(TkStarfall): return {A::Sky,E::Arcane,455,925};
 
     case tid(TkUltEarthsplitter): return {A::Chop,E::Stone,950,1360};
     case tid(TkUltAftershock): return {A::Stamp,E::Stone,90,560};

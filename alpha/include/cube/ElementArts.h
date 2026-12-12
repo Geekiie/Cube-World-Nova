@@ -197,18 +197,26 @@ inline void sparkPath(ServerUpdates &out,const Creature &caster,const Creature &
 }
 
 // Casts an art for its owner (power: 1 + 0.2 a rank past the first). False when it cannot start.
+// A local cast pays once. Recheck ground and aim at release so an interrupted
+// cast cannot leave a projectile in flight or fire through a new obstruction.
+struct PendingArt {
+    const Creature *owner=nullptr;
+    int id=0;
+    float power=0;
+};
+inline PendingArt &pendingArt(){static PendingArt pending;return pending;}
 template <class WorldT>
-bool use(WorldT &w, Creature &c, int id, float power, ServerUpdates &out)
+bool use(WorldT &w, Creature &c, int id, float power, ServerUpdates &out,bool releasing=false)
 {
     const Info *a = info(id);
     auto &e = c.m_entityData;
     if (!a || !(e.hp > 0.f) || e.stunTime > 0)
         return false;
     auto cd = c.m_skillCooldowns.find(id);
-    if (cd != c.m_skillCooldowns.end() && cd->second > 0)
+    if (!releasing && cd != c.m_skillCooldowns.end() && cd->second > 0)
         return false;
     const float cost = mana(c, id);
-    if (e.mp + .0001f < cost)
+    if (!releasing && e.mp + .0001f < cost)
         return false;
     using namespace detail;
     const int element = elementOf(id);
@@ -244,21 +252,28 @@ bool use(WorldT &w, Creature &c, int id, float power, ServerUpdates &out)
         }
         if(sites.empty())return false;
     }
-    e.mp = (std::max)(0.f, e.mp - cost);
-    c.m_skillCooldowns[id] = cooldownMs(c, id);
-    power = (std::max)(1.f, power);
-    // Patch 730 (the player: "make sure every single ability in the skill tree actually has an animation tied to it"):
-    // each art is cast with a pose of the caster's (the skill book's pose, drawn as a technique's is).
-    if (auto *book = skill_tree::bookOf(c)) {
-        const auto motion = attack_motion::profile(id);
-        book->poseAnimation = motion ? id : id == GraniteSkin ? AnimationBulwark : AnimationCastSpell;
-        book->poseMs = 0;
-        book->poseLength = motion ? motion.length : id == GraniteSkin ? 700 : 650;
-        if (motion) {
-            // Lift fragments from the ground. Sparks jump from the casting hand.
-            const auto origin = element == ElementEarth ? at : c.sightPosition();
-            motes(out, origin, element, 7, .55f);
-            motes(out, origin + plasma::Vector<3,Fixed>(aim * .78f), element, 4, .28f);
+    if(!releasing) {
+        e.mp = (std::max)(0.f, e.mp - cost);
+        c.m_skillCooldowns[id] = cooldownMs(c, id);
+        power = (std::max)(1.f, power);
+        // Patch 730 (the player: "make sure every single ability in the skill tree actually has an animation tied to it"):
+        // each art is cast with a pose of the caster's (the skill book's pose, drawn as a technique's is).
+        if (auto *book = skill_tree::bookOf(c)) {
+            const auto motion = attack_motion::profile(id);
+            book->poseAnimation = motion ? id : id == GraniteSkin ? AnimationBulwark : AnimationCastSpell;
+            book->poseMs = 0;
+            book->poseLength = motion ? motion.length : id == GraniteSkin ? 700 : 650;
+            if (motion) {
+                // Lift fragments from the ground. Sparks jump from the casting hand.
+                const auto origin = element == ElementEarth ? at : c.sightPosition();
+                motes(out, origin, element, 7, .55f);
+                motes(out, origin + plasma::Vector<3,Fixed>(aim * .78f), element, 4, .28f);
+                if(!c.findBuff(BuffInstantFire)){
+                    pendingArt()={&c,id,power};
+                    return true;
+                }
+                book->poseMs=motion.release;
+            }
         }
     }
     cue(out, at, spellsound::castOf(element), .95f + roll() * .1f);
@@ -371,6 +386,19 @@ bool use(WorldT &w, Creature &c, int id, float power, ServerUpdates &out)
 template <class WorldT>
 void tick(WorldT &w, Creature &c, int ms, ServerUpdates &out)
 {
+    auto &pending=pendingArt();
+    if(pending.owner) {
+        const auto *book=skill_tree::bookOf(c);
+        if(pending.owner!=&c || !book || book->poseAnimation!=pending.id ||
+           c.m_entityData.hp<=0 || c.m_entityData.stunTime>0)pending={};
+        else if(book->poseMs+ms>=attack_motion::profile(pending.id).release) {
+            const auto art=pending;pending={};
+            if(!use(w,c,art.id,art.power,out,true)) {
+                c.m_skillCooldowns[art.id]=0;
+                c.m_entityData.mp=(std::min)(1.f,c.m_entityData.mp+mana(c,art.id));
+            }
+        }
+    }
     auto &field=w.m_staticField;
     if(!field.caster)return;
     if(field.caster!=&c || field.id!=c.m_id || field.seal!=c.m_legacySeal || !(c.m_entityData.hp>0.f)) {

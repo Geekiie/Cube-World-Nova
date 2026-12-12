@@ -1,3 +1,4 @@
+#include "cube/ChargeTravel.h"
 #include "cube/StaticFit.h"   // patch 729
 #include "cube/WollayLegends.h"
 #include "cube/PlaytestSlay.h"
@@ -3685,6 +3686,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             // periods all through it.
             int windowStart = creature->strikeTime() / 2 - 100 + creature->anticipationTime();
             int windowEnd = creature->anticipationTime() + creature->strikeTime() / 2;
+            if(combo::greatCut(creature->m_entityData.currentAbility)) {
+                windowStart=windowEnd-26;
+                windowEnd+=53;
+            }
             if (windowStart < creature->anticipationTime())
                 windowStart = creature->anticipationTime();
             if (windowEnd >= creature->anticipationTime() + creature->strikeTime())
@@ -6051,6 +6056,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             travelways::carry(*this, *creature, motion, milliseconds);
         plasma::Vector<3, float> &retreat = creature->m_entityData.retreat;
         step = seconds * (motion + retreat);
+        if(creature==m_localPlayer)attack_motion::advanceCharge(*creature,milliseconds,step);
         // Patch 766 (StreamPush.h): in a river the water's own flow is added past the swim cap and drag.
         if (creature->m_entityData.flags & (1 << CreatureFlagInWater)) {
             const auto drift = stream_push::carry(*this, *creature);
