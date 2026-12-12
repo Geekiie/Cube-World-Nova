@@ -228,7 +228,8 @@ void World::updateCombatArt(Creature *caster, int ms, ServerUpdates *out, std::s
                 if (!pulse(before, after, windup + n * length / 4) || victim.hp <= 0) continue;
                 attackCreature(target, caster, 0.85f * caster->attackPower(), caster->rollCritical(),
                                true, 0, victim.position, Direction(0,0,0), out, zones, false, art, nullptr, true);
-                cue(out, victim.position, SoundSwing);
+                cue(out, victim.position, n % 2 ? SoundBlade2 : SoundBlade1);
+                burst(out, target->sightPosition(), .74f, .37f, .95f, 5);
             }
         }
         return;

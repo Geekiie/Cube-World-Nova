@@ -49,6 +49,7 @@
 #include "cube/CubeShader.h"
 #ifndef CUBE_SERVER
 #include "cube/NovaPoseFrame.h"
+#include "cube/AttackPose.h"
 #include "cube/FoeTelegraph.h"
 #include "cube/FoeArts.h"
 #endif
@@ -548,7 +549,48 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     // The animation switch computes the target pose. Case comments describe the pose and the abilities that select it.
     bool pairedStrike=false;
     float jawGape = 0.f;   // patch 712: a crocodile's mouth, in degrees (FoeJaw.h)
-    switch (m_animation) {
+    const auto &cast=m_creature->m_journey;
+    int attackClock=m_animationTime;
+    const bool chargingArt=cast.pose==journey::Windup;
+    const auto chargedMotion = cast.poseMs>0 && m_animation!=AnimationActionLocked
+        ? attack_motion::journeyProfile(chargingArt ? cast.windupArt : cast.pose, chargingArt,
+              cast.poseLength-cast.poseMs, cast.poseLength, attackClock)
+        : attack_motion::Profile{};
+    const auto attackMotion = chargedMotion ? chargedMotion : attack_motion::profile(m_animation);
+    bool attackTrail = false;
+    if (attackMotion) {
+        const auto &gear = m_creature->m_entityData.equipment;
+        const bool right = gear.weaponRight.id == WeaponBow || gear.weaponRight.id == WeaponCrossbow;
+        const auto &bow = right ? gear.weaponRight : gear.weaponLeft;
+        const auto pose = attack_motion::sample(attackMotion, attackClock,
+            m_creature->hasTwoHandedWeapon(), right, bow.id == WeaponCrossbow);
+        const float w = pose.weight;
+        rightHandOffset = (pose.right - rightHandPosition) * w;
+        leftHandOffset = (pose.left - leftHandPosition) * w;
+        rightHandRotation = pose.wrist * w;
+        leftHandRotation = pose.off * w;
+        if (pose.grip) {
+            leftShoulderPosition[1] += 10.f*w;
+            leftShoulderPosition[2] -= 4.f*w;
+        }
+        if (pose.arrow && bow.category == ItemCategoryWeapon && bow.id == WeaponBow)
+            (right ? m_leftWeaponSprite : m_rightWeaponSprite) = spriteManager->sprite(SpriteArrow);
+        bodyRotation[2] += pose.twist*w;
+        bodyRotation[0] += pose.lean*w;
+        headRotation[2] -= .55f*pose.twist*w;
+        headRotation[0] -= .4f*pose.lean*w;
+        bodyOffset[2] += pose.dip*w;
+        // Whole turns finish on an integer revolution. Fading that angle would rewind the spin.
+        creatureRotation[2] += pose.turn * (attackMotion.action == attack_motion::Action::Spin ? 1.f : w);
+        creatureRotation[1] += pose.bank*w;
+        rightFootPosition[1] += 2.6f*pose.stride*w;
+        leftFootPosition[1] -= 2.6f*pose.stride*w;
+        rightFootLift += pose.lift*w;
+        leftFootLift += .6f*pose.lift*w;
+        pairedStrike = pose.grip || pose.trail;
+        attackTrail = pose.trail;
+        blendRate = .095f;
+    } else switch (m_animation) {
     case AnimationSit: // sitting (AbilitySit; AnimationSit)
         creatureOffset[2] = -0.14f;
         bodyRotation[0] = 10.0f;
@@ -3343,7 +3385,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     }
 
     const auto &bindingCast=m_creature->m_bindCast;
-    if(bindingCast.phase==binding::Draw && bindingCast.duration>0) {
+    if(!attackMotion && bindingCast.phase==binding::Draw && bindingCast.duration>0) {
         const float draw=binding::smooth(float(bindingCast.frameAge)/bindingCast.duration);
         if(bindingCast.kind==schools::Entangle || bindingCast.kind==schools::RunningSnare) {
             rightHandOffset+=plasma::Vector<3,float>(.8f,-3.1f,.65f)*draw;
@@ -3360,15 +3402,12 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     }
     // Shape the native detached hand joints throughout a charged move. The
     // observer reconstructs the same family from the equipment on the cast cue.
-    const auto &cast=m_creature->m_journey;
-    if(cast.poseMs>0 && cast.poseLength>0) {
+    if(!chargedMotion && cast.poseMs>0 && cast.poseLength>0 && m_animation!=AnimationActionLocked) {
         const bool preparing=cast.pose==journey::Windup;
         const int art=preparing?cast.windupArt:cast.pose;
         const float passed=float(cast.poseLength-cast.poseMs);
         const float load=std::clamp(passed/300.f,0.f,1.f);
         const float t=std::clamp(passed/float(cast.poseLength),0.f,1.f);
-        const float recover=(1.f-t)*(1.f-t);
-        const float weight=preparing?load:recover;
         if(art==journey::FormShift) {
             const float open=std::sin(t*3.14159f);
             bodyRotation[2]-=12.f*open;
@@ -3421,24 +3460,6 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             leftHandOffset+=plasma::Vector<3,float>(-1.8f,-1.7f,-rise*.47f)*stroke;
             leftFootLift+=(beat==2?3.2f:1.f)*stroke;rightFootLift+=(beat==2?1.1f:2.9f)*stroke;
             rightFootSwing+=(beat==3?-18.f:21.f)*stroke;
-        } else if(art==journey::SwordBeam || art==journey::AwakenedWave) {
-            const float angle=preparing?-1.f:1.f;
-            bodyRotation[2]+=angle*26.f*weight;
-            rightHandOffset+=plasma::Vector<3,float>(angle*3.2f,preparing?-2.f:4.f,preparing?-1.2f:2.6f)*weight;
-            rightHandRotation[1]+=angle*44.f*weight;
-            leftHandOffset[0]-=weight*2.1f;
-        } else if(art==journey::HolyHammer) {
-            // The weight drops through neutral and strikes on host millisecond 118.
-            const float drop=std::clamp(passed/118.f,0.f,1.f);
-            const float settle=std::clamp((passed-153.f)/327.f,0.f,1.f);
-            const float up=preparing?load:(1.f-2.f*drop*drop)*(1.f-settle);
-            const float reach=preparing?0.f:drop*(1.f-settle);
-            bodyRotation[0]+=up*13.f;
-            creatureOffset[2]-=.21f*(preparing?load:reach);
-            rightHandOffset+=plasma::Vector<3,float>(0,3.8f*reach-2.1f*(std::max)(0.f,up),up*4.2f);
-            leftHandOffset+=plasma::Vector<3,float>(1.5f*(preparing?load:reach),3.4f*reach-(std::max)(0.f,up),up*3.7f);
-            rightHandRotation[0]+=up*36.f;
-            leftHandRotation[0]+=up*24.f;
         } else if(art==journey::BladeTornado) {
             if(preparing) {
                 bodyRotation[2]-=32.f*load;
@@ -3451,37 +3472,6 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                 leftHandOffset+=plasma::Vector<3,float>(-2.7f,4.5f,3.6f)*high;
                 bodyRotation[2]+=(low-high)*29.f;
             }
-        } else if(art==journey::EarthPillar) {
-            const float heave=preparing?-load:std::sin(std::clamp(t/.58f,0.f,1.f)*1.5708f)*(1.f-t);
-            bodyRotation[0]-=heave*15.f;
-            creatureOffset[2]+=.18f*heave;
-            rightHandOffset+=plasma::Vector<3,float>(0,2.9f*weight,4.8f*heave);
-            leftHandOffset+=plasma::Vector<3,float>(-2.f*weight,2.3f*weight,3.6f*heave);
-            rightHandRotation[0]-=heave*43.f;
-        } else if(art==journey::ThrownSpear) {
-            bodyRotation[2]+=(preparing?-31.f:24.f)*weight;
-            rightHandOffset+=plasma::Vector<3,float>(2.1f,preparing?-5.f:5.3f,preparing?3.6f:1.2f)*weight;
-            leftHandOffset+=plasma::Vector<3,float>(-1.8f,preparing?2.9f:-2.5f,0)*weight;
-        } else if(art==journey::CometShot) {
-            // 2.2.39: the long draw (the string hand back at the cheek, the bow arm out along the aim),
-            // then the loose, the body turning through it.
-            bodyRotation[2]+=(preparing?-24.f:12.f)*weight;
-            rightHandOffset+=plasma::Vector<3,float>(-1.2f,preparing?-2.6f:1.8f,preparing?1.4f:.8f)*weight;
-            leftHandOffset+=plasma::Vector<3,float>(.6f,preparing?4.2f:3.2f,preparing?1.2f:.9f)*weight;
-        } else if(art==journey::GreatOrb) {
-            // The orb gathered overhead in both hands, then thrust out along the aim.
-            bodyRotation[0]+=(preparing?-8.f:10.f)*weight;
-            rightHandOffset+=plasma::Vector<3,float>(.8f,preparing?1.2f:4.6f,preparing?4.6f:2.2f)*weight;
-            leftHandOffset+=plasma::Vector<3,float>(-.8f,preparing?1.2f:4.2f,preparing?4.2f:2.f)*weight;
-        } else if(art==journey::SpiritArt) {
-            // The spirit's answer: a high two-handed lift brought down through the whole body.
-            const float fall=std::sin(std::clamp(t/.45f,0.f,1.f)*1.5708f)*(1.f-t);
-            const float raise=(1.f-std::clamp(t/.25f,0.f,1.f))*.8f;
-            bodyRotation[0]+=18.f*fall-14.f*raise;
-            creatureOffset[2]-=.15f*fall;
-            rightHandOffset+=plasma::Vector<3,float>(.4f,2.4f+2.f*fall,4.6f*raise-1.2f*fall);
-            leftHandOffset+=plasma::Vector<3,float>(-.4f,2.2f+1.8f*fall,4.2f*raise-1.f*fall);
-            rightHandRotation[0]+=40.f*fall-50.f*raise;
         }
     }
     if(cast.landingMs>0) {
@@ -4476,7 +4466,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             m_trails[1][i] = spinMatrix * (innerTrailRadius * plasma::Vector<3, float>(sine, cosine, 0.0f)) + shift;
             m_trails[0][i] = spinMatrix * (outerTrailRadius * plasma::Vector<3, float>(sine, cosine, 0.0f)) + shift;
         }
-    } else if (((m_animation == AnimationLeftSweep || m_animation == AnimationRightSweep ||
+    } else if (attackTrail || (!attackMotion && (m_animation == AnimationLeftSweep || m_animation == AnimationRightSweep ||
                 m_animation == AnimationOverheadChop || m_animation == 14 || m_animation == 12 ||
                 m_animation == AnimationBlockJab || m_animation == AnimationParry ||
                 m_animation == AnimationSwirlStrike || m_animation == AnimationSmash ||

@@ -174,6 +174,12 @@
     };
     NovaSpec spec = {PathNone, 0, 0, 0, 0, 0, 0, 0, 0};
     switch (nMove) {
+    // Descend across the body, reverse from the low left guard, then chamber the
+    // point at the hip or shoulder the weight all the way up for the breaker.
+    case combo::GreatCross:   spec = {PathArc, -62, 35, 7.6f, 76, -23, 8.1f, -.55f, 5}; break;
+    case combo::GreatReturn:  spec = {PathArc, -63,-23, 7.4f, 58,  47, 7.5f, -.25f, 2}; side = -1.f; break;
+    case combo::GreatPoint:   spec = {PathThrust, -44,-17, 4.9f, 0, 2, 12.f, -.8f, 0}; break;
+    case combo::GreatBreaker: spec = {PathSlam, 0, 106, 7.6f, 0, -34, 8.3f, -1.6f, 0}; break;
     case combo::ArcLeft: case combo::SweepLeft: spec = {PathArc, -110, 8, 7.4f, 100, 4, 7.4f, 0, 0}; break;
     case combo::ArcRight: case combo::SweepRight: spec = {PathArc, -110, 8, 7.4f, 100, 4, 7.4f, 0, 0}; side = -1.f; break;
     case combo::ArcLeftLow: spec = {PathArc, -105, -42, 7.2f, 100, -46, 7.2f, -0.9f, 0}; break;
@@ -240,8 +246,9 @@
         // cocks 28, carries 26, trails 17 and barely whips: the weight shows in the hang of the windup,
         // the slow start of the strike and the body dragged round after it (unchanged).
         // 2.2.222: a katana cocks short, trails its blade behind the hands and whips it through (a draw cut).
-        const float cock = nKatana ? 18.f : nTwoHand ? 16.f + 14.f * nHeavy : 14.f + 30.f * nHeavy;
-        const float carry = nKatana ? 18.f : nTwoHand ? 12.f + 16.f * nHeavy : 10.f + 30.f * nHeavy;
+        const bool great = combo::greatCut(nMove);
+        const float cock = great ? 13.f : nKatana ? 18.f : nTwoHand ? 16.f + 14.f * nHeavy : 14.f + 30.f * nHeavy;
+        const float carry = great ? 12.f : nKatana ? 18.f : nTwoHand ? 12.f + 16.f * nHeavy : 10.f + 30.f * nHeavy;
         const float lag = nKatana ? 26.f : nTwoHand ? 12.f + 6.f * nHeavy : 30.f + 22.f * nHeavy;
         const float whip = nKatana ? 14.f : nTwoHand ? 6.f : 16.f - 6.f * nHeavy;
         const float cAz = az0 - ux * cock;
@@ -316,7 +323,10 @@
         // follow-through (carry past the end, then back onto the end guard).
         const float q = nA > 0.f ? smooth(nT / (nA * (1.f - 0.18f * nHeavy))) : 1.f;
         const float t = unit((nT - nA) / (nS * 0.9f));
-        const float p = mixf(1.f - (1.f - t) * (1.f - t), powf(t, 1.8f), nHeavy);
+        // Cross the forward axis inside WorldUpdate's hit window, then brake into guard.
+        // The breaker travels much farther before reaching horizontal.
+        const float p = great ? smooth(t * (nMove == combo::GreatBreaker ? 1.45f : 1.09f))
+                              : mixf(1.f - (1.f - t) * (1.f - t), powf(t, 1.8f), nHeavy);
         const float f = unit((nT - nA - nS) / (std::max)(1.f, nD - nA - nS));
         const float carryK = f < 0.3f ? smooth(f / 0.3f) : 1.f - smooth((f - 0.3f) / 0.7f);
         float az, el, r;
@@ -445,6 +455,11 @@
         case PathSlam: {
             // The forward finisher: a hop with the weapon raised high behind the head, then down with the
             // whole body into the ground in front, landing deep and wide.
+            if (nMove == combo::GreatBreaker) {
+                wide = windup ? q : 1.f;
+                pitch -= 9.f * prog * (1.f - f);
+                break;
+            }
             const float hop = unit(nT / (nA + 0.35f * nS));
             const float arc = sinf(nPi * hop);
             rise = (0.6f - 0.2f * nHeavy) * arc;

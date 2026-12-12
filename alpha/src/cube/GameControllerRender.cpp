@@ -3777,19 +3777,11 @@ void GameController::render()
         const float light=creatureSkyLight(*creature);
         animation.m_animationTime = data.timeSinceAbility;
         switch (data.currentAbility) {
-        case AbilityAssassinate:
-            if (data.timeSinceAbility < 220) animation.m_animation = AnimationSmash;
-            else {
-                int t = data.timeSinceAbility - 220;
-                animation.m_animation = (t / 240) % 2 ? AnimationLeftStab : AnimationRightStab;
-                animation.m_animationTime = t % 240;
-            }
+        case AbilityAssassinate: case AbilityRockFist: case AbilityHeroicShout:
+        case AbilityEntangle: case AbilityShadowBind: case AbilityArcaneBind:
+            // Nova's six extra class arts use the networked ability clock.
+            animation.m_animation = data.currentAbility;
             break;
-        case AbilityRockFist: animation.m_animation = AnimationMonsterCharge; break;
-        case AbilityHeroicShout: animation.m_animation = AnimationScream; break;
-        case AbilityEntangle: animation.m_animation = AnimationShoot; break;
-        case AbilityShadowBind: animation.m_animation = AnimationRightStab; break;
-        case AbilityArcaneBind: animation.m_animation = AnimationSupportRay; break;
         case AbilityRightSlash:
             animation.m_animation = AnimationRightSlash;
             break;

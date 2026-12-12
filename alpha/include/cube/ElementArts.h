@@ -19,6 +19,7 @@
 #include "cube/ParticleIds.h"
 #include "cube/ServerUpdates.h"
 #include "cube/SkillTreeFx.h"
+#include "cube/AttackMotion.h"
 #include "cube/SpellCraft.h"
 #include "cube/SpellGround.h"
 #include "cube/SpellSounds.h"
@@ -31,14 +32,6 @@
 
 namespace cube {
 namespace element_arts {
-
-enum Art {
-    First = 3200,
-    BoulderToss = 3200, Tremor = 3201, StoneSpikes = 3202, GraniteSkin = 3203, Rockfall = 3204, FaultLine = 3205,
-    ChainLightning = 3220, Thunderclap = 3221, StormCall = 3222, Overcharge = 3223, BallLightning = 3224,
-    StaticField = 3225,
-    Last = 3239
-};
 
 struct Info {
     int id;
@@ -257,23 +250,16 @@ bool use(WorldT &w, Creature &c, int id, float power, ServerUpdates &out)
     // Patch 730 (the player: "make sure every single ability in the skill tree actually has an animation tied to it"):
     // each art is cast with a pose of the caster's (the skill book's pose, drawn as a technique's is).
     if (auto *book = skill_tree::bookOf(c)) {
-        int pose = AnimationCastSpell, ms = 600;
-        switch (id) {
-        case BoulderToss: pose = AnimationThrowRock; ms = 600; break;
-        case Tremor: pose = AnimationStomp; ms = 600; break;
-        case StoneSpikes: case FaultLine: pose = AnimationQuake; ms = 650; break;
-        case GraniteSkin: pose = AnimationBulwark; ms = 700; break;
-        case Rockfall: case StormCall: pose = AnimationSupportRay; ms = 800; break;
-        case ChainLightning: pose = AnimationLeftCast; ms = 550; break;
-        case Thunderclap: pose = AnimationCastSpell; ms = 550; break;
-        case Overcharge: pose = AnimationCastSpell; ms = 650; break;
-        case BallLightning: pose = AnimationFireball; ms = 600; break;
-        case StaticField: pose = AnimationCastSpell; ms = 700; break;
-        default: break;
-        }
-        book->poseAnimation = pose;
+        const auto motion = attack_motion::profile(id);
+        book->poseAnimation = motion ? id : id == GraniteSkin ? AnimationBulwark : AnimationCastSpell;
         book->poseMs = 0;
-        book->poseLength = ms;
+        book->poseLength = motion ? motion.length : id == GraniteSkin ? 700 : 650;
+        if (motion) {
+            // Lift fragments from the ground. Sparks jump from the casting hand.
+            const auto origin = element == ElementEarth ? at : c.sightPosition();
+            motes(out, origin, element, 7, .55f);
+            motes(out, origin + plasma::Vector<3,Fixed>(aim * .78f), element, 4, .28f);
+        }
     }
     cue(out, at, spellsound::castOf(element), .95f + roll() * .1f);
     switch (id) {

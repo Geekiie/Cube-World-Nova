@@ -14564,7 +14564,7 @@ void GameController::update(int elapsed)
                     }
                     // Patch 749: the art's pose (ElementArts.h) is drawn by the same rule as a technique's.
                     if (element_arts::use(m_world, *m_player, m_barAbilities[i], 1.0f + 0.2f * float(rank - 1), updates))
-                        skill_tree::markPose(*m_player, 0);
+                        skill_tree::markPose(*m_player, attack_motion::profile(m_barAbilities[i]).commit());
                     keepPressed();
                     continue;
                 }

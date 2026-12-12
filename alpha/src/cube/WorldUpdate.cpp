@@ -3648,7 +3648,12 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 sound.position = creature->m_entityData.position;
                 sound.pitch = (float)rand() * 0.2f / float(RAND_MAX) + 0.9f;
                 int swingAbility = creature->m_entityData.currentAbility;
-                if (swingAbility == AbilityBlockJab) {
+                if (combo::greatCut(swingAbility)) {
+                    sound.sound = swingAbility == combo::GreatPoint ? SoundSwing :
+                                  swingAbility == combo::GreatReturn ? SoundLongBlade2 : SoundLongBlade1;
+                    sound.pitch *= swingAbility == combo::GreatBreaker ? .68f :
+                                   swingAbility == combo::GreatCross ? .84f : 1.04f;
+                } else if (swingAbility == AbilityBlockJab) {
                     sound.sound = SoundShieldSwing;
                 } else if (swingAbility == AbilitySwirlStrike) {
                     sound.sound = SoundSwirl;
@@ -4097,6 +4102,22 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     if (attackCreature(target, creature, damage, critical, powered, combo::stunChance(*creature, power),
                                        creature->m_entityData.position, push, outgoing, &changedZones, magical,
                                        creature->m_entityData.currentAbility, 0, true)) {
+                        if (combo::greatCut(strikeAbility)) {
+                            const bool breaker = strikeAbility == combo::GreatBreaker;
+                            const bool water = target->m_entityData.flags & (1 << CreatureFlagInWater);
+                            ServerUpdates::ParticlePacket spark{};
+                            spark.position = target->m_entityData.position;
+                            spark.position[2] += Fixed(.45f * targetSize[2]);
+                            spark.type = ParticleGlow;
+                            spark.color = water ? plasma::Vector<4,float>(.48f,.83f,1.f,1.f) :
+                                          breaker ? plasma::Vector<4,float>(1.f,.69f,.28f,1.f) :
+                                                    plasma::Vector<4,float>(.83f,.91f,1.f,1.f);
+                            spark.spread = breaker ? 2.2f : .9f;
+                            spark.size = breaker ? .14f : .09f;
+                            spark.count = breaker ? 13 : 6;
+                            spark.acceleration = plasma::Vector<3,float>(0.f,0.f,strikeAbility == combo::GreatReturn ? 5.f : -3.f);
+                            outgoing->particles.push_back(spark);
+                        }
                         // A fire mage's fire spell (30) may give buff 9.
                         if (creature->m_entityData.currentAbility == AbilityFireSwirl &&
                             creature->hasRandomChance(0.25f) &&

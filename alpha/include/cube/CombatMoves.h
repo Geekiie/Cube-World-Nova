@@ -197,6 +197,7 @@ inline bool strongBlow(Creature &attacker, Creature &target, float damage, bool 
         switch (a.currentAbility) {
         case 163: case 164: case 165: case 174: case 175: case 179: case 183: case 184: case 188: case 189:
         case 200: case 203: case 206: case 209: case 210: case 212: // 2.2.17: slam, launcher, spins, dive
+        case 226: case 227: // greatsword finishers
         case 220: case 221: case 222: // 2.2.18: the crescents, the heavy chop
             return true;
         default:

@@ -81,12 +81,9 @@ enum MoveId : unsigned char {
     // 2.2.20: the forward air cut (a tap holding forward in the air): pitched ahead, it strikes in the air
     // and does not plunge. Only a held press holding forward dives (AirDive), and that one gently.
     AirLunge = 223,
-    // Patch 730b (the player, after patches 723, 724 and 729 each rebuilt the greatsword's ground string: "I give up
-    // on it, just make the great sword attack string the vanilla cube world one"): the greatsword's own moves
-    // (224-232: the lunge, the wheel, the haul, cleave and fall, the rend, reap, turn and sunder) are gone and
-    // their ids are unassigned. On the ground a greatsword plays Alpha's own two-handed alternation (drive:
-    // Creature::nextAttackSkill's sweep, swing and thrust). Its air cuts, dash attacks and roll strike stay.
-    Last = 223
+    // The warrior starter club and forged greatswords share this three-beat string.
+    GreatCross = 224, GreatReturn = 225, GreatPoint = 226, GreatBreaker = 227,
+    Last = GreatBreaker
 };
 // The case labels of every move that strikes, for the ability switches (WorldUpdate's melee block).
 // AirLand (216) is a recovery with no strike and is left out.
@@ -97,7 +94,7 @@ enum MoveId : unsigned char {
     case 192: case 193: case 194: case 195: case 196: case 197: case 198: case 168: case 169: case 199: \
     case 200: case 201: case 202: case 203: case 204: case 205: case 206: case 207: case 208: case 209: \
     case 210: case 211: case 212: case 213: case 214: case 215: case 217: case 218: case 219: case 220: \
-    case 221: case 222: case 223
+    case 221: case 222: case 223: case 224: case 225: case 226: case 227
 
 enum MoveFlag : unsigned char {
     Spin = 1,     // hits all round the attacker
@@ -222,12 +219,28 @@ inline const Move *find(int ability)
         {AirSpinRight,   70, 240, 180,   0,   0, 0.85f,  7.f, 0.f, 0.f,  2.6f, 0.3f, 1, Paced | Aerial | Spin | Juggle, AnimationNovaCombo},
         {AirLand,        20,   0, 130,   0,   0, 0.00f,  0.f, 0.f, 0.f,  1.0f, 0.0f, 1, Paced, AnimationNovaCombo},
         // 2.2.20: the forward air cut: no plunge, a short carry ahead, it keeps a juggled foe up.
+        // These clocks already include the weight of the blade. Apply tempo once, not the
+        // multiplier shared with the axe and mace. A shallow return keeps the target in reach.
+        {GreatCross,   305, 310, 255,   0, 150, 1.70f,  5.f, 0.f, 0.f,  2.7f, 1.0f, 1, 0, AnimationNovaCombo},
+        {GreatReturn,  195, 295, 255,   0, 140, 1.38f,  4.f, 0.f, 0.f,  2.6f, 1.0f, 1, Juggle, AnimationNovaCombo},
+        {GreatPoint,   215, 250, 345, 155, 255, 1.96f, 11.f, 0.f, .12f, 2.3f, 1.65f,1, Finisher, AnimationNovaCombo},
+        {GreatBreaker, 390, 325, 415, 220, 165, 2.85f, 14.f, 0.f, .32f, 2.7f, 1.1f, 1, Finisher | Spike, AnimationNovaCombo},
         {AirLunge,       90, 200, 180,   0, 100, 0.85f,  6.f, 0.f, 0.f,  2.5f, 1.0f, 1, Paced | Aerial | Juggle, AnimationNovaCombo},
     };
     for (const Move &move : table)
         if (move.id == ability)
             return &move;
     return nullptr;
+}
+inline bool greatCut(int id) { return id >= GreatCross && id <= GreatBreaker; }
+inline unsigned char greatStep(int previous, bool held)
+{
+    switch (previous) {
+    case DashLunge: case SweepLeft: case SweepRight: case BackstepCounter:
+    case GreatCross: return GreatReturn;
+    case GreatReturn: return held ? GreatBreaker : GreatPoint;
+    default: return GreatCross;
+    }
 }
 inline bool isMove(int ability) { return find(ability) != nullptr; }
 
@@ -730,7 +743,7 @@ inline unsigned char heldStep(int style, int dir, int step)
         {ArcLeft, FallDiagLeft, RiseDiagLeft},
         {ArcRight, FallDiagRight, RiseDiagRight}};
     // The neutral rows feed naturalStep. Each second strike sets up its weapon's finishing guard.
-    // Patch 730b: the greatsword has no row here: its ground string is Alpha's own (drive).
+    // The greatsword uses greatStep.
     static const U greataxe[5][2] = {
         {FallDiagLeft, ArcRightLow},               // bury the edge, hook it back across the knees
         {FwdChop, FallDiagLeft},
@@ -874,7 +887,7 @@ inline unsigned char finisherStep(int style, int dir, int prevDir, int guard, in
 //   shield     forehand, backhand, shield punch -> heavy chop (held: turning sweep)
 //   daggers    forehand, backhand, stab, falling cut -> flurry (held: eviscerate)
 //   longsword  draw cut, rising reverse, falling cut -> spinning cut (held: Alpha's lunge) (2.2.222)
-//   greatsword none of these: Alpha's own two-handed sweep, swing, thrust (patch 730b, drive)
+//   greatsword descending cut, rising return, point or overhead breaker (greatStep)
 //   greataxe   falling cut, low hooking return -> spinning sweep (held: overhead chop)
 //   greatmace  rising lift, shoulder sweep -> downward smash (held: turning sweep)
 // prevMove is the previous step's strike (0 when the string starts; a dash attack may stand in for the
@@ -1637,12 +1650,8 @@ inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bo
                 startMove(c, dash == 0 ? DashLunge : dash == 1 ? SweepLeft : dash == 2 ? SweepRight : BackstepCounter);
                 s.step = 1; // the chain carries on with its second step
             } else if (style(c) == StyleGreatsword) {
-                // Patch 730b (the player: "I give up on it, just make the great sword attack string the vanilla cube
-                // world one"): a greatsword's ground string is Alpha's own again: the two-handed sweep, the
-                // swing and the thrust in turn (Creature::nextAttackSkill), with Alpha's poses, timings and
-                // damage, and Alpha's rule for when the next may start (ready: cancelPoint's last branch, as
-                // performAttack). Tapping or holding the button makes no difference, as in Alpha.
-                startStep(c, Step{(unsigned char)c.nextAttackSkill(), 0.f, 1.f, false});
+                // prevMove resets on idle, landing and interruption. Never inherit a mace's step.
+                startMove(c, greatStep(s.prevMove, held));
                 s.step = 0;
             } else {
                 // 2.2.20: the class's one natural string (naturalStep): the key held plays no part in a

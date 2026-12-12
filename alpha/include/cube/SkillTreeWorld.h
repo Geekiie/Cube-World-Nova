@@ -14,6 +14,8 @@
 #include "cube/HitPacket.h"
 #include "cube/ServerUpdates.h"
 #include "cube/SkillTree.h"
+#include "cube/AttackMotion.h"
+#include "cube/SpellSounds.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -395,6 +397,49 @@ inline void queueThen(Book &b, const Technique &t, const V3x &at, const V3f &aim
 }
 // One strike of a technique: every foe its shape holds is struck (centre: the caster for a cone, a line and a
 // chain; the area's middle for a ring or a spot). Returns how many foes it struck.
+// Directional release motes and a localized contact accent. Never consume a combat
+// RNG roll for cosmetics. A crowd or chain produces only one extra sound per beat.
+inline void attackFx(ServerUpdates &out, const Technique &t, const attack_motion::Profile &motion,
+                     const V3x &at, const V3f &aim, bool contact, bool audible)
+{
+    using E = attack_motion::Accent;
+    using A = attack_motion::Action;
+    int sound = SoundSwordHit03;
+    int type = ParticleGlow;
+    float gravity = -2.f, size = .095f;
+    switch (motion.accent) {
+    case E::Stone: sound = spellsound::EarthCrunch; type = ParticleLitCube; gravity = -10.f; size = .16f; break;
+    case E::Shield: sound = SoundShieldSlam; size = .13f; break;
+    case E::Arrow: sound = SoundHitArrow; gravity = -4.f; break;
+    case E::Ember: sound = SoundFireHit; type = ParticleFire; gravity = 4.f; break;
+    case E::Water: sound = SoundWatersplashHit; gravity = -8.f; break;
+    case E::Spark: sound = spellsound::ElectricZap; size = .075f; break;
+    case E::Rune: sound = SoundMagic02; gravity = 3.f; break;
+    case E::Shadow: sound = SoundBlade2; gravity = 1.f; break;
+    case E::Thorn: sound = SoundSpikeTrap; type = ParticleLitCube; gravity = -5.f; break;
+    case E::Arcane: sound = SoundChannelHit; gravity = 2.f; break;
+    case E::Steel: break;
+    }
+    if (contact && audible && t.landSound < 0 && t.hitSound < 0)
+        cue(&out, at, sound, t.pulses > 1 ? 1.08f : .95f, t.pulses > 1 ? .35f : .58f);
+    const bool ground = motion.action == A::Stamp || motion.action == A::LowCut;
+    const bool fan = motion.action == A::Scatter || motion.action == A::Sweep || motion.action == A::Open;
+    const V3f side(-aim[1], aim[0], 0.f);
+    for (int i = contact ? 0 : -1; i <= (contact ? 0 : 1); ++i) {
+        const float lateral = fan ? .78f*i : .19f*i;
+        const float height = ground ? .22f : motion.action == A::Sky ? 1.7f + .34f*i : 1.06f + .12f*i;
+        ServerUpdates::ParticlePacket p{};
+        p.position = contact ? at : at + V3x(aim * (.75f - .18f*i*i) + side * lateral + V3f(0.f,0.f,height));
+        p.color = plasma::Vector<4,float>(t.r,t.g,t.b,1.f);
+        p.type = type;
+        p.size = size;
+        p.count = contact ? 6 : 3;
+        p.spread = contact ? .85f : .36f;
+        p.acceleration = aim * (contact ? 1.5f : 3.f) + side * (i * 3.f) + V3f(0.f,0.f,gravity);
+        out.particles.push_back(p);
+    }
+}
+
 inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f &aim, float power, ServerUpdates &out)
 {
     const Technique &t = technique(index);
@@ -443,7 +488,9 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
         if (slowMs > 0 && !w.m_client) foe->m_entityData.slowedTime = (std::max)(foe->m_entityData.slowedTime, slowMs);
         if (burnChance > 0.f && roll01() < burnChance) poison(w, c, *foe, dealt, &out);
         drained += dealt * drain;
-        burst(&out, foe->m_entityData.position, t.r, t.g, t.b, 6, .6f, .11f, 3.f);
+        const auto motion = attack_motion::profile(tid(index));
+        if (motion) attackFx(out, t, motion, foe->sightPosition(), aim, true, struck == 0);
+        else burst(&out, foe->m_entityData.position, t.r, t.g, t.b, 6, .6f, .11f, 3.f);
         if (t.landSound >= 0) { // Patch 733: the cut is seen and heard where it lands
             burst(&out, foe->m_entityData.position, .86f, .10f, .08f, 9, .5f, .10f, -3.f);
             // Patch 749: under the weapon's own hit sound (World::attackCreature), which is now heard as well.
@@ -581,6 +628,7 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
 struct PoseMark {
     int ability = 0, clock = 0; // the current ability and its clock as the pose began
     int holdMs = 0;             // Technique::strokeMs: the left button's attacks wait this long
+    int lastTechnique = -1;
     bool shows = true;
 };
 inline PoseMark &poseMark() { static PoseMark mark; return mark; }
@@ -592,6 +640,7 @@ inline void markPose(const Creature &c, int holdMs)
     mark.clock = e.timeSinceAbility;
     mark.holdMs = holdMs;
     mark.shows = true;
+    mark.lastTechnique = -1;
     switch (e.currentAbility) { // what lasts as long as it is held or chosen keeps its own pose
     case AbilitySit: case AbilitySleep: case AbilityEat: case AbilityDrink: case AbilityRidePet: case AbilitySailBoat:
     case AbilityOfferPetFood: case AbilityPetFood: case AbilityPresentItem: case AbilityTeleportToCity:
@@ -637,6 +686,26 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
     Book *b = bookOf(c);
     if (!b) return;
     if (b->poseAnimation) {
+        const auto motion = attack_motion::profile(b->poseAnimation);
+        // Use interval crossings so slow frames cannot miss a beat or play it twice.
+        if (motion && isTechnique(b->poseAnimation) && poseShows(c, *b) &&
+            c.m_entityData.hp > 0.f && c.m_entityData.stunTime <= 0) {
+            const auto &t = technique(techniqueIndex(b->poseAnimation));
+            for (int beat = 0; beat < motion.beats; ++beat) {
+                const int when = motion.release + beat * motion.period;
+                if (b->poseMs >= when || b->poseMs + ms < when) continue;
+                attackFx(out, t, motion, c.m_entityData.position, groundAim(c), false, false);
+                if (t.hitSound < 0 && (beat > 0 || motion.release >= 200)) {
+                    using E = attack_motion::Accent;
+                    const int sound = motion.accent == E::Arrow ? SoundSalvo2 :
+                                      motion.accent == E::Steel ? SoundSwing :
+                                      motion.accent == E::Ember ? SoundFireball :
+                                      motion.accent == E::Water ? SoundWatersplash :
+                                      motion.accent == E::Stone ? SoundSlamGround : SoundChannel2;
+                    cue(&out, c.m_entityData.position, sound, 1.f + .07f * (beat % 2), .52f);
+                }
+            }
+        }
         b->poseMs += ms;
         if (b->poseMs >= b->poseLength) b->poseAnimation = 0;
     }
@@ -687,14 +756,33 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
         strike(w, c, index, at, aim, power, out);
         if (!echo && !(t.flags & TkUltimate) && fx(c, FxEcho) > 0.f && roll01() < (std::min)(.6f, fx(c, FxEcho)))
             queueField(*b, index, 350, 1, at, aim, power * .7f, false, true);
+        // A secondary explosion can outlive the caster's animation. Never steal
+        // the body back from a newer action or repeat the gesture on field ticks.
+        const int parent = poseMark().lastTechnique;
+        if (!echo && parent >= 0 && technique(parent).then == index &&
+            c.m_entityData.stunTime <= 0 && c.m_entityData.hp > 0.f &&
+            (c.m_entityData.currentAbility == AbilityNone ||
+             (poseMark().shows && c.m_entityData.currentAbility == poseMark().ability &&
+              c.m_entityData.timeSinceAbility >= poseMark().clock))) {
+            const auto motion = attack_motion::profile(tid(index));
+            if (motion) {
+                b->poseAnimation = tid(index);
+                b->poseMs = 0;
+                b->poseLength = motion.length;
+                markPose(c, 0);
+                poseMark().lastTechnique = index;
+            }
+        }
         // The hop: on along the aim, and the pose again.
         if ((t.flags & TkHop) && left > 0 && c.m_entityData.hp > 0.f) {
             c.m_entityData.retreat = aim * t.leap;
             c.m_entityData.retreat[2] = t.lift > 0.f ? t.lift : 3.f;
-            b->poseAnimation = t.pose;
+            const auto motion = attack_motion::profile(tid(index));
+            b->poseAnimation = motion ? tid(index) : t.pose;
             b->poseMs = 0;
-            b->poseLength = (std::min)(t.poseMs, t.pulseMs > 0 ? t.pulseMs : 450);
-            markPose(c, 0); // patch 749
+            b->poseLength = motion ? motion.length : t.poseMs;
+            markPose(c, 0);
+            poseMark().lastTechnique = index;
         }
         // The next phase, once the last beat went off.
         if (left <= 0 && !echo) queueThen(*b, t, at, aim, power);
@@ -797,16 +885,22 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
         me.retreat = aim * t.leap;
         me.retreat[2] = t.lift > 0.f ? t.lift : t.leap >= 0.f ? 3.f : 8.f; // 2.2.222: an ultimate's own height
     }
-    b->poseAnimation = t.pose;
+    const auto motion = attack_motion::profile(ability);
+    b->poseAnimation = motion ? ability : t.pose;
     b->poseMs = 0;
     const int fieldMs = t.pulses > 1 ? t.delayMs + t.pulses * (t.pulseMs > 0 ? t.pulseMs : 450) : 0;
     // 2.2.222: an ultimate holds its pose for its own wind-up (its hops pose again: stepFields).
     b->poseLength = (t.flags & TkUltimate) ? t.poseMs : (std::max)(t.poseMs, t.follow ? (std::min)(fieldMs, 4000) : 0);
-    markPose(c, t.strokeMs); // patch 749: the pose is drawn over the swing in progress, and holds the next one
-    burst(&out, at, t.r, t.g, t.b, 14, 1.f, .14f, 3.f);
+    if (motion) b->poseLength = motion.length;
+    markPose(c, (std::max)(t.strokeMs, motion.commit()));
+    poseMark().lastTechnique = i;
+    if (!motion) burst(&out, at, t.r, t.g, t.b, 14, 1.f, .14f, 3.f);
+    else if (motion.release >= 200) burst(&out, c.sightPosition(), t.r, t.g, t.b, 7, .6f, .10f, 2.f);
     // Patch 749: a weapon's swing is pitched as Alpha pitches it at the start of a strike (WorldUpdate.cpp: 1.35
     // to 1.65, an octave lower for a two-handed weapon).
-    if (t.sound == SoundSwing) cue(&out, at, t.sound, (.9f + roll01() * .2f) * (c.hasTwoHandedWeapon() ? .75f : 1.5f));
+    if (i == TkPiercingArrow || i == TkHeadshot || i == TkExplosiveShot)
+        cue(&out, at, SoundSalvo2, i == TkHeadshot ? .83f : 1.15f);
+    else if (t.sound == SoundSwing) cue(&out, at, t.sound, (.9f + roll01() * .2f) * (c.hasTwoHandedWeapon() ? .75f : 1.5f));
     else cue(&out, at, t.sound, 1.f + (power - 1.f) * .2f);
     return true;
 }

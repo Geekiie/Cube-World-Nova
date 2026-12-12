@@ -30,11 +30,13 @@ enum Weight { Light=0, Medium=1, Heavy=2 };
 inline int abilityWeight(int ability)
 {
     switch(ability) {
+    case 226: case 227: // GreatPoint, GreatBreaker
     case AbilitySmash: case Ability47: case AbilityCrush: case AbilityCrushStrike: case AbilityGuardianCrushStrike:
     case AbilityTwoHandedSlam: case AbilityOverheadChop: case AbilityRockFist: case AbilityChargedShotRelease:
     case AbilityFireball: case AbilityExplosion: case AbilityFireExplosion: case AbilityAssassinate:
     case AbilityAmbush: case AbilityQuake: case AbilityStomp: case AbilityMonsterChargeStrike:
         return Heavy;
+    case 224: case 225: // GreatCross, GreatReturn
     case AbilityPerforate: case AbilityCrossedWeaponSweep: case AbilityLeftSweep: case AbilityRightSweep:
     case AbilitySwirlStrike: case AbilityTwoHandedSweep: case AbilityTwoHandedThrust: case AbilityTwoHandedSpin:
     case AbilityTwoHandedSwing: case AbilitySalvo: case AbilitySalvoRelease: case AbilityShuriken:

@@ -1,0 +1,229 @@
+#pragma once
+#include "cube/AttackMotion.h"
+#include "cube/WollayJourneyRules.h"
+
+namespace cube::attack_motion {
+using V = plasma::Vector<3,float>;
+// Sample the replicated Journey cue instead of a normal attack's clock. Windup
+// parks at the loaded pose. The release runs from there through the same arc.
+inline Profile journeyProfile(int art, bool preparing, int elapsed, int duration, int &clock)
+{
+    using A = Action;
+    A action;
+    switch (art) {
+    case journey::SwordBeam: action=A::Sweep; break;
+    case journey::AwakenedWave: action=A::LowCut; break;
+    case journey::HolyHammer: action=A::Chop; break;
+    case journey::ThrownSpear: action=A::Pitch; break;
+    case journey::EarthPillar: action=A::Lift; break;
+    case journey::CometShot: action=A::Draw; break;
+    case journey::GreatOrb: action=A::Orb; break;
+    case journey::SpiritArt: action=A::Chop; break;
+    case journey::ConcordCross: action=A::Cross; break;
+    case journey::ConcordCircle: action=A::Orbit; break;
+    case journey::ConcordSkyfall: action=A::Drop; break;
+    case journey::ConcordRiposte: action=A::Stab; break;
+    default: return {};
+    }
+    const int release=art==journey::HolyHammer ? 224 : 128;
+    const int loaded=int(release*.47f);
+    clock=preparing ? loaded*std::clamp(elapsed,0,280)/280 : loaded+elapsed;
+    return {action,Accent::Steel,release,loaded+(std::max)(duration,190)};
+}
+
+struct Pose {
+    V right{5,3,0}, left{-5,3,0}, wrist{0,0,0}, off{0,0,0};
+    float weight=0, twist=0, turn=0, lean=0, dip=0, stride=0, lift=0, bank=0;
+    bool trail=false, arrow=false, grip=false;
+};
+
+// +Y is forward, +Z is up. Positions are detached glove centres in Alpha model units.
+// Angles are in degrees. Only the whole figure can rotate through multiple revolutions.
+inline Pose sample(Profile m, int ms, bool twoHands, bool bowRight, bool crossbow)
+{
+    using A = Action;
+    Pose p;
+    if (!m || ms < 0 || ms >= m.length) return p;
+    auto ramp = [](float x) { x = std::clamp(x,0.f,1.f); return x*x*(3.f-2.f*x); };
+    const float last = float(m.release + (m.beats-1)*m.period);
+    const float lead = (std::min)(m.release*.53f, 165.f);
+    const float age = float(ms);
+    const int beat = m.period ? std::clamp(int((age-m.release+.5f*m.period)/m.period),0,m.beats-1) : 0;
+    const float delta = age - float(m.release + beat*m.period);
+    const float side = beat%2 ? -1.f : 1.f;
+    const float load = ramp(age/(m.release-lead));
+    const float out = ramp((age-last-40.f)/(m.length-last-40.f));
+    // Between repeated strokes the wrists must come back to the next cock,
+    // rather than jumping there as the nearest beat changes.
+    const float hit = 1.f-ramp(std::fabs(delta)/(m.period ? .47f*m.period : 145.f));
+    const float k = m.beats>1 && m.action==A::Falcon ? hit : ramp((delta+lead)/(lead+65.f));
+    const float swing = 2.f*k-1.f;
+    const float reach = std::sin(3.141593f*k);
+    const float t = age/m.length;
+    const float phase = 6.2831853f*t;
+    p.weight = load*(1.f-out);
+    p.lean = 5.f-15.f*k;
+    p.dip = -.6f*hit;
+    p.stride = .38f+.52f*hit;
+    p.left = V(-5.f,4.f,2.f);
+    p.off = V(-35.f,0.f,20.f);
+    auto both = [&](float x,float y,float z,float angle) {
+        p.right = V(x,y,z); p.left = V(-x,y,z);
+        p.wrist = V(angle,0,-18); p.off = V(angle,0,18);
+    };
+    switch (m.action) {
+    case A::Chop: case A::Leap: {
+        const bool leap=m.action==A::Leap;
+        p.right=V(1.8f,3.f+5.6f*reach+2.f*k,9.f-13.f*k);
+        p.wrist=V(39.f-166.f*k,7.f,0.f);
+        p.left=V(-6.f,2.f-4.f*k,4.f-6.f*k);
+        p.twist=-18.f+26.f*k;
+        p.lean=14.f-35.f*k;
+        p.dip=-2.f*k;
+        p.lift=leap ? 3.5f*(1.f-k) : 1.2f*(1.f-k);
+        p.trail=true; p.grip=twoHands;
+        break;
+    }
+    case A::Sweep: case A::LowCut: {
+        const bool low=m.action==A::LowCut;
+        p.right=V(-5.8f*swing,4.6f+4.f*reach,low ? -2.9f : 2.f-2.f*swing);
+        p.wrist=V(low ? -110.f : -85.f,0,68.f*swing);
+        p.left=V(-6.f,2.f-3.f*k,3.f);
+        p.twist=39.f*swing; p.turn=14.f*swing;
+        p.lean=low ? -16.f : -6.f;
+        p.dip=low ? -1.9f : -.8f; p.bank=5.f*swing;
+        p.trail=true; p.grip=twoHands;
+        break;
+    }
+    case A::Rush: case A::Stab: case A::Bash: {
+        const bool bash=m.action==A::Bash;
+        const float drive=m.action==A::Rush ? k : hit;
+        p.right=V(5.f-3.f*drive,1.f+10.5f*drive,1.f+1.6f*drive);
+        p.wrist=V(-84.f,0,-8.f);
+        p.left=V(-6.f,-1.f,1.f);
+        p.twist=-30.f+56.f*drive; p.lean=-19.f*drive;
+        p.stride=drive; p.dip=-1.1f; p.grip=twoHands && !bash;
+        if (bash) {
+            p.left=V(-4.f+2.f*drive,4.f+7.5f*drive,2.f);
+            p.off=V(0,0,90); p.right=V(5.f,-2.f,1.f);
+            p.wrist=V(-18,0,-42); p.twist*=-1.f; p.stride*=-1.f;
+        }
+        p.trail=!bash;
+        break;
+    }
+    case A::Flurry: case A::Bolt: {
+        const bool blade=m.action==A::Flurry || m.accent==Accent::Steel;
+        both(4.3f,2.7f,3.f,blade ? -85.f : -25.f);
+        V &hand=side>0 ? p.right : p.left;
+        hand+=V(-2.7f*side,8.1f,blade ? -1.f : 1.6f)*hit;
+        (side>0 ? p.wrist : p.off)[0]-=(blade ? 5.f : 60.f)*hit;
+        p.twist=side*30.f*hit; p.lean=-12.f*hit;
+        p.dip=blade ? -1.25f : -.3f; p.trail=blade;
+        break;
+    }
+    case A::Spin: {
+        const float turns=float(m.beats)*.5f;
+        const float travel=std::clamp((age-m.release*.48f)/(last+.46f*m.period-m.release*.48f),0.f,1.f);
+        p.turn=360.f*turns*travel;
+        const float weave=std::sin(3.141593f*(age-m.release)/m.period);
+        both(8.f,2.f,1.f,-90.f);
+        p.right[2]+=2.7f*weave; p.left[2]-=2.7f*weave;
+        p.wrist[2]=-72.f; p.off[2]=72.f;
+        p.bank=6.f*weave; p.lean=-6.f; p.dip=-1.f; p.stride=.25f;
+        p.trail=true; p.grip=twoHands;
+        break;
+    }
+    case A::Cross: case A::Scatter: {
+        const bool cut=m.action==A::Cross;
+        both(-2.7f+10.6f*k,5.2f+3.f*reach,cut ? 3.f-3.f*k : 1.f,-84.f);
+        p.left[2]-=2.5f*(1.f-k); p.right[2]+=2.5f*(1.f-k);
+        p.wrist[2]=-69.f*swing; p.off[2]=69.f*swing;
+        p.lean=7.f-21.f*k; p.dip=-1.1f; p.trail=cut;
+        break;
+    }
+    case A::Draw: case A::Volley: case A::Strafe: case A::Recoil: {
+        const float mirror=bowRight ? 1.f : -1.f;
+        const float high=m.action==A::Volley ? 1.f : 0.f;
+        const float pull=m.beats>1 ? 1.f-hit : 1.f-k;
+        const float sweep=m.action==A::Strafe ? (m.beats>1 ? t*2.f-1.f : swing) : 0.f;
+        const float distance=crossbow ? 7.f : 9.6f;
+        p.twist=mirror*58.f;
+        p.turn=36.f*sweep;
+        p.lean=high*24.f+hit*6.f;
+        p.bank=m.action==A::Recoil ? -24.f*hit : -6.f*mirror;
+        p.lift=m.action==A::Recoil ? 3.2f*hit : 0.f;
+        p.stride=-mirror*.8f;
+        // Mirrored weapon and string hands. The shaft leaves at the release, never on recovery.
+        (bowRight ? p.right : p.left)=V(mirror*(distance-hit),5.7f,2.f+4.f*high+hit);
+        (bowRight ? p.left : p.right)=V(mirror*(2.8f-pull*(crossbow ? 1.f : 4.4f)),3.6f,2.6f);
+        (bowRight ? p.wrist : p.off)=V(12.f*hit,crossbow ? -90.f : -10.f,-mirror*58.f);
+        (bowRight ? p.off : p.wrist)=V(0.f,0.f,-mirror*58.f);
+        p.arrow=delta<0.f && !crossbow;
+        break;
+    }
+    case A::Pitch: case A::Falcon: {
+        const bool bird=m.action==A::Falcon;
+        p.right=V(5.f-3.f*k,-3.f+12.f*k,bird ? 3.f+5.f*k : 8.f-7.f*k);
+        p.wrist=V(35.f-123.f*k,0,-15);
+        p.left=V(-5.f,7.f-9.f*k,3.f-4.f*k);
+        p.twist=-41.f+73.f*k;
+        p.lean=bird ? 8.f : 12.f-28.f*k;
+        break;
+    }
+    case A::Stamp:
+        p.lift=5.f*(1.f-k); p.dip=-2.5f*k; p.stride=k;
+        both(5.7f,4.f+3.f*k,5.6f-9.f*k,10.f-92.f*k);
+        p.lean=10.f-28.f*k; p.twist=22.f-35.f*k;
+        break;
+    case A::Guard:
+        both(6.5f-3.f*k,3.f+4.8f*k,5.f-3.8f*k,-18.f);
+        p.off[2]=90.f; p.dip=-1.6f; p.stride=-.8f; p.lean=-8.f;
+        break;
+    case A::Open: case A::Clap: case A::Shout: {
+        const bool clap=m.action==A::Clap;
+        const float open=clap ? 1.f-hit : k;
+        both(1.5f+6.9f*open,7.f-4.f*open,2.f+open*(m.action==A::Shout ? 5.f : 1.f),-52.f);
+        p.dip=-1.6f*(1.f-open); p.lean=clap ? -12.f*hit : 15.f*open;
+        break;
+    }
+    case A::Lift: case A::Drop: {
+        const float up=m.action==A::Lift ? k : 1.f-k;
+        both(4.f+1.5f*up,5.f+2.8f*reach,-3.5f+12.5f*up,-78.f+102.f*up);
+        p.lean=-18.f+32.f*up; p.dip=-2.2f*(1.f-up);
+        p.right[2]+=1.f; p.left[2]-=1.f;
+        break;
+    }
+    case A::Pull: case A::Push: case A::Orb: case A::Breath: {
+        const float extend=m.action==A::Pull ? 1.f-k : m.action==A::Breath ? .76f+.24f*hit : k;
+        const float gap=m.action==A::Orb ? 2.2f+2.f*extend : 3.f+2.8f*extend;
+        both(gap,3.4f+6.4f*extend,2.2f+1.6f*reach,-15.f-64.f*extend);
+        p.lean=11.f-27.f*extend; p.dip=-.9f;
+        if (m.action==A::Breath) { p.turn=20.f*std::sin(phase); p.lean=-14.f; }
+        break;
+    }
+    case A::Orbit: case A::Seal: {
+        const float radius=m.action==A::Seal ? 1.f-k : 1.f;
+        const float a=phase*1.4f;
+        both(2.f+radius*(3.8f+1.6f*std::cos(a)),6.f+2.f*k,2.5f,-55.f);
+        p.right[2]+=4.f*std::sin(a)*radius; p.left[2]-=4.f*std::sin(a)*radius;
+        p.twist=24.f*std::cos(a)*radius; p.lean=-9.f*k;
+        break;
+    }
+    case A::Sky:
+        p.right=V(2.f,3.f,9.f-3.6f*hit); p.wrist=V(20.f-90.f*hit,0,0);
+        p.left=V(-5.f,6.f,2.f+3.f*hit); p.twist=-25.f+37.f*hit; p.lean=12.f-18.f*hit;
+        break;
+    default: break;
+    }
+    if (p.grip) {
+        // The haft runs along local +Z. All braced grips above have zero Y rotation
+        // except the slight cant of an overhead cut.
+        const float r=.017453293f, a=p.wrist[0]*r, b=p.wrist[1]*r, c=p.wrist[2]*r;
+        const float x=std::cos(a)*std::sin(b), y=-std::sin(a);
+        p.left=p.right-V(x*std::cos(c)-y*std::sin(c),x*std::sin(c)+y*std::cos(c),std::cos(a)*std::cos(b))*1.8f;
+        p.off=p.wrist;
+    }
+    p.trail=p.trail && (m.action==A::Spin ? age>m.release-lead : delta > -lead && delta<150.f);
+    return p;
+}
+} // namespace cube::attack_motion
