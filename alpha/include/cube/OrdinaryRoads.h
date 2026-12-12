@@ -392,11 +392,148 @@ inline bool nearestOn(const Route &r,double x,double y,Point &at,double &dist) {
     }
     return dist<1e17;
 }
+inline bool sameTown(const Town &a,const Town &b) { return a.plan.cx==b.plan.cx && a.plan.cy==b.plan.cy; }
+// Patch 758 (the player, 2026-12-12: "there's still occasionally 2 roads connecting to villages when there should only
+// be one"): two roads that leave a town by the same gate were only drawn together where they ran within
+// ShareReach (18 blocks) of each other, a point at a time. Where they ran 20 to 60 blocks apart, as two roads
+// bound for neighbouring towns in the same quarter do for a long way, the town had two roads side by side out of
+// one gate (and two bridges over the same river). Now the smaller road takes the bigger road's own line out of
+// that gate, bridges and all, for as long as it stays within TrunkReach of it, and parts from it in an easy curve
+// over TrunkBlend blocks: one road out of the gate, forking where the ways really part.
+constexpr double TrunkReach=64.,TrunkBlend=160.;
+// The points in the other order; a span flag stays on the segment it marks (point k flags k to k+1).
+inline std::vector<Point> reversed(const std::vector<Point> &p) {
+    std::vector<Point> r(p.rbegin(),p.rend());
+    for(size_t i=0;i<r.size();++i) r[i].span=i+1<r.size()?p[p.size()-2-i].span:0;
+    return r;
+}
+inline std::vector<double> arcs(const std::vector<Point> &p) {
+    std::vector<double> a(p.size(),0.);
+    for(size_t i=1;i<p.size();++i) a[i]=a[i-1]+std::hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);
+    return a;
+}
+// The point of the line p (arc lengths a) nearest (x, y) at or past arc `from`: its arc, the point, its distance.
+inline double nearestAlong(const std::vector<Point> &p,const std::vector<double> &a,double from,double x,double y,Point &at) {
+    double best=1e18,arc=from;
+    for(size_t i=1;i<p.size();++i) {
+        if(a[i]<from) continue;
+        const Point &u=p[i-1],&v=p[i];
+        const double dx=v.x-u.x,dy=v.y-u.y,len=dx*dx+dy*dy;
+        double t=len>.01?std::clamp(((x-u.x)*dx+(y-u.y)*dy)/len,0.,1.):0.;
+        const double seg=a[i]-a[i-1];
+        if(a[i-1]+t*seg<from && seg>.01) t=(from-a[i-1])/seg;
+        const double px=u.x+t*dx,py=u.y+t*dy,d=std::hypot(x-px,y-py);
+        if(d<best) {
+            best=d;arc=a[i-1]+t*seg;
+            at=Point{px,py,u.z+t*(v.z-u.z),(u.w>0?u.w:0)+t*((v.w>0?v.w:0)-(u.w>0?u.w:0)),u.span};
+        }
+    }
+    return best<1e17?arc:-1.;
+}
+// road takes main's line out of their shared gate (front: road's first point is that gate, mainFront: main's).
+inline bool trunk(Route &road,bool front,const Route &main,bool mainFront) {
+    const std::vector<Point> r=front?road.points:reversed(road.points);
+    const std::vector<Point> m=mainFront?main.points:reversed(main.points);
+    const size_t n=r.size();
+    if(n<8 || m.size()<3) return false;
+    const std::vector<double> ma=arcs(m),ra=arcs(r);
+    // The last point of the road still within reach of the main road, all the way from the gate (the road's
+    // last few points, its far gate's stub, stay its own).
+    size_t k=0;
+    for(size_t i=1;i+4<n;++i) {
+        Point q;
+        if(nearestAlong(m,ma,0.,r[i].x,r[i].y,q)<0 || std::hypot(q.x-r[i].x,q.y-r[i].y)>TrunkReach) break;
+        k=i;
+    }
+    if(k<2) return false;
+    // Where the trunk ends on the main road: never on a bridge (past its far abutment), short of main's end.
+    Point at;
+    double part=nearestAlong(m,ma,0.,r[k].x,r[k].y,at);
+    size_t j=size_t(std::upper_bound(ma.begin(),ma.end(),part)-ma.begin());
+    if(j==0 || j>=m.size()) return false;
+    if(m[j-1].span) {
+        while(j<m.size() && m[j-1].span) ++j;
+        part=ma[j-1];
+    }
+    if(j+1>=m.size()) return false;
+    std::vector<Point> out;
+    for(size_t i=0;i<m.size() && ma[i]<=part+1e-6;++i) out.push_back(m[i]);
+    if(out.empty()) return false;
+    {
+        const size_t e=out.size();
+        if(e<m.size() && part>ma[e-1]+.5) {
+            const double t=(part-ma[e-1])/(std::max)(.01,ma[e]-ma[e-1]);
+            const Point &u=m[e-1],&v=m[e];
+            out.push_back(Point{u.x+t*(v.x-u.x),u.y+t*(v.y-u.y),u.z+t*(v.z-u.z),
+                                u.w>0 && v.w>0?u.w+t*(v.w-u.w):u.w,0});
+        }
+        out.back().span=0;
+    }
+    // The road's own way on from there, drawn onto the main road and eased off it over TrunkBlend blocks; a
+    // bridge of its own, and everything past it, is left where it is.
+    bool free=false;
+    for(size_t i=k+1;i<n;++i) {
+        Point p=r[i];
+        const double along=ra[i]-ra[k];
+        if(free || i+1>=n || p.span || r[i-1].span || along>=TrunkBlend) free=true;
+        else {
+            Point q;
+            if(nearestAlong(m,ma,part,p.x,p.y,q)>=0) {
+                const double w=1.-double(ease(along/TrunkBlend));
+                p.x+=(q.x-p.x)*w;p.y+=(q.y-p.y)*w;p.z+=(q.z-p.z)*w;
+            }
+        }
+        out.push_back(p);
+    }
+    road.points=front?out:reversed(out);
+    return true;
+}
+// Whether road and main leave the same town by the same gate at road's front (or back) end.
+inline bool sharedGate(const Route &road,bool front,const Route &main,bool &mainFront) {
+    if(road.points.size()<2 || main.points.size()<2 || sameTown(road.a,road.b) || sameTown(main.a,main.b)) return false;
+    const Town &t=front?road.a:road.b;
+    const Point &g=front?road.points.front():road.points.back();
+    for(int k=0;k<2;++k) {
+        if(!sameTown(t,k?main.b:main.a)) continue;
+        const Point &h=k?main.points.back():main.points.front();
+        if(std::hypot(g.x-h.x,g.y-h.y)>3.) continue;
+        mainFront=k==0;
+        return true;
+    }
+    return false;
+}
 // Moves road's points onto main's line where they run within ShareReach of it (never a bridge's ends,
-// never a point already on a bigger road: moved marks those).
+// never a point already on a bigger road: moved marks those). Patch 758: a road out of the same gate as main
+// first takes main's line as its trunk (moved's first and last entries mark an end already trunked).
 inline void follow(Route &road,const Route &main,std::vector<char> &moved) {
+    moved.resize(road.points.size(),0);
+    for(int side=0;side<2;++side) {
+        const bool front=side==0;
+        bool mainFront=true;
+        if(moved.empty() || moved[front?0:moved.size()-1] || !sharedGate(road,front,main,mainFront)) continue;
+        const size_t was=road.points.size();
+        if(!trunk(road,front,main,mainFront)) continue;
+        const size_t n=road.points.size();
+        // The road's other end keeps its marks (its points are the same ones, at the far end of the list).
+        std::vector<char> now(n,0);
+        for(size_t i=0;i<n && i<was;++i) {
+            if(front) now[n-1-i]=moved[was-1-i];
+            else now[i]=moved[i];
+        }
+        // The trunk and its eased stretch (as far as the road runs within ShareReach of main) are taken.
+        const auto m=mainFront?main.points:reversed(main.points);
+        const auto ma=arcs(m);
+        for(size_t j=0;j<n;++j) {
+            const size_t i=front?j:n-1-j;
+            Point q;
+            if(nearestAlong(m,ma,0.,road.points[i].x,road.points[i].y,q)<0 ||
+               std::hypot(q.x-road.points[i].x,q.y-road.points[i].y)>ShareReach) break;
+            now[i]=1;
+        }
+        now[front?0:n-1]=1;
+        moved.swap(now);
+    }
     const size_t n=road.points.size();
-    moved.resize(n,0);
     for(size_t k=1;k+1<n;++k) {
         auto &p=road.points[k];
         if(moved[k] || p.span || road.points[k-1].span) continue;
@@ -405,7 +542,6 @@ inline void follow(Route &road,const Route &main,std::vector<char> &moved) {
         p.x=at.x;p.y=at.y;p.z=at.z;p.w=at.w;moved[k]=1;
     }
 }
-inline bool sameTown(const Town &a,const Town &b) { return a.plan.cx==b.plan.cx && a.plan.cy==b.plan.cy; }
 // Which of two roads gives way: the narrower, then the later by its ends.
 inline bool before(const Route &a,const Route &b) {
     if(std::abs(a.width-b.width)>.01) return a.width>b.width;

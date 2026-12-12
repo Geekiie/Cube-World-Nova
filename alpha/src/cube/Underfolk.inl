@@ -241,6 +241,15 @@ inline bool pressing(World &w,Creature *foe,const Creature &helper,const Point &
     return foe->m_opponentId==helper.m_id || quarry==helper.m_id ||
            travelerSide(w,foe->m_opponentId) || travelerSide(w,quarry);
 }
+// Patch 760 (the player: "When adventurers were fighting an enemy that targeted me, after the enemy lost aggro on me,
+// they stopped attacking that enemy"): a foe they are already fighting stays their fight while it lives near the
+// fire, whoever it is on now; they no longer walk off and leave it standing at their backs.
+inline bool standing(const Creature *foe,const Point &home,float reach) {
+    if(!foe)return false;
+    const auto &f=foe->m_entityData;
+    if(f.hostilityType!=HostilityEnemy || f.hp<=0 || townSentinel(f.questZone[2]) || foe->m_combatAboveTravelers)return false;
+    return flat(f.position,home)<=reach && std::abs(float(f.position[2]-home[2]))<=Storey;
+}
 inline Creature *threat(World &w,Creature &helper,const Point &home) {
     Creature *best=nullptr;
     float nearest=1e12f;
@@ -318,7 +327,8 @@ public:
         if(helping) {
             Creature *foe=world->creatureByID(quarry);
             const bool spent=e.hp<full*.4f,strayed=aid::flat(e.position,home)>aid::Leash;
-            bool held=!spent && !strayed && aid::pressing(*world,foe,*person,home,aid::Leash+6.f);
+            bool held=!spent && !strayed && (aid::pressing(*world,foe,*person,home,aid::Leash+6.f) ||
+                                             aid::standing(foe,home,aid::Leash+6.f)); // patch 760
             if(!held && !spent && !strayed && (foe=aid::threat(*world,*person,home))!=nullptr) {
                 // That one is down or gone: whatever else is still on the traveler.
                 quarry=foe->m_id;apart=0;held=true;

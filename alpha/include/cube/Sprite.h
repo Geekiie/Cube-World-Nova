@@ -35,6 +35,10 @@ public:
     Sprite(IDirect3DDevice9 *device, bool);
     virtual ~Sprite();
     void draw();
+    // Patch 756: draw() for a run of the same model. With stillBound the caller vouches that its own
+    // last draw was this sprite and nothing has bound other buffers since, so the vertex and index
+    // buffers are not set again. True when the sprite's buffers are bound after the call.
+    bool drawRun(bool stillBound);
     bool isEmpty(const plasma::Vector<3, unsigned char> *color, bool showMarkers);
     void load(const std::string &path, Database *database, bool showMarkers);
     void resize(int x, int y, int z);

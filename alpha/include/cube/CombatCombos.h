@@ -270,6 +270,16 @@ inline bool pairedWeapons(const Creature::EntityData &d) {
     const auto blade=[](const Item &w){return w.category==ItemCategoryWeapon && w.id<=WeaponDagger;};
     return d.hostilityType==HostilityPlayer && blade(d.equipment.weaponRight) && blade(d.equipment.weaponLeft);
 }
+// Patch 760 (the player: "The 2 handed dagger attack string is really really shitty"): a traveler with a dagger in
+// each hand. Patch 485's paired-blade sweeps (DualBladePose.h) drew every dagger strike as the same wide cut out
+// of one ready guard; its ground string is now Alpha's own rogue rhythm, the dagger pierces from each hand in
+// turn (AbilityRightDaggerPierce / LeftDaggerPierce: Alpha's backhands), quickening through the string, then a
+// flurry of three pierces from alternate hands (tap) or Alpha's ambush lunge with both blades (held).
+inline bool pairedDaggers(const Creature::EntityData &d)
+{
+    return d.hostilityType == HostilityPlayer && weaponIs(d.equipment.weaponRight, WeaponDagger) &&
+           weaponIs(d.equipment.weaponLeft, WeaponDagger);
+}
 
 // The pose of a move for the renderer (GameControllerRender's ability switch): the branch moves take
 // the weapon's own version of the motion.
@@ -286,7 +296,21 @@ inline int pose(const Creature::EntityData &d)
     case SweepLeft:
     case SweepRight:
         return melee(kind) ? AnimationNovaCombo : move->pose;
-    case BladeFlurry: case DaggerFlurry: case Eviscerate: case AerialStrike:
+    // Patch 760: a pair of daggers pierces with Alpha's backhands (the flurry's beats: flurryBeat), and its
+    // held finisher is Alpha's ambush.
+    case Pierce1: case Pierce3:
+        return pairedDaggers(d) ? AnimationLeftBackhand : move->pose;
+    case Pierce2: case Pierce4:
+        return pairedDaggers(d) ? AnimationRightBackhand : move->pose;
+    case DaggerFlurry:
+        if (pairedDaggers(d))
+            return AnimationLeftBackhand;
+        return pairedWeapons(d) ? AnimationNovaCombo : move->pose;
+    case Eviscerate:
+        if (pairedDaggers(d))
+            return AnimationAmbush;
+        return pairedWeapons(d) ? AnimationNovaCombo : move->pose;
+    case BladeFlurry: case AerialStrike:
         return pairedWeapons(d)?AnimationNovaCombo:move->pose;
     case BackstepCounter:
         return kind == TwoHand ? AnimationTwoHandedThrust : AnimationRightStab;
@@ -300,6 +324,34 @@ inline int pose(const Creature::EntityData &d)
         return kind == TwoHand ? AnimationTwoHandedSwing : move->pose;
     default:
         return move->pose;
+    }
+}
+// Patch 760: the paired daggers' tapped finisher is three pierces from alternate hands (DaggerFlurry's three
+// hits land at the start of each third of its strike, WorldUpdate). The renderer (GameControllerRender) draws
+// each beat as a backhand of its own: the strike from the start of its beat, then for the last third of the beat
+// the next hand cocks. Every client can tell this from EntityData alone.
+inline void flurryBeat(Creature &c, int &animation, int &time)
+{
+    const auto &d = c.m_entityData;
+    if (d.currentAbility != DaggerFlurry || !pairedDaggers(d))
+        return;
+    const int windup = c.anticipationTime(), strike = (std::max)(3, c.strikeTime());
+    const int t = d.timeSinceAbility;
+    if (t < windup)
+        return; // the first beat's cock
+    if (t >= windup + strike) {
+        animation = AnimationLeftBackhand; // the third beat's follow-through
+        return;
+    }
+    const int length = strike / 3;
+    const int beat = (std::min)(2, (t - windup) / length);
+    const int into = t - windup - beat * length;
+    if (beat < 2 && into * 3 >= length * 2) {
+        animation = beat == 0 ? AnimationRightBackhand : AnimationLeftBackhand;
+        time = 0;
+    } else {
+        animation = beat == 1 ? AnimationRightBackhand : AnimationLeftBackhand;
+        time = windup;
     }
 }
 
@@ -1596,7 +1648,24 @@ inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bo
                 // 2.2.20: the class's one natural string (naturalStep): the key held plays no part in a
                 // ground melee step any more (2.2.17-19's directional and transition strings are gone).
                 const int st = style(c);
-                startMove(c, naturalStep(st, s.step, s.prevMove, e.classType, held));
+                unsigned char next;
+                if (pairedDaggers(e)) {
+                    // Patch 760: a dagger in each hand: Alpha's pierces from either hand in turn, quickening, then
+                    // the flurry (tap) or the ambush lunge (held) (2.2.15's dagger chain, meleeStep).
+                    next = meleeStep(Dagger, s.step, e.classType, held);
+                } else if (st == StyleFists) {
+                    // Patch 760 (the player: "The empty-handed attacks are the same as the 1 handed dagger attacks ... it
+                    // should be the same combat as the knuckles weapons"): bare hands and knuckles punch: a jab, the
+                    // other hand's jab and a hook (Alpha's own punches, as a brawler with knuckles throws them,
+                    // meleeStep), not the blade strings' cuts; then the spinning kick (held: the hammer fist).
+                    static const unsigned char punches[] = {Jab1, Jab2, Hook};
+                    next = s.step >= stringLength(st) - 1
+                               ? finisherStep(st, DirNone, DirNone, GuardRest, e.classType, held)
+                               : punches[(s.step < 0 ? 0 : s.step) % 3];
+                } else {
+                    next = naturalStep(st, s.step, s.prevMove, e.classType, held);
+                }
+                startMove(c, next);
                 stringStep = false;
                 const Move *move = find(e.currentAbility);
                 s.step = move && (move->flags & Finisher) ? 0 : (s.step + 1) % stringLength(st);

@@ -7,9 +7,17 @@
 // drawn depth and height here as it draws it, and the collision test uses the smaller of the box and the
 // drawing. Client only (where the local traveler's collision is tested); an object not yet drawn, or one
 // whose place or kind has changed since, keeps its box.
+// Patch 758 (the player, 2026-12-12: "The wood workbench in the workshop doesn't have the right collision"): the other
+// way round. A workbench is drawn a third again as deep as it is wide (its model is 9 x 12), and every place that
+// stands one gave it a box shallower than that (1.6 wide, 1.4 deep: drawn 2.1 deep), so the traveler walked into
+// its far half. A craft station (workbench, saw horse, anvil, loom, spinning wheel) now collides as deep as its
+// model draws, measured over the model's occupied voxels (FurnitureModels.h). An object the traveler already
+// stands in is passed through as before (Creature::m_overlappedObjects), so nobody is caught inside one.
+#include <algorithm>
 #include <unordered_map>
 #include "plasma/Vector.h"
 #include "cube/Fixed.h"
+#include "cube/FurnitureModels.h"
 
 namespace cube { namespace static_fit {
 struct Drawn { int type; long long x, y, z; float depth, height; };
@@ -19,6 +27,14 @@ inline std::unordered_map<const void *, Drawn> &drawn()
     return table;
 }
 inline long long key(const Fixed &f) { return (long long)(float(f) * 16.f); }
+// A craft station's drawn depth over its drawn width (the model's depth over its width), or 0 for any other object.
+inline float station(int type)
+{
+    if (type != StaticObjectWorkbench && type != StaticObjectSaw && type != StaticObjectAnvil &&
+        type != StaticObjectLoom && type != StaticObjectSpinningWheel) return 0.f;
+    const furniture::Model *m = furniture::model(type);
+    return m && m->w > 0 ? float(m->d) / float(m->w) : 0.f;
+}
 template <class Object>
 inline void note(const Object &o, float depth, float height)
 {
@@ -38,6 +54,11 @@ inline plasma::Vector<3, float> fitted(const Object &o)
     if (d.type != int(o.type) || d.x != key(o.position[0]) || d.y != key(o.position[1]) || d.z != key(o.position[2]))
         return size;
     if (d.depth > .2f) size[1] = (std::min)(size[1], d.depth + .1f);
+    if (d.depth > .2f && station(int(o.type))) {
+        const float wide = o.size[0] > .1f ? o.size[0] : 1.f;
+        const float deep = 2.f * furniture::halfDepth(int(o.type), wide) * (d.depth / (wide * station(int(o.type))));
+        size[1] = (std::max)(size[1], deep);
+    }
     if (d.height > .2f) size[2] = (std::min)(size[2], d.height + .05f);
     return size;
 }

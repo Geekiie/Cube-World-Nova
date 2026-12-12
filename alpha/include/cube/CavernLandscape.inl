@@ -1879,11 +1879,14 @@ inline void build(Grid &G,const Plan &p,bool scar) {
             // each wall stood as a stack of one-block shelves, each hung with growth. A designed floor's walls
             // rise by its profile: sheer or built faces fourteen high before they lean in, a vaulted nave
             // steeply, a natural dome or an organic hollow more gently, but always in tall steps.
+            // Patch 761 (the player: "Terrain generation in these dungeons still feels very messy and claustrophobic"): every
+            // profile's wall stands taller before it leans in and climbs faster, so the roof is off the traveler's
+            // head a few steps from any wall (an organic hollow was nine at the wall foot, three more a block out).
             switch(design->walls) {
-            case floor_design::WallsSheer: case floor_design::WallsBuilt:rise=float(ground)+14.f+7.f*wall[i];break;
-            case floor_design::WallsVaulted:rise=float(ground)+12.f+5.5f*wall[i];break;
-            case floor_design::WallsOrganic:rise=float(ground)+9.f+3.2f*wall[i];break;
-            default:rise=float(ground)+10.f+3.6f*wall[i];break;
+            case floor_design::WallsSheer: case floor_design::WallsBuilt:rise=float(ground)+16.f+7.5f*wall[i];break;
+            case floor_design::WallsVaulted:rise=float(ground)+15.f+6.f*wall[i];break;
+            case floor_design::WallsOrganic:rise=float(ground)+13.f+4.4f*wall[i];break;
+            default:rise=float(ground)+14.f+4.8f*wall[i];break;
             }
         }
         int roof=int(std::lround(std::min(vault,rise)));
@@ -3860,7 +3863,9 @@ inline void fitSeams(Grid &G,const Plan &p) {
     G.spalls.erase(std::unique(G.spalls.begin(),G.spalls.end()),G.spalls.end());
 }
 // The strongest lit landmark near a column, for the baked air light.
-struct Glow {int value=0,z=0;};
+// Patch 761: distance, the round distance to that landmark (blocks; 99 when none), for a pool that falls off
+// faster than value's straight line (underland_light::pool).
+struct Glow {int value=0,z=0;float distance=99.f;};
 inline Glow glowNear(const Grid &G,int x,int y) {
     Glow best;
     if(G.tw<=0)return best;
@@ -3875,6 +3880,7 @@ inline Glow glowNear(const Grid &G,int x,int y) {
             const int d=int(std::lround(1.3f*std::sqrt(float((m.lx-x)*(m.lx-x)+(m.ly-y)*(m.ly-y)))));
             if(d>15 || 120-7*d<=best.value)continue;
             best.value=120-7*d;best.z=m.lz;
+            best.distance=std::sqrt(float((m.lx-x)*(m.lx-x)+(m.ly-y)*(m.ly-y)));
         }
     }
     return best;

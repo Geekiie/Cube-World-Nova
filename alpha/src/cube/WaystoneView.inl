@@ -16,6 +16,12 @@
 // specks rise off the body, the light swells and the sound climbs; then the choice goes to the host
 // (InteractionUseObject on the stone, homeRevision WaystoneTravel), the screen whites out, and the arrival
 // sets the traveler down by the other stone in a burst once that land is loaded. Walking off breaks the channel.
+//
+// Patch 759 (the player, 2026-12-12: "Waystone text for the town above shoots outside the box bounds", "Hitting r
+// while in the waystone menu teleports you when it shouldn't", "If you move when you hit teleport, it cancels the
+// teleportation"): every text on the card is cut to its box by the font's own measure; only Enter (A, or a click
+// on Teleport) teleports, not the interact key; and the channel holds the traveler where they stand (the walking
+// keys do nothing while it runs, WaystoneMenu.h channelling) instead of breaking when they move.
 #include "cube/WaystoneMenu.h"
 #include "cube/CavernWorksites.h"
 #include "cube/NovaSkin.h"
@@ -95,6 +101,20 @@ void glow(GameController &g,const Spot &at,const V3 &colour,float radius,int dur
     Light light;light.position=at;light.color=colour;light.radius=radius;light.age=0;light.duration=duration;
     g.m_lights.push_back(light);
 }
+// Patch 759: text measured by the font itself (with its dark stroke), in the player's language.
+float measured(const std::wstring &row,float size) {return skin::textWidth(row,size)+4.f*skin::K();}
+std::vector<std::wstring> cut(const std::wstring &text,float size,float width,std::size_t most=0) {
+    if(text.empty())return {};
+    return plasma::lang::wrap(plasma::lang::plain(text),width,[size](const std::wstring &row){return measured(row,size);},most);
+}
+// One line kept inside width: a size smaller when it would run over (not below 7), else cut with "...".
+void fitText(const std::wstring &text,float x,float y,float size,const skin::Color &ink,int align,float width) {
+    if(text.empty() || width<=0.f)return;
+    float shown=size;
+    while(shown>7.f && measured(text,shown)>width)shown-=.5f;
+    const auto rows=cut(text,shown,width,1);
+    if(!rows.empty())skin::text(rows.front(),x,y,shown,ink,align,true,2.f);
+}
 V3 pale(const V3 &tone,float t) {return V3(tone[0]+(1.f-tone[0])*t,tone[1]+(1.f-tone[1])*t,tone[2]+(1.f-tone[2])*t);}
 V3 feetOf(GameController &g) {
     const auto &p=g.m_player->m_entityData.position;
@@ -161,6 +181,9 @@ void begin(GameController &g) {
     travel.stage=1;travel.began=travel.stageAt=now;
     travel.destination=panel.selected;travel.zoneX=panel.zoneX;travel.zoneY=panel.zoneY;travel.index=panel.index;
     travel.from=g.m_player->m_entityData.position;
+    // Patch 759: the traveler stops where they stand for the channel.
+    auto &body=g.m_player->m_entityData;
+    body.velocity[0]=body.velocity[1]=0.f;body.acceleration[0]=body.acceleration[1]=0.f;
     const Chart &here=charts[std::clamp(panel.here,0,Floors-1)];
     if(here.state==2 && here.data)travel.tone=pale(toneOf(here.data->glow),.15f);
     panel.open=false;
@@ -261,8 +284,8 @@ float tick(GameController &g) {
     if(!g.m_player || g.m_player->m_entityData.hp<=0.f){travel.stage=0;return 0.f;}
     auto &body=g.m_player->m_entityData;
     if(travel.stage==1) {
-        const float dx=float(body.position[0]-travel.from[0]),dy=float(body.position[1]-travel.from[1]);
-        if(dx*dx+dy*dy>2.6f){travel.stage=0;return 0.f;} // walked out of the ring: the channel breaks
+        // Patch 759: held in the ring (the walking keys are idle while it runs); moving no longer breaks it.
+        body.velocity[0]=body.velocity[1]=0.f;body.acceleration[0]=body.acceleration[1]=0.f;
         const float p=float(now-travel.began)/float(ChannelMs);
         channel(g,now);
         if(p>=1.f){depart(g);send(g);travel.stage=2;travel.stageAt=now;return .92f;}
@@ -335,6 +358,7 @@ void arrive(GameController &g,const ServerUpdates::ScarPassage &e) {
     travel.to=e.position;travel.stage=3;travel.stageAt=GetTickCount64();travel.arrived=true;
 }
 void close() {panel.open=false;}
+bool channelling() {return travel.stage==1;}
 bool isOpen() {return panel.open || travel.stage==2 || travel.stage==3;}
 bool key(GameController &g,unsigned char k) {
     if(!panel.open)return travel.stage==2 || travel.stage==3;
@@ -344,7 +368,7 @@ bool key(GameController &g,unsigned char k) {
     for(int i=0;i<panel.count;++i)if(panel.listed[i]==panel.selected)at=i;
     if(k==VK_DOWN || k==VK_TAB)panel.selected=panel.listed[(at+1)%n];
     else if(k==VK_UP)panel.selected=panel.listed[(at+n-1)%n];
-    else if(k==VK_RETURN || k==controls::binding("interact"))begin(g);
+    else if(k==VK_RETURN)begin(g); // patch 759: not the interact key (R), which only opens the menu
     return true;
 }
 bool click(GameController &g) {
@@ -473,13 +497,14 @@ void draw(GameController &g) {
         const Row &r=panel.rows[i];
         const float base=r.y+r.h*.5f+4.f*k;
         if(panel.listed[i]==0) {
-            skin::text(L"The town above",r.x+10.f*k,base,10.f,white,0,true,2.f);
+            fitText(L"The town above",r.x+10.f*k,base,10.f,white,0,r.w-20.f*k);
             continue;
         }
         const int f=panel.listed[i]-1;
         const std::wstring name=!panel.names[f].empty()?panel.names[f]:std::wstring(L"Floor ")+std::to_wstring(f+1);
         skin::text(std::to_wstring(f+1),r.x+10.f*k,base,10.f,gold,0,true,2.f);
-        skin::text(name,r.x+30.f*k,base,10.f,white,0,true,2.f);
+        const float hereW=f==panel.here?measured(L"here",9.f)+12.f*k:0.f;
+        fitText(name,r.x+30.f*k,base,10.f,white,0,r.w-38.f*k-hereW);
         if(f==panel.here)skin::text(L"here",r.x+r.w-8.f*k,base,9.f,gold,2,true,2.f);
     }
     // The pane's title and what it says of the floor.
@@ -490,27 +515,22 @@ void draw(GameController &g) {
         title=L"Floor "+std::to_wstring(chosen+1)+(panel.names[chosen].empty()?std::wstring():L"  "+panel.names[chosen]);
         if(!chart)line=charts[chosen].state==3?L"The stone holds no picture of this floor.":L"The stone is recalling this floor...";
     }
-    skin::text(title,rx,y+top+14.f*k,12.f,white,0,true,2.f);
-    if(panel.selected>0 && woken(chosen)) {
-        const bool slain=(panel.clear&(1<<chosen))!=0;
-        if(slain)skin::text(L"Keeper slain",rx+rw,y+top+14.f*k,9.f,muted,2,true,2.f);
-    }
+    const bool slain=panel.selected>0 && woken(chosen) && (panel.clear&(1<<chosen))!=0;
+    fitText(title,rx,y+top+14.f*k,12.f,white,0,rw-(slain?measured(L"Keeper slain",9.f)+12.f*k:0.f));
+    if(slain)skin::text(L"Keeper slain",rx+rw,y+top+14.f*k,9.f,muted,2,true,2.f);
     if(!line.empty()) {
-        // Wrapped by words into the well.
-        const float limit=side-28.f*k;
-        // In the player's language (plasma/Language.h): translated whole, then cut; a letter is reckoned
-        // 6.2 wide, one of a writing without spaces 10.
-        const std::vector<std::wstring> rowsOf=plasma::lang::wrap(plasma::lang::plain(line),limit,[&](const std::wstring &row){
-            const std::wstring bare=plasma::lang::unmarked(row);
-            return float(bare.size())*(plasma::lang::unspaced(bare)?10.f:6.2f)*k;});
+        // Wrapped by words into the well, in the player's language (plasma/Language.h): translated whole, then
+        // cut. Patch 759: each line measured by the font itself (the old reckoning of 6.2 a letter was far
+        // short of this font's capitals, and the town's line ran out over the well's sides).
+        const std::vector<std::wstring> rowsOf=cut(line,10.f,side-32.f*k);
         float ly=chartTop+side*.5f-float(rowsOf.size())*8.f*k+8.f*k;
         for(const auto &row:rowsOf){skin::text(row,sx+side*.5f,ly,10.f,muted,1,true,2.f);ly+=16.f*k;}
     }
-    if(chart)for(int i=0;i<4;++i)skin::text(legend[i],sx+legendStep*float(i)+13.f*k,legendY+8.f*k,9.f,muted,0,true,2.f);
+    if(chart)for(int i=0;i<4;++i)fitText(legend[i],sx+legendStep*float(i)+13.f*k,legendY+8.f*k,9.f,muted,0,legendStep-16.f*k);
     const std::wstring go=panel.selected>0 && chosen==panel.here?std::wstring(L"You are here"):
                           !can?std::wstring(L"Asleep"):gamepad::hint(std::wstring(L"Teleport  Enter"),std::wstring(L"Teleport  A"));
-    skin::text(go,panel.gx+panel.gw*.5f,panel.gy+panel.gh*.5f+4.f*k,10.f,can?white:muted,1,true,2.f);
-    skin::text(gamepad::hint(std::wstring(L"Close  Esc"),std::wstring(L"Close  B")),panel.cx+panel.cw*.5f,panel.cy+panel.ch*.5f+4.f*k,10.f,white,1,true,2.f);
+    fitText(go,panel.gx+panel.gw*.5f,panel.gy+panel.gh*.5f+4.f*k,10.f,can?white:muted,1,panel.gw-8.f*k);
+    fitText(gamepad::hint(std::wstring(L"Close  Esc"),std::wstring(L"Close  B")),panel.cx+panel.cw*.5f,panel.cy+panel.ch*.5f+4.f*k,10.f,white,1,panel.cw-8.f*k);
     st.alpha=keepAlpha;st.k=keepK;
 }
 }

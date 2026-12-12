@@ -13,6 +13,9 @@ void open(GameController &, const ServerUpdates::ScarPassage &page);
 void arrive(GameController &, const ServerUpdates::ScarPassage &cue);
 void close();
 bool isOpen();
+// Patch 759: the channel before a teleport is running; the walking keys are idle meanwhile
+// (GameControllerMovement.cpp) so moving no longer breaks it.
+bool channelling();
 bool key(GameController &, unsigned char key);
 bool click(GameController &);
 // The menu while open, and the channel, the white-out and the arrival while they run (every frame in play).

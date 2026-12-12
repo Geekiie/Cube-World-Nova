@@ -1,5 +1,6 @@
 // Reads and writes options.cfg for the client.
 #include "cube/Options.h"
+#include "cube/InterfaceStyle.h" // patch 757: "interfaceStyle", the menus' look
 #include "Nova.h"
 #include "plasma/Language.h"
 #include <fstream>
@@ -111,7 +112,13 @@ void Options::load()
             file >> shadows;
         if (key == "particles")
             file >> particles;
+        if (key == "interfaceStyle") {
+            int look = 0;
+            file >> look;
+            ui_style::choose(look);
+        }
     }
+    if (ui_style::forced() >= 0) ui_style::choose(ui_style::forced());
     // An options.cfg from before 2.2.16 keeps its bloom choice: with bloom off it reads as Custom.
     if (!sawGraphics && !bloom)
         graphics = 3;
@@ -145,6 +152,7 @@ void Options::save()
         file << "graphics " << graphics << std::endl;
         file << "shadows " << shadows << std::endl;
         file << "particles " << particles << std::endl;
+        file << "interfaceStyle " << ui_style::chosen() << std::endl;
     };
     // 2.2.18: written beside the old file and moved over it (see Options.h saveOptionsLater); the old
     // way, straight into options.cfg, when the move cannot be made.

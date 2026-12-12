@@ -158,8 +158,17 @@ inline Part countryGrowth(const Mark &m,int x,int y,int h,int standing) {
     const unsigned seed=hash(unsigned(m.x),m.y,17);
     if(z<=0 || z>m.top-m.ground+1)return Part::None;
     if(m.kind==LanternReeds){
-        for(int stem=0;stem<5;++stem){
-            const unsigned k=hash(seed,stem,9);const int bx=int(k%9)-4,by=int((k>>8)%9)-4;
+        // Patch 761 (the player: "a lot of the big glow plants all spawn next to each other, making everything look really
+        // cluttered and messy"): five lanterns stood anywhere in a nine-block square, their blades and bells crossing
+        // one another. A stand is now two or three, set round a ring three to five blocks out at even turns, so each
+        // stalk and its bell stand clear of the next.
+        const int stems=2+int(seed%2u);
+        const float turn=float((seed>>4)%628u)*.01f;
+        for(int stem=0;stem<stems;++stem){
+            const unsigned k=hash(seed,stem,9);
+            const float a=turn+6.2831853f*float(stem)/float(stems)+float(int((k>>24)%41u)-20)*.01f;
+            const float ring=stem==0 && stems==3?0.f:3.f+float((k>>20)%3u);
+            const int bx=int(std::lround(std::cos(a)*ring)),by=int(std::lround(std::sin(a)*ring));
             const int height=6+int((k>>16)%5),side=(k&1)?1:-1;
             // Patch 751: where the stem bends over it holds the column it leaves as well, and its blade leans out
             // in two overlapping steps (both met their own stem only at an edge).

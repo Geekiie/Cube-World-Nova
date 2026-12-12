@@ -7,6 +7,9 @@
 #include "cube/WollayControls.h"
 #include "cube/CombatMoves.h"
 #include "cube/WallJump.h"   // patch 712: jump and jump roll off a climbed wall
+#ifndef CUBE_SERVER
+#include "cube/WaystoneMenu.h" // patch 759: a waystone's channel holds the traveler still
+#endif
 #include "plasma/Engine.h"
 #include "plasma/Node.h"
 
@@ -50,6 +53,9 @@ void GameController::moveCharacter(int milliseconds)
     // 2.2.12: at a ship's wheel the walking keys sail her (SeaShipsView.inl).
 #ifndef CUBE_SERVER
     if (sea_ships::steer(*this, milliseconds))
+        return;
+    // Patch 759: while a waystone's channel runs the walking keys do nothing, so moving can't break it.
+    if (waystones::channelling())
         return;
 #endif
     bool cursorVisible = isCursorVisible();

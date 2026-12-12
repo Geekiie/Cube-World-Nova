@@ -293,7 +293,11 @@ SmallChart smallChart(float mapZoom)
     const float z=(std::clamp)(mapZoom,0.01f,10.f);
     SmallChart c;
     c.distant=mini.distant;
-    c.reach=c.distant ? (std::clamp)(220.f*std::sqrt(0.35f/z),220.f,400.f) : 72.f*std::pow((std::min)(z,3.f),-0.2f);
+    // Patch 756 (the player: zoomed in, the minimap should look closer in, not only bigger): past the
+    // default zoom the cave's reach narrows as the surface's does (zoom^-0.75; 36 blocks at the
+    // cave chart's last step, 2.5).
+    c.reach=c.distant ? (std::clamp)(220.f*std::sqrt(0.35f/z),220.f,400.f)
+                      : z<=1.f ? 72.f*std::pow(z,-0.2f) : 72.f*std::pow(z,-0.75f);
     c.zoom=8.f*mini.extent/c.reach;
     return c;
 }

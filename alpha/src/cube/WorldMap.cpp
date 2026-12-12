@@ -540,6 +540,20 @@ constexpr float MissionSignScale = 0.82f;
 // The living minimap's reach in blocks while it draws (0 on the full map): its sites, journal
 // pins and creature signs stay within the ground it shows.
 float s_miniReach = 0.f;
+// Patch 756 (the player, 2026-12-12: zoomed all the way in, the minimap "does make the minimap larger,
+// but it doesn't look closer in like it should"): past the default zoom (1) the minimap's reach
+// narrows as the big map's zoom grows, 380 blocks at 1 times zoom^-0.75 (226 at 2, 114 at 5, about
+// 68 at 10), so its land reads closer in, not only bigger.
+constexpr float MiniNearReach = 380.f, MiniCloser = 0.75f;
+// The shared map zoom a living minimap of this reach was drawn for (1 or less: its default look).
+float miniShared(float reach)
+{
+    return reach > 0.f && reach < MiniNearReach ? std::pow(MiniNearReach / reach, 1.f / MiniCloser) : 1.f;
+}
+// Shop signs show from this map zoom: on the big map as before, and (patch 756, the player: "Zooming in
+// far enough on the big map should also have those map icons show up in the minimap") on the
+// minimap from the same shared zoom.
+constexpr float ShopSignZoom = 1.6f;
 }
 
 WorldMap::MiniView WorldMap::miniView(float mapZoom)
@@ -547,8 +561,8 @@ WorldMap::MiniView WorldMap::miniView(float mapZoom)
     // Alpha's three steps (0.025 below 0.35, 0.8, 1.6 from 2) become one curve: the minimap's
     // half size grows smoothly with the zoom, from 30 view units at 0.35 (the far view keeps that
     // size) through 38 at 1 (Alpha's middle step, unchanged) to about 49 at 3, while the ground it
-    // shows narrows a little (469 blocks at 0.35, 380 at 1, 305 at 3), so zooming in also reads
-    // closer. Below 0.35 it is the continent: the entered lands' coarse shape within 8640 blocks
+    // shows narrows (469 blocks at 0.35, 380 at 1, then from patch 756 on to 166 at 3 and about 68
+    // at 10), so zooming in also reads closer. Below 0.35 it is the continent: the entered lands' coarse shape within 8640 blocks
     // at 0.35 (Alpha's 0.025), widening as the zoom falls, up to 26000 (the shown regions' box).
     MiniView v{};
     const float z = (std::clamp)(mapZoom, 0.01f, 10.f);
@@ -559,11 +573,144 @@ WorldMap::MiniView WorldMap::miniView(float mapZoom)
     } else {
         const float n = (std::min)(z, 3.f);
         v.extent = 30.f * std::pow(n / 0.35f, 0.2252f);
-        v.reach = 380.f * std::pow(n, -0.2f);
+        // Patch 756: past the default zoom the ground narrows with the zoom up to its last step
+        // (10), not only to 3 and by a fifth, so the minimap looks closer in (MiniCloser).
+        v.reach = z <= 1.f ? MiniNearReach * std::pow(z, -0.2f) : MiniNearReach * std::pow(z, -MiniCloser);
     }
     v.zoom = 8.f * v.extent / v.reach;
     v.radius = v.distant ? 0 : int(std::ceil(v.reach / 256.f)) + 1;
     return v;
+}
+
+// Patch 763 (thin gaps on the zoomed-in minimap's front edge): a zone model is a shell, ground
+// faces over walls only where a neighbour is lower, so the clip planes' cut showed open columns
+// along the square's sides. Each side gets a wall: for every model column the cut crosses, a face
+// from the side's lowest foot up to the column's top in the column's own side colour, drawn
+// pre-transformed with the map's depth so the land in front still covers it.
+namespace {
+void cutWalls(WorldMap &map, const plasma::Vector<3, Fixed> &center, const plasma::Matrix<float> &clip, int width,
+              int height, float cut, const std::vector<std::pair<int, int>> &zones)
+{
+    if (zones.empty() || cut <= 0.f || width <= 0 || height <= 0) return;
+    IDirect3DDevice9 *const m_device = map.m_device;
+    CubeShader *const m_shader = map.m_shader;
+    CRITICAL_SECTION &m_zoneLock = map.m_zoneLock;
+    struct Vertex { float x, y, z, rhw; D3DCOLOR color; };
+    struct Column { float a0, a1, top, foot; plasma::Vector<3, unsigned char> color; };
+    const float c = cut * 0.125f;                       // map units, blocks / 8
+    const double cx = double(center[0]) * 0.125, cy = double(center[1]) * 0.125;
+    std::vector<Vertex> vertices;
+    auto project = [&](float x, float y, float z, D3DCOLOR color) {
+        float v[4];
+        for (int r = 0; r < 4; ++r) v[r] = clip[r] * x + clip[4 + r] * y + clip[8 + r] * z + clip[12 + r];
+        if (v[3] <= 1e-4f) return false;
+        const float w = 1.f / v[3];
+        vertices.push_back({(v[0] * w + 1.f) * 0.5f * width - 0.5f, (1.f - v[1] * w) * 0.5f * height - 0.5f,
+                            v[2] * w, w, color});
+        return true;
+    };
+    EnterCriticalSection(&m_zoneLock);
+    for (int side = 0; side < 4; ++side) {
+        // Sides 0 and 1 stand at x = +c and -c, 2 and 3 at y = +c and -c; a runs along the side.
+        const bool alongY = side < 2;
+        const float sign = (side % 2 == 0) ? 1.f : -1.f;
+        // The column just inside the cut, in absolute map units.
+        const double across = (alongY ? cx : cy) + sign * c - sign * 1e-3;
+        const double base = alongY ? cy : cx;
+        std::vector<Column> columns;
+        float lowest = 1e9f;
+        double a = -c;
+        while (a < c) {
+            const double absA = base + a;
+            const int zx = int(std::floor((alongY ? across : absA) / 32.0));
+            const int zy = int(std::floor((alongY ? absA : across) / 32.0));
+            ZoneTile *tile = nullptr;
+            for (const auto &z : zones)
+                if (z.first == zx && z.second == zy) { tile = map.getZoneTile(zx, zy); break; }
+            const double zoneA = (alongY ? zy : zx) * 32.0;
+            Sprite *sprite = tile ? tile->m_sprite : nullptr;
+            if (!sprite || sprite->sizeX() <= 0 || sprite->sizeY() <= 0) {
+                a = zoneA + 32.0 - base + 1e-4;       // on to the next zone along the side
+                continue;
+            }
+            const double step = 32.0 / sprite->sizeX();
+            const int vi = int(std::floor(((alongY ? across : absA) - zx * 32.0) / step));
+            const int vj = int(std::floor(((alongY ? absA : across) - zy * 32.0) / step));
+            const int along = alongY ? vj : vi;
+            const double next = zoneA + (along + 1) * step - base;
+            int top = -1, foot = -1;
+            for (int k = sprite->sizeZ() - 1; k >= 0; --k)
+                if (!sprite->isEmpty(&sprite->voxel(vi, vj, k), false)) { top = k; break; }
+            if (top >= 0) {
+                foot = top;
+                while (foot > 0 && !sprite->isEmpty(&sprite->voxel(vi, vj, foot - 1), false)) --foot;
+                const float zb = float(Fixed(tile->m_baseZ) - center[2] * 0.125f);
+                Column col{float(a), float((std::min)(next, double(c))), zb + top + 1.f, zb + float(foot), {}};
+                const auto &under = sprite->voxel(vi, vj, top > 0 ? top - 1 : top);
+                col.color = top > 0 && !sprite->isEmpty(&under, false)
+                                ? under
+                                : plasma::Vector<3, unsigned char>(plasma::Vector<3, float>(sprite->voxel(vi, vj, top)) * 0.78f);
+                lowest = (std::min)(lowest, col.foot);
+                columns.push_back(col);
+            }
+            a = next + 1e-6;
+        }
+        // A side wall is lit a little below the ground's tops, as the model's own walls are.
+        const float shade = alongY ? 0.72f : 0.82f;
+        for (const auto &col : columns) {
+            const D3DCOLOR color = D3DCOLOR_XRGB(int(col.color[0] * shade), int(col.color[1] * shade), int(col.color[2] * shade));
+            const float x0 = alongY ? sign * c : col.a0, x1 = alongY ? sign * c : col.a1;
+            const float y0 = alongY ? col.a0 : sign * c, y1 = alongY ? col.a1 : sign * c;
+            const size_t start = vertices.size();
+            if (!project(x0, y0, col.top, color) || !project(x1, y1, col.top, color) ||
+                !project(x1, y1, lowest, color) || !project(x0, y0, lowest, color)) {
+                vertices.resize(start);
+                continue;
+            }
+            const Vertex q[4] = {vertices[start], vertices[start + 1], vertices[start + 2], vertices[start + 3]};
+            vertices.resize(start);
+            for (int k : {0, 1, 2, 0, 2, 3}) vertices.push_back(q[k]);
+        }
+    }
+    LeaveCriticalSection(&m_zoneLock);
+    if (vertices.empty()) return;
+    // Fixed-function states this changes, put back after (the shader's own come back with apply).
+    DWORD cull = 0, lighting = 0, blend = 0, colorOp = 0, colorArg = 0, alphaOp = 0, alphaArg = 0, fvf = 0;
+    IDirect3DBaseTexture9 *texture = nullptr;
+    m_device->GetRenderState(D3DRS_CULLMODE, &cull);
+    m_device->GetRenderState(D3DRS_LIGHTING, &lighting);
+    m_device->GetRenderState(D3DRS_ALPHABLENDENABLE, &blend);
+    m_device->GetTextureStageState(0, D3DTSS_COLOROP, &colorOp);
+    m_device->GetTextureStageState(0, D3DTSS_COLORARG1, &colorArg);
+    m_device->GetTextureStageState(0, D3DTSS_ALPHAOP, &alphaOp);
+    m_device->GetTextureStageState(0, D3DTSS_ALPHAARG1, &alphaArg);
+    m_device->GetFVF(&fvf);
+    m_device->GetTexture(0, &texture);
+    m_device->SetVertexShader(nullptr);
+    m_device->SetPixelShader(nullptr);
+    m_device->SetTexture(0, nullptr);
+    m_device->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
+    m_device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+    m_device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+    m_device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    m_device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+    m_device->SetRenderState(D3DRS_LIGHTING, FALSE);
+    m_device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    m_device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+    m_device->SetRenderState(D3DRS_ZENABLE, TRUE);
+    m_device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(vertices.size() / 3), vertices.data(), sizeof(Vertex));
+    m_device->SetTexture(0, texture);
+    if (texture) texture->Release();
+    m_device->SetFVF(fvf);
+    m_device->SetTextureStageState(0, D3DTSS_COLOROP, colorOp);
+    m_device->SetTextureStageState(0, D3DTSS_COLORARG1, colorArg);
+    m_device->SetTextureStageState(0, D3DTSS_ALPHAOP, alphaOp);
+    m_device->SetTextureStageState(0, D3DTSS_ALPHAARG1, alphaArg);
+    m_device->SetRenderState(D3DRS_LIGHTING, lighting);
+    m_device->SetRenderState(D3DRS_CULLMODE, cull);
+    m_device->SetRenderState(D3DRS_ALPHABLENDENABLE, blend);
+    m_shader->apply();
+}
 }
 
 void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int centerY, int width, int height,
@@ -656,6 +803,40 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     // builds the models of the 20 x 20 zones around the traveler nearest first, and a zone still
     // without one draws its coarse piece (LandShape.inl surveys those within 16 zones first).
     const double footprint=double(s_miniReach)*0.8862269;
+    // Patch 756: zoomed in past the default, whole zones would make the minimap a few hundred view
+    // units across, so its land is trimmed to a square round the traveler (world-aligned, turning
+    // with the camera like Alpha's block of zones; no screen box). At the default zoom nothing is
+    // cut; the trim comes in a zone's width out and closes on the footprint by zoom 1.2 (patch 763,
+    // two wheel steps; 756 took it to zoom 2, and in between the minimap swelled on screen while the
+    // trim was still wide), so the minimap goes from whole zones to a clean square without a jump
+    // and then keeps about one size. miniCut is its half size in blocks (0: none).
+    const float miniShare=!full && living && terrain && 0.35f<=zoom ? miniShared(s_miniReach) : 1.f;
+    const float miniCut=miniShare>1.f ? float(footprint)+256.f*(std::clamp)((1.2f-miniShare)/0.2f,0.f,1.f) : 0.f;
+    // Patch 763: the zones whose model this minimap drew, for the cut's walls.
+    std::vector<std::pair<int,int>> cutZones;
+    DWORD previousPlanes=0;
+    float savedPlanes[4][4]={};
+    bool planesSet=false;
+    if(miniCut>0.f) {
+        plasma::Matrix<float> inverse=projection*view;
+        if(inverse.invert()) {
+            m_device->GetRenderState(D3DRS_CLIPPLANEENABLE,&previousPlanes);
+            // Map space is blocks / 8 round the traveler; each plane keeps one side of the square
+            // (n . p >= 0), handed to D3D in clip space as n (P V)^-1 (CubeShader::applySkyCut).
+            const float c=miniCut*0.125f;
+            const float sides[4][4]={{1.f,0.f,0.f,c},{-1.f,0.f,0.f,c},{0.f,1.f,0.f,c},{0.f,-1.f,0.f,c}};
+            for(int k=0;k<4;++k) {
+                m_device->GetClipPlane(k,savedPlanes[k]);
+                float plane[4];
+                for(int j=0;j<4;++j)
+                    plane[j]=sides[k][0]*inverse[j*4]+sides[k][1]*inverse[j*4+1]+
+                             sides[k][2]*inverse[j*4+2]+sides[k][3]*inverse[j*4+3];
+                m_device->SetClipPlane(k,plane);
+            }
+            m_device->SetRenderState(D3DRS_CLIPPLANEENABLE,D3DCLIPPLANE0|D3DCLIPPLANE1|D3DCLIPPLANE2|D3DCLIPPLANE3);
+            planesSet=true;
+        }
+    }
     auto beyondReach=[&](double x0,double y0,double span) {
         if(s_miniReach<=0.f) return false;
         return x0>double(center[0])+footprint || x0+span<double(center[0])-footprint ||
@@ -844,6 +1025,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                 // The zone's model, rising by a tenth of a unit per millisecond left; an undiscovered zone darker
                 // unless it is the target of a mission under way.
                 if (tile && tile->m_sprite) {
+                    if (miniCut > 0.f && modelDrawable && !tile->m_appearanceTime) cutZones.push_back({x, y});
                     float z = tile->m_baseZ - tile->m_appearanceTime * 0.1f;
                     tile->m_appearanceTime -= milliseconds;
                     if (tile->m_appearanceTime < 0)
@@ -879,8 +1061,14 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
 
                 // The zone's border dots, as in Alpha, on every drawn living tile.
                 if (m_markerSprite && tile && (living ? tile->m_sprite != 0 : tile->wasVisited())) {
+                    // Patch 756: the dots use the sign projection, so the square's clip-space planes
+                    // do not fit them; they are kept to the trimmed square by hand.
+                    if (planesSet) m_device->SetRenderState(D3DRS_CLIPPLANEENABLE, 0);
                     for (std::list<plasma::Vector<3, int>>::iterator it = tile->m_markers.begin();
                          it != tile->m_markers.end(); ++it) {
+                        if (miniCut > 0.f && (std::fabs(float(Fixed((*it)[0]) - center[0])) > miniCut ||
+                                              std::fabs(float(Fixed((*it)[1]) - center[1])) > miniCut))
+                            continue;
                         plasma::Matrix<float> model;
                         model.identity();
                         model.translate(plasma::Vector<3, float>(*it - plasma::Vector<3, int>(center)));
@@ -889,10 +1077,18 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                         m_shader->setMatrices(model, m_view, signProjection);
                         m_markerSprite->draw();
                     }
+                    if (planesSet)
+                        m_device->SetRenderState(D3DRS_CLIPPLANEENABLE,
+                                                 D3DCLIPPLANE0 | D3DCLIPPLANE1 | D3DCLIPPLANE2 | D3DCLIPPLANE3);
                 }
                 LeaveCriticalSection(&m_zoneLock);
             }
         }
+    }
+    if (planesSet) {
+        for (int k = 0; k < 4; ++k) m_device->SetClipPlane(k, savedPlanes[k]);
+        m_device->SetRenderState(D3DRS_CLIPPLANEENABLE, previousPlanes);
+        cutWalls(*this, center, projection * view, width, height, miniCut, cutZones);
     }
 
     if (full && terrain) {
@@ -986,6 +1182,8 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     m_shader->apply();
     m_shader->setFogScale(1.0e9f);
     std::vector<SignedCreature> creatures;
+    // Patch 756: vendors' shop signs from the same shared zoom on the big map and the minimap.
+    const bool shopSigns = s_miniReach > 0.f ? miniShared(s_miniReach) >= ShopSignZoom - 1e-3f : zoom >= ShopSignZoom;
     // Patch 725 (the player, 2026-12-09, of the wagon office: "There's no icon either"): the office's wagon wheel
     // is signed at its door whoever is in and whatever the hour, so its keeper's own sign (which the map
     // only drew during opening hours) is left out.
@@ -1008,7 +1206,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
         if (hostility != HostilityPlayer &&
             !(hostility == HostilityEnemy &&
               (creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagMissionResident)))) {
-            if (zoom < 1.6f)
+            if (!shopSigns)
                 continue;
             if(wagonOffice.found && (creature->m_entityData.questZone[2]&0xffff0000)==wollay::orders::FamilyTag &&
                (creature->m_entityData.questZone[2]&255)==wollay::orders::StableTrade) continue;
@@ -1019,7 +1217,8 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                 continue;
         }
         // Signs over the underground chart: only this floor's (40 blocks up or down).
-        int range = s_miniReach > 0.f ? int(s_miniReach) : (radius < 1 ? 1 : radius) * 256;
+        // Patch 756: on a zoomed-in minimap, only over the trimmed square of land.
+        int range = s_miniReach > 0.f ? int(miniCut > 0.f ? miniCut : s_miniReach) : (radius < 1 ? 1 : radius) * 256;
         if (fabs((float)(center[0] - creature->m_entityData.position[0])) > range ||
             fabs((float)(center[1] - creature->m_entityData.position[1])) > range)
             continue;
@@ -1049,11 +1248,27 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     // fuller black rim.
     float outlineScale = 7.0f / zoom;
     float signScale = 5.2f / zoom;
+    // Patch 758 (the player, 2026-12-12: "The map icons don't line up correctly with some of the buildings"): a shop's
+    // sign stood at its keeper's feet, on the shop floor under the roof, and the tilted map drew it a roof's
+    // height off the building it names, out over the street in front. A vendor's sign (and the wagon office's
+    // wheel) now stands on the top of the column it is in, the roof the map draws there (within 48 blocks over).
+    auto onRoof = [&](plasma::Vector<3, Fixed> at) {
+        const int x = int(std::floor(float(at[0]))), y = int(std::floor(float(at[1]))), z0 = int(std::floor(float(at[2])));
+        for (int z = z0 + 48; z > z0 + 1; --z)
+            if (m_world->getBlock(x, y, z, nullptr).isSolid()) {
+                at[2] = Fixed(z + 1);
+                break;
+            }
+        return at;
+    };
+    auto signAt = [&](const Creature *c) {
+        return c->m_entityData.hostilityType == HostilityFriendlyNpc ? onRoof(c->m_drawnPosition) : c->m_drawnPosition;
+    };
     for (std::vector<SignedCreature>::iterator it = creatures.begin(); it != creatures.end(); ++it) {
         // A black silhouette, larger and without depth writes.
         plasma::Matrix<float> model;
         model.identity();
-        model.translate(plasma::Vector<3, float>(it->creature->m_drawnPosition - center));
+        model.translate(plasma::Vector<3, float>(signAt(it->creature) - center));
         const bool localHead=full && m_world->m_livingGeography && it->creature==m_world->m_localPlayer;
         const float headFactor=localHead?.49f:1.f;
         if(localHead)model.translate(0,0,22.f/zoom);
@@ -1104,7 +1319,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
 
         // The sign itself, in its colours.
         model.identity();
-        model.translate(plasma::Vector<3, float>(it->creature->m_drawnPosition - center));
+        model.translate(plasma::Vector<3, float>(signAt(it->creature) - center));
         if(localHead)model.translate(0,0,22.f/zoom);
         model.scale(signScale*headFactor,signScale*headFactor,signScale*headFactor);
         m_shader->getDevice()->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
@@ -1156,9 +1371,9 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
             }
         }
     }
-    if(wagonOffice.found && zoom>=1.6f) {
+    if(wagonOffice.found && shopSigns) {
         const int ox=int(std::floor(wagonOffice.doorX)),oy=int(std::floor(wagonOffice.doorY));
-        const int range = s_miniReach > 0.f ? int(s_miniReach) : (radius < 1 ? 1 : radius) * 256;
+        const int range = s_miniReach > 0.f ? int(miniCut > 0.f ? miniCut : s_miniReach) : (radius < 1 ? 1 : radius) * 256;
         Sprite *sign = shop_icons::sprite(sprites, m_shader->getDevice(), shop_icons::built(shop_icons::Wheel));
         if(sign && seenOnChart(ox,oy) && wasVisited(ox/BlocksPerZone,oy/BlocksPerZone) &&
            fabs((float)(center[0]-Fixed(ox)))<=range && fabs((float)(center[1]-Fixed(oy)))<=range) {
@@ -1167,7 +1382,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
             for(int pass=0;pass<2;++pass) {
                 plasma::Matrix<float> model;
                 model.identity();
-                model.translate(plasma::Vector<3, float>(at - center));
+                model.translate(plasma::Vector<3, float>(onRoof(at) - center));
                 const float scale=pass?signScale:outlineScale;
                 model.scale(scale,scale,scale);
                 model.scale(0.5f, 0.5f, 0.5f);

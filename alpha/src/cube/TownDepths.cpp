@@ -3799,12 +3799,14 @@ int districtLights(const Zone &z,int floor,const Point &viewer,CrossingLamp *out
         const auto *design=land.look>=0?floor_design::of(land.look):nullptr;
         const auto &natural=galleries[theme].glow;
         const Color glow=design?Color(design->shine[0],design->shine[1],design->shine[2]):natural;
-        capacity=(std::min)(capacity,8);
-        int count=0,distance[8]={};
+        // Patch 761: up to twelve, out to 90 blocks: the client fades each one in and out by its distance
+        // (RegionLight.inl), so none appears at once where a nearer one was dropped.
+        capacity=(std::min)(capacity,12);
+        int count=0,distance[12]={};
         for(const auto &m:land.marks) {
             if(!m.light)continue;
             const int d=std::abs(m.lx-vx)+std::abs(m.ly-vy);
-            if(d>64)continue;
+            if(d>90)continue;
             int slot;
             if(count<capacity)slot=count++;
             else if(d>=distance[capacity-1])continue;
@@ -3816,7 +3818,8 @@ int districtLights(const Zone &z,int floor,const Point &viewer,CrossingLamp *out
             const Color source=fire?Color(241,166,91):lantern?Color(236,207,151):glow;
             // The wick may stand eight or more blocks above the path. Measure
             // the source-to-floor distance before allowing for a pool on the ground.
-            const float radius=design?float(std::clamp(int(m.lz)-int(m.ground)+13,14,29)):
+            // Patch 761 (the player: the light "a bit too global"): a fifth less reach, so the pool lies round the thing.
+            const float radius=design?float(std::clamp(int(m.lz)-int(m.ground)+10,11,23)):
                 fire?11.f:lantern?8.5f:7.f;
             out[slot]={{Fixed(ax(z,floor,m.lx))+.5f,Fixed(z.m_depthTownY+m.ly)+.5f,Fixed(base(z,floor)+m.lz)+.5f},
                        {source[0]/255.f,source[1]/255.f,source[2]/255.f},radius};
@@ -3920,6 +3923,13 @@ void illuminate(const Zone &z,Field &field,int px,int py) {
                 int ambient=luminance[std::clamp<int>(cell.biome,0,ThemeCount-1)];
                 int carpet=0;   // patch 701: the light of glowing ground growth (below)
                 namespace L=caverns::landscape;
+                // Patch 761: how dark this look keeps the ground between its lights (UnderlandLight.h gloom); the
+                // landing, the camps and the streets keep most of their light, so a traveler arrives in the light.
+                // Patch 771: and the rest of the look's own contrast (UnderlandLight.h contrast): how hard its lights
+                // shine, how much its open rooms brighten, how pale or dim its air is; a camp eases toward plain light.
+                const auto tone=underland_light::contrast(design?rock.look:-1);
+                float dark=design?tone.dark:0.f,gain=design?tone.glow:0.f;
+                if(cell.more&(L::Town|L::Street|L::Camp|L::Haven)){dark*=.35f;gain*=.35f;}
                 if(design) {
                     const auto *profile=L::underland(rock.look);
                     const auto sample=[&](int u,int v) {
@@ -3941,7 +3951,7 @@ void illuminate(const Zone &z,Field &field,int px,int py) {
                     const bool water=cell.water!=-128 || (cell.flags&L::Shore) || mat==L::DecoIceSheet;
                     const int shine=water?(profile && profile->water==L::FrozenWater?12:6):0;
                     const int way=path?8:(marks&L::ArtRoute)?5:0;
-                    ambient=underland_light::exposure(*design,int(cell.roof)-cell.ground,faces,way,shine,(cell.more&L::Town)?16:0);
+                    ambient=underland_light::exposure(*design,int(cell.roof)-cell.ground,faces,way,shine,(cell.more&L::Town)?16:0,dark,tone.room,tone.lift);
                     marvel/=2;
                     // Patch 701 (the player: "no exciting shading or cool illuminations"): a look whose ground growth glows
                     // (CaveFoliage.h: glowing moss, bulbs, bells, candles, crystals) lights the air over its drifts, so
@@ -3959,6 +3969,9 @@ void illuminate(const Zone &z,Field &field,int px,int py) {
                         carpet=int(std::lround(in*float((grown[0].glow?46:0)+(grown[1].glow?28:0))));
                         if(grown[2].glow && (cover==4 || cover==3 || (cell.flags&L::Shore)))
                             carpet=std::max(carpet,int(std::lround(34.f*L::ease(L::vnoise(seed^0x77e1u,float(sx)/9.f,float(y)/9.f)/.3f))));
+                        // Patch 761: in a dark land the glowing drifts are its light: a drift's heart shines brighter
+                        // and its thin edge gives none, so the light gathers where the growth is thick.
+                        if(dark>0.f)carpet=int(std::lround(float(carpet)*(1.f+.5f*dark)*L::ease((in-.25f*dark)/(1.f-.25f*dark))));
                     }
                 }
                 const int from=cell.under!=-128?bed+cell.under+1:bed+cell.ground+1;
@@ -3966,8 +3979,12 @@ void illuminate(const Zone &z,Field &field,int px,int py) {
                     auto &air=field.m_blocks[h-field.m_baseZ];
                     if(air.blockType()!=BlockAir || !air.isInterior())continue;
                     const int above=h-bed-cell.ground;
-                    const int pool=std::max(glow.value-4*std::abs(h-bed-glow.z),carpet-7*std::max(0,above-1));
-                    const int light=design?underland_light::air(ambient,above,bed+cell.roof-h,pool,marvel,above<=0):
+                    // Patch 761: a lit landmark's pool is strongest at the thing itself and falls away fast
+                    // (underland_light::pool), so it reads as a source; it fades as fast above and below it.
+                    const int lamp=design?underland_light::pool(glow.distance+.5f*float(std::abs(h-bed-glow.z))):
+                        glow.value-4*std::abs(h-bed-glow.z);
+                    const int pool=std::max(lamp,carpet-7*std::max(0,above-1));
+                    const int light=design?underland_light::air(ambient,above,bed+cell.roof-h,pool,marvel,above<=0,dark,gain,tone.lift):
                         std::min(232,ambient+((cell.more&L::Town)?18:0)+marvel-(above<=0?26:0)+std::max(0,pool));
                     air.color[0]=static_cast<unsigned char>(std::max<int>(air.color[0],light));
                 }

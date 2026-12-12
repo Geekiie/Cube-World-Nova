@@ -58,7 +58,7 @@ float g_sunEased=0.f;
 // world terms: only its rows are rebuilt for the frame's draw origin).
 struct SunStamp { bool valid=false; double r0=0.,u0=0.; plasma::Vector<3,float> toward; unsigned size=0; float half=0.f; double world[3]={}; int age=0; };
 SunStamp g_sunStamp;
-bool g_cubeValid=false; plasma::Vector<3,Fixed> g_cubeAt; int g_cubeNext=0;
+bool g_cubeValid=false; plasma::Vector<3,Fixed> g_cubeAt; int g_cubeNext=0; float g_cubeLift=0.f;
 int g_drawn=0;   // chunk slices drawn into the maps this frame (FlashTrace / the hang note)
 
 template<class T> void drop(T *&p) { if(p) { p->Release(); p=nullptr; } }
@@ -511,9 +511,32 @@ Cast prepare(GameController &g,const Frame &f)
     // The point light's cube (High).
     plasma::Vector<4,float> pointPosition(0,0,0,0);
     plasma::Vector<4,float> pointColor(0,0,0,0);
+    float lift=0.f;
     if(chosen) {
-        const V3 L(chosen->position+origin);
-        const float reach=(std::min)(CubeReach-2.f,chosen->radius+2.f);
+        // Patch 764 (the player: "There's this weird large square of shadow in the dungeon"): a campfire's light stands
+        // half a block over its hearth, and its cube was drawn from there, so every one-block step of floor in its
+        // reach hid all the ground beyond it, and a lamp post a few blocks off threw a wedge as wide as a room. The
+        // cube is now drawn from two blocks over the floor under the light (never into the rock over it); the
+        // light itself stays where it is, and the world pass looks the cube up from the same raised point (the
+        // lift rides in the light colour's spare w, WorldVertexShader).
+        const float lz=float(chosen->position[2]);
+        const int x=int(std::floor(float(chosen->position[0]))),y=int(std::floor(float(chosen->position[1])));
+        const int z=int(std::floor(lz));
+        if(!g.m_world.getBlock(x,y,z,nullptr).isSolid()) {
+            for(int k=1;k<=3;++k) {
+                if(!g.m_world.getBlock(x,y,z-k,nullptr).isSolid()) continue;
+                float want=float(z-k+1)+2.f-lz;
+                for(int up=1;up<=3 && want>0.f;++up)
+                    if(g.m_world.getBlock(x,y,z+up,nullptr).isSolid()) want=(std::min)(want,float(z+up)-.4f-lz);
+                lift=(std::max)(0.f,want);
+                break;
+            }
+        }
+    }
+    if(chosen) {
+        const V3 at(chosen->position+origin);   // the light, exactly as the chunks hold it (Cast::matchLights)
+        const V3 L(at[0],at[1],at[2]+lift);
+        const float reach=(std::min)(CubeReach-2.f,chosen->radius+2.f+lift);
         const float zn=.15f,zf=reach+2.f;
         const float A=zf/(zf-zn),B=-zn*zf/(zf-zn);
         // D3D's cube faces: +x, -x, +y, -y, +z, -z, each with its look, up and right.
@@ -525,10 +548,11 @@ Cast prepare(GameController &g,const Frame &f)
         // 2.2.19: the same light as the last frame redraws two faces in turn (each face every third
         // frame; the walls never move and a creature's shadow lags at most two frames); a new light, or a
         // new cube, draws all six.
-        const bool keep=g_cubeValid && plasma::Vector<3,float>(chosen->position-g_cubeAt).squaredLength()<.01f;
+        const bool keep=g_cubeValid && plasma::Vector<3,float>(chosen->position-g_cubeAt).squaredLength()<.01f &&
+                        std::fabs(lift-g_cubeLift)<.01f;
         int firstFace=0,faceCount=6;
         if(keep) { firstFace=g_cubeNext; faceCount=2; g_cubeNext=(g_cubeNext+2)%6; }
-        else { g_cubeAt=chosen->position; g_cubeValid=true; g_cubeNext=0; }
+        else { g_cubeAt=chosen->position; g_cubeLift=lift; g_cubeValid=true; g_cubeNext=0; }
         for(int n=0;n<faceCount;++n) {
             const int face=(firstFace+n)%6;
             const V3 &look=looks[face],&up=ups[face];
@@ -548,7 +572,7 @@ Cast prepare(GameController &g,const Frame &f)
             drawChunks(clip,rows,x0,y0,x1,y1,zLow-256.f,zHigh,L,reach);
             drawCreatures(clip,L,reach,8,&look);
         }
-        pointPosition=plasma::Vector<4,float>(L[0],L[1],L[2],chosen->radius);
+        pointPosition=plasma::Vector<4,float>(at[0],at[1],at[2],chosen->radius);
         pointColor=plasma::Vector<4,float>(chosen->color[0],chosen->color[1],chosen->color[2],0.f);
         cast.source=pointPosition;
         cast.point=cast.pointBound=g_cubeValid;
@@ -567,7 +591,7 @@ Cast prepare(GameController &g,const Frame &f)
 
     const float vs[7][4]={
         {pointPosition[0],pointPosition[1],pointPosition[2],cast.point?pointPosition[3]:0.f},
-        {pointColor[0],pointColor[1],pointColor[2],0.f},
+        {pointColor[0],pointColor[1],pointColor[2],cast.point?lift:0.f},
         {toward[0],toward[1],toward[2],1.f},
         {cast.sun?bodyColor[0]:0.f,cast.sun?bodyColor[1]:0.f,cast.sun?bodyColor[2]:0.f,0.f},
         {sunRows[0][0],sunRows[0][1],sunRows[0][2],sunRows[0][3]},

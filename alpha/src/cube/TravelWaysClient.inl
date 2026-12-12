@@ -80,9 +80,14 @@ void remember(GameController &g,int x,int y) {
     auto next=l.towns;
     if(next.size()>=wagon_ledger::Capacity) next.erase(next.begin());
     next.emplace_back(x,y);
+    // Patch 765: the record is queued (Database::writeLater) instead of written with a whole character
+    // save on the frame: on a slow drive that save held the game for seconds as a town came into reach.
+    // The ledger is this traveler's own row; the character itself is saved as before, on its own schedule.
+    if(!g.m_player || g.m_selectedCharacter<0 || g.m_selectedCharacter!=g.m_loadedCharacterSlot.load() ||
+       g.m_arrivalUnavailable.load()) return;
     BytesIO bytes; wagon_ledger::write(next,bytes);
-    if(g.persistCharacter(g.m_selectedCharacter,g.m_player,false,l.owner+"/travel/towns/v1",&bytes))
-        l.towns.swap(next);
+    g.m_charactersDatabase.writeLater(l.owner+"/travel/towns/v1",bytes);
+    l.towns.swap(next);
 }
 void noteTown(GameController &g,int ms) {
     auto &l=ledger(g);

@@ -7,6 +7,7 @@
 #include "cube/widgets/StartMenuWidget.h"
 #include "cube/widgets/ChatWidget.h"
 #include "cube/TownDepths.h"
+#include "cube/StreamPush.h"   // patch 766: "goto river" and the flow in "where"
 #include "cube/PlaytestSlay.h"
 #include "cube/WildPlaces.h"
 #include "cube/WollayLandGeneration.h"
@@ -531,7 +532,7 @@ inline void start(GameController &g,plasma::D3D9Engine &engine,Command &a,std::i
             travelways::Yard yard;
             const auto &p=g.m_player->m_entityData.position;
             g.m_world.enterRegions();
-            const bool found=travelways::wagonYard(g.m_world,int(p[0]),int(p[1]),yard);
+            const bool found=travelways::wagonYard(g.m_world,int(p[0]),int(p[1]),yard,true);
             g.m_world.leaveRegions();
             if(!found)return done("no-wagon-office");
             double ox=yard.x-yard.doorX,oy=yard.y-yard.doorY;
@@ -729,6 +730,29 @@ inline void start(GameController &g,plasma::D3D9Engine &engine,Command &a,std::i
             if(wollay::organicFountainSpout(plan)<=0)return done("no-fountain");
             int off=10;line>>off;
             t.mode=1;t.x=wollay::wardX(plan,{20,-18})-off;t.y=wollay::wardY(plan,{20,-18});t.z=200;
+        } else if(what=="river") {
+            // goto river [skip [reach]]: the bed of the nearest generated river water (Zone::riverWater) at
+            // least skip blocks from the player with river water two blocks all round it, searched out to reach
+            // (patch 766, the river's push).
+            int skip=0,reach=320;line>>skip;line>>reach;line.clear();
+            reach=std::clamp(reach,8,600);
+            const int px=int(g.m_player->m_entityData.position[0]),py=int(g.m_player->m_entityData.position[1]);
+            bool found=false;
+            g.m_world.enterZones();
+            for(int r=(std::max)(0,skip);r<=reach && !found;++r)
+                for(int i=-r;i<=r && !found;++i)for(int side=0;side<4 && !found;++side) {
+                    const int x=px+(side==0?i:side==1?i:side==2?-r:r),y=py+(side==0?-r:side==1?r:i);
+                    if(x<0 || y<0)continue;
+                    const Zone *zone=g.m_world.zone(x/256,y/256);
+                    if(!zone || !zone->riverWater(x,y))continue;
+                    bool middle=true;
+                    for(int b=-2;b<=2 && middle;++b)for(int c=-2;c<=2;++c)
+                        if(!cube::stream_push::river(g.m_world,x+c,y+b)){middle=false;break;}
+                    if(middle){t.x=x;t.y=y;found=true;}
+                }
+            g.m_world.leaveZones();
+            if(!found)return done("no-river-loaded");
+            t.mode=1;t.z=200;
         } else if(what=="town" || what=="stair") {
             int cx=0,cy=0;
             g.m_world.enterRegions();
@@ -1010,6 +1034,27 @@ inline void start(GameController &g,plasma::D3D9Engine &engine,Command &a,std::i
         std::ostringstream w;
         w<<"where_"<<int(p[0])<<'_'<<int(p[1])<<'_'<<int(p[2])<<"_yaw"<<int(g.m_cameraRotation[2])<<"_pitch"
          <<int(g.m_cameraRotation[0])<<"_hour"<<g.m_world.m_time/3600000<<"_hp"<<int(g.m_player->m_entityData.hp);
+        // Patch 766: the exact place in tenths and whether the traveler is in water, to time a river's push.
+        w<<"_at"<<int(float(p[0])*10.f)<<'_'<<int(float(p[1])*10.f)
+         <<((g.m_player->m_entityData.flags&(1<<CreatureFlagInWater))?"_wet":"_dry");
+        {
+            g.m_world.enterZones();
+            const auto flow=cube::stream_push::flowAt(g.m_world,p);
+            const auto pull=cube::stream_push::carry(g.m_world,*g.m_player);
+            g.m_world.leaveZones();
+            w<<"_flow"<<int(std::lround(flow[0]*10.f))<<'_'<<int(std::lround(flow[1]*10.f))
+             <<"_pull"<<int(std::lround(pull[0]*10.f))<<'_'<<int(std::lround(pull[1]*10.f));
+            // The feet in hundredths and the block types at the feet's block, the one over it and the one under.
+            const auto &me=g.m_player->m_entityData;
+            const float feet=float(p[2])-me.appearance.size[2]*.5f;
+            const int fz=int(std::floor(feet)),bx=int(p[0]),by=int(p[1]);
+            w<<"_feet"<<int(std::lround(feet*100.f))<<"_b"<<int(g.m_world.getBlock(bx,by,fz-1,nullptr).blockType())
+             <<'.'<<int(g.m_world.getBlock(bx,by,fz,nullptr).blockType())<<'.'<<int(g.m_world.getBlock(bx,by,fz+1,nullptr).blockType())
+             <<"_ab"<<int(me.currentAbility)<<(me.binaryToggles.climbing?"_climb":"")
+             <<"_share"<<int(std::lround(cube::stream_push::wetShare(g.m_world,*g.m_player)*100.f))
+             <<"_size"<<int(std::lround(me.appearance.size[0]*100.f))<<'x'<<int(std::lround(me.appearance.size[2]*100.f))
+             <<"_hostile"<<int(me.hostilityType)<<(g.m_world.m_localPlayer==g.m_player?"_local":"_notlocal");
+        }
         int cx=0,cy=0;
         g.m_world.enterRegions();
         if(nearestTown(g,cx,cy))w<<"_town"<<cx<<'_'<<cy<<(northernTown(cy)?"_north":"_south");

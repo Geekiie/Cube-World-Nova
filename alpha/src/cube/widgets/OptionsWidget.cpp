@@ -3,6 +3,7 @@
 #include "cube/NovaSkin.h"
 #include "cube/WollayControls.h"
 #include "cube/ControllerPage.h" // patch 717: the Controller button
+#include "cube/InterfaceStyle.h" // patch 757: the Interface row
 #include "cube/widgets/OptionsWidget.h"
 #include "cube/GameController.h"
 #include <iostream>
@@ -191,6 +192,7 @@ OptionsWidget::OptionsWidget(plasma::Engine *engine, plasma::Node *node, GameCon
     arrowPair(m_previousGraphics, m_nextGraphics, &OptionsWidget::GraphicsDecrease, &OptionsWidget::GraphicsIncrease);
     arrowPair(m_previousShadows, m_nextShadows, &OptionsWidget::ShadowsDecrease, &OptionsWidget::ShadowsIncrease);
     arrowPair(m_previousParticles, m_nextParticles, &OptionsWidget::ParticlesDecrease, &OptionsWidget::ParticlesIncrease);
+    arrowPair(m_previousInterface, m_nextInterface, &OptionsWidget::InterfaceToggle, &OptionsWidget::InterfaceToggle); // patch 757
     m_previousLanguage = leftButton->instance(node);
     m_previousLanguage->setTransformation(leftButton->m_transformation->clone());
     m_previousLanguage->setDisplay(leftButton->m_display->clone());
@@ -236,13 +238,15 @@ OptionsWidget::OptionsWidget(plasma::Engine *engine, plasma::Node *node, GameCon
 // action buttons (Apply, Controls, OK, Cancel) share the footer: 2.2.17, a row of their own 18
 // pixels under the last row (Language ends at 520), 28 high, so the card is 590 tall
 // (NovaMenuLayout.h).
+// Patch 757: GENERAL gained Interface (Nova or Vanilla) above Language, which stays the last row (its
+// list opens upward from it); the card is 26 pixels taller (616, NovaMenuLayout.h).
 namespace {
-enum { OptionRows = 15 };
-const int OptionSection[OptionRows] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3};
+enum { OptionRows = 16 };
+const int OptionSection[OptionRows] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 3};
 const wchar_t *const OptionSectionNames[4] = {L"DISPLAY", L"AUDIO", L"CAMERA", L"GENERAL"};
 const wchar_t *const OptionNames[OptionRows] = {L"Mode", L"Resolution", L"Anti-aliasing", L"Render distance",
                                         L"FPS limit", L"Graphics", L"Bloom", L"Shadows", L"Particle effects", L"Sound effects", L"Music", L"Camera speed", L"Camera smoothness",
-                                        L"Invert Y axis", L"Language"};
+                                        L"Invert Y axis", L"Interface", L"Language"};
 // The top of row `row`: 26 pixels a row from y 42, each section starting 22 lower.
 float optionRowTop(int row)
 {
@@ -316,8 +320,9 @@ void OptionsWidget::draw()
         text << (m_options.invertY ? L"On" : L"Off");
         values[13] = text.str();
         text.str(L"");
+        values[14] = ui_style::name(m_interfaceStyle); // patch 757
         // The language in its own writing (never translated: Mark).
-        values[14] = std::wstring(1, plasma::lang::Mark) + plasma::lang::tongue(m_options.language).name;
+        values[15] = std::wstring(1, plasma::lang::Mark) + plasma::lang::tongue(m_options.language).name;
     }
     // Laid out at the menus' scale (NovaMenuLayout.h sizes the card 460 x 574 times it).
     const float k = skin::state().scale;
@@ -392,7 +397,7 @@ void OptionsWidget::draw()
         }
     }
     skin::flush(false);
-    plasma::Node *arrows[30] = {m_previousGraphics, m_nextGraphics, m_previousShadows, m_nextShadows,
+    plasma::Node *arrows[32] = {m_previousInterface, m_nextInterface, m_previousGraphics, m_nextGraphics, m_previousShadows, m_nextShadows,
                                 m_previousParticles, m_nextParticles,m_previousFullscreen, m_nextFullscreen, m_previousResolution, m_nextResolution,
                                 m_previousAntiAliasing, m_nextAntiAliasing, m_previousRenderDistance, m_nextRenderDistance,
                                 m_previousSoundVolume, m_nextSoundVolume, m_previousMusicVolume, m_nextMusicVolume,
@@ -419,8 +424,14 @@ void OptionsWidget::AntiAliasingIncrease()
         m_options.antiAliasing > MaximumAntiAliasing ? MaximumAntiAliasing : m_options.antiAliasing;
 }
 
+void OptionsWidget::InterfaceToggle()
+{
+    m_interfaceStyle = m_interfaceStyle == ui_style::Vanilla ? ui_style::Nova : ui_style::Vanilla;
+}
+
 void OptionsWidget::Apply()
 {
+    ui_style::choose(m_interfaceStyle); // patch 757: before applyOptions saves options.cfg
     m_game->applyOptions(m_options);
     plasma::lang::select(m_options.language);
 }
@@ -588,6 +599,7 @@ void OptionsWidget::Ok()
 {
     m_hoveredAction = -1;
     m_languageOpen = false;
+    ui_style::choose(m_interfaceStyle); // patch 757
     m_game->applyOptions(m_options);
     plasma::lang::select(m_options.language);
     getParentWidget()->getNode()->setVisible(false);
@@ -626,6 +638,7 @@ void OptionsWidget::resized()
                                  {m_previousCameraSpeed, m_nextCameraSpeed},
                                  {m_previousCameraSmoothness, m_nextCameraSmoothness},
                                  {m_previousInvertY, m_nextInvertY},
+                                 {m_previousInterface, m_nextInterface},
                                  {m_previousLanguage, m_nextLanguage}};
     const float k = skin::state().scale;
     for (int row = 0; row < OptionRows; ++row) {
@@ -681,6 +694,7 @@ void OptionsWidget::SoundVolumeIncrease()
 void OptionsWidget::setOptions(const Options &options)
 {
     m_options = options;
+    m_interfaceStyle = ui_style::chosen(); // patch 757
     m_languageOpen = false;
     if (m_options.language < 0 || m_options.language >= plasma::lang::count()) m_options.language = 0;
     m_resolutionIndex = 0;

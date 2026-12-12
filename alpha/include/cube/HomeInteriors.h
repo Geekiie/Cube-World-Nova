@@ -736,6 +736,7 @@ inline void Plan::upper(int arrivalRow,int lampX,bool lamp) {
     if(!two) return;
     // A partition across the upper floor where both rooms can hold a bed beside the stair rail.
     int xu=INT_MIN;
+    const size_t groundDoors=o.doors.size();
     const int xs[]={1,2,0,3,-1};
     for(int c:xs) {
         if(c-L<6 || R-c<4) continue;
@@ -751,13 +752,16 @@ inline void Plan::upper(int arrivalRow,int lampX,bool lamp) {
             break;
         }
     }
-    // In a narrow house the two sleeping areas share one open loft. Keep the
-    // original hung doorway and its jambs as a short privacy screen; remove the
-    // long solid partition away from it so the beds open onto a shared floor.
-    if(xu!=INT_MIN && (R-xu<=5 || xu-L-2<=5) && !o.doors.empty()) {
-        const int door=o.doors.back().y;
-        for(int y=B;y<=F;++y)if(y<door-1 || y>door+2)
+    // In a narrow house the two sleeping areas share one open loft: the partition comes out whole.
+    // Patch 758 (the player, 2026-12-12: "There's a random door freestanding in a house"): the doorway and its
+    // jambs had been kept as a "privacy screen", which stood in the open loft as a door between two posts
+    // with no wall either side. Now the doorway, its posts and its door go with the partition (the tie beam
+    // at the top course stays). The old test read o.doors.back() even when no upper doorway was cut, so it
+    // could open the partition around a ground-floor door's row instead.
+    if(xu!=INT_MIN && (R-xu<=5 || xu-L-2<=5)) {
+        for(int y=B;y<=F;++y)
             for(int z=low+1;z<e;++z)put(xu,y,z,M::Air);
+        if(o.doors.size()>groundDoors) o.doors.resize(groundDoors);
     }
     // A lamp in each upper room, hung from a tie beam across it at plate height.
     (void)lampX;(void)lamp;

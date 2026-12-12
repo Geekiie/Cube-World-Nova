@@ -3,6 +3,7 @@
 // the menus' slate-card language (NovaSkin.h, 2.2.6). Quads are batched as pre-transformed
 // coloured vertices; call flush() before drawing text over them.
 #include <d3d9.h>
+#include "cube/InterfaceStyle.h" // patch 757: the vanilla look
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -11,7 +12,12 @@ namespace cube {
 namespace frame {
 struct Vertex { float x, y, z, rhw; D3DCOLOR color; };
 inline std::vector<Vertex> &batch() { static std::vector<Vertex> vertices; return vertices; }
-inline D3DCOLOR rgba(float r, float g, float b, float a = 1.f) { return D3DCOLOR_COLORVALUE(r, g, b, a); }
+// Patch 757: under the vanilla look Nova's slate tones become Alpha's black and white (InterfaceStyle.h).
+inline D3DCOLOR rgba(float r, float g, float b, float a = 1.f)
+{
+    if (ui_style::vanilla()) ui_style::recolour(r, g, b, a);
+    return D3DCOLOR_COLORVALUE(r, g, b, a);
+}
 
 inline void flush(IDirect3DDevice9 *device)
 {
@@ -114,8 +120,24 @@ inline void roundRect(float x, float y, float w, float h, int r, D3DCOLOR top, D
     }
     quad(x, y + r, w, h - 2 * r, top, low);
 }
+// Patch 757: Alpha's window under the vanilla look: a black edge three pixels wide, a white frame two
+// wide and black glass, the corners notched.
+inline void band(float x, float y, float w, float h, float t, D3DCOLOR c)
+{
+    quad(x + 2, y, w - 4, t, c);
+    quad(x + 2, y + h - t, w - 4, t, c);
+    quad(x, y + 2, t, h - 4, c);
+    quad(x + w - t, y + 2, t, h - 4, c);
+}
+inline void vanillaWindow(float x, float y, float w, float h)
+{
+    band(x, y, w, h, 3, D3DCOLOR_COLORVALUE(0, 0, 0, .90f));
+    band(x + 3, y + 3, w - 6, h - 6, 2, D3DCOLOR_COLORVALUE(1, 1, 1, 1));
+    quad(x + 5, y + 5, w - 10, h - 10, D3DCOLOR_COLORVALUE(0, 0, 0, .64f));
+}
 inline void window(float x, float y, float w, float h, Style style = Wood)
 {
+    if (ui_style::vanilla() && w >= 16 && h >= 16) { vanillaWindow(x, y, w, h); return; }
     const float a = style == Slate ? .90f : .95f;
     if (w < 16 || h < 16) { quad(x, y, w, h, rgba(.10f, .11f, .15f, a)); return; }
     roundRect(x + 2, y + 3, w, h, 6, rgba(0, 0, 0, .22f), rgba(0, 0, 0, .22f));
@@ -132,6 +154,7 @@ inline void window(float x, float y, float w, float h, Style style = Wood)
 // cyan rule along its foot.
 inline void ribbon(float x, float y, float w, float h)
 {
+    if (ui_style::vanilla()) { vanillaWindow(x - 7, y - 1, w + 14, h + 2); return; } // patch 757
     roundRect(x - 6, y + 1, w + 12, h, 4, rgba(0, 0, 0, .25f), rgba(0, 0, 0, .25f));
     roundRect(x - 7, y - 1, w + 14, h + 2, 4, rgba(.02f, .028f, .045f, .95f), rgba(.02f, .028f, .045f, .95f));
     roundRect(x - 6, y, w + 12, h, 3, rgba(.222f, .262f, .345f, .98f), rgba(.180f, .212f, .283f, .98f));

@@ -110,11 +110,21 @@ inline void fillAlleys(const TownPlan &p,const Net &net,Lots &out) {
     std::vector<unsigned char> busy(size_t(N)*size_t(N),0);
     const auto &edge=outline(p);
     const auto known=links(p);
+    // Patch 769: towerDistance(p,u,v)<12 without the distance to every tower of the wall: a tower 12 or more
+    // away along either axis is 12 or more away (the same answer, a grand capital's layout made far faster).
+    auto nearTower=[&](int u,int v) {
+        for(const auto &t:edge.towers) {
+            const float du=t.first-u,dv=t.second-v;
+            if(du>=12.f || du<=-12.f || dv>=12.f || dv<=-12.f) continue;
+            if(std::hypot(du,dv)<12.f) return true;
+        }
+        return false;
+    };
     for(int cu=0;cu<N;++cu) for(int cv=0;cv<N;++cv) {
         const int u=cellU(cu),v=cellU(cv);
         bool b=std::hypot(float(u),float(v))-edge.radiusAt(float(u),float(v))>-12.f;
         b=b || magnitude(v)>p.extent-14 || magnitude(u)>perimeter(p,v)-14;
-        b=b || net.nearest(u,v)<=3.f || civicLot(p,u,v,3) || known->wet(u,v) || towerDistance(p,u,v)<12.f;
+        b=b || net.nearest(u,v)<=3.f || civicLot(p,u,v,3) || known->wet(u,v) || nearTower(u,v);
         b=b || oldWallGap(p,net,u,v)<6.f;
         busy[idx(cu,cv)]=b?1:0;
     }
@@ -138,9 +148,19 @@ inline void fillAlleys(const TownPlan &p,const Net &net,Lots &out) {
     if(wide) {
         std::vector<int> room(busy.size());
         std::vector<int> queue;
+        // Patch 769: after the first count the room is carried on from the cells taken since (fresh), as the
+        // alleys' transform below does: the very distances a fresh count gives, without twelve full counts.
+        bool counted=false;
         auto measure=[&]() {
             queue.clear();
-            for(size_t i=0;i<busy.size();++i){room[i]=busy[i]?0:1<<20;if(busy[i])queue.push_back(int(i));}
+            if(!counted) {
+                for(size_t i=0;i<busy.size();++i){room[i]=busy[i]?0:1<<20;if(busy[i])queue.push_back(int(i));}
+                counted=true;
+            } else {
+                queue=fresh;
+                for(int i:queue) room[size_t(i)]=0;
+            }
+            fresh.clear();
             for(size_t h=0;h<queue.size();++h) {
                 const int i=queue[h],cu=i/N,cv=i%N;
                 for(int du=-1;du<=1;++du) for(int dv=-1;dv<=1;++dv) {
@@ -511,12 +531,58 @@ inline Lots buildLots(const TownPlan &p,const Net &net) {
     const auto &edge=outline(p);
     // 2.2.9: no house, eaves or clearance over river or brook water or its banks (Links::water).
     const auto known=links(p);
-    auto blocked=[&](int u,int v) {
+    auto blockedAt=[&](int u,int v) {
         if(net.nearest(u,v)<=.5f || civicLot(p,u,v,1)) return true;
         if(known->wet(u,v)) return true;
         if(oldWallGap(p,net,u,v)<5.f) return true;                         // patch 709: nor across the old city's wall
         if(std::hypot(float(u),float(v))-edge.radiusAt(float(u),float(v))>-7.f) return true;
         return magnitude(v)>p.extent-12 || magnitude(u)>perimeter(p,v)-12;
+    };
+    // Patch 769: a column's answer is kept (neighbouring plots and a plot's steps back ask the same columns
+    // again); 0 not yet asked, 1 open, 2 blocked.
+    const int memoR=p.extent+48,memoN=2*memoR+1;
+    std::vector<unsigned char> memo(size_t(memoN)*size_t(memoN),0);
+    auto blocked=[&](int u,int v) {
+        if(u<-memoR || v<-memoR || u>memoR || v>memoR) return blockedAt(u,v);
+        unsigned char &m=memo[size_t(u+memoR)*size_t(memoN)+size_t(v+memoR)];
+        if(!m) m=blockedAt(u,v)?2:1;
+        return m==2;
+    };
+    // Patch 769: whether any column of [u0,u1]x[v0,v1] is on a carriageway (net.nearest<=.5), as a walk of every
+    // column asked it; a grid cell whose streets all pass well clear of the box is not walked column by column
+    // (its columns could only answer no). A grand capital's layout spent most of its time in that walk.
+    auto roadIn=[&](int u0,int v0,int u1,int v1) {
+        if(net.cells<=0) return false;
+        const int C=Net::Cell,top=net.lo+net.cells*C-1;
+        const int a0=(std::max)(u0,net.lo),b0=(std::max)(v0,net.lo),a1=(std::min)(u1,top),b1=(std::min)(v1,top);
+        if(a0>a1 || b0>b1) return false;
+        for(int cu=(a0-net.lo)/C;cu<=(a1-net.lo)/C;++cu)
+            for(int cv=(b0-net.lo)/C;cv<=(b1-net.lo)/C;++cv) {
+                const auto &list=net.grid[size_t(cu)*size_t(net.cells)+size_t(cv)];
+                if(list.empty()) continue;
+                const int su0=(std::max)(a0,net.lo+cu*C),su1=(std::min)(a1,net.lo+cu*C+C-1);
+                const int sv0=(std::max)(b0,net.lo+cv*C),sv1=(std::min)(b1,net.lo+cv*C+C-1);
+                // A column's nearest is the least of its cell's segments, so it is <=.5 exactly when one segment's
+                // own distance (worked as Net::nearest works it) is; each segment is tried only on the columns
+                // its band could reach.
+                for(int packed:list) {
+                    const Pt &a=net.ways[size_t(packed>>16)].pts[size_t(packed&0xffff)];
+                    const Pt &b=net.ways[size_t(packed>>16)].pts[size_t(packed&0xffff)+1];
+                    const int reach=(std::max)(a.half,b.half)+3;
+                    const int lu=(std::max)(su0,(std::min)(a.u,b.u)-reach),hu=(std::min)(su1,(std::max)(a.u,b.u)+reach);
+                    const int lv=(std::max)(sv0,(std::min)(a.v,b.v)-reach),hv=(std::min)(sv1,(std::max)(a.v,b.v)+reach);
+                    if(lu>hu || lv>hv) continue;
+                    const float du=float(b.u-a.u),dv=float(b.v-a.v),len=du*du+dv*dv;
+                    for(int u=lu;u<=hu;++u) for(int v=lv;v<=hv;++v) {
+                        float t=len>0.f?((u-a.u)*du+(v-a.v)*dv)/len:0.f;
+                        t=t<0.f?0.f:t>1.f?1.f:t;
+                        const float eu=float(u)-(a.u+t*du),ev=float(v)-(a.v+t*dv);
+                        const float d=std::sqrt(eu*eu+ev*ev)-(float(a.half)+t*float(b.half-a.half));
+                        if(d<=.5f) return true;
+                    }
+                }
+            }
+        return false;
     };
     LotIndex laid;
     laid.start(p.extent+40);
@@ -576,9 +642,7 @@ inline Lots buildLots(const TownPlan &p,const Net &net) {
                     if(!clear) {
                         // A house that reaches into the street steps back; one in a civic lot or
                         // another garden gives up the plot.
-                        bool road=false;
-                        for(int a=lot.lo[0]-1;a<=lot.hi[0]+1 && !road;++a)
-                            for(int b=lot.lo[1]-1;b<=lot.hi[1]+1 && !road;++b) road=net.nearest(a,b)<=.5f;
+                        const bool road=roadIn(lot.lo[0]-1,lot.lo[1]-1,lot.hi[0]+1,lot.hi[1]+1);
                         if(!road) break;
                         continue;
                     }

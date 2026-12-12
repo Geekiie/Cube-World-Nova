@@ -114,12 +114,15 @@ static void dropLooseCanopy(World &w,Zone &zone,const std::vector<Tree> &trees,c
             }
         }
         if(!any)continue;
-        static const int step[6][3]={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+        // Patch 770: joined at a face or along an edge (a palm frond climbs on edges), as loose_ground.
+        static const int step[18][3]={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1},
+                                      {1,1,0},{1,-1,0},{-1,1,0},{-1,-1,0},{1,0,1},{-1,0,1},{0,1,1},{0,-1,1},
+                                      {1,0,-1},{-1,0,-1},{0,1,-1},{0,-1,-1}};
         queue.clear();
         for(int k=0;k<H;++k)for(int j=0;j<D;++j)for(int i=0;i<W;++i) {
             if(state[at(i,j,k)]!=1)continue;
             bool grounded=i==0 || j==0 || k==0 || i==W-1 || j==D-1 || k==H-1;
-            for(int s=0;s<6 && !grounded;++s) {
+            for(int s=0;s<18 && !grounded;++s) {
                 const Block &n=w.getBlock(x0+i+step[s][0],y0+j+step[s][1],z0+k+step[s][2],&zone);
                 if(n.isSolid() && (!woody(n.blockType()) || n.isInterior()))grounded=true;
             }
@@ -128,7 +131,7 @@ static void dropLooseCanopy(World &w,Zone &zone,const std::vector<Tree> &trees,c
         for(size_t q=0;q<queue.size();++q) {
             const int c=queue[q];
             const int i=c%W,j=(c/W)%D,k=c/(W*D);
-            for(int s=0;s<6;++s) {
+            for(int s=0;s<18;++s) {
                 const int ni=i+step[s][0],nj=j+step[s][1],nk=k+step[s][2];
                 if(ni<0 || nj<0 || nk<0 || ni>=W || nj>=D || nk>=H)continue;
                 auto &v=state[at(ni,nj,nk)];

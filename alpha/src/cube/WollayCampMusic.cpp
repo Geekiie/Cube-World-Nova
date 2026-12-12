@@ -20,7 +20,11 @@
 #include "cube/ImpactGallery.h"
 #include "cube/WollayOldVoices.h"
 #include "cube/AncientLayers.h"
+#include <array>
+#include <chrono>
 #include <filesystem>
+#include <future>
+#include <memory>
 #include <fstream>
 #include <utility>
 #include "plasma/Node.h"
@@ -325,9 +329,51 @@ int threatTo(World &w,Creature &player) {
     engagements.swap(seen);
     return threat;
 }
+// Patch 765: which music folders hold which stems, read once per world by a worker. Each first question
+// about a folder, and each track change's three stems, used to ask the drive on the game thread, and a
+// cold drive answered a frame up to half a second late; the scan answers them from memory once it is done
+// (until then, and for a name it did not see, the drive is asked as before).
+struct MusicScan { std::map<std::string,std::array<bool,3>> folders; };
+std::shared_future<std::shared_ptr<const MusicScan>> &musicScan() {
+    static std::shared_future<std::shared_ptr<const MusicScan>> scan;
+    return scan;
+}
+std::string musicKey(std::string folder) {
+    for(char &c:folder) { if(c=='\\') c='/'; else if(c>='A' && c<='Z') c=char(c-'A'+'a'); }
+    return folder;
+}
+void startMusicScan() {
+    auto &running=musicScan(); // one still running is kept (dropping it would wait for it here)
+    if(running.valid() && running.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
+    try {
+        musicScan()=std::async(std::launch::async,[] {
+            auto scan=std::make_shared<MusicScan>();
+            std::error_code error;
+            const auto root=nova::asset("music");
+            for(std::filesystem::recursive_directory_iterator it(root,error),end;!error && it!=end;it.increment(error)) {
+                std::error_code each;
+                if(!it->is_directory(each)) continue;
+                std::array<bool,3> stems{};
+                for(int s=0;s<3;++s) stems[size_t(s)]=std::filesystem::is_regular_file(it->path()/(std::string(StemNames[s])+".ogg"),each);
+                const auto name=std::filesystem::relative(it->path(),root,each).generic_string();
+                if(!each && !name.empty()) scan->folders[musicKey(name)]=stems;
+            }
+            return std::shared_ptr<const MusicScan>(scan);
+        }).share();
+    } catch(...) { musicScan()=std::shared_future<std::shared_ptr<const MusicScan>>(); }
+}
+const std::array<bool,3> *scannedStems(const std::string &folder) {
+    auto &scan=musicScan();
+    if(!scan.valid() || scan.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return nullptr;
+    const auto &done=scan.get();
+    if(!done) return nullptr;
+    auto found=done->folders.find(musicKey(folder));
+    return found==done->folders.end()?nullptr:&found->second;
+}
 bool musicFile(std::map<std::string,bool> &cache,const std::string &folder) {
     auto found=cache.find(folder);
     if(found!=cache.end())return found->second;
+    if(const auto *stems=scannedStems(folder)) return cache[folder]=(*stems)[0];
     std::error_code error;
     const bool there=std::filesystem::is_regular_file(nova::asset("music/"+folder+"/explore.ogg"),error);
     cache[folder]=there;
@@ -389,6 +435,7 @@ void GameController::updateScore(int ms)
         m_score.manifest=soundtrack::Manifest();m_score.folders.clear();m_score.visits.clear();
         m_score.selector.reset();m_score.heat.reset();m_score.track.clear();m_score.cued=AdaptiveMusic::Track();
         forgetEngagements();
+        startMusicScan(); // patch 765
         std::ifstream file(nova::asset("music/manifest.json"),std::ios::binary);
         if(file) {
             const std::string text((std::istreambuf_iterator<char>(file)),std::istreambuf_iterator<char>());
@@ -407,10 +454,11 @@ void GameController::updateScore(int ms)
         if(m_score.cued.id!=info.folder) {
             AdaptiveMusic::Track t;
             t.id=info.folder;
+            const auto *scanned=scannedStems(info.folder); // patch 765: known without asking the drive
             for(int s=0;s<3;++s) {
                 const auto file=nova::asset("music/"+info.folder+"/"+StemNames[s]+".ogg");
                 std::error_code error;
-                if(std::filesystem::is_regular_file(file,error))t.stems[s]=file.wstring();
+                if(scanned?(*scanned)[size_t(s)]:std::filesystem::is_regular_file(file,error))t.stems[s]=file.wstring();
             }
             const soundtrack::Clock *clocks[2]={&info.explore,&info.battle};
             for(int g=0;g<2;++g) {

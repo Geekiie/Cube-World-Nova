@@ -58,12 +58,11 @@ public:
 
 private:
     enum Tab { TabCubes, TabAdapt };
-    enum Mirror { MirrorOff, MirrorX, MirrorY, MirrorZ, MirrorCount };
     enum StepKind { StepPlace, StepMove, StepKnock };
     // One undoable change (this bench visit, this piece only).
     struct Step {
         int kind = StepPlace;
-        int group = 0;               // a mirrored pair undoes together
+        int group = 0;               // the steps of one change undo together
         plasma::Vector<3, int> at;   // where the cube now is (place, move) or was (knock)
         plasma::Vector<3, int> from; // a moved cube's old place
         int material = 0, level = 0;
@@ -76,11 +75,11 @@ private:
     void notice(const std::wstring &text, bool warn);
     bool spiritAt(const plasma::Vector<3, int> &p, int *index = 0) const;
     bool solidAt(Sprite *sprite, const plasma::Vector<3, int> &p) const;
-    bool attached(Sprite *sprite, const plasma::Vector<3, int> &p) const;
-    plasma::Vector<3, int> mirrored(Sprite *sprite, const plasma::Vector<3, int> &p) const;
     ItemStack *ownedStack(const Item &kind);
     bool setCube(const plasma::Vector<3, int> &at, int group);
     void undo();
+    // Patch 759: the held set cube back into the bag (StepKnock records it; Undo puts it back on).
+    bool takeOff();
     void adapt();
     void drawCubes(float k, const plasma::Vector<2, float> &origin, const plasma::Vector<2, float> &pointer);
     void drawAdapt(float k, const plasma::Vector<2, float> &origin, const plasma::Vector<2, float> &pointer);
@@ -93,7 +92,6 @@ private:
     int m_trayPage=0;
     Rect m_tray{},m_pageTurn[2]{};
     bool turnTray(int direction);
-    int m_mirror;
     bool m_grid;
     bool m_turning;
     bool m_pressedView;

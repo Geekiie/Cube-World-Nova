@@ -18,6 +18,11 @@ struct Watch {
     bool hard = false;
     int calmMs = 0, quietMs = 0;
     std::set<long long> helpers;
+    // Patch 760 (the player: after a camp's adventurers broke off a fight whose foe still lived, "for some reason the
+    // adventurers dropped money"): the foes of the fight. The watch ended when no foe had threat on the fighter
+    // any more, so a fight broken off (the foe lost interest, or the fighter walked back to a camp's truce) was
+    // thanked as if it had been won. Only a fight whose every foe is down is thanked now.
+    std::set<long long> foes;
 };
 struct Book {
     std::map<long long, Watch> watches;
@@ -117,6 +122,7 @@ void tick(World &w, const std::list<Creature *> &players, ServerUpdates &out)
         const auto &e = npc->m_entityData;
         int strongest = 0;
         for (auto *f : fight.second) {
+            watch.foes.insert(f->m_id); // patch 760
             strongest = (std::max)(strongest, int(f->m_entityData.level));
             for (const auto &a : f->m_aggro) {
                 Creature *p = w.creatureByID(a.first);
@@ -156,6 +162,19 @@ void tick(World &w, const std::list<Creature *> &players, ServerUpdates &out)
         watch.calmMs += elapsed;
         if (watch.calmMs < CalmMs) {
             ++it;
+            continue;
+        }
+        // Patch 760: a foe of the fight still alive: it was broken off, not won. Nothing to thank anyone for.
+        bool won = true;
+        for (long long id : watch.foes) {
+            const Creature *f = w.creatureByID(id);
+            if (f && f->m_entityData.hp > 0) {
+                won = false;
+                break;
+            }
+        }
+        if (!won) {
+            it = b.watches.erase(it);
             continue;
         }
         // The fight is over and was hard: the nearest helper still about is thanked, about half the time.

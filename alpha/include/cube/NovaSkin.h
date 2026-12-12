@@ -19,6 +19,7 @@
 // Cost: one DrawPrimitiveUP of pre-coloured triangles per skinned node, no allocation after the
 // first frames (one reserved vertex vector, a fixed table of 64 open tracks), no tree walks.
 #include "cube/GameController.h"
+#include "cube/InterfaceStyle.h" // patch 757: the vanilla look (NovaSkinVanilla.inl)
 #include "cube/Item.h"
 #include "cube/ItemIds.h"
 #include "cube/SmithTempers.h"
@@ -98,29 +99,30 @@ inline Color lift(Color c, float k) { c.r = (std::min)(1.f, c.r * k); c.g = (std
 
 // The palette: slate cards, cyan accent (Alpha's hover colour, softened), gold for money, teal for
 // the confirming action.
+// Patch 757: one shared set, which syncLook() (NovaSkinVanilla.inl) swaps for the vanilla look.
 namespace pal {
-const Color edge{.020f, .028f, .045f, .92f};
-const Color bodyTop{.150f, .172f, .224f, .95f};
-const Color bodyLow{.098f, .110f, .150f, .95f};
-const Color rim{.40f, .48f, .60f, .42f};
-const Color rimTop{.72f, .80f, .92f, .26f};
-const Color headTop{.222f, .262f, .345f, .98f};
-const Color headLow{.180f, .212f, .283f, .98f};
-const Color accent{.38f, .82f, .96f, 1.f};
-const Color gold{1.f, .83f, .36f, 1.f};
-const Color wellTop{.050f, .060f, .085f, .92f};
-const Color wellLow{.078f, .090f, .124f, .92f};
-const Color wellEdge{.46f, .53f, .65f, 1.f};
-const Color buttonTop{.275f, .325f, .425f, 1.f};
-const Color buttonLow{.200f, .240f, .320f, 1.f};
-const Color tealTop{.215f, .540f, .520f, 1.f};
-const Color tealLow{.140f, .385f, .375f, 1.f};
-const Color muted{.84f, .88f, .94f, 1.f};
-const Color ink{.97f, .98f, 1.f, 1.f};
-const Color label{.62f, .90f, 1.f, 1.f};
-const Color good{.50f, .93f, .50f, 1.f};
-const Color bad{1.f, .42f, .38f, 1.f};
-const Color ember{1.f, .62f, .28f, 1.f};
+inline Color edge{.020f, .028f, .045f, .92f};
+inline Color bodyTop{.150f, .172f, .224f, .95f};
+inline Color bodyLow{.098f, .110f, .150f, .95f};
+inline Color rim{.40f, .48f, .60f, .42f};
+inline Color rimTop{.72f, .80f, .92f, .26f};
+inline Color headTop{.222f, .262f, .345f, .98f};
+inline Color headLow{.180f, .212f, .283f, .98f};
+inline Color accent{.38f, .82f, .96f, 1.f};
+inline Color gold{1.f, .83f, .36f, 1.f};
+inline Color wellTop{.050f, .060f, .085f, .92f};
+inline Color wellLow{.078f, .090f, .124f, .92f};
+inline Color wellEdge{.46f, .53f, .65f, 1.f};
+inline Color buttonTop{.275f, .325f, .425f, 1.f};
+inline Color buttonLow{.200f, .240f, .320f, 1.f};
+inline Color tealTop{.215f, .540f, .520f, 1.f};
+inline Color tealLow{.140f, .385f, .375f, 1.f};
+inline Color muted{.84f, .88f, .94f, 1.f};
+inline Color ink{.97f, .98f, 1.f, 1.f};
+inline Color label{.62f, .90f, 1.f, 1.f};
+inline Color good{.50f, .93f, .50f, 1.f};
+inline Color bad{1.f, .42f, .38f, 1.f};
+inline Color ember{1.f, .62f, .28f, 1.f};
 }
 
 // 2.2.17 (the player: "When I looked at it for long enough, the background for that menu also
@@ -163,7 +165,9 @@ inline void vertex(float x, float y, const Color &c)
 {
     plasma::D3D9Vertex v;
     v.position = plasma::Vector<2, float>(x, y);
-    v.color = plasma::Vector<4, float>(c.r, c.g, c.b, c.a * state().alpha);
+    Color t = c;
+    if (ui_style::vanilla()) ui_style::recolour(t.r, t.g, t.b, t.a); // patch 757
+    v.color = plasma::Vector<4, float>(t.r, t.g, t.b, t.a * state().alpha);
     v.firstNormal = plasma::Vector<2, float>(0.f, 0.f);
     v.secondNormal = plasma::Vector<2, float>(0.f, 0.f);
     v.texture = plasma::Vector<2, float>(0.f, 0.f);
@@ -231,6 +235,7 @@ enum Corners { CornerTL = 1, CornerTR = 2, CornerBL = 4, CornerBR = 8, CornersTo
 inline void rounded(float x, float y, float w, float h, int r, const Color &top, const Color &low, int corners = CornersAll)
 {
     x = snap(x); y = snap(y); w = snap(w); h = snap(h);
+    if (ui_style::vanilla() && r <= kr(8)) r = (std::min)(r, kr(2.f)); // patch 757: Alpha's small notches
     r = (std::min)(r, (int)(std::min)(w * .5f, h * .5f));
     if (r <= 0 || h < 2) { quad(x, y, w, h, top, low); return; }
     const float k = 1.f / h;
@@ -254,6 +259,7 @@ inline void outline(float x, float y, float w, float h, int r, const Color &c, i
 {
     x = snap(x); y = snap(y); w = snap(w); h = snap(h);
     if (w < 2 || h < 2) return;
+    if (ui_style::vanilla() && r <= kr(8)) r = (std::min)(r, kr(2.f)); // patch 757
     r = (std::min)(r, (int)(std::min)(w * .5f, h * .5f));
     if (r <= 0) {
         fill(x, y, w, 1, c); fill(x, y + h - 1, w, 1, c);
@@ -282,6 +288,7 @@ inline void outline(const Rect &q, int r, const Color &c, int corners = CornersA
 
 inline void shadow(const Rect &q, int r)
 {
+    if (ui_style::vanilla()) return; // patch 757: Alpha's windows cast none
     const float k = K();
     rounded(q.x + 2 * k, q.y + 3 * k, q.w, q.h, r + 1, rgba(0, 0, 0, .26f), rgba(0, 0, 0, .26f));
     rounded(q.x + 4 * k, q.y + 7 * k, q.w, q.h, r + 2, rgba(0, 0, 0, .12f), rgba(0, 0, 0, .12f));
@@ -348,13 +355,13 @@ inline float hoverFor(const void *key, int sub, bool over)
 // faint slow sway while the pointer stays.
 inline float wobbleTilt(float t)
 {
-    if (t < 0.f) return 0.f;
+    if (t < 0.f || ui_style::vanilla()) return 0.f;
     return 8.f * std::sin(t * 17.f) * std::exp(-t * 5.5f) + 1.6f * std::sin(t * 2.1f) * (1.f - std::exp(-t * 3.f));
 }
 // A hovered icon's growth, 0 to 1 with a small overshoot (about 1.12 at a sixth of a second).
 inline float wobblePop(float t)
 {
-    if (t < 0.f) return 0.f;
+    if (t < 0.f || ui_style::vanilla()) return 0.f;
     return 1.f - std::exp(-t * 12.f) * std::cos(t * 18.f);
 }
 // A picture laid over a rectangle centred on cx, cy, turned by deg degrees (the hovered skill icon).
@@ -385,6 +392,7 @@ inline float pressSpring(float x, float y, float w, bool down)
 {
     struct Press { int key = 0, last = -10; bool down = false; unsigned long long released = 0; };
     static Press table[8];
+    if (ui_style::vanilla()) return 0.f; // patch 757: no spring
     State &s = state();
     const int key = int(snap(x)) * 7919 + int(snap(y)) * 31 + int(snap(w));
     Press *slot = nullptr, *oldest = &table[0];
@@ -409,6 +417,7 @@ inline float pressSpring(float x, float y, float w, bool down)
 // The slow breath of a card's inner rim, by where the card stands (so two cards never beat as one).
 inline float breath(const Rect &q)
 {
+    if (ui_style::vanilla()) return 1.f; // patch 757: still
     return .5f + .5f * std::sin(state().now * 1.25f + q.x * .013f + q.y * .007f);
 }
 // Eight small runes, 5 x 7 cells each ('#' lit), shared by the notices and the map's projection.
@@ -490,7 +499,7 @@ inline const wchar_t *rarityName(int rarity)
 // seconds. salt keeps neighbouring wells out of step.
 inline void wellAura(const Rect &q, const Item *item, int salt)
 {
-    if (!q.ok() || !item || item->category == ItemCategoryNone) return;
+    if (!q.ok() || !item || item->category == ItemCategoryNone || ui_style::vanilla()) return;
     // Only real spirit cubes count: a pet keeps its name in its spirits, and other Nova items keep data there.
     const bool spirited = item->spiritCount > 0 && item->spiritCount <= Item::SpiritCapacity && item->category != ItemCategoryPet;
     const auto e = spirited ? item->effectColor() : plasma::Vector<4, float>(0, 0, 0, 0);
@@ -566,8 +575,11 @@ inline void text(const std::wstring &s, float x, float y, float size, const Colo
         flat.identity();
         st.engine->loadMatrix(flat);
     }
+    // Patch 757: under the vanilla look the lettering takes Alpha's colours too (slate inks to white).
+    Color t = ink;
+    if (ui_style::vanilla()) ui_style::recolour(t.r, t.g, t.b, t.a);
     const float dark[] = {.02f, .03f, .05f, .90f * st.alpha * ink.a}, clear[] = {0, 0, 0, 0};
-    const float fillInk[] = {ink.r, ink.g, ink.b, ink.a * st.alpha};
+    const float fillInk[] = {t.r, t.g, t.b, ink.a * st.alpha};
     auto *fonts = st.engine->getFontEngine();
     const int flags = align == 1 ? (1 << plasma::TEXT_CENTER) : align == 2 ? (1 << plasma::TEXT_RIGHT) : 0;
     size *= st.k;
@@ -580,9 +592,22 @@ inline void text(const std::wstring &s, float x, float y, float size, const Colo
 // The colours Nova's widgets write in (RGBA arrays for renderText).
 inline const float *titleInk() { static const float c[4] = {1.f, 1.f, 1.f, 1.f}; return c; }
 inline const float *hoverInk() { static const float c[4] = {.55f, .90f, 1.f, 1.f}; return c; }
-inline const float *mutedInk() { static const float c[4] = {.84f, .88f, .94f, 1.f}; return c; }
-inline const float *sectionInk() { static const float c[4] = {.62f, .90f, 1.f, 1.f}; return c; }
+// Patch 757: Alpha wrote notes in light grey and section names in white.
+inline const float *mutedInk()
+{
+    static const float c[4] = {.84f, .88f, .94f, 1.f}, v[4] = {.88f, .88f, .88f, 1.f};
+    return ui_style::vanilla() ? v : c;
+}
+inline const float *sectionInk()
+{
+    static const float c[4] = {.62f, .90f, 1.f, 1.f}, v[4] = {1.f, 1.f, 1.f, 1.f};
+    return ui_style::vanilla() ? v : c;
+}
 inline const float *goldInk() { static const float c[4] = {1.f, .83f, .36f, 1.f}; return c; }
+
+// ---------------------------------------------------------------------------------------------
+// Patch 757: the vanilla look's pieces and the two palettes.
+#include "cube/NovaSkinVanilla.inl"
 
 // ---------------------------------------------------------------------------------------------
 // The pieces.
@@ -597,6 +622,7 @@ enum { HeaderHeight = 30 };
 inline void card(const Rect &q, int header = 0, int style = 0)
 {
     if (!q.ok()) return;
+    if (vanilla::on()) { vanilla::card(q, style); return; } // patch 757
     const float k = K();
     const int r = (q.w >= 120 * k && q.h >= 80 * k) ? kr(5) : kr(3);
     const int b = kr(1.5f);
@@ -639,6 +665,7 @@ inline void card(const Rect &q, int header = 0, int style = 0)
 // A section label: small cyan capitals, a rule running on to the right.
 inline void section(const std::wstring &label, float x, float y, float w, bool window = true)
 {
+    if (vanilla::on()) { vanilla::section(label, x, y, window); return; } // patch 757
     const float k = K();
     const float tw = textWidth(label, 9.f);
     if (w > tw + 16.f * k) divider(x + tw + 8.f * k, y - 4.f * k, w - tw - 8.f * k, rgba(.55f, .78f, .92f, .55f));
@@ -653,6 +680,7 @@ inline void well(const Rect &q, bool hover, int rarity, bool empty)
     // under the pointer). A rare item's colour sits in a bar along the well's foot and a corner
     // tag, never in the rim, so neighbouring slots stay distinct.
     if (!q.ok()) return;
+    if (vanilla::on()) { vanilla::well(q, hover); return; } // patch 757
     const bool lit = rarity >= ItemRarityGreen && rarity <= ItemRarityYellow;
     const int r = kr(4), b = kr(2);
     const Color border = hover ? rgba(.86f, .97f, 1.f) : (empty ? alpha(pal::wellEdge, .70f) : pal::wellEdge);
@@ -676,6 +704,7 @@ inline void well(const Rect &q, bool hover, int rarity, bool empty)
 inline void button(const Rect &rest, bool hover, bool down, bool primary)
 {
     if (!rest.ok()) return;
+    if (vanilla::on()) { vanilla::button(rest, hover, down); return; } // patch 757
     // 2.2.39: a press squishes the button a pixel in; on release it springs a little past its size
     // and settles (the player's vision: buttons that feel pressed). The label stays where it was.
     const float spring = pressSpring(rest.x, rest.y, rest.w, down) * K();
@@ -697,6 +726,7 @@ inline void button(const Rect &rest, bool hover, bool down, bool primary)
 inline void tabPlate(const Rect &icon, bool selected, bool hover, bool vertical)
 {
     if (!icon.ok()) return;
+    if (vanilla::on()) { vanilla::tabPlate(icon, selected, hover); return; } // patch 757
     const float k = K();
     Rect p = grow(icon, 4.f * k);
     if (vertical) { p.w += 4.f * k; if (selected) { p.x -= 2.f * k; p.w += 2.f * k; } }
@@ -724,6 +754,7 @@ inline void tabPlate(const Rect &icon, bool selected, bool hover, bool vertical)
 // current node's space.
 inline void textTab(const Rect &q, const std::wstring &label, bool selected, bool hover, bool window)
 {
+    if (vanilla::on()) { vanilla::textTab(q, label, selected, hover, window); return; } // patch 757
     const float k = K();
     Color top = selected ? rgba(.30f, .40f, .54f, .98f) : rgba(.12f, .14f, .19f, .94f);
     Color low = selected ? rgba(.24f, .32f, .44f, .98f) : rgba(.09f, .11f, .15f, .94f);
@@ -962,7 +993,7 @@ inline void drawCell(GameController &g, plasma::Node *n, bool wide)
     if (kind >= 0) { top = mix(top, rgba(.30f, .19f, .12f, .92f), .55f); low = mix(low, rgba(.20f, .12f, .08f, .92f), .55f); }
     rounded(strip, kr(3), hover ? rgba(.86f, .97f, 1.f) : alpha(pal::edge, .9f));
     rounded(inset(strip, float(kr(1.5f))), kr(2), top, low);
-    if (filled) {
+    if (filled && !(vanilla::on() && kind < 0)) { // patch 757: Alpha's rows carry no stripe
         Color stripe = rarity >= 0 ? rarityTone(rarity) : rgba(.42f, .48f, .58f, .8f);
         if (kind == 0) stripe = pal::good;
         else if (kind == 1) stripe = pal::muted;
@@ -982,6 +1013,7 @@ inline void drawCell(GameController &g, plasma::Node *n, bool wide)
 inline void drawSelector(const Rect &r)
 {
     if (!r.ok()) return;
+    if (vanilla::on()) { vanilla::selector(r); return; } // patch 757
     const Rect a = grow(r, (2.f + pulse(5.f)) * K());
     outline(a, kr(5), rgba(.86f, .97f, 1.f));
     outline(inset(a, 1), kr(4), rgba(.86f, .97f, 1.f));
@@ -1007,6 +1039,7 @@ inline void drawArrow(plasma::Node *n, int dir)
     const Rect r = ownRect(n);
     if (!r.ok()) return;
     const bool hover = hovered(n), down = hover && state().pressed;
+    if (vanilla::on()) { vanilla::arrowButton(r, dir, hover); return; } // patch 757
     const Rect q = inset(r, 2 * K());
     rounded(q, kr(3), hover ? rgba(.86f, .97f, 1.f) : pal::edge);
     rounded(inset(q, float(kr(1.5f))), kr(2), hover ? lift(pal::buttonTop, 1.3f) : pal::buttonTop, down ? pal::buttonTop : pal::buttonLow);
@@ -1019,6 +1052,7 @@ inline void drawThumb(plasma::Node *n)
     const Rect r = ownRect(n);
     if (!r.ok()) return;
     const bool hover = hovered(n);
+    if (vanilla::on()) { vanilla::thumb(r, hover); return; } // patch 757
     const float k = K();
     const Rect t{snap(r.cx() - 5.f * k), r.y + k, 10.f * k, (std::max)(10.f * k, r.h - 2 * k)};
     rounded(t, kr(5), pal::edge);
@@ -1030,6 +1064,7 @@ inline void drawEdit(plasma::Node *n)
     const Rect r = ownRect(n);
     if (!r.ok()) return;
     const bool hover = hovered(n);
+    if (vanilla::on()) { vanilla::edit(r, hover); return; } // patch 757
     rounded(r, kr(3), hover ? rgba(.86f, .97f, 1.f) : pal::wellEdge);
     rounded(inset(r, float(kr(1.5f))), kr(2), rgba(.045f, .055f, .080f, .97f), rgba(.080f, .092f, .125f, .97f));
 }
@@ -1037,11 +1072,13 @@ inline void drawEdit(plasma::Node *n)
 // gives it Alpha's black ink, made for Alpha's light field; on the skin's dark well it vanished.
 // It is written like every other menu text: the dark stroke first (here), then plasma's own pass
 // draws the fill, which editTextInk keeps white.
+// Patch 757: under the vanilla look the typing is Alpha's black again, on Alpha's light field.
 inline void editTextInk(plasma::TextShape *t)
 {
     const auto &c = t->m_color.value().m_elements;
-    if (c[0] > .99f && c[1] > .99f && c[2] > .99f && c[3] > .99f) return;
-    t->m_color = plasma::Vector<4, float>(1.f, 1.f, 1.f, 1.f);
+    const float want = ui_style::vanilla() ? 0.f : 1.f;
+    if (std::fabs(c[0] - want) < .01f && std::fabs(c[1] - want) < .01f && std::fabs(c[2] - want) < .01f && c[3] > .99f) return;
+    t->m_color = plasma::Vector<4, float>(want, want, want, 1.f);
     t->m_strokeColor = plasma::Vector<4, float>(0.f, 0.f, 0.f, 1.f);
     t->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
 }
@@ -1052,7 +1089,7 @@ inline void drawEditText(plasma::Node *n)
     if (!shape || shape->getType() != plasma::SHAPE_TEXT) return;
     auto *t = static_cast<plasma::TextShape *>(shape);
     editTextInk(t);
-    if (!t->m_font || t->m_string.value().empty()) return;
+    if (!t->m_font || t->m_string.value().empty() || ui_style::vanilla()) return;
     // The labels above the fields stroke 3 px at 12 px; the same share at the field's own size.
     const float stroke = (std::max)(2.f, (std::min)(3.f, t->m_pixelSize * .25f));
     const float dark[] = {.02f, .03f, .05f, .90f}, clear[] = {0, 0, 0, 0};
@@ -1080,12 +1117,13 @@ inline void drawEquip(GameController &g, plasma::Node *n)
         // The background's widget is not always a SpriteWidget; only trust a real one.
         if (auto *sprite = dynamic_cast<SpriteWidget *>(bg->widget())) item = sprite->m_item;
     const bool worn = item && item->category != ItemCategoryNone;
-    well(r, inside(r) && g.isCursorVisible(), worn && rare(item) ? item->rarity : -1, !worn);
+    if (vanilla::on()) vanilla::slot(r, inside(r) && g.isCursorVisible()); // patch 757
+    else well(r, inside(r) && g.isCursorVisible(), worn && rare(item) ? item->rarity : -1, !worn);
     int index = -1;
     for (int i = 0; i < (int)g.m_equipmentBoxes.size(); ++i)
         if (g.m_equipmentBoxes[i] == n) { index = i; break; }
     if (worn) wellAura(r, item, 4001 + index * 53); // 2.2.39
-    if (!worn) {
+    if (!worn && !vanilla::on()) {
         // An empty slot shows a faint cross.
         const float cx = snap(r.cx()), cy = snap(r.cy()), k = K();
         fill(cx - 5 * k, cy, 11 * k, float(kr(1.5f)), rgba(.62f, .70f, .82f, .40f));
@@ -1099,6 +1137,7 @@ inline void drawIconPlate(plasma::Node *n)
     const Rect icon = ownRect(n);
     if (!icon.ok()) return;
     const bool hover = hovered(n);
+    if (vanilla::on()) { vanilla::iconPlate(icon, hover); return; } // patch 757
     const Rect r = grow(icon, 3 * K());
     rounded(r, kr(4), hover ? rgba(.86f, .97f, 1.f) : pal::wellEdge);
     rounded(inset(r, float(kr(2))), kr(3), hover ? lift(pal::buttonTop, 1.2f) : rgba(.20f, .235f, .305f), rgba(.13f, .15f, .20f));
@@ -1109,6 +1148,7 @@ inline void drawIconFrame(plasma::Node *n)
     if (!r.ok()) return;
     const Color f = fillOf(n);
     const bool tinted = f.r < .9f || f.g < .9f || f.b < .9f;
+    if (vanilla::on() && !tinted) return; // patch 757: the plate's own frame is enough
     outline(r, kr(3), tinted ? rgba(f.r, f.g, f.b, 1.f) : rgba(.55f, .62f, .74f, .9f));
     if (tinted) outline(inset(r, 1), kr(3), rgba(f.r, f.g, f.b, 1.f));
 }
@@ -1131,7 +1171,7 @@ inline void drawTooltip(GameController &g, plasma::Node *n)
         r.h = snap((want > 40.f ? want : 300.f) * K());
     }
     card(r, 0, 1);
-    if (!preview) return;
+    if (!preview || vanilla::on()) return; // patch 757: Alpha's item card is plain glass
     if (item) {
         const Color c = rare(item) ? rarityTone(item->rarity) : rgba(.55f, .62f, .74f);
         const float k = K();
@@ -1166,6 +1206,7 @@ inline bool hook(plasma::Node *n)
     State &s = state();
     GameController *game = s.game;
     if (!game || !s.engine) return false;
+    syncLook(); // patch 757
     GameController &g = *game;
     const int role = n->skinRole();
     if (role == RoleHidden) return true;
@@ -1218,6 +1259,7 @@ inline bool hook(plasma::Node *n)
     case RoleCraftPlate: {
         s.alpha = 1.f;
         const Rect r = ownRect(n);
+        if (vanilla::on()) { vanilla::craftPlate(r); break; } // patch 757
         rounded(r, kr(4), pal::wellEdge);
         rounded(inset(r, float(kr(2))), kr(3), rgba(.05f, .06f, .085f, .95f), rgba(.08f, .09f, .12f, .95f));
         break;
@@ -1225,6 +1267,7 @@ inline bool hook(plasma::Node *n)
     case RoleCraftFill: {
         s.alpha = 1.f;
         const Rect r = ownRect(n);
+        if (vanilla::on()) { vanilla::craftFill(r); break; } // patch 757
         rounded(r, 2, rgba(.45f, .90f, 1.f, .95f), rgba(.18f, .58f, .62f, .95f));
         fill(r.x + 2, r.y, r.w - 4, 1, rgba(1, 1, 1, .35f));
         break;
@@ -1351,6 +1394,7 @@ inline void beginFrame(GameController &g)
 {
     State &s = state();
     if (!s.game) return;
+    syncLook(); // patch 757
     ++s.frame;
     s.now = float(GetTickCount64() % 3600000ull) * .001f;
     const auto p = g.m_engine->getPointer();
@@ -1523,19 +1567,23 @@ inline void mapFrame(GameController &g)
     s.k = s.scale;
     const float k = s.k;
     const float w = float(g.m_windowWidth), h = float(g.m_windowHeight), e = 56.f * k;
+    // Patch 757: under the vanilla look the map is Alpha's: no darkened edges, frame, veil or runes.
+    const bool plain = vanilla::on();
     const Color dark = rgba(.02f, .03f, .05f, .55f), none = alpha(dark, 0.f);
-    quad(0, 0, w, e, dark, none);
-    quad(0, h - e, w, e, none, dark);
-    hquad(0, e, e, h - 2 * e, dark, none);
-    hquad(w - e, e, e, h - 2 * e, none, dark);
+    if (!plain) {
+        quad(0, 0, w, e, dark, none);
+        quad(0, h - e, w, e, none, dark);
+        hquad(0, e, e, h - 2 * e, dark, none);
+        hquad(w - e, e, e, h - 2 * e, none, dark);
+    }
     const Rect frame{10.f * k, 10.f * k, w - 20.f * k, h - 20.f * k};
-    for (int t = 0; t < kr(2); ++t) outline(inset(frame, float(t)), kr(8) - t, rgba(.70f, .78f, .90f, .80f));
-    outline(grow(frame, 1), kr(8) + 1, alpha(pal::edge, .9f));
+    for (int t = 0; t < kr(2) && !plain; ++t) outline(inset(frame, float(t)), kr(8) - t, rgba(.70f, .78f, .90f, .80f));
+    if (!plain) outline(grow(frame, 1), kr(8) + 1, alpha(pal::edge, .9f));
     // 2.2.39 the map's projection (the player's vision: "magical map projection"): as the map opens, its
     // picture is unveiled from the middle outward inside a faint cyan edge with a few scan lines,
     // over about half a second; a dark slate veil gives way, nothing brightens. Small runes then
     // keep the frame's four corners, breathing faintly while the map is open.
-    {
+    if (!plain) {
         const float t = openedFor(&g.m_mapOpen);
         if (t < .55f) {
             const float u = t / .55f, ease = 1.f - (1.f - u) * (1.f - u) * (1.f - u);
@@ -1571,7 +1619,7 @@ inline void mapFrame(GameController &g)
     const float tw = (std::min)(w * .5f, textWidth(name, 12.f) + 44.f * k);
     const Rect tab{snap(w * .5f - tw * .5f), 4.f * k, snap(tw), 28.f * k};
     card(tab, 0, 0);
-    fill(tab.x + 6 * k, tab.b() - 4 * k, tab.w - 12 * k, float(kr(2)), pal::accent);
+    if (!plain) fill(tab.x + 6 * k, tab.b() - 4 * k, tab.w - 12 * k, float(kr(2)), pal::accent);
     text(name, tab.cx(), tab.y + 19.f * k, 12.f, rgba(1, 1, 1), 1, true, 2.f);
     mapPins(g, w, h);
     // 2.2.9: no names-by-level legend; the name colours speak for themselves.

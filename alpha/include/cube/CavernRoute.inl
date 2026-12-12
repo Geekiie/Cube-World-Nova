@@ -86,7 +86,8 @@ if(design) {
     // A great region: its biome's shape about (cx,cy), turned to the way through it (angle), its middle opened
     // (clear: a fraction of its radius) on a natural land, its roof a dome from the passages' roof at its rim
     // up to `dome` at its middle (0: the land's own vault and the structure's ceilings).
-    const float passRoof=float(std::max<int>(14,design->passRoof>0?design->passRoof:18));
+    // Patch 761 (the player: "claustrophobic"): a passage's roof is at least eighteen and four over its design's.
+    const float passRoof=float(std::max<int>(18,(design->passRoof>0?design->passRoof:18)+4));
     const float dome=float(design->dome);
     const float clearF=float(design->clear)*.1f;
     auto region=[&](float cx,float cy,float r,float angle,unsigned char artBits,unsigned salt,int index) {
@@ -189,8 +190,10 @@ if(design) {
         return pts;
     };
     const float wiggle=structured?.55f:1.f;
-    const float half=float(std::max<int>(7,design->pass));
-    const float sideHalf=std::max(6.f,half*.78f);
+    // Patch 761: the main way's passages are at least nine either side of their line (two more than their design's),
+    // a side way's at least eight, so a passage between chambers is a broad walk and not a crack.
+    const float half=float(std::max<int>(9,design->pass+2));
+    const float sideHalf=std::max(8.f,half*.82f);
     const float passCap=passRoof;
     const float sideCap=std::max(14.f,passRoof-2.f);
     // ---- the chain of regions, the way through it ----

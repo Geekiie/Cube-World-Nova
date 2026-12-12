@@ -312,27 +312,58 @@ static void addLights(GameController &g,std::vector<FrameLight> &lights,float ra
         for(const auto &b:best)if(b.radius>0)pushLight(g,lights,b.at,b.radius,b.color,range);
     }
     {
-        Near best[2];
+        // Patch 761: the four nearest within 26 blocks, each dimmed by its own distance (full to 12, none at 26), so
+        // when the nearest ones change places the one that drops out was already faint (two at full strength out
+        // to 36 blocks swapped visibly).
+        Near best[4];
         for(const Particle &p:g.m_particles) {
             if(p.type!=ecology::Firefly || p.age<0 || p.size<.095f || p.color[3]<.5f)continue;
             const float d=plasma::Vector<3,float>(p.position-camera).squaredLength();
-            if(d>36.f*36.f || d>=best[1].d)continue;
+            if(d>26.f*26.f || d>=best[3].d)continue;
             Near c;c.d=d;c.at=p.position;c.radius=p.size>=.13f?4.5f:3.f;
-            c.color=plasma::Vector<3,float>(p.color[0],p.color[1],p.color[2])*(.30f*moteEnvelope(p));
-            keep(best,2,c);
+            const float fade=1.f-smooth01((std::sqrt(d)-12.f)/14.f);
+            c.color=plasma::Vector<3,float>(p.color[0],p.color[1],p.color[2])*(.30f*moteEnvelope(p)*fade);
+            keep(best,4,c);
         }
         for(const auto &b:best)if(b.radius>0)pushLight(g,lights,b.at,b.radius,b.color,range);
     }
+    // Patch 761 (the player: "When I walk towards light sources or away from them, rather than them fading in so it feels
+    // more natural walking towards them, they just instantly pop-in making the lighting feel glitchy"): the floor's
+    // lit landmarks were the eight nearest within 64 blocks, each at full strength from the frame it was chosen, so
+    // a lamp came on at once as the traveler walked into its range or past a nearer one, and went out as suddenly.
+    // Now each one's strength eases (in over about 0.8 s, out over about 1.1 s) and also thins with its distance
+    // from 52 blocks to 78, so a lamp swells up out of the dark ahead and fades behind.
+    struct Kept { plasma::Vector<3,Fixed> at; plasma::Vector<3,float> color; float radius=0.f, shown=0.f; bool seen=false; };
+    static std::vector<Kept> kept;
+    static int keptFloor=-99; static const Zone *keptZone=nullptr; static int keptClock=0;
+    const float ms=float((std::min)(100,(std::max)(0,w.m_clock-keptClock)));
+    keptClock=w.m_clock;
+    if(!(mineAir && viewerZone && g.m_player) || viewerZone!=keptZone || mineFloor!=keptFloor) {
+        kept.clear(); keptZone=mineAir?viewerZone:nullptr; keptFloor=mineFloor;
+    }
     if(mineAir && viewerZone && g.m_player) {
-        town_depths::CrossingLamp marks[8];
+        town_depths::CrossingLamp marks[12];
         const int count=town_depths::districtLights(*viewerZone,mineFloor,g.m_player->m_entityData.position,
-                                                    marks,viewerZone->m_cavernLandscape?8:3);
+                                                    marks,viewerZone->m_cavernLandscape?12:3);
         const int theme=viewerZone->m_depthPlan.themes[mineFloor];
+        for(auto &k:kept)k.seen=false;
+        const auto &feet=g.m_player->m_entityData.position;
         for(int i=0;i<count;++i) {
             const unsigned phase=wollay::landHash(f.seed,int(marks[i].position[0]),int(marks[i].position[1]));
-            pushLight(g,lights,marks[i].position,marks[i].radius,
-                      marks[i].color*((viewerZone->m_cavernLandscape?.94f:.24f)*palette::depthBreath(theme,phase,w.m_clock)),range);
+            const auto color=marks[i].color*((viewerZone->m_cavernLandscape?.94f:.24f)*palette::depthBreath(theme,phase,w.m_clock));
+            Kept *slot=nullptr;
+            for(auto &k:kept)if(plasma::Vector<3,float>(k.at-marks[i].position).squaredLength()<.25f){slot=&k;break;}
+            if(!slot){kept.push_back({});slot=&kept.back();slot->at=marks[i].position;slot->shown=0.f;}
+            slot->color=color;slot->radius=marks[i].radius;slot->seen=true;
         }
+        for(auto &k:kept) {
+            const float away=std::sqrt(float(plasma::Vector<3,float>(k.at-feet).squaredLength()));
+            const float want=k.seen?1.f-smooth01((away-52.f)/26.f):0.f;
+            const float rate=want>k.shown?ms/800.f:ms/1100.f;
+            k.shown=want>k.shown?(std::min)(want,k.shown+rate):(std::max)(want,k.shown-rate);
+            if(k.shown>.003f)pushLight(g,lights,k.at,k.radius,k.color*k.shown,range);
+        }
+        kept.erase(std::remove_if(kept.begin(),kept.end(),[](const Kept &k){return !k.seen && k.shown<=.003f;}),kept.end());
     }
 }
 
@@ -390,6 +421,31 @@ static void hollowBanks(GameController &g,Zone &zone,int floor,int px,int py,int
                 ++made;
             }
         }
+}
+// Patch 761 (the player: "This place is called firefly hollow, but I don't see any fireflies anywhere"): the hollow's own
+// fireflies bred only in a few reed beds on wet banks, three short blinks every four and a half seconds, so most of
+// the floor had none. Now its open ground everywhere has them: each tick (140 ms) up to three lights rise somewhere
+// within 26 blocks (more of them near), mostly a block or two over the ground and a few higher, drift slowly for
+// three to six seconds and go out (RegionLight moteEnvelope fades them, the draw pulses them), so some fifty are in
+// the air round the traveler, each a small light of its own (addLights: the four nearest light the ground).
+static void hollowSwarm(GameController &g,Zone &zone,int floor,int px,int py,int feet,Dice &dice) {
+    World &w=g.m_world;
+    if(town_depths::environmentAt(zone,floor,px,py).look!=8)return;
+    for(int k=0;k<3;++k) {
+        const float a=6.2831853f*dice.unit(),r=3.f+23.f*std::sqrt(dice.unit())*dice.unit();
+        const int x=px+int(std::lround(std::cos(a)*r)),y=py+int(std::lround(std::sin(a)*r));
+        const auto site=town_depths::environmentAt(zone,floor,x,y);
+        if(site.look!=8 || site.flow==2)continue;
+        const int h=std::max(site.water,site.ground);
+        if(h<feet-10 || h>feet+8 || site.roof-h<4)continue;
+        const float lift=dice.unit();
+        const float z=float(h)+1.f+(std::min)(float(site.roof-h)-2.5f,.6f+3.4f*lift*lift*lift);
+        const double fx=x+.5+.45*dice.signedUnit(),fy=y+.5+.45*dice.signedUnit();
+        if(w.getBlock(int(std::floor(fx)),int(std::floor(fy)),int(std::floor(z)),nullptr).blockType()!=BlockAir)continue;
+        const float warm=dice.unit();
+        emit(g,fx,fy,z,{.22f*dice.signedUnit(),.22f*dice.signedUnit(),.07f*dice.signedUnit()},
+             {.84f+.12f*warm,.93f-.06f*warm,.30f+.10f*warm,.86f},.072f+.03f*dice.unit(),3000+int(3000.f*dice.unit()));
+    }
 }
 // Both forests shed material from the first actual overhang in a column. A stone
 // roof, trunk, building or empty lane produces neither leaf litter nor a spore shower.
@@ -476,6 +532,7 @@ static void spawnMotes(GameController &g,float daylight,Zone *viewerZone,int min
             if((cell.look==0 || cell.look==9) && cell.cover && dice.unit()<.55f)
                 shedCanopy(g,*viewerZone,mineFloor,x,y,feet,cell.look==9,dice);
             if(cell.look==8) hollowBanks(g,*viewerZone,mineFloor,px,py,feet,tick);
+            hollowSwarm(g,*viewerZone,mineFloor,px,py,feet,dice);
             if(cell.look>=0 && (cell.habitat&2) && !cell.flow){
                 for(int k=0;k<3;++k){
                     const int xx=px+int(8.f*dice.signedUnit()),yy=py+int(8.f*dice.signedUnit());

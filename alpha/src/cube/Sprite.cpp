@@ -144,6 +144,25 @@ void Sprite::draw()
     }
 }
 
+bool Sprite::drawRun(bool stillBound)
+{
+    if (!stillBound || m_pending || !m_vertexBuffer || !m_indexBuffer) {
+        draw();
+        return m_vertexBuffer && m_indexBuffer;
+    }
+#ifndef CUBE_SERVER
+    if(auto *capture=BodyVoxelPose::Capture::active)
+        capture->body->parts.push_back({this,capture->transform,capture->material});
+#endif
+    m_drawnFrame = s_frame;
+    for (int first = 0; first < m_vertexCount; first += MeshBatchVertices) {
+        const int count = (std::min)(MeshBatchVertices, m_vertexCount - first);
+        m_device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, first, 0, count, 0, count / 4 * 2);
+        nova_perf::countDraw();
+    }
+    return true;
+}
+
 bool Sprite::isEmpty(const plasma::Vector<3, unsigned char> *color, bool showMarkers)
 {
     return *color == s_emptyVoxel || (!showMarkers && (*color == plasma::Vector<3, unsigned char>(255, 0, 0) ||

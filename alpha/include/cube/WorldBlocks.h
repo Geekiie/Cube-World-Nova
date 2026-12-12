@@ -3,6 +3,7 @@
 #pragma once
 #include "cube/DefaultBlocks.h"
 #include "cube/World.h"
+#include <vector>
 
 namespace cube {
 // The light of an open (air or water) block is its colour channel, at least MinimumBlockLight;
@@ -24,13 +25,34 @@ inline CanopyWatch &canopyWatch()
     return watch;
 }
 
+// Patch 770 (LooseGround.inl): while a zone grows one tree on this thread, every block written is
+// logged with what stood there, and a block that falls outside the zone marks the tree clipped, so a
+// crown that would stand sliced flat along the zone line can be taken back. Null otherwise.
+struct WriteLog {
+    struct Entry { int x, y, z; Block old; };
+    std::vector<Entry> entries;
+    bool clipped = false;
+    int clipX = 0, clipY = 0;
+};
+inline WriteLog *&writeLog()
+{
+    thread_local WriteLog *log = nullptr;
+    return log;
+}
+
 inline void World::setBlock(int x, int y, int z, const Block &block, Zone *zone)
 {
     Field *field = getField(x, y, zone);
-    if (!field)
+    if (!field) {
+        if (WriteLog *log = writeLog(); log && (block.type & BlockTypeMask)) {
+            log->clipped = true;log->clipX = x;log->clipY = y;
+        }
         return;
+    }
     if (block.type == BlockAir && z >= field->m_baseZ + field->m_size)
         return;
+    if (WriteLog *log = writeLog())
+        log->entries.push_back({x, y, z, field->getBlock(z - field->m_baseZ)});
     {
         const CanopyWatch &watch = canopyWatch();
         if (watch.cut) {

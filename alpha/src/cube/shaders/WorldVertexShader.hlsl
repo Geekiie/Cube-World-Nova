@@ -254,7 +254,8 @@ Output main(float4 position : POSITION, float4 color : COLOR0)
     output.bodyShare = max(bodyPart, 0) * (1 - white);
     float4 mapped = float4(worldPosition, 1);
     output.sunMap = float3(dot(mapped, shadowU), dot(mapped, shadowV), dot(mapped, shadowD));
-    output.pointRay = ray;
+    // Patch 764: the cube is drawn from shadowPointColor.w over the light (NovaShadows.inl), so it is looked up from there.
+    output.pointRay = ray - float3(0, 0, shadowPointColor.w);
     output.normal = 2 * normalize(mul(normal, (float3x3)worldViewMatrix));
     output.lightDirection = lightDirection;
     return output;

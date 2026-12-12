@@ -11,7 +11,7 @@ struct Underland {
 inline const Underland *underland(int look) {
     static constexpr Underland terrain[]={
         {0,RootTree,RootArch,SpringWater,98,17,19,0,15,32}, {4,Hanging,Stalagmite,SpringWater,82,8,23,0,17,37},
-        {8,LanternReeds,ChalkShelf,SpringWater,138,23,12,2,12,26}, {9,GiantCap,Cap,SpringWater,93,13,17,1,19,34},
+        {8,LanternReeds,ChalkShelf,SpringWater,138,23,12,2,12,34}, {9,GiantCap,Cap,SpringWater,93,13,17,1,19,34},
         {10,Stalagmite,Hanging,SpringWater,157,9,22,0,16,47}, {11,Hanging,RootArch,SpringWater,100,15,21,2,17,38},
         {12,Mangrove,RootArch,MudWater,120,26,23,2,19,29}, {13,Prisms,Ribcage,Resin,125,14,24,0,13,38},
         {17,TimberFrame,Gear,SpringWater,110,11,23,0,14,42}, {18,RootTree,CoralFan,DeepWater,150,32,19,2,18,44},

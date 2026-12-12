@@ -53,9 +53,25 @@ if(design) {
     // One signature structure, by its kind and role (0 frame, 1 centre, 2 scatter), standing at (x,y); `across`
     // tells a spanning one which way the way runs (dx,dy) and how wide it is.
     auto spans=[&](unsigned char k){return k==FD::SigArch || k==FD::SigRibs || k==FD::SigTimber;};
+    // Patch 761 (the player: "In firefly hollow, a lot of the big glow plants all spawn next to each other, making everything
+    // look really cluttered and messy"): a signature that grows (a cluster of glowing stalks or prisms, a giant cap, a
+    // coral fan, a root tree, a spire) stood in pairs at every chamber mouth and every forty-odd blocks of the way, as
+    // a chamber's centrepiece and as accents round its walls, kept apart only by touching; three or four together
+    // were common. Each now keeps 15 blocks of ground between itself and any other such growth (a centrepiece 20).
+    auto grows=[](unsigned char k){return k==FD::SigCluster || k==FD::SigGiant || k==FD::SigCoral || k==FD::SigTree || k==FD::SigSpire;};
+    auto crowded=[&](int x,int y,int reach,int role)->bool{
+        const int gap=role==1?20:15;
+        for(const auto &o:G.marks) {
+            if(o.kind!=Prisms && o.kind!=GiantCap && o.kind!=CoralFan && o.kind!=RootTree && o.kind!=Stalagmite)continue;
+            const int r=int(o.radius)+reach+gap;
+            if(districts::square(o.x-x,o.y-y)<r*r)return true;
+        }
+        return false;
+    };
     auto place=[&](FD::Sign sig,int role,int x,int y,float dx,float dy,float wayHalf,unsigned h)->bool{
         const int head=headroom(x,y);
         if(head<7)return false;
+        if(grows(sig.kind) && crowded(x,y,role==1?4:2,role))return false;
         const int big=role==1?2:role==0?1:0;
         const bool lightIt=role==1 || (h%3u)==0;
         switch(sig.kind) {
@@ -212,8 +228,10 @@ if(design) {
             bool made=false;
             if(spans(design->frame.kind))made=place(design->frame,0,x,y,rp.dx,rp.dy,wayHalf,h);
             else {
-                // A pair at the way's sides.
+                // A pair at the way's sides (patch 757: a growth stands on one side only, the side changing along the way).
+                const bool single=grows(design->frame.kind);
                 for(int sgn:{-1,1}) {
+                    if(single && sgn!=((h&1u)?1:-1))continue;
                     float off=std::max(3.f,wayHalf-3.f);
                     for(int tries=0;tries<4;++tries,off-=1.f) {
                         const int fx=int(std::lround(rp.x-rp.dy*off*float(sgn))),fy=int(std::lround(rp.y+rp.dx*off*float(sgn)));

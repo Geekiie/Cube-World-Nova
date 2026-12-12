@@ -160,7 +160,8 @@ void dress(Zone &z, std::size_t first) {
             : 0x4351000000000000LL + (static_cast<long long>(z.m_position[1]) * 65536 + z.m_position[0]) * 256 + static_cast<long long>(i - first);
         int race = s->race;
         const int kind = s->questZone[2] & 0xff;
-        if (kind >= Keeper && kind != Livestock) {
+        // Patch 767: the alleys' and warrens' bandits and thugs too, so no two of a gang share a face.
+        if ((kind >= Keeper && kind != Livestock) || kind == Thug || race == RaceBandit) {
             // The works' keepers and the court each wear their own face and hair, by where they stand.
             Creature::PlayerData own;
             own.race = -1;

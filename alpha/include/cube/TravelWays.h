@@ -114,7 +114,9 @@ struct Yard {
     double doorX=0, doorY=0;              // the office's door step
 };
 // The wagon office of the town at or about world column (x, y). Cached per town; cheap every frame.
-bool wagonYard(World &w,int x,int y,Yard &out);
+// Patch 765: a town's office is first found by a worker (its lot layout can take a big city a good part of a
+// second to lay out), so the first calls about a new town answer false; wait=true waits for it (the harness).
+bool wagonYard(World &w,int x,int y,Yard &out,bool wait=false);
 // The streets from that town's office kerb out through the gate its road to the town at (otherX, otherY)
 // leaves by: knots[0] is where the wagon stands for that ride (hx, hy its heading), (kerbX, kerbY) the kerb
 // where the door path meets the street.

@@ -258,6 +258,10 @@ inline M smithy(const C &c) {
     // The enclosed back: rubble stone, sooted above the hearth and along the top courses.
     if(side && z>e) return z==e+1 ? M::DarkWood : M::Soot;
     const bool nearHearth=magnitude(x-(hx0+hx1)/2)<=3 && y<=hy1+1;
+    // Patch 758 (the player, 2026-12-12: "A side of the blacksmith building doesn't have windows"): the enclosed back
+    // half of each side wall was blind rubble. It now has small lights, two columns wide between piers, three
+    // courses tall on a stone sill, away from the corner, the front half's pier and the hearth's sooted stack.
+    if(side && y<=-2 && y>=-d+2 && ((-y-2)%3)!=2 && z>=3 && z<=5 && z<e-1 && !nearHearth) return M::Air;
     if(z>=e-1 || (nearHearth && z>=3)) return M::Soot;
     if(y==-d && z>=3 && z<=4 && magnitude(ax-w/2)<=0 && !nearHearth) return M::Air;  // two small back lights
     if(stone && ax==w && y==-d) return (z&1)?M::Limestone:M::Stone;

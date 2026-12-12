@@ -145,6 +145,7 @@
 #include "cube/FoeSpeed.h"     // 2.2.18b: each enemy's own pace
 #include "cube/FleePace.h"     // patch 714: what runs away runs slower than a traveler walks
 #include "cube/TravelWays.h"   // 2.2.40: river boats, portage, wagon rides, hidden ways
+#include "cube/StreamPush.h"   // patch 766: a river's flow carries what swims or wades in it
 #include "SeaShips.inl"
 
 namespace cube {
@@ -6029,6 +6030,12 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             travelways::carry(*this, *creature, motion, milliseconds);
         plasma::Vector<3, float> &retreat = creature->m_entityData.retreat;
         step = seconds * (motion + retreat);
+        // Patch 766 (StreamPush.h): in a river the water's own flow is added past the swim cap and drag.
+        if (creature->m_entityData.flags & (1 << CreatureFlagInWater)) {
+            const auto drift = stream_push::carry(*this, *creature);
+            step[0] += seconds * drift[0];
+            step[1] += seconds * drift[1];
+        }
 
         // A bolted lintel and a pegged tent cannot be shoved across their foundation.
         // Once revealed, their usual combat movement and collision immediately return.
@@ -6421,12 +6428,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         lift = depth + 1.0f;
                 }
                 const auto &swimmer=creature->m_entityData;
-                if(depth>.30f && m_livingGeography && swimmer.hostilityType==HostilityPlayer &&
-                   swimmer.currentAbility!=AbilitySailBoat) {
-                    const auto current=riverCurrent(position);
-                    creature->m_entityData.velocity[0]+=current[0]*seconds*3.f;
-                    creature->m_entityData.velocity[1]+=current[1]*seconds*3.f;
-                }
+                // (Patch 766: the river's push moved to the step, StreamPush.h; this one settled at 0.6
+                // blocks a second against the water's drag and was hardly felt.)
                 if(legacy::witness(swimmer.questZone[2]) && (swimmer.questZone[1]&legacy::FloatingMarker)) {
                     // At full immersion Alpha's passive buoyancy only cancels gravity.
                     // A living witness actively treads beside its anchored journal.

@@ -287,6 +287,23 @@ enum {
 enum {
     GroundSearchDepth = 100
 }; // blocks a mark or a shadow looks down for the ground
+// Patch 756 (the player: players found the game "unbelievably laggy"): a town draws some 11,000 near plants a
+// frame, one Direct3D draw each, and the calls around each draw cost more than the draw. A chunk's near
+// plants are drawn as a run, sorted by model: while the run lasts, a plant whose model is the one just
+// drawn keeps the bound buffers, and an alpha already at one is not set again. Near plants are opaque
+// and depth tested, so the order they are drawn in does not change the picture.
+struct PlantRun {
+    bool active = false;
+    const Sprite *bound = nullptr; // the model whose buffers the run's last draw left bound
+    bool alphaOne = false;         // the run set the alpha to one and nothing has changed it since
+};
+PlantRun g_plantRun;
+struct NearPlant {
+    const Plant *plant;
+    const Sprite *model;
+    float distanceSquared;
+    int index;
+};
 }
 
 template<> void blend(float &value, const float &target, int steps, float rate)
@@ -1403,6 +1420,29 @@ void GameController::render()
     if(mineAir || basinAir)
         region_light::depthAir(mineAir?viewerZone->m_depthPlan.themes[mineFloor]:viewerZone->m_scarBiome,
                                m_world.m_clock,frontLight,backLight,fogColor);
+    // Patch 768 (the player: in "the firefly hollow or glowing areas ... there should be a lot more dark areas, where the darks
+    // are pretty dark"): a glowing land's floor air is dimmer too, its haze by up to 40% and its two lights by up to
+    // 30% (UnderlandLight.h gloom), so the ground between its glows falls toward black; its lamps, glow plants and
+    // fireflies are lights of their own and keep their strength.
+    // Patch 771: by the look's own haze (UnderlandLight.h contrast), which a pale land (salt, ice, glass) has below
+    // zero, so its air brightens instead.
+    if(mineAir && viewerZone->m_cavernLandscape && viewerZone->m_depthTownX>=0) {
+        struct Seen { int x=-1,y=0,salt=0,count=0,floor=-1; float haze=0.f; };
+        static Seen seen;
+        const int dealt=town_depths::dealSalt(viewerZone->m_depthPlan);
+        if(seen.x!=viewerZone->m_depthTownX || seen.y!=viewerZone->m_depthTownY || seen.salt!=dealt ||
+           seen.count!=viewerZone->m_depthPlan.count || seen.floor!=mineFloor) {
+            seen.x=viewerZone->m_depthTownX; seen.y=viewerZone->m_depthTownY; seen.salt=dealt;
+            seen.count=viewerZone->m_depthPlan.count; seen.floor=mineFloor;
+            const int look=deep_floors::themeOf(deep_floors::townKey(seen.x,seen.y,seen.salt),mineFloor,seen.count);
+            seen.haze=look>=0?underland_light::contrast(look).haze:0.f;
+        }
+        for(int i=0;i<3;++i) {
+            fogColor[i]=(std::min)(1.f,fogColor[i]*(1.f-.40f*seen.haze));
+            frontLight[i]=(std::min)(1.f,frontLight[i]*(1.f-.30f*seen.haze));
+            backLight[i]=(std::min)(1.f,backLight[i]*(1.f-.30f*seen.haze));
+        }
+    }
     // The vertex shader multiplies both directional and ambient light by material alpha.
     // Preserve skylight on exposed surfaces at midnight. Vertex occlusion still shades
     // covered faces, and local lamps keep their native radius and falloff.
@@ -3137,6 +3177,8 @@ void GameController::render()
             if (!(offset.squaredLength() > limit * limit)) {
                 plainTerrain=false;   // its plants set their own colours and lights
                 int index = 0;
+                static std::vector<NearPlant> nearPlants; // the game thread's; reused chunk to chunk
+                nearPlants.clear();
                 for (std::list<Plant>::iterator plant = chunk->plants.begin(); plant != chunk->plants.end(); ++plant) {
                     index++;
                     if (plant->type==PlantMeadowBell || plant->type==PlantMeadowPoppy) {
@@ -3207,9 +3249,18 @@ void GameController::render()
                         deferred.push_back(later);
                         continue;
                     }
-                    renderPlant(*plant, distanceSquared, plantFadeEnd, plantFadeStart, index, view, m_projectionMatrix,
-                                tint);
+                    nearPlants.push_back({&*plant, sprite, distanceSquared, index});
                 }
+                // Patch 756: the chunk's near plants as one run, grouped by model.
+                std::stable_sort(nearPlants.begin(), nearPlants.end(),
+                                 [](const NearPlant &a, const NearPlant &b) { return a.model < b.model; });
+                g_plantRun = PlantRun();
+                g_plantRun.active = true;
+                for (const NearPlant &near_ : nearPlants)
+                    renderPlant(*near_.plant, near_.distanceSquared, plantFadeEnd, plantFadeStart, near_.index, view,
+                                m_projectionMatrix, tint);
+                g_plantRun = PlantRun();
+                nearPlants.clear();
             }
         }
         LeaveCriticalSection(&chunk->lock);
@@ -3989,6 +4040,7 @@ void GameController::render()
         default:
             // 2.2.15: a combo move's pose (CombatCombos.h; AnimationNone for anything else).
             animation.m_animation = combo::pose(data);
+            combo::flurryBeat(*creature, animation.m_animation, animation.m_animationTime); // patch 760
             break;
         }
         skill_view::pose(*this, *creature, animation.m_animation, animation.m_animationTime, &animation.m_skillPoseLength); // 2.2.19: a skill ability's pose (patch 730: and its length)
@@ -6257,6 +6309,8 @@ void GameController::renderPlant(const Plant &plant, float distanceSquared, floa
                 m_shader->setMatrices(model, view, projection);
                 sprite->draw();
             }
+            g_plantRun.bound = nullptr;
+            g_plantRun.alphaOne = false;
             return;
         }
     }
@@ -6302,9 +6356,12 @@ void GameController::renderPlant(const Plant &plant, float distanceSquared, floa
         model.rotateZ(plant.rotation);
         model.translate((float)sprite->sizeX() * -0.5f, (float)sprite->sizeY() * -0.5f, 0.0f);
 
-        m_shader->setAlpha(distanceSquared > fadeStart * fadeStart
-                               ? 1.0f - (sqrt(distanceSquared) - fadeStart) / (fadeEnd - fadeStart)
-                               : 1.0f);
+        const float alpha = distanceSquared > fadeStart * fadeStart
+                                ? 1.0f - (sqrt(distanceSquared) - fadeStart) / (fadeEnd - fadeStart)
+                                : 1.0f;
+        if (!(g_plantRun.active && g_plantRun.alphaOne && alpha == 1.0f))
+            m_shader->setAlpha(alpha);
+        g_plantRun.alphaOne = g_plantRun.active && alpha == 1.0f;
         m_shader->setMatrices(model, view, projection);
         // Flag 1: it shines; otherwise it takes the light stored with it.
         plasma::Vector<4, float> color = tint;
@@ -6317,7 +6374,10 @@ void GameController::renderPlant(const Plant &plant, float distanceSquared, floa
         const bool glass=plant.type==PlantLantern02 && m_world.m_livingGeography &&
             (plant.flags&(1<<PlantFlagEmissive)) && burningPlantLamp(m_world,plant);
         if(glass)m_shader->setLampGlass({.92f,.46f,beam?4.f:2.f,beam?12.f:5.f});
-        sprite->draw();
+        if (g_plantRun.active)
+            g_plantRun.bound = sprite->drawRun(g_plantRun.bound == sprite) ? sprite : nullptr;
+        else
+            sprite->draw();
         if(glass)m_shader->setLampGlass({0,0,0,0});
         const int roof=lantern_hanger::rise(plant.flags);
         if(roof && plant.type==PlantLantern02 && m_cubeSprite) {
@@ -6330,6 +6390,7 @@ void GameController::renderPlant(const Plant &plant, float distanceSquared, floa
                 hook.translate(-.5f*m_cubeSprite->sizeX(),-.5f*m_cubeSprite->sizeY(),0.f);
                 m_shader->setMaterialColor({.32f,.26f,.19f,color[3]});
                 m_shader->setMatrices(hook,view,projection);m_cubeSprite->draw();
+                g_plantRun.bound = nullptr;
             }
         }
     }

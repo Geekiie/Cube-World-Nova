@@ -127,6 +127,16 @@ inline float banner(const skin::Rect &q, const skin::Color &tint, int picture, f
 {
     using skin::rgba;
     const float k = skin::K();
+    // Patch 757: under the vanilla look a title stands on the window's own glass (Alpha drew no coloured
+    // header bands); the picture keeps a small white-framed plate.
+    if (skin::vanilla::on()) {
+        if (picture < 0) return q.x + 14.f * k;
+        const float size = q.h - 14.f * k, px = q.x + 10.f * k, py = q.y + 7.f * k;
+        skin::vanilla::box(skin::Rect{px - 3.f * k, py - 3.f * k, size + 6.f * k, size + 6.f * k}, rgba(0, 0, 0, .45f * alpha),
+                           rgba(1, 1, 1, alpha), 0.f, 1.f);
+        draw(picture, px, py, size, alpha);
+        return px + size + 12.f * k;
+    }
     const int r = skin::kr(5);
     skin::Color top = skin::lift(tint, 1.25f), low = skin::mix(tint, rgba(0, 0, 0, tint.a), .35f);
     top.a *= alpha; low.a *= alpha;

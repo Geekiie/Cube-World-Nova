@@ -6778,6 +6778,7 @@ void shore_banks::grow(World &world,Zone &zone)
 
 #include "RoadSignPlanting.inl"
 #include "GroundSeat.inl"
+#include "LooseGround.inl" // patch 770: nothing generated hangs in the air
 #include "CliffSteps.inl" // patch 725: sheer walls get a rim step, a ledge and a foot
 #include "RareElites.inl"
 #include "CityQuarters.inl"
@@ -7025,6 +7026,7 @@ void World::generateZone(int x, int y)
     // Revision 7: everything in the open country is seated on the finished ground (GroundSeat.inl).
     const bool seatedGround=m_livingGeography && m_marketTerritories>=ground_seat::Revision && shownWorld();
     std::vector<ground_seat::Tree> seatTrees;
+    std::vector<loose_ground::Tree> grownTrees;
     ground_seat::Watch canopyCuts;
     ::cube::nova_perf::zoneMark(::cube::nova_perf::GenPlans);
     // The finished wild surface of a column: the column relief of the loop below without
@@ -7612,6 +7614,9 @@ void World::generateZone(int x, int y)
         }
     }
     delete[] heights;
+    // Patch 770: rock the overworld cave carving left hanging free of every neighbour goes before anything
+    // is built on it (LooseGround.inl).
+    if (seatedGround ) loose_ground::settle(*this,*zone);
     // Patch 725 (CliffSteps.inl): the terrain's own tops, before anything is built on them.
     std::vector<short> cliffGround;
     if (seatedGround) cliff_steps::survey(*zone, cliffGround);
@@ -8093,6 +8098,8 @@ void World::generateZone(int x, int y)
         int radiusY = rand() % ReedMoundRadiusRange + 2;
         int radiusZ = rand() % ReedMoundRadiusRange + 2;
         if(obstructsRoad(cx,cy,radiusX,radiusY)) continue;
+        // Patch 770: a lump the zone's edge would cut flat along the zone line is left out.
+        if(seatedGround && (cx-radiusX<baseX || cy-radiusY<baseY || cx+radiusX>=baseX+256 || cy+radiusY>=baseY+256)) continue;
         for (int i = cx - radiusX; i <= cx + radiusX; i++) {
             // Noise field coefficients: coordinate frequency, independent channel offsets and output
             // amplitude.
@@ -8122,6 +8129,8 @@ void World::generateZone(int x, int y)
         int radiusY = rand() % 4 + 4;
         int radiusZ = rand() % 6 + 4;
         if(obstructsRoad(cx,cy,radiusX,radiusY)) continue;
+        // Patch 770: a lump the zone's edge would cut flat along the zone line is left out.
+        if(seatedGround && (cx-radiusX<baseX || cy-radiusY<baseY || cx+radiusX>=baseX+256 || cy+radiusY>=baseY+256)) continue;
         for (int i = cx - radiusX; i <= cx + radiusX; i++) {
             for (int j = cy - radiusY; j <= cy + radiusY; j++) {
                 float wobble = noise(i * 0.05, j * 0.05) * 0.8f;
@@ -8430,12 +8439,44 @@ void World::generateZone(int x, int y)
             if (obstructsRoad(px,py,spread,spread)) continue;
             if (ground == BlockGrass || ground == BlockSnow || (ground == BlockSand && z <= 2) ||
                 (biome == wollay::DeadLands && ground == BlockRock)) {
-                if (!wollay::placeBiomeTree(*this,*zone,biome,px,py,z,radius,height))
-                    buildTree(px, py, z, radius < 1 ? 1 : radius, height, kind, zone);
+                // Patch 770: a crown that runs past the zone's edge would stand sliced flat along the zone
+                // line (the next zone never grows the rest of it). Such a tree is taken back and grown again
+                // five blocks further in, up to three times, else left out (LooseGround.inl Take).
+                auto seatTree=[&](int tx,int ty,int &tz)->bool {
+                    Field *at=getField(tx,ty,zone);
+                    if (!at) return false;
+                    int top=at->m_baseZ+at->m_size-1;
+                    while (!getBlock(tx,ty,top,zone).isSolid()) top--;
+                    if (top<0) return false;
+                    const int g=getBlock(tx,ty,top,zone).type & BlockTypeMask;
+                    if (!(g==BlockGrass || g==BlockSnow || (g==BlockSand && top<2) || (biome==wollay::DeadLands && g==BlockRock)))
+                        return false;
+                    if (obstructsRoad(tx,ty,spread,spread)) return false;
+                    tz=top+1;
+                    return true;
+                };
+                bool biomeTreeMade=false,planted=true;
+                for (int attempt=0;;++attempt) {
+                    loose_ground::Take take(*zone);
+                    biomeTreeMade=wollay::placeBiomeTree(*this,*zone,biome,px,py,z,radius,height);
+                    if (!biomeTreeMade)
+                        buildTree(px, py, z, radius < 1 ? 1 : radius, height, kind, zone);
+                    if (!seatedGround || !take.clipped()) break;
+                    int sx=0,sy=0,nz=0;
+                    take.side(baseX,baseY,sx,sy);
+                    take.undo(*this);
+                    biomeTreeMade=false;
+                    if (attempt==3 || !seatTree(px-5*sx,py-5*sy,nz)) { planted=false;break; }
+                    px-=5*sx;py-=5*sy;z=nz;
+                }
+                if (!planted) continue;
                 if (seatedGround) seatTrees.push_back({px,py,z,(std::max)(radius,9),kind==1 ? 2*height : height});
+                if (seatedGround && kind!=3) grownTrees.push_back({px,py,z,kind==1 ? 2*height : height});
             }
         }
     }
+    // Patch 770: a crown the grower set apart from its tree gets a bough to the trunk (LooseGround.inl).
+    if (seatedGround ) loose_ground::joinTrees(*this,*zone,grownTrees);
     // A signpost in every other zone.
     // 2.2.9: this is Alpha's goddess (angel) statue, the respawn shrine of the open country
     // (surface_shrines::revival), not the hated block waypost; 2.2.8 skipped it in revision 7
@@ -9889,6 +9930,8 @@ void World::generateZone(int x, int y)
     if(zone->m_spawns.size()>lateFirst && lateFirst>=std::size_t((std::max)(0,zone->m_baseSpawnCount)))
         zone->m_lateSpawns.assign(zone->m_spawns.begin()+lateFirst,zone->m_spawns.end());
     ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);
+    // Patch 770: crumbs of the open country that the passes above left in the air go (LooseGround.inl).
+    if (seatedGround ) loose_ground::sweep(*this,*zone);
     // The zone's saved changes.
     if (!m_client && !m_name.empty()) {
         std::stringstream key;

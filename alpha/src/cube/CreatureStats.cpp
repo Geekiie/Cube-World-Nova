@@ -746,6 +746,41 @@ int wollay::faunaSprite(const char *filename, int fallback)
     return nova::modelSlot("wollay-fauna",filename,fallback);
 }
 
+namespace {
+// Patch 767 (the player, 2026-12-12: "Bandits shouldn't all have the same model, they should have the same random
+// generation as every other adventurer npc"): a bandit keeps its race (its name, arts, pace, quests and loot),
+// but is drawn as one of the adventuring peoples: Alpha's eight playable races of either sex, or about one in
+// four as one of the folk of the creation screen in that folk's own colours (as folkAbroad dresses the people
+// a zone is generated with), wearing the face, haircut and hair colour of its style. Which one comes from the
+// style already drawn, so no rand() draw is added and Alpha's random sequence is kept.
+int banditLook(Creature::CharacterStyle &style)
+{
+    unsigned h = unsigned(style.face) * 0x9e3779b1u ^ unsigned(style.haircut) * 0x85ebca77u ^
+                 (unsigned(style.hairColor[0]) | unsigned(style.hairColor[1]) << 8 | unsigned(style.hairColor[2]) << 16) *
+                     0xc2b2ae3du ^ 0x62616e64u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    const int sex = int((h >> 7) & 1u);
+    if (h % 100u < 24u) {
+        static const int kinds[4] = {RaceVulpinMale, RaceBarkinMale, RaceTidekinMale, RacePlumekinMale};
+        static const unsigned char tones[4][3][3] = {
+            {{196, 84, 32}, {142, 62, 30}, {236, 232, 224}},      // Vulpine: red, russet, arctic
+            {{72, 132, 52}, {112, 150, 60}, {166, 124, 44}},      // Treant: leaf, moss, autumn
+            {{40, 124, 132}, {34, 74, 144}, {222, 112, 92}},      // Tideborn: teal, deep blue, coral
+            {{152, 112, 72}, {236, 236, 232}, {122, 122, 132}}};  // Avian: barn, snowy, grey
+        const unsigned kind = (h >> 8) % 4u;
+        const unsigned char *t = tones[kind][(h >> 11) % 3u];
+        style.hairColor = plasma::Vector<3, unsigned char>(t[0], t[1], t[2]);
+        style.face = int((h >> 14) % 30u);
+        style.haircut = int((h >> 20) % 30u);
+        return kinds[kind] + sex;
+    }
+    // The peoples the guild's and the camps' adventurers are drawn from; humans twice as often as the others.
+    static const int peoples[] = {RaceHumanMale, RaceHumanMale, RaceElfMale, RaceDwarfMale, RaceOrcMale,
+                                  RaceGoblinMale, RaceLizardmanMale, RaceFrogmanMale};
+    return peoples[(h >> 8) % 8u] + sex;
+}
+}
+
 void fillAppearance(int &race, Creature::Appearance &appearance, const Creature::PlayerData *playerStyle)
 {
     using wollay::faunaSprite;
@@ -833,6 +868,15 @@ void fillAppearance(int &race, Creature::Appearance &appearance, const Creature:
 
     appearance.size = plasma::Vector<3, float>(0.8f, 0.8f, 1.8f) * 1.2f;
 
+    // Patch 767: a bandit is drawn as the people its style picks (banditLook) and keeps race 44.
+    const bool bandit = race == RaceBandit;
+    Creature::CharacterStyle banditStyle;
+    if (bandit) {
+        banditStyle = *style;
+        race = banditLook(banditStyle);
+        style = &banditStyle;
+    }
+
     switch (race) {
     case RaceElfMale:
         appearance.hairColor = style->hairColor;
@@ -898,13 +942,6 @@ void fillAppearance(int &race, Creature::Appearance &appearance, const Creature:
         appearance.hairColor = style->hairColor;
         appearance.headModel = style->face % ElfHeadF01VariantCount + SpriteElfHeadF01;
         appearance.hairModel = style->haircut % ElfHairF01VariantCount + SpriteElfHairF01;
-        appearance.chestModel = SpriteBody2Slot0;
-        appearance.feetModel = SpriteFoot;
-        appearance.handsModel = SpriteHand2;
-        break;
-    case RaceBandit:
-        appearance.headModel = SpriteElfHeadFemale;
-        appearance.hairModel = SpriteNone;
         appearance.chestModel = SpriteBody2Slot0;
         appearance.feetModel = SpriteFoot;
         appearance.handsModel = SpriteHand2;
@@ -2623,6 +2660,8 @@ void fillAppearance(int &race, Creature::Appearance &appearance, const Creature:
     }
     // Patch 712: an added face or haircut of one of Alpha's own races (OriginStyles.h).
     origin_styles::apply(race, appearance, *style);
+    if (bandit)
+        race = RaceBandit;
 }
 
 Creature::Buff *Creature::findBuff(int type)

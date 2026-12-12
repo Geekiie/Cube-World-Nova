@@ -9,6 +9,7 @@
 #include "cube/shaders/UnusedPixelShader.h"
 #include "cube/shaders/CloudPixelShader.h"
 #include <cmath>
+#include <cstring>
 
 namespace cube {
 using plasma::Matrix;
@@ -244,17 +245,39 @@ void CubeShader::setMaterialColor(const Vector<4, float> &color)
 void CubeShader::setMatrices(const Matrix<float> &world, const Matrix<float> &view, const Matrix<float> &projection)
 {
     if(auto *capture=BodyVoxelPose::Capture::active)capture->transform=world;
+    // Patch 756 (the player: players found the game "unbelievably laggy"): every model, chunk and plant drawn
+    // comes through here, some 13,000 times a frame in a town, and each Direct3D call costs more than
+    // the arithmetic (the device is a multithreaded one). The three matrices sit in c20..c29 one after
+    // another, so they go up in one call instead of three, and projection * view is kept while neither
+    // changes (it is the same product, so the numbers are the same to the last bit).
+    static const CubeShader *pvOwner = nullptr;
+    static Matrix<float> pvView, pvProjection, pvProduct;
+    if (pvOwner != this || std::memcmp(&view[0], &pvView[0], sizeof(float) * 16) ||
+        std::memcmp(&projection[0], &pvProjection[0], sizeof(float) * 16)) {
+        pvOwner = this;
+        pvView = view;
+        pvProjection = projection;
+        pvProduct = projection * view;
+    }
     Matrix<float> matrix = world;
     for (int column = 0; column < 4; ++column)
         for (int row = 0; row < 3; ++row)
             matrix[column + row * 4] = world[row + column * 4];
-    m_device->SetVertexShaderConstantF(m_worldMatrix, &matrix[0], 3);
-    matrix = view * world;
-    matrix.transpose();
-    m_device->SetVertexShaderConstantF(m_worldViewMatrix, &matrix[0], 3);
-    matrix = projection * view * world;
-    matrix.transpose();
-    m_device->SetVertexShaderConstantF(m_worldViewProjMatrix, &matrix[0], 4);
+    Matrix<float> worldView = view * world;
+    worldView.transpose();
+    Matrix<float> full = pvProduct * world;
+    full.transpose();
+    if (m_worldViewMatrix == m_worldViewProjMatrix + 4 && m_worldMatrix == m_worldViewMatrix + 3) {
+        float block[40];
+        std::memcpy(block, &full[0], sizeof(float) * 16);
+        std::memcpy(block + 16, &worldView[0], sizeof(float) * 12);
+        std::memcpy(block + 28, &matrix[0], sizeof(float) * 12);
+        m_device->SetVertexShaderConstantF(m_worldViewProjMatrix, block, 10);
+    } else {
+        m_device->SetVertexShaderConstantF(m_worldMatrix, &matrix[0], 3);
+        m_device->SetVertexShaderConstantF(m_worldViewMatrix, &worldView[0], 3);
+        m_device->SetVertexShaderConstantF(m_worldViewProjMatrix, &full[0], 4);
+    }
     if (m_skyCut)
         applySkyCut(world[13], false);
 }

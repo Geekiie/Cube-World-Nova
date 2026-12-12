@@ -34,6 +34,11 @@ public:
     void ParticlesIncrease();
     void LanguageDecrease();
     void LanguageIncrease();
+    // Patch 757: General > Interface, Nova's look or Alpha's (InterfaceStyle.h); taken on Apply or OK.
+    void InterfaceToggle();
+    int m_interfaceStyle = 0;
+    plasma::Node *m_previousInterface = nullptr;
+    plasma::Node *m_nextInterface = nullptr;
     void MusicVolumeDecrease();
     void MusicVolumeIncrease();
     void RenderDistanceDecrease();

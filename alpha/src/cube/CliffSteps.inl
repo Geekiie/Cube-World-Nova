@@ -224,6 +224,11 @@ inline int grade(World &w,Zone &zone,int baseX,int baseY,const std::vector<short
                 move-=back==1?step:back==2?step/2:0;
             }
         }
+        // Patch 770 (the player: "the ground being torn up in some areas randomly"): the next zone cannot see
+        // this zone's walls, so a step or ledge fades out toward the zone's edge, three blocks a column,
+        // instead of standing as a cliff along the zone line.
+        const int reach=3*(std::min)((std::min)(x,255-x),(std::min)(y,255-y));
+        move=(std::clamp)(move,-reach,reach);
         if(!move)continue;
         const int from=top[size_t(c)],to=from+move;
         if(to<=2)continue;

@@ -3,9 +3,15 @@
 // or a drag on the empty view, or the arrows) and zooms (wheel); a palette of every cube the
 // traveler owns for it, spirit cubes too strong for the piece shown locked with the reason; the
 // piece's stats and its set elements beside it, with the change a placement would make; undo for
-// this visit (Backspace), mirror painting across a chosen plane of the model, a voxel grid behind
-// it, and at a market town's bench Alpha's adaption on a second tab. The item record, the set
-// rules (Item::addSpirit and the power window) and the costs stay Alpha's.
+// this visit (Backspace), a voxel grid behind it, and at a market town's bench Alpha's adaption on a
+// second tab. The item record, the set rules (Item::addSpirit and the power window) and the costs
+// stay Alpha's.
+//
+// Patch 759 (the player, 2026-12-12: "The text for the weapon customizer also doesn't go properly in the
+// bounding boxes. Also, remove the mirror mode, and make it so I can take cubes off of weapons and get them
+// back in my inventory."): every text is cut to its box by the font's own measure, the mirror is gone, and a
+// set cube picked up off the piece goes back into the bag (Take off, a click on the tray, or a click off the
+// panel) where it used to break.
 #include "cube/widgets/VoxelWidget.h"
 #include "cube/Gamepad.h" // 2.2.224
 #include "cube/DefaultBlocks.h"
@@ -19,6 +25,7 @@
 #include "plasma/Engine.h"
 #include "plasma/FontEngine.h"
 #include "plasma/Font.h"
+#include "plasma/Language.h"
 #include "plasma/Node.h"
 #include "plasma/Transformation.h"
 #include <windows.h>
@@ -49,19 +56,39 @@ skin::Color elementInk(int material)
     const plasma::Vector<4, float> c = materialColor(material, plasma::Vector<4, float>(1.f, 1.f, 1.f, 1.f), 0.f);
     return skin::rgba((std::min)(1.f, c[0] * .7f + .3f), (std::min)(1.f, c[1] * .7f + .3f), (std::min)(1.f, c[2] * .7f + .3f));
 }
-// Wrapped text in the widget's own space, with the skin's dark stroke.
-void wrapped(plasma::Engine *engine, const std::wstring &s, float x, float y, float size, const skin::Color &ink, float width)
+// Patch 759: text cut into lines no wider than width, measured by the font itself (with the dark stroke)
+// in the player's language; most > 0 keeps that many lines, the last ending in "...".
+std::vector<std::wstring> lines(const std::wstring &s, float size, float width, std::size_t most = 0)
+{
+    if (s.empty()) return {};
+    return plasma::lang::wrap(plasma::lang::plain(s), width,
+                              [size](const std::wstring &row) { return skin::textWidth(row, size) + 4.f * skin::K(); }, most);
+}
+float lineStep(float size) { return (size + 4.f) * skin::K(); }
+// How many lines from the baseline y fit above bottom (one at least).
+std::size_t room(float y, float bottom, float size)
+{
+    return std::size_t((std::max)(1.f, std::floor((bottom - y - 4.f * skin::K()) / lineStep(size)) + 1.f));
+}
+// Wrapped text in the widget's own space, with the skin's dark stroke: the first line's baseline at y
+// (align as skin::text). Returns the baseline of the line after the last.
+float wrapped(const std::wstring &s, float x, float y, float size, const skin::Color &ink, float width, std::size_t most = 0,
+              int align = 0)
+{
+    for (const auto &row : lines(s, size, width, most)) {
+        skin::text(row, x, y, size, ink, align, false, 2.f);
+        y += lineStep(size);
+    }
+    return y;
+}
+// One line of text kept inside width: a size smaller when it would run over, else cut with "...".
+void fitted(const std::wstring &s, float x, float y, float size, const skin::Color &ink, float width, int align = 0)
 {
     if (s.empty()) return;
-    skin::flush(false);
-    const float k = skin::K();
-    const float dark[] = {.02f, .03f, .05f, .90f * ink.a}, clear[] = {0, 0, 0, 0};
-    const float fill[] = {ink.r, ink.g, ink.b, ink.a};
-    auto *fonts = engine->getFontEngine();
-    fonts->renderText(L"resource1.dat", s, 0.f, 2.f, skin::snap(x), skin::snap(y), size * k, 2.f * k, clear, dark, clear,
-                      1 << plasma::TEXT_WRAP, width, true);
-    fonts->renderText(L"resource1.dat", s, 0.f, 2.f, skin::snap(x), skin::snap(y), size * k, 0.f, fill, clear, clear,
-                      1 << plasma::TEXT_WRAP, width, true);
+    float shown = size;
+    while (shown > 7.f && skin::textWidth(s, shown) + 4.f * skin::K() > width) shown -= .5f;
+    const auto rows = lines(s, shown, width, 1);
+    if (!rows.empty()) skin::text(rows.front(), x, y, shown, ink, align, false, 2.f);
 }
 }
 
@@ -84,7 +111,6 @@ VoxelWidget::VoxelWidget(plasma::Engine *engine, plasma::Node *node, GameControl
       m_benchTag(0),
       m_tab(TabCubes),
       m_zoom(1.f),
-      m_mirror(MirrorOff),
       m_grid(true),
       m_turning(false),
       m_pressedView(false),
@@ -183,28 +209,6 @@ bool VoxelWidget::solidAt(Sprite *sprite, const plasma::Vector<3, int> &p) const
     return sprite && !sprite->isEmpty(&sprite->voxel(p[0], p[1], p[2]), false);
 }
 
-// A cube needs a face to sit on: a solid voxel of the model or a set cube beside it.
-bool VoxelWidget::attached(Sprite *sprite, const plasma::Vector<3, int> &p) const
-{
-    static const int steps[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-    for (const auto &s : steps) {
-        const plasma::Vector<3, int> n(p[0] + s[0], p[1] + s[1], p[2] + s[2]);
-        if (solidAt(sprite, n) || spiritAt(n)) return true;
-    }
-    return false;
-}
-
-// The cell across the mirror plane (the middle of the model along the chosen axis).
-plasma::Vector<3, int> VoxelWidget::mirrored(Sprite *sprite, const plasma::Vector<3, int> &p) const
-{
-    plasma::Vector<3, int> m = p;
-    if (!sprite || m_mirror == MirrorOff) return m;
-    const int axis = m_mirror - MirrorX;
-    const int size = axis == 0 ? sprite->sizeX() : axis == 1 ? sprite->sizeY() : sprite->sizeZ();
-    m[axis] = size - 1 - p[axis];
-    return m;
-}
-
 // The first owned stack of a palette entry (Alpha's rule: category, id, material and power).
 ItemStack *VoxelWidget::ownedStack(const Item &kind)
 {
@@ -251,6 +255,7 @@ void VoxelWidget::undo()
     }
     const int group = m_steps.back().group;
     std::vector<Item> refunds;
+    bool spent = false;
     while (!m_steps.empty() && m_steps.back().group == group) {
         const Step s = m_steps.back();
         m_steps.pop_back();
@@ -264,12 +269,19 @@ void VoxelWidget::undo()
             m_item->addSpirit(s.from[0], s.from[1], s.from[2], s.material, s.level);
             break;
         case StepKnock:
-            m_item->addSpirit(s.at[0], s.at[1], s.at[2], s.material, s.level);
+            // Patch 759: a cube taken off went into the bag; it goes back on only if the bag still holds one.
+            if (ItemStack *stack = ownedStack(s.refund)) {
+                stack->removeOne();
+                m_item->addSpirit(s.at[0], s.at[1], s.at[2], s.material, s.level);
+            } else {
+                spent = true;
+            }
             break;
         }
     }
     m_piece.expected=*m_item;
     for(const auto &refund:refunds)player->m_inventory.add(refund);
+    if (spent) notice(L"That cube is no longer in the bag.", true);
     resolve();
     m_holdingPlacedUpgrade = false;
     m_game->playSound(SoundDrop, player->m_entityData.position, .5f, .8f);
@@ -297,9 +309,50 @@ void VoxelWidget::adapt()
     m_game->playSound(SoundUpgrade2, player->m_entityData.position, 1.0f, 1.0f);
 }
 
+// Patch 759: the bag's own item for a cube set on a piece: a spirit as the elites carry them (blue), a
+// cube of metal as the smith makes it (white), at the cube's level.
+static Item benchCubeItem(int material, int level)
+{
+    Item cube;
+    cube.category = ItemCategoryMaterial;
+    cube.id = bench::element(material) >= 0 ? MaterialItemSpirit : MaterialItemCube;
+    cube.material = (unsigned char)material;
+    cube.level = (short)(std::max)(1, level);
+    cube.rarity = cube.id == MaterialItemSpirit ? ItemRarityBlue : ItemRarityWhite;
+    return cube;
+}
+
+// Patch 759: the held set cube comes off the piece and goes back into the bag (undone by Undo while the
+// bag still holds it).
+bool VoxelWidget::takeOff()
+{
+    Item *item = resolve();
+    Creature *player = m_game->m_player;
+    if (!item || !player || !m_holdingPlacedUpgrade || !spiritAt(m_upgradePickupLocation)) {
+        m_holdingPlacedUpgrade = false;
+        return false;
+    }
+    Step step;
+    step.kind = StepKnock;
+    step.group = m_nextGroup++;
+    step.at = m_upgradePickupLocation;
+    step.material = m_upgradePickupMaterial;
+    step.level = m_upgradePickupLevel;
+    step.refund = benchCubeItem(m_upgradePickupMaterial, m_upgradePickupLevel);
+    item->removeSpirit(m_upgradePickupLocation[0], m_upgradePickupLocation[1], m_upgradePickupLocation[2]);
+    m_piece.expected = *item;
+    m_steps.push_back(step);
+    player->m_inventory.add(step.refund);
+    resolve();
+    m_holdingPlacedUpgrade = false;
+    notice(m_game->m_world.createItemName(step.refund) + L" went back into the bag.", false);
+    m_game->playSound(SoundDrop, player->m_entityData.position, .5f, 1.1f);
+    return true;
+}
+
 // A click on the item's model: with an upgrade selected, a cube of it is set at the free cell in
-// front of the face under the pointer (and its mirror image, when mirroring, if that cell is free
-// and touches the model); a held cube is moved there; otherwise the set cube there is picked up.
+// front of the face under the pointer; a held cube is moved there; otherwise the set cube there is
+// picked up.
 void VoxelWidget::placeUpgrade(int, int)
 {
     Item *item = resolve();
@@ -316,16 +369,9 @@ void VoxelWidget::placeUpgrade(int, int)
                    true);
             return;
         }
-        const int group = m_nextGroup++;
-        if (!setCube(target, group)) {
+        if (!setCube(target, m_nextGroup++)) {
             notice(L"None of those cubes left.", true);
             return;
-        }
-        if (m_mirror != MirrorOff) {
-            const plasma::Vector<3, int> twin = mirrored(sprite, target);
-            if (twin != target && !solidAt(sprite, twin) && !spiritAt(twin) && attached(sprite, twin) &&
-                !setCube(twin, group) && item->spiritCount < item->maxSpiritCount())
-                notice(L"Only one cube left: the mirror side stays bare.", false);
         }
         if (player) m_game->playSound(SoundBlock, player->m_entityData.position, .45f, 1.5f);
     } else if (m_holdingPlacedUpgrade) {
@@ -387,12 +433,21 @@ bool VoxelWidget::press()
             if (!m_buttons[b].in(p)) continue;
             switch (b) {
             case 0: undo(); break;
-            case 1: m_mirror = (m_mirror + 1) % MirrorCount; break;
+            case 1:
+                if (!takeOff())
+                    notice(gamepad::hint(L"Click a set cube on the piece first, then Take off.",
+                                         L"Pick a set cube up off the piece with A first, then Take off."), false);
+                break;
             case 2: m_grid = !m_grid; break;
             default: m_rotation = plasma::Vector<3, float>(-90.0f, 0.0f, 90.0f); m_zoom = 1.f; break;
             }
             return true;
         }
+    }
+    // Patch 759: a held set cube let go of over the tray goes back into the bag.
+    if (overPanel && m_holdingPlacedUpgrade && m_tray.in(p)) {
+        takeOff();
+        return true;
     }
     if (m_hoveredUpgradeIndex >= 0) {
         if (m_hoveredUpgradeIndex < (int)m_fits.size() && !m_fits[m_hoveredUpgradeIndex]) {
@@ -418,20 +473,10 @@ bool VoxelWidget::press()
         return true;
     }
     if (!overPanel) {
-        // Alpha: a held cube let go of off the panel, over nothing, is knocked off the piece (Backspace
-        // puts it back); any other click elsewhere lets go of the selection.
-        if (m_holdingPlacedUpgrade && item && !m_engine->getPointerNode()) {
-            Step step;
-            step.kind = StepKnock;
-            step.group = m_nextGroup++;
-            step.at = m_upgradePickupLocation;
-            step.material = m_upgradePickupMaterial;
-            step.level = m_upgradePickupLevel;
-            item->removeSpirit(m_upgradePickupLocation[0], m_upgradePickupLocation[1], m_upgradePickupLocation[2]);
-            m_piece.expected=*item;
-            m_steps.push_back(step);
-            notice(L"The cube came off the piece and broke.", true);
-        }
+        // Alpha: a held cube let go of off the panel, over nothing, was knocked off the piece and broke.
+        // Patch 759: let go of anywhere off the panel (the bag too), it goes back into the bag (Backspace
+        // puts it back on); any other click elsewhere lets go of the selection.
+        if (m_holdingPlacedUpgrade && item) takeOff();
         m_selectedUpgradeIndex = -1;
         m_holdingPlacedUpgrade = false;
     }
@@ -492,8 +537,7 @@ void VoxelWidget::selectUpgrade()
 // -0.10001), scaled so its largest side fills about seven tenths of the view (times the zoom). The
 // voxel under the pointer is found by walking the pointer's ray through the model (Alpha's walk:
 // the boundary search starts from 10 voxels, more than any step within the model). Then the grid
-// behind the model, the mirror plane, the cube a click would set (and its mirror image), and the
-// set cubes, the one under the pointer pulsing.
+// behind the model, the cube a click would set, and the set cubes, the one under the pointer pulsing.
 void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vector<2, float> &origin)
 {
     Item *item = m_item;
@@ -650,8 +694,7 @@ void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vect
         m_voxelSprite.draw();
     }
 
-    // The cube a click would set, solid at the free cell in front of the face under the pointer;
-    // its mirror image fainter.
+    // The cube a click would set, solid at the free cell in front of the face under the pointer.
     const int pending = m_holdingPlacedUpgrade ? m_upgradePickupMaterial
                         : placing ? m_availableCustomizations[m_selectedUpgradeIndex].item.material : -1;
     if (placing && m_pointerOnVoxel && !solidAt(sprite, m_voxelPlacementPosition) && !spiritAt(m_voxelPlacementPosition)) {
@@ -663,7 +706,7 @@ void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vect
         m_voxelSprite.draw();
     }
 
-    // Translucent guides: the grid behind the model and the mirror plane.
+    // The translucent grid behind the model.
     DWORD blend = FALSE, source = D3DBLEND_ONE, target = D3DBLEND_ZERO, zwrite = TRUE;
     device->GetRenderState(D3DRS_ALPHABLENDENABLE, &blend);
     device->GetRenderState(D3DRS_SRCBLEND, &source);
@@ -689,32 +732,6 @@ void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vect
             }
         }
     }
-    if (m_mirror != MirrorOff) {
-        const int axis = m_mirror - MirrorX;
-        const float size[3] = {(float)sprite->sizeX(), (float)sprite->sizeY(), (float)sprite->sizeZ()};
-        plasma::Matrix<float> plane = model;
-        plasma::Vector<3, float> at(-.5f, -.5f, -.5f), extent(size[0] + 1.f, size[1] + 1.f, size[2] + 1.f);
-        at[axis] = size[axis] * .5f - .02f;
-        extent[axis] = .04f;
-        plane.translate(at[0], at[1], at[2]);
-        plane.scale(extent[0], extent[1], extent[2]);
-        m_game->m_shader->setAlpha(.28f);
-        m_game->m_shader->setMaterialColor(plasma::Vector<4, float>(.38f, .82f, .96f, .28f));
-        m_game->m_shader->setMatrices(plane, view3, projection);
-        m_voxelSprite.draw();
-        // The mirror image of the cube a click would set.
-        if (placing && m_pointerOnVoxel) {
-            const plasma::Vector<3, int> twin = mirrored(sprite, m_voxelPlacementPosition);
-            if (twin != m_voxelPlacementPosition && !solidAt(sprite, twin) && !spiritAt(twin) && attached(sprite, twin)) {
-                plasma::Matrix<float> cube = model;
-                cube.translate((float)twin[0], (float)twin[1], (float)twin[2]);
-                m_game->m_shader->setAlpha(.55f);
-                m_game->m_shader->setMaterialColor(materialColor(pending, plasma::Vector<4, float>(1.f, 1.f, 1.f, .55f), 0.0f));
-                m_game->m_shader->setMatrices(cube, view3, projection);
-                m_voxelSprite.draw();
-            }
-        }
-    }
     m_game->m_shader->setAlpha(1.0f);
     m_game->m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
     device->SetRenderState(D3DRS_ZWRITEENABLE, zwrite);
@@ -728,7 +745,7 @@ void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vect
 // what the selected cube would make it, the set elements). Under them CUBES: a cell for every cube
 // the traveler owns for it (cubes of its own metal first, then spirits by power; a spirit too
 // strong for the piece dimmed with a lock), the owned count under each. Then a line on the hovered
-// or selected cube (or the bench's last notice), and the buttons: Undo, Mirror, Grid, Reset view.
+// or selected cube (or the bench's last notice), and the buttons: Undo, Take off, Grid, Reset view.
 void VoxelWidget::drawCubes(float k, const plasma::Vector<2, float> &origin, const plasma::Vector<2, float> &pointer)
 {
     Creature *player = m_game->m_player;
@@ -801,12 +818,11 @@ void VoxelWidget::drawCubes(float k, const plasma::Vector<2, float> &origin, con
         const skin::Rect empty{10.f * k, paletteTop, W - 20.f * k, CellSide * k};
         skin::rounded(empty, skin::kr(3), skin::rgba(.05f, .06f, .085f, .65f));
     }
-    const wchar_t *mirrorNames[] = {L"Mirror: off", L"Mirror: X", L"Mirror: Y", L"Mirror: Z"};
     const std::wstring labels[4] = {m_steps.empty() ? std::wstring(L"Undo") : L"Undo (" + std::to_wstring(m_steps.size()) + L")",
-                                    mirrorNames[m_mirror % MirrorCount], m_grid ? L"Grid: on" : L"Grid: off", L"Reset view"};
+                                    L"Take off", m_grid ? L"Grid: on" : L"Grid: off", L"Reset view"};
     for (int b = 0; b < 4; ++b) {
         const skin::Rect q{m_buttons[b].x, m_buttons[b].y, m_buttons[b].w, m_buttons[b].h};
-        const bool lit = b == 1 ? m_mirror != MirrorOff : b == 2 ? m_grid : false;
+        const bool lit = b == 1 ? m_holdingPlacedUpgrade : b == 2 ? m_grid : false;
         skin::button(q, m_buttons[b].in(pointer), false, lit);
     }
     skin::flush(false);
@@ -837,8 +853,8 @@ void VoxelWidget::drawCubes(float k, const plasma::Vector<2, float> &origin, con
     }
     skin::section(L"CUBES", 10.f * k, paletteTop - 7.f * k, W - 20.f * k, false);
     if (m_cells.empty())
-        skin::text(item ? L"No cubes for this piece in the bag." : L"No spirit cubes in the bag.", W * .5f,
-                   paletteTop + CellSide * k * .5f + 4.f * k, 9.f, skin::pal::muted, 1, false, 2.f);
+        fitted(item ? L"No cubes for this piece in the bag." : L"No spirit cubes in the bag.", W * .5f,
+               paletteTop + CellSide * k * .5f + 4.f * k, 9.f, skin::pal::muted, W - 36.f * k, 1);
     else if(pages>1) {
         for(int side=0;side<2;++side) {
             const auto &button=m_pageTurn[side];
@@ -849,45 +865,47 @@ void VoxelWidget::drawCubes(float k, const plasma::Vector<2, float> &origin, con
     }
 
     if (!item) {
-        skin::text(L"The bench is empty.", view.cx(), view.cy() - 6.f * k, 12.f, skin::pal::ink, 1, false, 2.f);
-        skin::text(L"A weapon from the bag goes here.", view.cx(), view.cy() + 12.f * k, 9.f, skin::pal::muted, 1, false, 2.f);
+        fitted(L"The bench is empty.", view.cx(), view.cy() - 6.f * k, 12.f, skin::pal::ink, view.w - 20.f * k, 1);
+        wrapped(L"A weapon from the bag goes here.", view.cx(), view.cy() + 12.f * k, 9.f, skin::pal::muted, view.w - 20.f * k, 2, 1);
     } else {
-        skin::text(gamepad::hint(L"Drag to turn   Wheel to zoom   Right click lets go", L"Hold A and move to turn   LT / RT to zoom   X lets go"), view.cx(), view.b() - 8.f * k, 8.f,
-                   skin::alpha(skin::pal::muted, .8f), 1, false, 2.f);
+        // The controls, cut to the view's width and set on its floor.
+        const auto rows = lines(gamepad::hint(L"Drag to turn   Wheel to zoom   Right click lets go",
+                                              L"Hold A and move to turn   LT / RT to zoom   X lets go"),
+                                8.f, view.w - 16.f * k, 2);
+        float at = view.b() - 8.f * k - float(rows.size() > 0 ? rows.size() - 1 : 0) * lineStep(8.f);
+        for (const auto &row : rows) {
+            skin::text(row, view.cx(), at, 8.f, skin::alpha(skin::pal::muted, .8f), 1, false, 2.f);
+            at += lineStep(8.f);
+        }
     }
 
     // The piece.
-    float y = info.y + 16.f * k;
+    // Patch 759: the first line's baseline sits a line's height inside the card, and what follows the name
+    // flows after however many lines it took.
+    float y = info.y + 20.f * k;
     const float left = info.x + 8.f * k, colWidth = info.w - 16.f * k;
     if (item) {
         const plasma::Vector<4, float> c = item->textColor();
-        wrapped(m_engine, m_game->m_world.createItemName(*item), left, y - 10.f * k, 10.f, skin::rgba(c[0], c[1], c[2]), colWidth);
-        y += 30.f * k;
-        skin::text(L"Level " + std::to_wstring(int(item->level)), left, y, 9.f, skin::pal::muted, 0, false, 2.f);
+        y = wrapped(m_game->m_world.createItemName(*item), left, y, 10.f, skin::rgba(c[0], c[1], c[2]), colWidth, 3);
+        y += 6.f * k;
+        fitted(L"Level " + std::to_wstring(int(item->level)), left, y, 9.f, skin::pal::muted, colWidth);
         y += 18.f * k;
         skin::section(L"CUBES SET", left, y, colWidth, false);
         y += 15.f * k;
         const int max = item->maxSpiritCount();
-        skin::text(std::to_wstring(item->spiritCount) + L" / " + std::to_wstring(max), left, y, 10.f, skin::pal::ink, 0, false, 2.f);
+        fitted(std::to_wstring(item->spiritCount) + L" / " + std::to_wstring(max), left, y, 10.f, skin::pal::ink, colWidth);
         const skin::Rect bar{left, y + 5.f * k, colWidth, 5.f * k};
         skin::rounded(bar, skin::kr(2), skin::rgba(.03f, .04f, .06f, .85f));
         const float filled = max > 0 ? colWidth * (std::min)(1.f, (float)item->spiritCount / (float)max) : 0.f;
         if (filled > 0.f) skin::rounded(skin::Rect{left, y + 5.f * k, filled, 5.f * k}, skin::kr(2), skin::pal::accent);
         y += 26.f * k;
-        // The headline stat, and what one more cube (two, mirrored) would make it.
-        skin::text(std::wstring(headlineName(*item)) + L" " + oneDecimal(headline(*item)), left, y, 9.f, skin::pal::ink, 0, false, 2.f);
+        // The headline stat, and what one more cube would make it.
+        fitted(std::wstring(headlineName(*item)) + L" " + oneDecimal(headline(*item)), left, y, 9.f, skin::pal::ink, colWidth);
         if (m_selectedUpgradeIndex >= 0 && item->spiritCount < max) {
             Item preview = *item;
-            int more = 1;
-            if (m_mirror != MirrorOff && sprite && m_pointerOnVoxel) {
-                const plasma::Vector<3, int> twin = mirrored(sprite, m_voxelPlacementPosition);
-                if (twin != m_voxelPlacementPosition && !solidAt(sprite, twin) && !spiritAt(twin) && attached(sprite, twin))
-                    more = 2;
-            }
-            preview.spiritCount = (std::min)(max, item->spiritCount + more);
+            preview.spiritCount = (std::min)(max, item->spiritCount + 1);
             y += 14.f * k;
-            skin::text(L"with " + std::to_wstring(preview.spiritCount - item->spiritCount) + L" more: " + oneDecimal(headline(preview)),
-                       left, y, 9.f, skin::pal::good, 0, false, 2.f);
+            fitted(L"with 1 more: " + oneDecimal(headline(preview)), left, y, 9.f, skin::pal::good, colWidth);
         }
         y += 20.f * k;
         // The set elements.
@@ -903,19 +921,19 @@ void VoxelWidget::drawCubes(float k, const plasma::Vector<2, float> &origin, con
         for (int e = 0; e < bench::ElementCount; ++e) {
             if (!elements[e]) continue;
             any = true;
-            skin::text(std::wstring(bench::elementName(e)) + L" x" + std::to_wstring(elements[e]), left, y, 9.f,
-                       elementInk(ItemMaterialFireSpirit + e), 0, false, 2.f);
+            fitted(std::wstring(bench::elementName(e)) + L" x" + std::to_wstring(elements[e]), left, y, 9.f,
+                   elementInk(ItemMaterialFireSpirit + e), colWidth);
             y += 13.f * k;
         }
         if (plain) {
-            skin::text(L"Metal x" + std::to_wstring(plain), left, y, 9.f, skin::pal::muted, 0, false, 2.f);
+            fitted(L"Metal x" + std::to_wstring(plain), left, y, 9.f, skin::pal::muted, colWidth);
             y += 13.f * k;
             any = true;
         }
-        if (!any) skin::text(L"None yet.", left, y, 9.f, skin::alpha(skin::pal::muted, .8f), 0, false, 2.f);
+        if (!any) fitted(L"None yet.", left, y, 9.f, skin::alpha(skin::pal::muted, .8f), colWidth);
     } else {
-        wrapped(m_engine, L"Cubes of a weapon's own metal and spirit cubes set onto its faces. Each makes the piece a little stronger; a spirit lends its element to combo strikes.",
-                left, y - 10.f * k, 9.f, skin::pal::muted, colWidth);
+        wrapped(L"Cubes of a weapon's own metal and spirit cubes set onto its faces. Each makes the piece a little stronger; a spirit lends its element to combo strikes.",
+                left, y, 9.f, skin::pal::muted, colWidth, room(y, info.b(), 9.f));
     }
 
     // The line under the palette: the bench's notice, else the hovered or selected cube.
@@ -939,15 +957,17 @@ void VoxelWidget::drawCubes(float k, const plasma::Vector<2, float> &origin, con
                 line = m_game->m_world.createItemName(c) + L": the piece's own metal. Adds strength, no element.";
             }
         } else if (item && m_holdingPlacedUpgrade) {
-            line = gamepad::hint(L"Holding a set cube: a click on the piece moves it.", L"Holding a set cube: A on the piece moves it.");
+            line = gamepad::hint(L"Holding a set cube: click the piece to move it, or Take off to put it back in the bag.",
+                                 L"Holding a set cube: A on the piece moves it, or Take off puts it back in the bag.");
         } else if (item && m_selectedUpgradeItem.category == ItemCategoryNone) {
             line = L"Each set cube adds a tenth of a level to every stat.";
         }
     }
-    if (!line.empty()) wrapped(m_engine, line, 12.f * k, lineY - 9.f * k, 9.f, ink, W - 24.f * k);
+    // Two lines at most between the tray and the buttons.
+    if (!line.empty()) wrapped(line, 12.f * k, lineY + 2.f * k, 9.f, ink, W - 24.f * k, 2);
     for (int b = 0; b < 4; ++b)
-        skin::text(labels[b], m_buttons[b].x + m_buttons[b].w * .5f, m_buttons[b].y + m_buttons[b].h * .5f + 4.f * k, 9.f,
-                   m_buttons[b].in(pointer) ? skin::rgba(.85f, .96f, 1.f) : skin::pal::ink, 1, false, 2.f);
+        fitted(labels[b], m_buttons[b].x + m_buttons[b].w * .5f, m_buttons[b].y + m_buttons[b].h * .5f + 4.f * k, 9.f,
+               m_buttons[b].in(pointer) ? skin::rgba(.85f, .96f, 1.f) : skin::pal::ink, m_buttons[b].w - 8.f * k, 1);
 }
 
 // The Adapt tab (a market town's bench): the piece on the bench, its power now and at its owner's
@@ -987,42 +1007,42 @@ void VoxelWidget::drawAdapt(float k, const plasma::Vector<2, float> &origin, con
     float y = card.y + 18.f * k;
     if (item) {
         const plasma::Vector<4, float> c = item->textColor();
-        wrapped(m_engine, m_game->m_world.createItemName(*item), left, y - 10.f * k, 10.f, skin::rgba(c[0], c[1], c[2]), colWidth);
-        y += 32.f * k;
+        y = wrapped(m_game->m_world.createItemName(*item), left, y + 2.f * k, 10.f, skin::rgba(c[0], c[1], c[2]), colWidth, 2);
+        y += 6.f * k;
         Item adapted = *item;
         if (!why) adapted.level = (short)level;
-        skin::text(L"Level " + std::to_wstring(int(item->level)) + (why ? L"" : L"  >  " + std::to_wstring(int(adapted.level))), left, y, 10.f,
-                   skin::pal::ink, 0, false, 2.f);
+        fitted(L"Level " + std::to_wstring(int(item->level)) + (why ? L"" : L"  >  " + std::to_wstring(int(adapted.level))), left, y, 10.f,
+               skin::pal::ink, colWidth);
         y += 16.f * k;
         if (item->category == ItemCategoryWeapon || item->armor() > 0.f) {
-            skin::text(std::wstring(headlineName(*item)) + L" " + oneDecimal(headline(*item)) + (why ? L"" : L"  >  " + oneDecimal(headline(adapted))),
-                       left, y, 9.f, why ? skin::pal::muted : skin::pal::good, 0, false, 2.f);
+            fitted(std::wstring(headlineName(*item)) + L" " + oneDecimal(headline(*item)) + (why ? L"" : L"  >  " + oneDecimal(headline(adapted))),
+                   left, y, 9.f, why ? skin::pal::muted : skin::pal::good, colWidth);
             y += 16.f * k;
         }
         y += 8.f * k;
         skin::section(L"COST", left, y, colWidth, false);
         y += 16.f * k;
         if (why) {
-            wrapped(m_engine, why, left, y - 10.f * k, 9.f, skin::pal::ember, colWidth);
+            wrapped(why, left, y, 9.f, skin::pal::ember, colWidth, 3);
         } else {
-            skin::text(std::to_wstring(cost) + L" platinum", left, y, 10.f, skin::rgba(.78f, .62f, 1.f), 0, false, 2.f);
+            fitted(std::to_wstring(cost) + L" platinum", left, y, 10.f, skin::rgba(.78f, .62f, 1.f), colWidth);
             y += 15.f * k;
-            skin::text(L"In the purse: " + std::to_wstring(player->m_inventory.m_platinumCoins), left, y, 9.f,
-                       player->m_inventory.m_platinumCoins >= cost ? skin::pal::muted : skin::pal::bad, 0, false, 2.f);
+            fitted(L"In the purse: " + std::to_wstring(player->m_inventory.m_platinumCoins), left, y, 9.f,
+                   player->m_inventory.m_platinumCoins >= cost ? skin::pal::muted : skin::pal::bad, colWidth);
         }
     } else {
-        skin::text(L"Nothing on the bench.", left, y, 10.f, skin::pal::ink, 0, false, 2.f);
+        fitted(L"Nothing on the bench.", left, y, 10.f, skin::pal::ink, colWidth);
         y += 16.f * k;
-        wrapped(m_engine, L"A worn or carried weapon, armour, amulet or ring is brought up to its owner's level here, once, for platinum.",
-                left, y - 10.f * k, 9.f, skin::pal::muted, colWidth);
+        wrapped(L"A worn or carried weapon, armour, amulet or ring is brought up to its owner's level here, once, for platinum.",
+                left, y, 9.f, skin::pal::muted, colWidth, room(y, card.b(), 9.f));
     }
-    wrapped(m_engine, L"An adapted piece keeps its new level and can't be adapted again.", 14.f * k,
-            card.b() + 20.f * k, 8.f, skin::alpha(skin::pal::muted, .8f), W - 28.f * k);
+    wrapped(L"An adapted piece keeps its new level and can't be adapted again.", 14.f * k,
+            card.b() + 20.f * k, 8.f, skin::alpha(skin::pal::muted, .8f), W - 28.f * k, 2);
     if (!m_notice.empty() && GetTickCount64() < m_noticeUntil)
-        wrapped(m_engine, m_notice, 14.f * k, m_adaptButton.y - 26.f * k, 9.f, m_noticeWarn ? skin::pal::ember : skin::pal::good,
-                W - 28.f * k);
-    skin::text(L"Adapt", m_adaptButton.x + m_adaptButton.w * .5f, m_adaptButton.y + m_adaptButton.h * .5f + 4.f * k, 11.f,
-               can ? skin::pal::ink : skin::alpha(skin::pal::muted, .55f), 1, false, 2.f);
+        wrapped(m_notice, 14.f * k, m_adaptButton.y - 26.f * k, 9.f, m_noticeWarn ? skin::pal::ember : skin::pal::good,
+                W - 28.f * k, 1);
+    fitted(L"Adapt", m_adaptButton.x + m_adaptButton.w * .5f, m_adaptButton.y + m_adaptButton.h * .5f + 4.f * k, 11.f,
+           can ? skin::pal::ink : skin::alpha(skin::pal::muted, .55f), m_adaptButton.w - 8.f * k, 1);
 }
 
 void VoxelWidget::draw()

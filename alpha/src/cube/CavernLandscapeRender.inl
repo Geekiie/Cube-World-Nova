@@ -436,8 +436,18 @@ void veinSeam(Field &field,int baseZ,const caverns::Plan &p,const caverns::lands
     {
         const auto &c=G.at(x,y);
         const int at=baseZ+c.ground-field.m_baseZ;
+        // Patch 758 (the player, 2026-12-12: "Ore shouldn't be spawning in the ground if it's on grass. Ore should only
+        // spawn in stone or rock/dirt type ground or walls"): the floor at the seam's foot takes ore only where it is
+        // bare rock, stone or earth. A turfed or mossy floor (its colour green over red, and not blue water-weed teal
+        // below it; grass, sand and snow by type) keeps its own ground, and the vein shows in the wall face alone.
+        auto bare=[](const Block &b){
+            const int t=b.blockType();
+            if(t==BlockGrass || t==BlockSand || t==BlockSnow || t==BlockWet || t==BlockLeaves || t==BlockTree) return false;
+            const int r=b.color[0],g=b.color[1],bl=b.color[2];
+            return !(g>=r+10 && g+8>=bl);
+        };
         if(d<=1 && (c.flags&caverns::landscape::Open) && c.ground==s->ground && low<=c.ground && high>=c.ground &&
-           at>=0 && at<field.m_size && field.m_blocks[at].isSolid() &&
+           at>=0 && at<field.m_size && field.m_blocks[at].isSolid() && bare(field.m_blocks[at]) &&
            (d==0 || caverns::hash(G.seed^0x0e2fu,x,y)%100u<(s->rich?85u:62u)))
             field.m_blocks[at]=ore_blocks::block(ore,d==0?2:int(caverns::hash(G.seed,x,y)%3u==0u));
     }

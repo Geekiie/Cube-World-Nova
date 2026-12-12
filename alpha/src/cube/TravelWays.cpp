@@ -24,6 +24,8 @@
 #include "cube/StreetParcels.h"
 #include "cube/TradeShells.h"   // patch 735: the wagon office's carriage bay
 #include <algorithm>
+#include <chrono>
+#include <future>
 #include <cstdint>
 #include <functional>
 #include <queue>
@@ -172,23 +174,48 @@ float streetTop(World &w,double x,double y,float nearZ) {
     return best==NoTop?nearZ:float(best);
 }
 Stand &stand() { static Stand s; return s; }
-bool wagonYard(World &w,int x,int y,Yard &out) {
+bool wagonYard(World &w,int x,int y,Yard &out,bool wait) {
+    // Patch 765: kerbOf lays out the town's lots (organic::lots) when no thread has yet; for a grand city
+    // that took 0.1 to 0.5 s, and it ran in the frame's drawing (the parked wagon, the map's wheel sign), so
+    // arriving at the capital froze the picture. The kerb is now found on a worker; the frame keeps going
+    // and draws the wagon and its sign once it is known. A worker still running when the town changes is
+    // waited out before the next one starts (its future would otherwise wait in its destructor).
+    struct Found { bool ok=false; Kerb k; };
     struct Entry { std::uintptr_t world=0; int seed=0,cx=0,cy=0,grade=0,retry=0; Yard yard; };
     static Entry last;
+    static std::future<Found> job;
     out=Yard();
     if(!active(w)) return false;
     wollay::TownPlan plan; int grade=0;
     if(!townAbout(w,x,y,140.f,plan,grade)) return false;
     const auto owner=std::uintptr_t(static_cast<const void *>(&w));
     if(last.world!=owner || last.seed!=w.m_generationSeed || last.cx!=plan.cx || last.cy!=plan.cy) {
+        if(job.valid() && !wait && job.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return false;
+        if(job.valid()) job.get();
         last=Entry();last.world=owner;last.seed=w.m_generationSeed;last.cx=plan.cx;last.cy=plan.cy;last.grade=grade;
     }
     if(!last.yard.found) {
         // Until the town's roads are resolved (its first zone generated) there is no kerb to find.
-        if(last.retry>0){--last.retry;return false;}
-        last.retry=90;
-        Kerb k;
-        if(!kerbOf(plan,k)) return false;
+        if(!job.valid()) {
+            if(last.retry>0 && !wait){--last.retry;return false;}
+            last.retry=90;
+            try {
+                job=std::async(std::launch::async,[plan]{
+                    // A pool thread: its priority is put back for whatever runs on it next.
+                    const int before=GetThreadPriority(GetCurrentThread());
+                    SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
+                    Found f; f.ok=kerbOf(plan,f.k);
+                    SetThreadPriority(GetCurrentThread(),before);
+                    return f;
+                });
+            } catch(...) {
+                std::promise<Found> now; Found f; f.ok=kerbOf(plan,f.k); now.set_value(f); job=now.get_future();
+            }
+        }
+        if(!wait && job.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return false;
+        const Found found=job.get();
+        if(!found.ok) return false;
+        const Kerb &k=found.k;
         Yard yard;
         yard.found=true;yard.townX=plan.cx;yard.townY=plan.cy;
         const double pu=k.bu,pv=k.bv;

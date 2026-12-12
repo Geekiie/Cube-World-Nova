@@ -190,8 +190,9 @@ inline void arrange(GameController &g, bool force = false)
     sizePanel(g.m_tradePanel, tradeWidth * S, PageHeight * S, g.m_tradeWidget);
     sizePanel(g.m_systemPanel, 260.f * S, 262.f * S, g.m_systemWidget);
     // 2.2.9: 496 tall (was 470) for the options' Bloom row; 2.2.16: 574 for the Graphics, Shadows and
-    // Particle effects rows; 2.2.17: 590, the action row of its own under the rows (OptionsWidget).
-    sizePanel(g.m_optionsPanel, 460.f * S, 590.f * S, g.m_optionsWidget);
+    // Particle effects rows; 2.2.17: 590, the action row of its own under the rows (OptionsWidget); patch 757:
+    // 616 for the Interface row.
+    sizePanel(g.m_optionsPanel, 460.f * S, 616.f * S, g.m_optionsWidget);
     // 2.2.15: the customization bench lays out at the menus' scale too (Alpha's 400 x 624 panel was
     // fixed in pixels).
     sizePanel(g.m_voxelPanel, (float)BenchWidth * S, (float)BenchHeight * S, g.m_voxelWidget);
