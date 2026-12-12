@@ -1,0 +1,20 @@
+# Offline combat previews
+
+The standalone exporter samples the grounded greatsword chain and Nova attack poses at 120 Hz. It uses the combat headers and the combo pose implementation directly. No game, launcher or server process is required. The movies are silent, with two simultaneous views at 720p60. Short moves have a slower second pass, and both greatsword clips replay their finisher.
+
+The studio uses representative equipment, local voxel models, a fixed practice target and a separate renderer. Positioning, the camera, contact flashes, trails, projectile paths and target recoil illustrate the moves. Timing and spacing on the practice platform are for presentation. Use gameplay to evaluate collision, actual damage, live effects, blending and audio.
+
+## Rebuild on this workstation
+
+Use the worktree root and a VS x86 developer prompt with Python on PATH. The sampler reads the include paths and defines for Cube from the existing Ninja build in build-nova/obj. Use --build to select a different configured Ninja build. The renderer needs the local Play Nova data1.db, the Windows Consolas and Bahnschrift fonts, OpenGL 3.3 and an NVIDIA H.264 encoder.
+
+~~~bat
+python -m pip install --target build-nova\video-libs moderngl av numpy pillow
+python nova\tools\motion_reel\export.py
+python nova\tools\motion_reel\render.py "D:\Cube World Nova\Videos"
+python nova\tools\motion_reel\verify.py "D:\Cube World Nova\Videos"
+~~~
+
+The renderer skips existing MP4s by default. Append playlist numbers separated by spaces to replace specific clips, or use a new folder for a fresh set. Verification decodes every frame, checks stream format, timing and motion in each panel, and writes index.html alongside the clips. The playlist is local and can move with the folder. Filter by group or text, use the arrow keys for adjacent clips and the comma and period keys for individual frames. Turn off Auto-next to loop.
+
+Only the tools belong in Git. Keep exported poses, local assets and finished clips outside the source tree or in ignored build directories.

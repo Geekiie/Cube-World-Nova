@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova · Combat animations</title>
+<style>
+:root{color-scheme:dark;--gold:#ffbe63;--line:#32323d;--mute:#acacbd}
+*{box-sizing:border-box}
+body{background:#0c0c12;color:#f6f5fa;font:15px/1.4 "Segoe UI",sans-serif;margin:auto;max-width:2050px;padding:clamp(16px,2.6vw,52px)}
+header,.top,nav,.tools,footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,footer,.top{justify-content:space-between}
+header{margin:0 0 22px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,2.3vw,36px);line-height:1.25;letter-spacing:-.035em}
+h2{font-size:18px}
+small,#context,.num,#count,header span{font:600 14px Consolas,monospace;letter-spacing:.045em;color:var(--gold);text-transform:uppercase}
+header span{display:block;margin-bottom:8px}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,24vw,410px);gap:24px}
+video{background:#101017;display:block;width:100%;aspect-ratio:16/9;border-radius:12px;border:1px solid var(--line)}
+aside{border:1px solid var(--line);border-radius:12px;background:#14141c;overflow:hidden;display:flex;flex-direction:column;min-height:0;height:clamp(425px,calc(40vw + 170px),84vh)}
+.top{padding:16px 16px 12px}
+.tools{padding:0 14px 14px;border-bottom:1px solid var(--line);gap:7px}
+button,select,input,a{font:inherit;font-weight:500;background:#20202b;color:inherit;border:1px solid #393946;border-radius:7px;padding:9px 12px;cursor:pointer}
+input{min-width:80px;width:100%;cursor:text;flex:1}
+.tools select{max-width:48%;padding-inline:6px}
+button:hover,a:hover,select:hover{background:#30303b}
+:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+button:disabled{opacity:.45;cursor:default}
+a{text-decoration:none}
+#list{overflow-y:auto;scrollbar-color:#42424e transparent;flex:1}
+#list button{display:grid;grid-template-columns:32px 1fr auto;text-align:left;gap:10px;align-items:center;width:100%;border:0;border-bottom:1px solid #282831;border-radius:0;background:transparent;padding:12px 14px}
+#list button:hover{background:#1d1d28}
+#list button[aria-current=true]{box-shadow:inset 3px 0 var(--gold);background:#32271f}
+#list button[aria-current=true] .num{color:var(--gold)}
+#list b{display:block;font-weight:600}
+#list .num,#list small,#list time,footer,p{color:var(--mute)}
+#list small{font:13px "Segoe UI",sans-serif;text-transform:none;letter-spacing:0}
+#list time{font:13px Consolas,monospace}
+nav{margin:15px 0;gap:8px}
+nav label{cursor:pointer;display:flex;align-items:center;gap:6px;margin-left:auto;font-size:14px}
+nav input{width:16px;height:16px;min-width:16px;accent-color:var(--gold)}
+#next{background:var(--gold);color:#22170c;border-color:var(--gold);font-weight:650}
+#context{margin:22px 0 8px;line-height:1.5}
+footer{border-top:1px solid var(--line);padding-top:16px;margin-top:22px;font-size:13px}
+kbd{font:14px Consolas,monospace;color:#fff}
+@media(max-width:950px){main{display:block}aside{margin-top:18px;height:48vh}nav label{margin-left:0}footer{display:block}nav{font-size:14px}}
+</style>
+<header><div><span>Cube World Nova &nbsp; / &nbsp; Motion library</span><h1>Combat animations</h1></div><p>720p &nbsp; · &nbsp; 60 fps &nbsp; · &nbsp; Silent</p></header>
+<main>
+<section>
+<video controls muted playsinline preload="auto" aria-label="Selected animation"></video>
+<nav aria-label="Playback">
+<button id="prev">← Previous</button>
+<button id="next">Next →</button>
+<select id="rate" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+<label><input type="checkbox" checked id="advance">Auto-next</label>
+<a id="file">Open MP4 ↗</a>
+</nav>
+<div id="context" aria-live="polite"></div>
+<p>Both views use the same Nova animation track. The arena, movement across the floor, effects and dummy reactions are staged for these previews.</p>
+</section>
+<aside>
+<div class="top"><h2>Playlist</h2><span id="count"></span></div>
+<div class="tools"><input type="search" placeholder="Find a move" aria-label="Find a move" id="query"><select id="group" aria-label="Filter by group"><option value="">All groups</option></select></div>
+<div id="list"></div>
+</aside>
+</main>
+<footer><span><kbd>Space</kbd> Play or pause &nbsp; · &nbsp; <kbd>← →</kbd> Change clip &nbsp; · &nbsp; <kbd>, .</kbd> Step one frame</span><span>Turn off Auto-next to loop a move.</span></footer>
+<script>
+const clips=__CATALOG__;
+const el=id=>document.getElementById(id),video=document.querySelector('video'),list=el('list'),
+group=el('group'),query=el('query'),rate=el('rate'),advance=el('advance');
+let shown=clips,active;
+for(const g of new Set(clips.map(c=>c.group)))group.add(new Option(g,g));
+function tag(kind,text,cls=''){
+ const node=document.createElement(kind);
+ node.textContent=text;node.className=cls;return node;
+}
+function highlight(scroll){
+ for(const row of list.children){
+  const current=Number(row.dataset.id)===active.id;
+  row.setAttribute('aria-current',String(current));
+  if(current&&scroll){
+   const a=row.getBoundingClientRect(),b=list.getBoundingClientRect();
+   if(a.top<b.top||a.bottom>b.bottom)list.scrollTop+=a.top-b.top-8;
+  }
+ }
+ const i=shown.indexOf(active);
+ el('prev').disabled=i<=0;
+ el('next').disabled=i===shown.length-1||!shown.length;
+}
+function choose(c,play=true){
+ if(!c)return;
+ active=c;
+ const path='./'+encodeURIComponent(c.file);
+ el('file').href=path;
+ el('context').textContent=[c.number+' / '+clips.length,c.name,c.kind,c.gear].join('   ·   ');
+ video.src=path;video.defaultPlaybackRate=video.playbackRate=Number(rate.value);
+ highlight(true);
+ if(play)video.play().catch(()=>{});
+}
+function filter(){
+ const terms=query.value.toLowerCase().trim().split(/\s+/);
+ shown=clips.filter(c=>(!group.value||group.value===c.group)&&terms.every(t=>c.search.includes(t)));
+ el('count').textContent=shown.length+' of '+clips.length;
+ list.replaceChildren();
+ for(const c of shown){
+  const row=tag('button',''),name=tag('div','');
+  name.append(tag('b',c.name),tag('small',c.group+' · '+c.kind));
+  row.append(tag('span',c.number,'num'),name,tag('time',c.seconds.toFixed(2)+'s'));
+  row.dataset.id=c.id;
+  row.onclick=()=>choose(c);
+  list.append(row);
+ }
+ if(!shown.length){const p=tag('p','No matches. Try another move or group.');p.style.padding='18px';list.append(p)}
+ highlight(false);
+}
+function step(d){choose(shown[shown.indexOf(active)+d])}
+el('prev').onclick=()=>step(-1);
+el('next').onclick=()=>step(1);
+rate.onchange=()=>video.defaultPlaybackRate=video.playbackRate=Number(rate.value);
+advance.onchange=()=>{video.loop=!advance.checked;if(video.ended&&video.loop)video.play()};
+video.onended=()=>{if(advance.checked)step(1)};
+group.onchange=()=>{filter();if(shown.length)choose(shown[0],!video.paused)};
+query.oninput=filter;
+query.onkeydown=e=>{if(e.key==='Enter'&&shown.length){query.blur();choose(shown[0])}};
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||['INPUT','SELECT'].includes(e.target.tagName))return;
+ if(e.code==='Space'){video.paused?video.play():video.pause()}
+ else if(e.key==='ArrowLeft'||e.key==='ArrowRight')step(e.key==='ArrowLeft'?-1:1);
+ else if(e.key===','||e.key==='.'){video.pause();video.currentTime=Math.max(0,video.currentTime+(e.key===','?-1:1)/60)}
+ else return;
+ e.preventDefault();
+});
+for(const c of clips)c.search=[c.number,c.name,c.group,c.kind,c.gear,c.verb].join(' ').toLowerCase();
+choose(clips[0],false);filter();
+</script>
+</html>
