@@ -887,6 +887,27 @@ void postBoard(World &w,Creature &p,int x,int y,ServerUpdates &out) {
 }
 // 2.2.11: taking one notice, from the board's card or from the hall's talk menu (guild::menu).
 // 2.2.16: voice is who answers (the person the traveler asked face to face; the clerk by default).
+// Nova's co-op roster consists of connected, friendly players in this world.
+static bool partyPeer(World &w,Creature &leader,Creature *peer) {
+    return peer && peer!=&leader && peer->m_entityData.hostilityType==HostilityPlayer &&
+        peer->m_legacySeal!=traveler::Seal{} && peer->m_legacySeal!=leader.m_legacySeal &&
+        !w.isHostile(&leader,peer);
+}
+static void shareOrder(World &w,Creature &leader,int n,const Job &today,ServerUpdates &out) {
+    for(auto &entry:w.m_creatures) {
+        auto *peer=entry.second;
+        if(!partyPeer(w,leader,peer))continue;
+        Book b;
+        if(!read(w,*peer,b) || b.jobs[n].kind)continue;
+        auto receipt=receiptKey(*peer,today,n);
+        if(reserved(w,receipt))continue;
+        b.jobs[n]=today;
+        if(!record(w,*peer,b,receipt))continue;
+        peer->m_guildActive=1;
+        say(w,*peer,0,Taken,today,out);
+        sendJournal(w,*peer,out);
+    }
+}
 static void acceptNotice(World &w,Creature &p,int x,int y,int n,const plasma::Vector<3,float> &at,ServerUpdates &out,long long voice=0) {
     if(n<0 || n>=NoticeCount)return;
     const int role=deskRole(n);
@@ -911,6 +932,7 @@ static void acceptNotice(World &w,Creature &p,int x,int y,int n,const plasma::Ve
         const std::string receipt=receiptKey(p,today,n);
         j=today;
         if(!record(w,p,b,receipt))return;
+        shareOrder(w,p,n,j,out);
         p.m_guildActive=1;
         if(j.kind==Survey)town_depths::openSurvey(w,j.x,j.y,j.floor,out);
         say(w,p,clerk,Taken,today,out);
@@ -937,6 +959,7 @@ void clerkTalk(World &w,Creature &p,Creature &npc,ServerUpdates &out) {
     Member m;bool member=false;
     if(!readMember(w,p,m,member))return;
     if(!member) {
+        if(scenarioPayout(w,p,npc,x,y,m,out)){postBoard(w,p,x,y,out);return;}
         if(!confirm(w,p,npc.m_id)){say(w,p,npc.m_id,SignOffer,about,out);return;}
         m=Member{};m.joined=w.m_day;m.hallX=x;m.hallY=y;
         if(!writeMember(w,p,m))return;
@@ -1286,6 +1309,7 @@ void talk(World &w,Creature &p,Creature &npc,ServerUpdates &out){
     }
     if(!confirm(w,p,npc.m_id)){say(w,p,npc.m_id,Offer,today,out);return;}
     j=today;if(!record(w,p,b,receipt))return;
+    shareOrder(w,p,n,j,out);
     if(j.kind==Survey)town_depths::openSurvey(w,j.x,j.y,j.floor,out);
     say(w,p,npc.m_id,Taken,today,out);
 }
@@ -1531,7 +1555,7 @@ void handIn(World &w,Creature &p,Creature &npc,int x,int y,ServerUpdates &out) {
         m.done=credited(m.done,skill_tree::guildCredit(p),rankCeiling(x,y));writeMember(w,p,m); // 2.2.18: Guild Favor (SkillTreeFx.h)
         if(guildRank(m.done)>before || atCeiling(m.done,rankCeiling(x,y))){Job rank;rank.x=x;rank.y=y;rank.day=w.m_day;rank.kind=1+guildRank(m.done);rank.subject=m.done;say(w,p,npc.m_id,guildRank(m.done)>before?RankUp:RankCeiling,rank,out);}
     }
-    if(member)for(int guard=0;guard<4 && scenarioPayout(w,p,npc,x,y,m,out);++guard)paid=true;
+    for(int guard=0;guard<4 && scenarioPayout(w,p,npc,x,y,m,out);++guard)paid=true;
     if(!paid) {
         Job none;none.x=x;none.y=y;none.day=w.m_day;
         for(const auto &j:b.jobs)if(j.kind)++none.subject;

@@ -24,6 +24,7 @@
 #include "cube/WardFreight.h"
 #include "cube/LanternHanger.h"
 #include "cube/MerchantBrowse.h" // patch 736: what a counter retails (OrganicFrontage.inl keeperStock)
+#include "cube/HouseholdOrders.h"
 #include "cube/Spawn.h"
 #include <algorithm>
 #include <array>
@@ -399,6 +400,21 @@ void furnish(Zone &zone,const TownPlan &town,int base)
     // still this thing outside the dungeon that I've told you to remove like 5 times"): no handcart is parked
     // at the freight berth any more. The hauler's own cart shows only while it carries a load (GameControllerRender).
     const bool noForge=hamletWard(town);
+    // Plot coordinates include wardPlan's seeded rearrangement. A carpenter
+    // fixing a fence and a smith visiting the inn are not shop locations.
+    if(town.revision>=7) {
+        for(const auto &house:wardBuildings(town)) {
+            const WardPoint p{house.u,house.v};
+            if(!wardStands(town,house) || !belongs(p))continue;
+            const int trade=house.kind==WardBuilding::Inn?int(settlement::Innhouse):
+                house.kind==WardBuilding::Bakery?int(orders::OvenTrade):
+                house.kind==WardBuilding::Forge?-1:-2;
+            if(trade!=-2)zone.m_shopRoofs.push_back({wardX(town,p),wardY(town,p),
+                wardFloor(town,base,p)+house.eaves+3,trade});
+        }
+        if(belongs(wardMarket))zone.m_shopRoofs.push_back({wardX(town,wardMarket),wardY(town,wardMarket),
+            wardFloor(town,base,wardMarket)+5,settlement::Grocer});
+    }
     if(organic::active(town)) {
         // Revision 7: the ward's trades show at their doors: the forge's quench tub and
         // stock crate, the inn's table and bench out front, feed sacks at the stable.
@@ -913,7 +929,7 @@ static void dressGateApproaches(World &world,Zone &zone,const TownPlan &town) {
             int low=1000000,high=-1000000;bool free=true;
             struct Col { int x,y,a,b; };
             std::vector<Col> cols;
-            for(int a=-2;a<=2 && free;++a) for(int b=0;b<=(trough?2:0) && free;++b) {
+            for(int a=-2;a<=2 && free;++a) for(int b=0;b<=(trough?3:0) && free;++b) {
                 const auto q=cell(a,b);
                 const int x=wardX(town,{q.u,q.v}),y=wardY(town,{q.u,q.v});
                 if(x/256!=zone.m_position[0] || y/256!=zone.m_position[1]) {free=false;break;}
@@ -943,7 +959,7 @@ static void dressGateApproaches(World &world,Zone &zone,const TownPlan &town) {
                     if(a==-2 || a==2) for(int z=1;z<=3;++z) world.setBlock(x,y,floor+z,Block(z==3?oak:bark,BlockBuilding),&zone);
                     else world.setBlock(x,y,floor+3,Block(oak,BlockBuilding),&zone);
                 } else {
-                    const bool wall=a==-2 || a==2 || b==0 || b==2;
+                    const bool wall=a==-2 || a==2 || b==0 || b==3;
                     world.setBlock(x,y,floor+1,wall?Block(rim,BlockBuilding):Block(water,BlockWater),&zone);
                     if(!wall) world.setBlock(x,y,floor,Block(stone,BlockRock),&zone);
                 }

@@ -146,6 +146,7 @@
 #include "cube/SpriteIds.h"
 #include "cube/GuildSurveyFinds.h"
 #include "cube/DragonFlight.h"
+#include "cube/PartyRoster.h"
 #include "cube/TownGuild.h"
 #include "cube/QuestScenarios.h"
 #include "cube/RareElites.h"
@@ -1493,6 +1494,25 @@ void GameController::render()
     const auto floorSky=floor_sky::survey(*this,viewerZone,mineAir && cavernAir,mineFloor,underwater);
     if(floorSky.active)
         floor_sky::grade(floorSky,skyColor0,skyColor1,skyColor2,frontLight,backLight,fogColor,terrainAmbient,lightDirection);
+
+    if(cavernAir && !underwater) {
+        // Keep the hue of the gallery. Both the distance blend and the
+        // backdrop behind unfinished meshes must end in the same dark air.
+        const float peak=(std::max)({.045f,fogColor[0],fogColor[1],fogColor[2]});
+        for(int c=0;c<3;++c)
+            skyColor0[c]=skyColor1[c]=skyColor2[c]=fogColor[c]=fogColor[c]*.045f/peak;
+    }
+    bool castleRoom=false;
+    if(viewerZone && !m_mapOpen && !cavernAir && !underwater) {
+        const int x=int(viewer[0]),y=int(viewer[1]),z=int(viewer[2]);
+        const auto *place=m_world.getRecord(x/2048,y/2048);
+        if(place && place->kind==Region::Record::SceneryCastle)
+            for(int h=3;h<=56;++h)
+                if(m_world.getBlock(x,y,z+h,viewerZone).isSolid()) {castleRoom=true;break;}
+    }
+    if(castleRoom)for(int c=0;c<3;++c) {
+        terrainAmbient[c]*=.44f;frontLight[c]*=.48f;backLight[c]*=.47f;
+    }
     if(underwater && m_world.m_livingGeography && !cavernAir && !m_mapOpen) {
         const float depth=std::clamp(-float(m_cameraPosition[2])/64.f,0.f,1.f);
         const float light=.48f+.52f*daylight;
@@ -1754,6 +1774,8 @@ void GameController::render()
         else shownSight+=(worldSight-shownSight)*(1.f-std::exp(-sightMs/240.f));
         worldSight=shownSight;
     }
+    if(cavernAir && !underwater)
+        worldSight=(std::min)(worldSight,(std::max)(36.f,.78f*(std::min)(caveSight,meshedSight)));
     m_shader->setFogScale(worldSight);
     {
         auto &probe = menu_backdrop::sightProbe();
@@ -2846,6 +2868,7 @@ void GameController::render()
             }
             for(int k=0;k<3;++k) light.color[k]=std::clamp(light.color[k],0.f,2.5f);
             light.radius=(std::min)(light.radius,128.f);
+        if(castleRoom && !light.flash)light.color*=.66f;
             if(mineAir && cavernAir) {
                 // Limit both the footprint and the total energy near a lamp.
                 // Preserve hue and fade the contribution of overlapping sources.
@@ -2892,6 +2915,17 @@ void GameController::render()
     nextLights.assign(chunks, {});
     static std::vector<float> slotScore;
     slotScore.assign(size_t(m_viewDistance) * size_t(m_viewDistance) * 16, 0.0f);
+    // A discarded light must fade out at the nearest edge of the first
+    // chunk that cannot hold it, on every side of that edge.
+    static std::vector<size_t> slotLight;
+    slotLight.resize(chunks*16);
+    auto trimAt=[&](size_t n,int x,int y) {
+        auto &source=lights[n];
+        const float half=.5f*BlocksPerChunk;
+        const float dx=(std::max)(0.f,std::abs(float(source.position[0]-Fixed(x*BlocksPerChunk))-half)-half);
+        const float dy=(std::max)(0.f,std::abs(float(source.position[1]-Fixed(y*BlocksPerChunk))-half)-half);
+        source.radius=(std::min)(source.radius,std::sqrt(dx*dx+dy*dy));
+    };
     for (std::vector<FrameLight>::iterator light = lights.begin(); light != lights.end(); light++) {
         int x0 = (int)(light->position[0] - light->radius) / BlocksPerChunk;
         int y0 = (int)(light->position[1] - light->radius) / BlocksPerChunk;
@@ -2937,10 +2971,14 @@ void GameController::render()
                     slot = 0;
                     for (int j = 1; j < 16; j++)
                         if (scores[j] < scores[slot]) slot = j;
-                    if (scores[slot] >= score)
+                    if (scores[slot]>=score) {
+                        trimAt(size_t(light-lights.begin()),x,y);
                         continue;
+                    }
+                    trimAt(slotLight[size_t(index)*16+slot],x,y);
                 }
-                scores[slot] = score;
+                slotLight[size_t(index)*16+slot]=size_t(light-lights.begin());
+                scores[slot]=score;
                 nextLights[index][slot] = lampId;
                 plasma::Vector<3, float> position(light->position +
                                                   plasma::Vector<3, Fixed>(m_drawOriginX, m_drawOriginY, Fixed(0)));
@@ -2950,6 +2988,8 @@ void GameController::render()
             }
         }
     }
+    for(size_t k=0;k<chunks;++k)for(int j=0;j<m_chunks[k].lightCount;++j)
+        m_chunks[k].lightPositions[j][3]=lights[slotLight[k*16+j]].radius;
     previousLights.swap(nextLights);
     // 2.2.17: the sixteen that light the creatures and objects are those reaching the traveler most
     // (distance over radius from the traveler), not the nearest to the camera, for the same reason.
@@ -4051,7 +4091,6 @@ void GameController::render()
             combo::flurryBeat(*creature, animation.m_animation, animation.m_animationTime); // patch 760
             break;
         }
-        skill_view::pose(*this, *creature, animation.m_animation, animation.m_animationTime, &animation.m_skillPoseLength); // 2.2.19: a skill ability's pose (patch 730: and its length)
         const int legend=legends::kind(*creature);
         if((legend==legends::Titan && data.questZone[2]!=hill::BossTag && !legends::stirs(m_world.m_time)) ||
            (legend==legends::Dragon && !legends::night(m_world.m_time))) animation.m_animation=AnimationSleep;
@@ -4159,6 +4198,8 @@ void GameController::render()
                 creature->m_pointMs+=std::max(1,m_frameMilliseconds);
             }
         }
+        // A deliberate cast takes priority over idle work, pointing and travel poses.
+        skill_view::pose(*this,*creature,animation.m_animation,animation.m_animationTime,&animation.m_skillPoseLength);
         if (data.actionLockTime > 0)
             animation.m_animation = AnimationActionLocked;
         // 2.2.15 (test only): NOVA_NPC_TRACE=<file> logs each friendly NPC within 40 blocks twice a second:
@@ -6101,29 +6142,23 @@ void GameController::render()
         // The other players' heads along the top, by the party's life bars, each swaying out of step.
         int member = 0;
         int phase = 0;
-        int x = 270;
-        for (std::map<long long, Creature *>::iterator it = m_world.m_creatures.begin();
-             it != m_world.m_creatures.end(); ++it) {
-            Creature *creature = it->second;
-            if (!creature)
-                continue;
-            if (member >= (int)m_partyLifeBars.size())
-                break;
-            if (creature->m_entityData.hostilityType != HostilityPlayer || creature == m_player)
-                continue;
+        const int columns=party_roster::columns(m_windowWidth);
+        for (auto *creature:party_roster::members(m_world,m_player)) {
+            if (member >= (int)m_partyLifeBars.size())break;
+            const int x=270+220*(member%columns);
+            const float y=45.f+80.f*(member/columns);
             plasma::Vector<3, float> memberSway(cos((float)(m_engine->getCaretClock() * 0.0005 + phase)) * 20.0f, 0.0f,
                                                 sin((float)(m_engine->getCaretClock() * 0.001 + phase)) * 20.0f);
             m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
             Creature::Appearance &look = creature->m_entityData.appearance;
-            drawSpriteModel((float)x, 45.0f, plasma::Vector<3, float>(-120.0f, 0.0f, 20.0f) + memberSway, 0.0025f,
+            drawSpriteModel((float)x, y, plasma::Vector<3, float>(-120.0f, 0.0f, 20.0f) + memberSway, 0.0025f,
                             m_world.m_spriteManager.sprite(look.headModel), 0.0f);
             m_shader->setMaterialColor(plasma::Vector<4, float>(look.hairColor[0] / 255.0f, look.hairColor[1] / 255.0f,
                                                                 look.hairColor[2] / 255.0f, 1.0f));
-            drawSpriteModel((float)x, 45.0f, plasma::Vector<3, float>(-120.0f, 0.0f, 20.0f) + memberSway, 0.0025f,
+            drawSpriteModel((float)x, y, plasma::Vector<3, float>(-120.0f, 0.0f, 20.0f) + memberSway, 0.0025f,
                             m_world.m_spriteManager.sprite(look.hairModel), 0.0f);
             member++;
             phase += 43;
-            x += 220;
         }
         m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
         // The previews of the inventory screens turn.
@@ -6161,6 +6196,19 @@ void GameController::render()
     }
     // 2.2.14: the pointer last, over every interface layer (left out of drawWindow above).
     if (pointerOnTop && m_engine->root()->isVisible()) {
+        // The vendor panel is a sibling of the bag and may draw after it.
+        // Draw the held stack once, above both panels, outside their clips.
+        if(m_player && m_inventoryNode && m_inventoryNode->isVisible() &&
+           m_player->m_inventory.m_cursor.quantity>0) {
+            DWORD clip=FALSE;
+            m_device->GetRenderState(D3DRS_SCISSORTESTENABLE,&clip);
+            m_device->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE);
+            m_device->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1.f,0);
+            const auto pointer=m_engine->getPointer();
+            drawItem(pointer[0],pointer[1],m_previewRotation,.05f*skin::scaleOf(nullptr),
+                     &m_player->m_inventory.m_cursor.item,0.f);
+            m_device->SetRenderState(D3DRS_SCISSORTESTENABLE,clip);
+        }
         m_device->SetRenderState(D3DRS_ZENABLE, FALSE);
         m_engine->beginWindowDrawing();
         m_cursorNode->draw(1 << plasma::NODE_RENDER_CULL_SCREEN);

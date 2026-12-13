@@ -236,7 +236,7 @@ inline std::wstring prompt(GameController &g,const Vec3 &aim,int ms) {
     s.promptMs-=ms;if(s.promptMs>0)return s.hookWords;
     s.promptMs=150;cliff_hook::Seat seat{};
     // Only a ledge to haul up onto earns the words; any rock face would keep them up all over hill country.
-    s.hookWords=cliff_hook::find(w,me,me.sightPosition(),aim,seat) && seat.rim?controls::interactionPrompt("tool",L"Hook"):L"";
+    s.hookWords=cliff_hook::find(w,me,me.sightPosition(),cliff_hook::sightAim(w,me,g.m_cameraPosition,aim),seat)?controls::interactionPrompt("tool",L"Hook"):L"";
     return s.hookWords;
 }
 }

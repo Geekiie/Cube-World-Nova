@@ -595,6 +595,11 @@ void build(const Scenario &s,const Town &t,unsigned seed,std::vector<Piece> &out
     default: break;
     }
     // Captives wait in a cage of dark bars beside the site; its door (+x) is gone once they can walk free.
+    if(s.goal==Captive && s.site==Barrow) {
+        // The hollow mound IS the cell. Bars retract when its guard falls.
+        for(int y=-1;y<=0;++y)for(int z=0;z<3;++z)
+            put(6,y,z,Tone(56,58,62),BlockBuilding,1);
+    }
     if(s.goal==Captive) {
         const Tone bar(56,58,62);
         for(int dx=2;dx<=4;++dx)for(int dy=-6;dy<=-4;++dy) {
@@ -602,9 +607,9 @@ void build(const Scenario &s,const Town &t,unsigned seed,std::vector<Piece> &out
             if(edge) for(int dz=0;dz<=2;++dz) {
                 const bool corner=(dx!=3) && (dy!=-5);
                 if(!corner && dz==1 && (dx+dy)%2==0)continue;
-                put(dx,dy,dz,bar,BlockBuilding,dx==4 && dy==-5?1:0);
+                put(dx,dy,dz,bar,BlockBuilding,s.site==Barrow?3:dx==4 && dy==-5?1:0);
             }
-            put(dx,dy,3,Tone(80,60,40),BlockBuilding);
+            put(dx,dy,3,Tone(80,60,40),BlockBuilding,s.site==Barrow?3:0);
         }
     }
 }
@@ -648,6 +653,7 @@ void supportRuin(World &w,const Site &site,std::vector<Piece> &pieces,const Tone
 // Where the captive, merchant or spirit stands, relative to the anchor.
 void extraSpot(const Scenario &s,int &dx,int &dy) {
     dx=0;dy=0;
+    if(s.goal==Captive && s.site==Barrow){dx=1;dy=0;return;}
     if(s.goal==Captive){dx=3;dy=-5;return;}
     switch(s.site){case Barrow: case IceDen: case Adit: dx=-2;break; case Wagon: dx=0;dy=2;break; case Ring: dx=0;dy=2;break; default: dx=1;dy=2;}
 }
@@ -959,6 +965,33 @@ bool scenarioDesk(World &w,Creature &p,Creature &desk,int x,int y,int n,ServerUp
     if(!confirm(w,p,desk.m_id)){speak(w,p,desk.m_id,BOffer,post,x,y,post.needed,out);return true;}
     return acceptFrom(w,p,x,y,n,desk.m_id,out);
 }
+static void shareScenario(World &w,Creature &leader,const Held &h,ServerUpdates &out) {
+    for(auto &entry:w.m_creatures) {
+        auto *peer=entry.second;
+        if(!partyPeer(w,leader,peer))continue;
+        Ledger ledger;
+        if(!readLedger(w,*peer,ledger))continue;
+        int slot=-1; bool duplicate=false;
+        for(int i=0;i<4;++i) {
+            const auto &old=ledger.held[i];
+            if(old.state && old.slot==h.slot && old.period==h.period && old.townX==h.townX && old.townY==h.townY)duplicate=true;
+            if(!old.state || (!lastDay(old,w.m_day) && progressOf(w,old)<old.needed))slot=i;
+        }
+        if(duplicate)continue;
+        auto post=postingFromHeld(w,h);
+        if(slot<0){speak(w,*peer,peer->m_id,BFull,post,h.townX,h.townY,h.needed,out);continue;}
+        const auto key="nova/guild/scenario/receipt/v1/"+std::to_string(h.townX)+"_"+std::to_string(h.townY)+"/"+
+            std::to_string(h.period)+"/"+std::to_string(h.slot)+"/"+traveler::hex(peer->m_legacySeal.data());
+        BytesIO b; bool paid=false;
+        if(!w.m_database.readOptional(key,b,paid)||paid)continue;
+        ledger.held[slot]=h;
+        if(!writeLedger(w,*peer,ledger))continue;
+        peer->m_guildActive=1;
+        if(expedition(h.id))reveal(w,*peer,post.nx,post.ny,post.siteKind,out);
+        speak(w,*peer,peer->m_id,h.slot==RoyalSlot?BRoyalTaken:BTaken,post,h.townX,h.townY,h.needed,out);
+        sendJournal(w,*peer,out);
+    }
+}
 bool scenario_host::acceptFrom(World &w,Creature &p,int x,int y,int n,long long clerk,ServerUpdates &out) {
     if(!town(w,x,y).desk || n==2)return false;
     Ledger ledger;if(!readLedger(w,p,ledger))return true;
@@ -987,6 +1020,7 @@ bool scenario_host::acceptFrom(World &w,Creature &p,int x,int y,int n,long long 
     h.level=post.level;h.reward=post.reward;h.needed=post.needed;h.siteX=post.nx;h.siteY=post.ny;
     ledger.held[free]=h;
     if(!writeLedger(w,p,ledger))return true;
+    shareScenario(w,p,h,out);
     if(s && !s->taken){s->taken=1;saveSite(w,x,y,period,n,*s);}
     speak(w,p,clerk,BTaken,post,x,y,post.needed,out);
     if(expedition(post.id))reveal(w,p,post.nx,post.ny,post.siteKind,out);
@@ -1022,9 +1056,10 @@ bool scenarioPayout(World &w,Creature &p,Creature &clerk,int x,int y,Member &m,S
         if(result && result!=Paid && !royal)say(w,p,clerk.m_id,result,j,out);
         if(first && sc) {
             std::set<Zone*> zones;
-            w.dropReservedItem(keepsake(scenarioIndex,done.level),p.m_entityData.position,0.f,1.f,&zones,&p);
+            w.dropReservedItem(award(scenarioIndex,done.level,p.m_entityData.classType),p.m_entityData.position,0.f,1.f,&zones,&p);
             for(auto *z:zones){z->m_modified=true;out.items.emplace_back(*z);}
         }
+        if(m.joined<0)return true; // Shared work pays guests without enrolling them.
         const int before=guildRank(m.done);
         m.done=credited(m.done,royal?2:1,rankCeiling(x,y));writeMember(w,p,m); // patch 725: a hall raises only as far as its ceiling
         if(royal)return true;   // the roll is the clerk's to read out, not the crown's
@@ -1063,8 +1098,23 @@ void tendSite(World &w,const Town &t,int period,int slot,const std::list<Creatur
         build(*sc,t,unsigned(s.x*31+s.y),pieces);
         if(sc->site==Ruin)supportRuin(w,s,pieces,Tone(91,88,82));
     };
-    if(alive && nearest>240.f)return;
-    if(s.anchored && (alive || (s.laid && !s.cleaned && nearest<200.f)))shape();
+    // The escort leaves the site's streaming radius well before arriving in town.
+    // Keep checking the travelling actor without rebuilding the distant hut.
+    const bool away=nearest>240.f;
+    if(alive && away && s.stage!=Following)return;
+    if(alive && s.stage==Following) {
+        auto *escort=w.creatureByID(actorId(t.x,t.y,period,slot,ExtraIndex));
+        if(!escort && !s.cz && away)return;
+        const int ex=escort?int(escort->m_entityData.position[0]):s.cz?s.cx:cx;
+        const int ey=escort?int(escort->m_entityData.position[1]):s.cz?s.cy:cy;
+        nearest=1e9f;
+        for(auto *p:players) {
+            const float d=std::hypot(float(int(p->m_entityData.position[0])-ex),float(int(p->m_entityData.position[1])-ey));
+            if(d<nearest){nearest=d;close=p;}
+        }
+        if(nearest>118.f)return;
+    }
+    if((!alive || !away) && s.anchored && (alive || (s.laid && !s.cleaned && nearest<200.f)))shape();
     if(!alive) {
         for(int i=0;i<ExtraIndex+8;++i)if(auto *c=w.creatureByID(actorId(t.x,t.y,period,slot,i)))c->m_despawnDistance=1.f;
         if(s.laid && !s.cleaned && nearest<200.f) {
@@ -1107,14 +1157,14 @@ void tendSite(World &w,const Town &t,int period,int slot,const std::list<Creatur
         shape();
     }
     // The blocks: brought to the site's stage on arrival and then every 20 s (late zones, mended cuts).
-    if(!s.laid || beat%40==0 || s.shape!=s.stage) {
+    if(!away && (!s.laid || beat%40==0 || s.shape!=s.stage)) {
         const bool complete=lay(w,s,pieces,s.stage,out);
         if(!s.laid){s.laid=1;noteLaid(w,t.x,t.y,period,slot,true);saveSite(w,t.x,t.y,period,slot,s);}
         if(complete)s.shape=s.stage;
     }
     const Point base(Fixed(s.x)+.5f,Fixed(s.y)+.5f,Fixed(s.z));
     // Ambient: smoke over a camp fire, the shrine's glow, a spirit's light.
-    if(nearest<90.f && beat%3==0) {
+    if(!away && nearest<90.f && beat%3==0) {
         if(sc->site==Camp)particle(out,base+Point(1,0,2),.36f,.34f,.33f,2,.5f,1.6f);
         if(sc->site==Shrine || sc->goal==Cleanse) {
             if(s.stage==Resolved)particle(out,base+Point(0,0,7),.45f,.8f,1.f,1,.14f,.4f);
@@ -1135,7 +1185,7 @@ void tendSite(World &w,const Town &t,int period,int slot,const std::list<Creatur
         if(auto *c=w.creatureByID(id))return c;
         // 2.2.11: raised within 118 blocks, inside the sweep's 130 (despawn 110 + 20), so a creature
         // is never raised only to be swept away again the next step.
-        if(raised || (s.dead>>index)&1u || nearest>118.f)return nullptr;
+        if((away && index<ExtraIndex) || raised || (s.dead>>index)&1u || nearest>118.f)return nullptr;
         if(hostility==HostilityEnemy && !open)return nullptr;
         raised=true;
         // Stand on whatever is there: a creature is never raised inside the site's own walls.
@@ -1146,7 +1196,7 @@ void tendSite(World &w,const Town &t,int period,int slot,const std::list<Creatur
         }
         auto *c=bring(w,id,f,tagFor(post.id,role,foeIndex),t.x,t.y,level+f.level,at,hostility,still);
         if(role==Boss) {
-            c->m_entityData.multipliers.hp*=sc->tier>=Rare?3.f:2.f;
+            c->m_entityData.multipliers.hp*=sc->tier>=Rare?1.65f:1.25f;
             c->m_entityData.multipliers.damage*=sc->tier>=Legend?1.35f:1.15f;
             c->m_entityData.rarity=static_cast<unsigned char>(sc->tier>=Legend?4:sc->tier+1);
             if(sc->skill)c->m_specialSkills.push_back(sc->skill);
@@ -1168,6 +1218,18 @@ void tendSite(World &w,const Town &t,int period,int slot,const std::list<Creatur
     if(sc->boss.count) {
         const int bx=sc->site==Tower?0:sc->site==Crypt?1:sc->site==Adit?-1:hidden?-2:1;
         Point at=base+Point(Fixed(bx),Fixed(hidden?0:-1),Fixed(0));
+        if(sc->goal==Captive && sc->site==Barrow) {
+            // The fight takes place outside the locked entrance. Never
+            // put the only key holder on the far side of their own bars.
+            at=base+Point(10,0,0);
+            for(int offset:{0,3,-3,5,-5}) {
+                bool wet=false;
+                const int h=groundAt(w,s.x+10,s.y+offset,wet);
+                if(wet || h<-1000 || std::abs(h+1-s.z)>5)continue;
+                at=Point(Fixed(s.x+10)+.5f,Fixed(s.y+offset)+.5f,Fixed(h+1));
+                break;
+            }
+        }
         const bool challenger=sc->goal==Duel;
         auto *boss=want(0,sc->boss,Boss,0,at,challenger && s.stage==Fresh?HostilityFriendlyNpc:HostilityEnemy,false);
         if(boss && beat%3==0 && nearest<80.f) {
@@ -1195,6 +1257,14 @@ void tendSite(World &w,const Town &t,int period,int slot,const std::list<Creatur
         if(!things && s.stage==Following && s.cz)at=Point(Fixed(s.cx)+.5f,Fixed(s.cy)+.5f,Fixed(s.cz));
         auto *c=want(ExtraIndex+i,sc->extra,Extra,i,at,things?HostilityAttackableObject:HostilityFriendlyNpc,true);
         if(!c || things)continue;
+        if(sc->goal==Captive && (s.stage==Fresh || s.stage==Unlocked)) {
+            auto &e=c->m_entityData;
+            e.position=at+Point(0,0,Fixed(e.appearance.size[2]*.5f));
+            e.velocity={0,0,0};e.acceleration={0,0,0};c->clearPath();
+            if(!dynamic_cast<LookAtPlayerBehavior*>(c->m_behavior)){
+                delete c->m_behavior;c->m_behavior=new LookAtPlayerBehavior();
+            }
+        }
         if(!sc->extra.name && c->m_entityData.name[0]==0){Spawn named;localName(named,t.x,t.y,13,w.m_generationSeed+post.id);strncpy_s(c->m_entityData.name,named.name,_TRUNCATE);}
         c->m_entityData.multipliers.hp=(std::max)(c->m_entityData.multipliers.hp,8.f);
         if(c->m_entityData.hp<c->maxHP()*.5f)c->m_entityData.hp=c->maxHP();
@@ -1202,16 +1272,33 @@ void tendSite(World &w,const Town &t,int period,int slot,const std::list<Creatur
         // Escorted home: within the town's houses the walk is over.
         if(s.stage==Following) {
             const auto &q=c->m_entityData.position;
+            if(!c->m_entityData.ownerId || !w.creatureByID(c->m_entityData.ownerId)) {
+                for(auto *p:players) {
+                    if(!withinReach(q,p->m_entityData.position,36.f))continue;
+                    Ledger ledger;
+                    if(!readLedger(w,*p,ledger))continue;
+                    for(const auto &h:ledger.held)if(h.state && h.townX==t.x && h.townY==t.y &&
+                        h.slot==slot && h.period==period && h.id==post.id) {
+                        c->m_entityData.ownerId=p->m_id;
+                        delete c->m_behavior;c->m_behavior=new Follow(p->m_id);c->clearPath();
+                        break;
+                    }
+                    if(c->m_entityData.ownerId && w.creatureByID(c->m_entityData.ownerId))break;
+                }
+            }
             if(beat%6==0){s.cx=int(q[0]);s.cy=int(q[1]);s.cz=int(q[2]-Fixed(c->m_entityData.appearance.size[2]*.5f));}
             const float hx=float(int(q[0])-t.x),hy=float(int(q[1])-t.y);
             if(hx*hx+hy*hy<float(t.radius*t.radius)*.55f) {
                 resolve(w,t.x,t.y,post,s,q,out);
                 c->clearPath();delete c->m_behavior;
-                auto *walk=new WalkPathBehavior(2.f);
-                bool wet=false;const int g=groundAt(w,t.x,t.y,wet);
-                walk->m_path.push_back(Point(Fixed(t.x)+.5f,Fixed(t.y)+.5f,Fixed(g>-1000?g+1:int(q[2]))));
-                c->m_behavior=walk;c->m_guildActive=77;c->m_despawnDistance=1.f;
-                if(close)speak(w,*close,c->m_id,BHome,post,t.x,t.y,0,out);
+                c->m_behavior=new LookAtPlayerBehavior();
+                c->m_entityData.velocity={0,0,0};c->m_entityData.acceleration={0,0,0};
+                c->m_guildActive=77;c->m_despawnDistance=32.f;
+                auto *guide=w.creatureByID(c->m_entityData.ownerId);
+                if(!guide)guide=close;
+                if(guide)speak(w,*guide,c->m_id,BHome,post,t.x,t.y,0,out);
+                for(auto *p:players)if(p && p->m_legacySeal!=traveler::Seal{})sendJournal(w,*p,out);
+                c->m_entityData.ownerId=0;
                 return;
             }
             if(beat%20==0)saveSite(w,t.x,t.y,period,slot,s);
@@ -1339,14 +1426,14 @@ bool royalAudience(World &w,Creature &p,Creature &monarch,ServerUpdates &out,boo
     x=t->x;y=t->y;
     const int period=periodOf(w.m_day);
     Member m;bool member=false;
-    const bool roll=readMember(w,p,m,member) && member;
+    const bool readable=readMember(w,p,m,member);const bool roll=readable && member;
     Ledger ledger;
     if(!readLedger(w,p,ledger)){speak(w,p,monarch.m_id,BRoyalIdle,post,x,y,0,out);return true;}
     for(const auto &h:ledger.held) {
         if(!h.state || h.slot!=RoyalSlot || h.townX!=x || h.townY!=y)continue;
         const int done=progressOf(w,h);
         if(done>=h.needed) {
-            if(roll && scenarioPayout(w,p,monarch,x,y,m,out,true)) {
+            if(readable && scenarioPayout(w,p,monarch,x,y,m,out,true)) {
                 sound(out,monarch.m_entityData.position,SoundLevelUp2,1.f,.4f);
                 return true;
             }
@@ -1366,6 +1453,7 @@ bool royalAudience(World &w,Creature &p,Creature &monarch,ServerUpdates &out,boo
     h.level=post.level;h.reward=post.reward;h.needed=post.needed;h.siteX=post.nx;h.siteY=post.ny;
     ledger.held[free]=h;
     if(!writeLedger(w,p,ledger))return true;
+    shareScenario(w,p,h,out);
     Site &s=site(w,x,y,period,RoyalSlot);
     if(!s.taken){s.taken=1;saveSite(w,x,y,period,RoyalSlot,s);}
     const char one=1;w.m_database.write(summonsKey(x,y,period,p),&one,1);   // nobody is sent after one who came unasked
@@ -1492,6 +1580,7 @@ void scenarioTalk(World &w,Creature &p,Creature &npc,ServerUpdates &out,bool agr
            static_cast<Follow*>(npc.m_behavior)->guide!=p.m_id) {
             s.stage=Following;saveSite(w,tx,ty,period,slot,s);
             delete npc.m_behavior;npc.m_behavior=new Follow(p.m_id);npc.clearPath();
+            npc.m_entityData.ownerId=p.m_id;
             speak(w,p,id,sc->goal==Captive?BFreed:sc->goal==Escort?BWaiting:BFollowing,post,tx,ty,1,out);
         } else speak(w,p,id,BFollowing,post,tx,ty,1,out);
         return;

@@ -181,19 +181,26 @@ static void doorPath(const Site &s,const Lot &lot,int common,unsigned key) {
         if(!s.owns(p)) continue;
         const int wx=s.x(p),wy=s.y(p);
         const auto c=streetAt(s.town,wx,wy);
-        if(c.road || c.plaza || c.crossing || c.channel || wardReserved(s.town,p) || townPublicPlot(p.u,p.v)) continue;
+        if(c.channel || c.crossing || ((k>1 || magnitude(lat)>1) &&
+            (c.road || c.plaza || wardReserved(s.town,p) || townPublicPlot(p.u,p.v)))) continue;
         {
             // 2.2.16: the door step now lies under the house's own eaves (OrganicTown.h buildLots):
             // it is flagged on the house floor, and nothing above it (the eave, a door hood) is cut.
             const auto f=houseSpot(s.house,p);
             if(magnitude(f.u-s.house.u)<=s.house.halfU+1 && magnitude((f.v-s.house.v)*s.house.front)<=s.house.halfV+1) {
-                if(s.world.getBlock(wx,wy,s.floor,&s.zone).blockType()==BlockGrass)
-                    s.world.setBlock(wx,wy,s.floor,Block(pigment(magnitude(lat)<2?Material::Flagstone:Material::Road,s.town,p,0,key),BlockRoad),&s.zone);
+                if(magnitude(lat)<=1) {
+                    for(int dz=1;dz<=3;++dz) {
+                        const int t=s.world.getBlock(wx,wy,s.floor+dz,&s.zone).blockType();
+                        if(t==BlockGround || t==BlockRock || t==BlockGrass || t==BlockRoad || t==BlockSnow || t==BlockSand)
+                            s.world.setBlock(wx,wy,s.floor+dz,Block(Color(0,0,0),BlockAir),&s.zone);
+                    }
+                    s.world.setBlock(wx,wy,s.floor,Block(pigment(Material::Flagstone,s.town,p,0,key),BlockRoad),&s.zone);
+                }
                 continue;
             }
         }
         int grade=common+terraceAt(s.town,p.u,p.v);
-        grade=std::clamp(grade,s.floor-(k+1),s.floor+(k+1));
+        grade=std::clamp(grade,s.floor-std::max(0,k-1),s.floor+std::max(0,k-1));
         auto *f=s.world.getField(wx,wy,&s.zone);
         if(!f || f->m_size<=0) continue;
         const int existing=f->m_baseZ+f->m_size-1;
@@ -1406,13 +1413,16 @@ static void build(World &world,Zone &zone,const TownPlan &town,int base,WardPoin
         // coursed footing and the uphill side a retaining wall.
         const int street=terraceAt(town,lot.street.u,lot.street.v);
         int lift=terraceAt(town,u,v)-street;
-        lift=std::clamp(lift,-lot.path,lot.path);
-        if(house.shop>=0) lift=std::clamp(lift,-1,1);
-        // Patch 735 (the player, 2026-12-10: "The wagon rides building is below the ground"): the wagon office stands
-        // level with its street, so its wagon drives out of the carriage bay on the level (carriageWay).
-        else if(house.board==trade::StableBoard) lift=0;
-        else if(house.board<0 && house.kind==WardBuilding::Cottage)++lift;
+        lift=std::clamp(lift,0,std::max(0,lot.path-1));
+        if(house.shop>=0 || house.board>=0 || house.kind==WardBuilding::Inn ||
+           house.kind==WardBuilding::Bakery || house.kind==WardBuilding::Stable)lift=0;
         const int floor=common+street+lift;
+        const int tradeId=house.shop>=0?house.shop:house.board==trade::BakeryBoard?int(orders::OvenTrade):-1;
+        if(tradeId>=0) {
+            const WardPoint centre{house.u,house.v};
+            if(wardX(town,centre)/256==zone.m_position[0] && wardY(town,centre)/256==zone.m_position[1])
+                zone.m_shopRoofs.push_back({wardX(town,centre),wardY(town,centre),floor+house.eaves+3,tradeId});
+        }
         const Site site{world,zone,town,house,floor,low};
         for(int a=-hw-1;a<=hw+1;++a) for(int b=-hd-1;b<=hd+1;++b) {
             const WardPoint pt{u+a,v+b};
@@ -1559,10 +1569,9 @@ static void build(World &world,Zone &zone,const TownPlan &town,int base,WardPoin
         const Lot &lot=all[size_t(seat.lot)];
         const WardHouse &house=lot.house;
         const int street=terraceAt(town,lot.street.u,lot.street.v);
-        int lift=std::clamp(terraceAt(town,house.u,house.v)-street,-lot.path,lot.path);
-        if(shopAt(fronts,house.u,house.v)>=0) lift=std::clamp(lift,-1,1);
-        else if(house.kind==WardBuilding::Stable && homeTradeLot(town,house.u,house.v)) lift=0;   // patch 735
-        else if(house.kind==WardBuilding::Cottage)++lift;
+        int lift=std::clamp(terraceAt(town,house.u,house.v)-street,0,std::max(0,lot.path-1));
+        if(shopAt(fronts,house.u,house.v)>=0 || house.kind==WardBuilding::Inn ||
+           house.kind==WardBuilding::Bakery || house.kind==WardBuilding::Stable)lift=0;
         const int floor=common+street+lift;
         for(int a=-house.halfU-1;a<=house.halfU+1;++a) for(int b=-house.halfV-1;b<=house.halfV+1;++b) {
             const WardPoint at=houseSpot(house,{house.u+a,house.v+b});

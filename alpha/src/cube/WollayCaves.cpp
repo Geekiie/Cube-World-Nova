@@ -85,13 +85,29 @@ void shaft(Zone &zone, int cx, int cy, int floor, int top, Mouth mouth,bool livi
         if (r <= 5) {
             col.at(floor)=stone(x,y,floor);
             for (int z=floor+1;z<=top;++z) col.at(z)=dry;
+            const bool broad=living && mouth==HollowTree;
+            if(broad && r<3) {
+                for(int z=floor+1;z<=top;++z)col.at(z)=stone(x,y,z);
+                if((dx==0 && std::abs(dy)==2) || (dy==0 && std::abs(dx)==2)) {
+                    const int stop=dy==2?14:dx==2?2:dy==-2?6:10;
+                    for(int h=top+1-stop;h>floor+1;h-=16)
+                        col.at(h)=Block(Color(135,156,103),13|inside);
+                }
+            }
             if (r >= 3) {
-                for (int z=top-1-stairPhase(dx,dy); z>floor; z-=32) {
+                // Start at the south door. Project onto a common square flight, two
+                // blocks per rise, with level corner landings and no open centre.
+                const int run=dy==r?dx+r:dx==r?3*r-dy:dy==-r?5*r-dx:7*r+dy;
+                const int phase=broad?((run*4/r+24)%32)/2:stairPhase(dx,dy);
+                // Join the entrance bridge (x through +2) to the first turn.
+                // The underlying return flight stays a full turn below it.
+                if(broad && dy==r && dx>=3 && top>floor)col.at(top-1)=bridge;
+                for (int z=top-1-phase; z>floor; z-=broad?16:32) {
                     col.at(z)=bridge;
-                    if(living && mouth==HollowTree && z>=top-13) {
+                    if(living && mouth==HollowTree && z>=top-15) {
                         const int depth=top-z;
                         col.at(z)=Block(Color(151-depth*2,117-depth,72-depth),BlockTree|inside);
-                        if(r==5 && (depth==6 || depth==12))
+                        if(r==5 && (depth==5 || depth==12))
                             col.at(z)=Block(Color(115,157,135),13|inside);
                     }
                 }
@@ -116,6 +132,7 @@ void shaft(Zone &zone, int cx, int cy, int floor, int top, Mouth mouth,bool livi
                 }
             }
             if (r>=3 && r<=5 && dy>0 && abs(dx)<=2) col.at(top)=bridge;
+            if(living && r>=3 && r<=5 && dy>0 && dx==-2)col.at(top+1)=bark;
             if (r<=5) for(int z=top+9;z<=top+14;++z) col.at(z)=bark;
         }
     }
@@ -412,7 +429,7 @@ void resident(World &world, Zone &zone, int x, int y, int z, int race, unsigned 
     spawn->race=race;
     spawn->hostilityType=HostilityEnemy;
     spawn->position=plasma::Vector<3,Fixed>(Fixed(x)+0.5f,Fixed(y)+0.5f,Fixed(z+1));
-    spawn->level=encounterLevel(world.m_generationSeed,x,y,roll);
+    spawn->level=encounterLevel(world.m_generationSeed,x,y,roll,world.m_compactSettlements,world.m_livingGeography);
     zone.m_spawns.push_back(spawn);
 }
 }
@@ -642,7 +659,7 @@ void carveCaves(World &world, Zone &zone)
     chest.size=plasma::Vector<3,float>(3.f,2.f,2.f);
     chest.rotation=1; chest.active=StaticObjectStockedChest;
     chest.inventory.m_inventoryTabs.resize(5);
-    chest.inventory.add(world.randomItem(encounterLevel(world.m_generationSeed,ox+216,gy,17),ItemRarityBlue));
+    chest.inventory.add(world.randomItem(encounterLevel(world.m_generationSeed,ox+216,gy,17,world.m_compactSettlements,world.m_livingGeography),ItemRarityBlue));
     zone.m_objects.push_back(chest);
     if(world.m_hasMarketWard)deepChambers(zone,s,world.m_livingGeography);
     if(world.m_livingGeography) {

@@ -32,6 +32,7 @@
 
 #include "cube/BytesIO.h"
 #include "cube/Creature.h"
+#include "cube/Spawn.h"
 #include "cube/CreatureIds.h"
 #include "cube/CubeShader.h"
 #include "cube/Sprite.h"
@@ -540,6 +541,14 @@ constexpr float MissionSignScale = 0.82f;
 // The living minimap's reach in blocks while it draws (0 on the full map): its sites, journal
 // pins and creature signs stay within the ground it shows.
 float s_miniReach = 0.f;
+thread_local std::vector<std::pair<int,int>> missionSites;
+bool firstMission(int x,int y)
+{
+    for(const auto &site:missionSites)
+        if(std::abs(x-site.first)<5 && std::abs(y-site.second)<5)return false;
+    missionSites.emplace_back(x,y);
+    return true;
+}
 // Patch 756 (the player, 2026-12-12: zoomed all the way in, the minimap "does make the minimap larger,
 // but it doesn't look closer in like it should"): past the default zoom (1) the minimap's reach
 // narrows as the big map's zoom grows, 380 blocks at 1 times zoom^-0.75 (226 at 2, 114 at 5, about
@@ -565,14 +574,14 @@ WorldMap::MiniView WorldMap::miniView(float mapZoom)
     // at 10), so zooming in also reads closer. Below 0.35 it is the continent: the entered lands' coarse shape within 8640 blocks
     // at 0.35 (Alpha's 0.025), widening as the zoom falls, up to 26000 (the shown regions' box).
     MiniView v{};
-    const float z = (std::clamp)(mapZoom, 0.01f, 10.f);
+    const float z = (std::clamp)(mapZoom, 0.01f, 4.f);
     v.distant = z < 0.35f;
     if (v.distant) {
         v.extent = 30.f;
         v.reach = (std::clamp)(8640.f * std::sqrt(0.35f / z), 8640.f, 26000.f);
     } else {
         const float n = (std::min)(z, 3.f);
-        v.extent = 30.f * std::pow(n / 0.35f, 0.2252f);
+        v.extent = 27.f * std::pow(n / 0.35f, 0.2252f);
         // Patch 756: past the default zoom the ground narrows with the zoom up to its last step
         // (10), not only to 3 and by a fifth, so the minimap looks closer in (MiniCloser).
         v.reach = z <= 1.f ? MiniNearReach * std::pow(z, -0.2f) : MiniNearReach * std::pow(z, -MiniCloser);
@@ -659,11 +668,11 @@ void cutWalls(WorldMap &map, const plasma::Vector<3, Fixed> &center, const plasm
         const float shade = alongY ? 0.72f : 0.82f;
         for (const auto &col : columns) {
             const D3DCOLOR color = D3DCOLOR_XRGB(int(col.color[0] * shade), int(col.color[1] * shade), int(col.color[2] * shade));
-            const float x0 = alongY ? sign * c : col.a0, x1 = alongY ? sign * c : col.a1;
-            const float y0 = alongY ? col.a0 : sign * c, y1 = alongY ? col.a1 : sign * c;
+            const float x0 = alongY ? sign * (c + .018f) : col.a0, x1 = alongY ? sign * (c + .018f) : col.a1;
+            const float y0 = alongY ? col.a0 : sign * (c + .018f), y1 = alongY ? col.a1 : sign * (c + .018f);
             const size_t start = vertices.size();
             if (!project(x0, y0, col.top, color) || !project(x1, y1, col.top, color) ||
-                !project(x1, y1, lowest, color) || !project(x0, y0, lowest, color)) {
+                !project(x1, y1, (std::max)(lowest,col.top-6.f), color) || !project(x0, y0, (std::max)(lowest,col.top-6.f), color)) {
                 vertices.resize(start);
                 continue;
             }
@@ -719,6 +728,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
 {
     m_clock += milliseconds;
     s_miniReach = !full && reach > 0.f ? reach : 0.f;
+    missionSites.clear();
 
     // A 45 degree perspective moved to (centerX, centerY) of the window.
     float focal = 1.0f / tan(0.39269909f);
@@ -740,6 +750,12 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     projection.m_elements[13] = 0.0f;
     projection.m_elements[14] = -0.10001f;
     projection.m_elements[15] = 0.0f;
+    // A HUD relief has fixed scale. Perspective near the eye can project a
+    // mountain across the entire inventory as the camera turns.
+    if(!full) {
+        projection[10]=.18f;projection[11]=0.f;
+        projection[14]=130.f;projection[15]=300.f;
+    }
     plasma::Matrix<float> placement;
     placement.identity();
     placement.translate((centerX - width * 0.5f) / width * 2.0f, (centerY - height * 0.5f) / height * 2.0f, -0.1f);
@@ -755,12 +771,24 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     view.rotateZ(0.0f);
     view.rotateX(rotation[0]);
     view.rotateZ(rotation[2]);
+    m_projection=projection;
+    m_view=view;
+    m_view.scale(.125f,.125f,.125f);
 
     RECT previousClip{};DWORD previousScissor=FALSE;
     m_device->GetScissorRect(&previousClip);
     m_device->GetRenderState(D3DRS_SCISSORTESTENABLE,&previousScissor);
     // Patch 722: the minimap is a free piece of land again, not cut to a box (patch 487's corner).
     m_device->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE);
+    if(!full) {
+        const int rx=(std::min)(232,(std::max)(1,width/4)),ry=(std::min)(165,(std::max)(1,height/4));
+        RECT clip{(std::max)(0,centerX-rx),(std::max)(0,height-centerY-ry),
+                  (std::min)(width,centerX+rx),(std::min)(height,height-centerY+ry)};
+        if(clip.left<clip.right && clip.top<clip.bottom) {
+            m_device->SetScissorRect(&clip);
+            m_device->SetRenderState(D3DRS_SCISSORTESTENABLE,TRUE);
+        }
+    }
     m_device->SetRenderState(D3DRS_ZENABLE, TRUE);
     m_shader->apply();
     m_shader->setFogScale(1000000.0f);
@@ -810,8 +838,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     // two wheel steps; 756 took it to zoom 2, and in between the minimap swelled on screen while the
     // trim was still wide), so the minimap goes from whole zones to a clean square without a jump
     // and then keeps about one size. miniCut is its half size in blocks (0: none).
-    const float miniShare=!full && living && terrain && 0.35f<=zoom ? miniShared(s_miniReach) : 1.f;
-    const float miniCut=miniShare>1.f ? float(footprint)+256.f*(std::clamp)((1.2f-miniShare)/0.2f,0.f,1.f) : 0.f;
+    const float miniCut=!full && living && terrain && zoom>=.35f ? float(footprint) : 0.f;
     // Patch 763: the zones whose model this minimap drew, for the cut's walls.
     std::vector<std::pair<int,int>> cutZones;
     DWORD previousPlanes=0;
@@ -980,7 +1007,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                 // region never draws nothing.
                 // 2.2.16: ready() uploads a model the map thread prepared (a few per frame).
                 const bool modelDrawable = tile && tile->m_sprite && tile->m_sprite->ready();
-                if (living && shapes && (!modelDrawable || tile->m_appearanceTime)) {
+                if (living && shapes && !modelDrawable) {
                     auto spot = shapes->fine.find({x, y});
                     if (spot != shapes->fine.end()) drawPiece(*spot->second, i, j, full ? 0.62f : 0.75f);
                 }
@@ -1025,8 +1052,8 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                 // The zone's model, rising by a tenth of a unit per millisecond left; an undiscovered zone darker
                 // unless it is the target of a mission under way.
                 if (tile && tile->m_sprite) {
-                    if (miniCut > 0.f && modelDrawable && !tile->m_appearanceTime) cutZones.push_back({x, y});
-                    float z = tile->m_baseZ - tile->m_appearanceTime * 0.1f;
+                    if (miniCut > 0.f && modelDrawable) cutZones.push_back({x, y});
+                    float z = tile->m_baseZ - (living ? 0.f : tile->m_appearanceTime * .1f);
                     tile->m_appearanceTime -= milliseconds;
                     if (tile->m_appearanceTime < 0)
                         tile->m_appearanceTime = 0;
@@ -1091,6 +1118,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
         cutWalls(*this, center, projection * view, width, height, miniCut, cutZones);
     }
 
+    m_device->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1.f,0);
     if (full && terrain) {
         // The missions under way in the center's region, turning, and the cities more than 512 blocks from
         // the player, 100 blocks over the ground; at least 2 and at most 10 times their size.
@@ -1131,6 +1159,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                     // 2.2.9: a dungeon the guild sent the traveler to shows whether or not they have been there.
                     const bool guildSite = record.mission.kind == MissionDungeon && siteRevealed(mx,my);
                     if (((visitedMission && seenOnChart(mx,my)) || guildSite) && record.mission.kind && (record.mission.progress != MissionCompleted || clearedDungeon)) {
+                    if(!firstMission(mx,my))continue;
                         Sprite *sign = m_world->m_spriteManager.sprite(clearedDungeon ? SpriteSkull : SpriteMission);
                         plasma::Matrix<float> model;
                         model.identity();
@@ -1168,14 +1197,11 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
         }
     }
     if (terrain) {
+        drawGuildMarkers(center,zoom,radius,full,signProjection); // 2.2.11 guild journal
         drawGuildSites(center,zoom,radius,full,signProjection);
         drawRumorSites(center,zoom,radius,full,signProjection); // 2.2.15 places townsfolk told of
         drawPins(center,zoom,radius,full,signProjection);       // patch 723: the traveler's own pins
-        drawGuildMarkers(center,zoom,radius,full,signProjection); // 2.2.11 guild journal
     }
-    m_projection = projection;
-    m_view = view;
-    m_view.scale(0.125f, 0.125f, 0.125f);
 
     // The creatures to sign: players, enemies of a mission, and (zoomed in) vendors, within radius
     // zones (at least one).
@@ -1208,8 +1234,12 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
               (creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagMissionResident)))) {
             if (!shopSigns)
                 continue;
-            if(wagonOffice.found && (creature->m_entityData.questZone[2]&0xffff0000)==wollay::orders::FamilyTag &&
-               (creature->m_entityData.questZone[2]&255)==wollay::orders::StableTrade) continue;
+            if(living && m_world->m_marketTerritories>=7 && (creature->m_entityData.questZone[2]&0xffff0000)==wollay::orders::FamilyTag)continue;
+            if(living && m_world->m_marketTerritories>=7) {
+                const int role=wollay::wardRole(*creature);
+                if(role==wollay::Mender || role==wollay::Smith || role==wollay::Keeper ||
+                   role==wollay::Baker || role==wollay::Merchant)continue;
+            }
             unsigned char classType = creature->m_entityData.classType;
             if (classType != ClassInnkeeper && classType != ClassItemVendor && classType != ClassArmorVendor &&
                 classType != ClassWeaponVendor && classType != ClassAnalyzer && classType != ClassSmith &&
@@ -1262,7 +1292,15 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
         return at;
     };
     auto signAt = [&](const Creature *c) {
-        return c->m_entityData.hostilityType == HostilityFriendlyNpc ? onRoof(c->m_drawnPosition) : c->m_drawnPosition;
+        const auto &e=c->m_entityData;
+        if(e.hostilityType!=HostilityFriendlyNpc)return c->m_drawnPosition;
+        const auto &slot=e.spawnSlot;
+        if(slot[0]>=0 && slot[1]>=0 && slot[2]>=0) {
+            const auto *home=m_world->zone(slot[0],slot[1]);
+            if(home && size_t(slot[2])<home->m_spawns.size() && home->m_spawns[slot[2]])
+                return onRoof(home->m_spawns[slot[2]]->position);
+        }
+        return onRoof(e.position);
     };
     for (std::vector<SignedCreature>::iterator it = creatures.begin(); it != creatures.end(); ++it) {
         // A black silhouette, larger and without depth writes.
@@ -1371,6 +1409,37 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
             }
         }
     }
+    if(terrain && living && shopSigns) {
+        const int range=miniCut>0.f?int(miniCut):(std::max)(1,radius)*256;
+        const int x0=int(center[0]),y0=int(center[1]);
+        for(int x=(x0-range)/256;x<=(x0+range)/256;++x)
+        for(int y=(y0-range)/256;y<=(y0+range)/256;++y) {
+            const auto *home=m_world->zone(x,y);
+            if(!home || !wasVisited(x,y))continue;
+            for(const auto &roof:home->m_shopRoofs) {
+                if(std::abs(roof.x-x0)>range || std::abs(roof.y-y0)>range || !seenOnChart(roof.x,roof.y))continue;
+                const auto icon=roof.trade<0?shop_icons::alpha(SpriteSmithySign):shop_icons::tradeSign(roof.trade);
+                if(!icon.any())continue;
+                Sprite *sign=shop_icons::sprite(sprites,m_shader->getDevice(),icon);
+                if(!sign)continue;
+                const plasma::Vector<3,Fixed> at{Fixed(roof.x)+.5f,Fixed(roof.y)+.5f,Fixed(roof.z)};
+                for(int pass=0;pass<2;++pass) {
+                    plasma::Matrix<float> model;
+                    model.identity();
+                    model.translate(plasma::Vector<3, float>(at - center));
+                    const float scale=pass?signScale:outlineScale;
+                    model.scale(scale,scale,scale);
+                    model.scale(0.5f, 0.5f, 0.5f);
+                    model.rotateZ(-rotation[2]);
+                    model.translate(-sign->sizeX() * 0.5f, -sign->sizeY() * 0.5f, -sign->sizeZ() * 0.5f);
+                    m_shader->setMaterialColor(pass?plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f):plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f));
+                    m_shader->getDevice()->SetRenderState(D3DRS_ZWRITEENABLE, pass?TRUE:FALSE);
+                    m_shader->setMatrices(model, m_view, signProjection);
+                    sign->draw();
+                }
+            }
+        }
+    }
     if(wagonOffice.found && shopSigns) {
         const int ox=int(std::floor(wagonOffice.doorX)),oy=int(std::floor(wagonOffice.doorY));
         const int range = s_miniReach > 0.f ? int(miniCut > 0.f ? miniCut : s_miniReach) : (radius < 1 ? 1 : radius) * 256;
@@ -1397,6 +1466,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     }
     m_device->SetScissorRect(&previousClip);
     m_device->SetRenderState(D3DRS_SCISSORTESTENABLE,previousScissor);
+    if(!full)m_device->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1.f,0);
 }
 
 void WorldMap::enterRegions()
@@ -1892,6 +1962,13 @@ constexpr int SlabDepth=24, SlabGap=10;
 constexpr int SurfaceStride=4, TileColumns=256/SurfaceStride;
 void surveyColumn(World &world,Zone &zone,int x,int y,SurfaceMean (&group)[SurfaceKinds]) {
     Field &field=zone.m_fields[x+y*256];
+    if(!field.m_blocks || field.m_size<=0) {
+        const int wx=zone.m_position[0]*256+x,wy=zone.m_position[1]*256+y;
+        const float surface=world.wildSurfaceAt(wx,wy);
+        if(surface<=0.f)group[Water].add(0,{80,100,255});
+        else group[Land].add(int(surface),MapColor(world.rockColor(wx,wy,int(surface),&zone)));
+        return;
+    }
     int read=field.m_size-1;
     while(read>=0 && field.getBlock(read).blockType()==BlockAir) --read;
     const int height=field.m_baseZ+read;
@@ -2461,6 +2538,7 @@ void WorldMap::drawGuildSites(const plasma::Vector<3, Fixed> &center,float zoom,
         if(record->mission.kind==MissionDungeon && record->mission.progress==MissionCompleted)continue;
         if(full && record->mission.kind==MissionDungeon)continue; // the full map's own sign shows it
         if(!full && (std::fabs(float(record->center[0]-center[0]))>reach || std::fabs(float(record->center[1]-center[1]))>reach))continue;
+        if(!firstMission(int(record->center[0]),int(record->center[1])))continue;
         plasma::Matrix<float> model;
         model.identity();
         model.translate((float)(record->center[0]-center[0]),(float)(record->center[1]-center[1]),
@@ -2544,6 +2622,7 @@ void WorldMap::drawRumorSites(const plasma::Vector<3, Fixed> &center,float zoom,
         if(!full && (std::fabs(dx)>reach || std::fabs(dy)>reach))continue;
         Sprite *sign=m_world->m_spriteManager.sprite(s[3]==3?SpriteCity:SpriteMission);
         if(!sign)continue;
+        if(s[3]!=3 && !firstMission(s[0],s[1]))continue;
         float ground=float(s[2]);
         if(s[2]<=0) {
             const Region::Record *record=m_world->getRecord(s[0]/2048,s[1]/2048);
@@ -2701,6 +2780,7 @@ void WorldMap::drawGuildMarkers(const plasma::Vector<3, Fixed> &center,float zoo
         const float dx = float(Fixed(m[0]) - center[0]), dy = float(Fixed(m[1]) - center[1]);
         const float shrink = 1.f;
         if (!full && (std::fabs(dx) > reach || std::fabs(dy) > reach)) continue;
+        if(!firstMission(m[0],m[1]))continue;
         float ground = float(m[2]);
         if (m[2] < -30000) {
             const Region::Record *record = m_world->getRecord(m[0] / 2048, m[1] / 2048);

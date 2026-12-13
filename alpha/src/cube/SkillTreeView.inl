@@ -248,7 +248,7 @@ struct View {
     int picking = -1;                 // the key whose picker is open
     skin::Rect picker, pickAuto, pickClear;
     std::vector<Hit> picks;           // node ids in the picker
-    int dragNode = 0;                 // a learned ability pressed in the tree (a drag once it moves)
+    int dragNode = 0, dragSlot = -1;
     bool dragLive = false;
     float pressX = 0.f, pressY = 0.f;
     unsigned castSeen = 0;            // the last of Book::casts drawn
@@ -300,10 +300,10 @@ bool assignAbility(GameController &g,int slot,int id)
 {
     auto &me = *g.m_player;
     if (!view().reader.matches(me,g.m_selectedCharacter)) return false;
-    return saveLesson(g,[&] {
-        if (changed(*bookOf(me))) learn(me,view().pending);
-        place(me,slot,id);
-    });
+    if(id && id!=0xffff && (!node(id) || !bookOf(me)->ranks[id])) {
+        say(L"Click Learn before assigning this ability."); return false;
+    }
+    return saveLesson(g,[&] { place(me,slot,id); });
 }
 // The book's spec tree of a tab (TreeSpecA 0 .. TreeSpecD 3; -1 for the others).
 int specOfTab(int tab) { return specOfTree(tab); }
@@ -1274,7 +1274,7 @@ void opened(GameController &g)
     v.note.clear();
     v.hovered = 0;
     v.picking = -1;
-    v.dragNode = 0;
+    v.dragNode = 0; v.dragSlot = -1;
     v.dragLive = false;
 }
 
@@ -1289,8 +1289,10 @@ void tick(GameController &g, int ms, ServerUpdates &out)
         v.reader.remember(me,g.m_selectedCharacter);
         v.lastPlayer=nullptr;
     } else if(v.reader.seal==traveler::Seal{} && me.m_legacySeal!=traveler::Seal{})v.reader.remember(me,g.m_selectedCharacter);
-    // The book was closed: its pending ranks are learned.
-    if (v.wasOpen && !g.m_skillsOpen && !commit(g, false)) g.m_skillsOpen = true;
+    if (v.wasOpen && !g.m_skillsOpen) {
+        v.dragNode=0; v.dragSlot=-1; v.dragLive=false;
+        if (auto *b=bookFor(g)) v.pending=b->ranks;
+    }
     if (!v.wasOpen && g.m_skillsOpen) opened(g);
     v.wasOpen = g.m_skillsOpen;
     // Technique icons for the hotbar (Alpha's ability icon table).
@@ -1535,12 +1537,25 @@ void release(GameController &g, int button)
             if (inside(g, v.keyRects[s])) {
                 const Node *n = node(v.dragNode);
                 if (!n) break;
-                if (!assignAbility(g,s,n->id)) break;
+                if (v.dragSlot>=0) {
+                    auto &me=*g.m_player;
+                    int current[SlotCount]; keys(me,current);
+                    const Node *known[96];
+                    int count=knownActives(me,known,96), other=0xffff;
+                    for(int i=0;i<count;++i)
+                        if(activeAbility(*known[i])==current[s]) other=known[i]->id;
+                    if(s==v.dragSlot || current[v.dragSlot]!=activeAbility(*n)) break;
+                    if(!saveLesson(g,[&]{ place(me,v.dragSlot,other); place(me,s,n->id); })) break;
+                } else if (!assignAbility(g,s,n->id)) break;
                 g.playSound(SoundMenuSelect);
                 say(std::wstring(n->name) + L" is on ability key " + keyName(s) + L".");
                 break;
             }
-    } else if (v.dragNode && !v.dragLive && g.m_skillsOpen) say(L"Drag it onto a key below, or press its bound key.");
+    } else if (v.dragNode && !v.dragLive && g.m_skillsOpen) {
+        if (v.dragSlot>=0) v.picking=v.dragSlot;
+        else say(L"Drag it onto a key below, or press its bound key.");
+    }
+    v.dragSlot=-1;
     v.dragNode = 0;
     v.dragLive = false;
 }
@@ -1678,7 +1693,15 @@ bool click(GameController &g, int button)
                 g.playSound(SoundMenuDropItem);
                 say(L"Key " + keyName(s) + L" is left empty.");
             } else {
-                v.picking = s;
+                int current[SlotCount]; keys(me,current);
+                const Node *known[96];
+                const int count=knownActives(me,known,96);
+                for (int i=0;i<count;++i) if(activeAbility(*known[i])==current[s]) {
+                    auto p=g.m_engine->getPointer();
+                    v.pressX=p[0]; v.pressY=p[1]; v.dragSlot=s;
+                    v.dragNode=known[i]->id; v.dragLive=false; break;
+                }
+                if(!v.dragNode) v.picking=s;
                 g.playSound(SoundMenuSelect);
             }
             return true;
@@ -1691,7 +1714,7 @@ bool click(GameController &g, int button)
         // A learned ability: pressed to be dragged onto a key (a press without a drag does nothing more).
         if (left && n->kind == KindActive && v.pending[n->id] > 0 && belongs(*n, e.classType, e.specialization)) {
             const auto p = g.m_engine->getPointer();
-            v.dragNode = n->id;
+            v.dragSlot=-1; v.dragNode = n->id;
             v.dragLive = false;
             v.pressX = p[0];
             v.pressY = p[1];
@@ -1752,7 +1775,6 @@ bool click(GameController &g, int button)
         if (confirmPrice(cost, 3, std::wstring(L"Click again to become a ") + specName(e.classType, spec) + L".")) {
             if (!saveLesson(g,[&] {
                 me.m_inventory.m_copperBalance -= cost;
-                if (changed(b)) learn(me,v.pending);
                 if (e.specialization < specCount(e.classType)) unlearn(me,TreeSpecA + e.specialization);
                 e.specialization = (unsigned char)spec;
                 cleanAbilitySets(b);

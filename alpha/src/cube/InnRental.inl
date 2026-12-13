@@ -107,19 +107,18 @@ std::wstring rent(GameController &g,const Creature &keeper) {
     if(!store(g,s,next,-cost))return L"I couldn't enter your name. Keep your coin a moment.";
     s.next=0;poll(g);return L"Let me see which room is yours.";
 }
-void reply(GameController &g,const ServerUpdates::ScarPassage &e) {
+std::wstring reply(GameController &g,const ServerUpdates::ScarPassage &e) {
     auto &s=desk(g);auto next=s.wallet;const auto n=next.waiting;
-    if(!s.readable || !n.number || n.book!=e.discoveries || n.number!=e.depth)return;
-    Booking answer{n,e.layer,e.move};if(!wollay::inns::validBooking(answer))return;
+    if(!s.readable || !n.number || n.book!=e.discoveries || n.number!=e.depth)return {};
+    Booking answer{n,e.layer,e.move};if(!wollay::inns::validBooking(answer))return {};
     if(answer.room)next.held=answer;
     next.waiting={};
-    if(!store(g,s,next,e.move==wollay::inns::Booked?0:n.fee))return;
+    if(!store(g,s,next,e.move==wollay::inns::Booked?0:n.fee))return {};
     std::wstring words;
     if(answer.room)words=L"Room "+std::to_wstring(answer.room)+L", up the stair by the side wall. The number is by the door. Checkout is at ten.";
     else if(e.move==wollay::inns::Full)words=n.fee?L"Every room is spoken for tonight. Here's your fare back.":L"Every room is spoken for. Hold on to your old slip.";
     else words=n.fee?L"I couldn't put that night in the book. Here's your fare back.":L"Bring your slip to the keeper before checkout.";
-    auto *keeper=g.m_world.creatureByID(e.anchor);
-    g.speakNearby(keeper && g.m_world.interactionLine(g.m_player->sightPosition(),keeper->sightPosition(),7.f)?keeper->m_id:g.m_player->m_id,words,true);
+    return words;
 }
 // Patch 737 (InnRegister.h roomDoor): a shut guest room door the traveller cannot open from where they stand: any
 // room but the one their slip is for tonight (the host has the last word, lockedTo).

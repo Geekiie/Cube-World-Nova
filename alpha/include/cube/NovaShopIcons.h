@@ -65,14 +65,10 @@ inline Sign byClass(int classType)
 
 constexpr int CityQuarterTag = 0x43510000, CityQuarterFence = 11; // CityQuarters.inl Tag, Kind::Fence
 
-inline Sign kind(const Creature &c)
+inline Sign tradeSign(int trade)
 {
-    const auto &e = c.m_entityData;
-    const int tag = e.questZone[2];
-    const int family = tag & 0xffff0000;
-    if (family == wollay::orders::FamilyTag) {
-        namespace st = wollay::settlement;
-        switch (tag & 255) {
+namespace st = wollay::settlement;
+        switch (trade) {
         case st::FarmStall: return built(Sheaf);
         case st::Grocer: return alpha(SpriteShopSign);
         case st::Herbalist: return built(Herb);
@@ -88,7 +84,16 @@ inline Sign kind(const Creature &c)
         case wollay::orders::StableTrade: return built(Wheel); // patch 725: the wagon office
         default: break;
         }
-        return byClass(e.classType);
+        return {};
+}
+inline Sign kind(const Creature &c)
+{
+    const auto &e = c.m_entityData;
+    const int tag = e.questZone[2];
+    const int family = tag & 0xffff0000;
+    if (family == wollay::orders::FamilyTag) {
+            const auto sign=tradeSign(tag & 255);
+        return sign.any()?sign:byClass(e.classType);
     }
     if (wollay::portResident(tag)) return built(Fish);
     if (wollay::pilgrim(tag)) {

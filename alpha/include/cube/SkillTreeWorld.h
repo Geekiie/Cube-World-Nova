@@ -676,6 +676,8 @@ inline bool poseShows(const Creature &c, const Book &b)
 {
     if (!b.poseAnimation || b.poseMs >= b.poseLength) return false;
     const auto &e = c.m_entityData;
+    if (isTechnique(b.poseAnimation) && e.stunTime<=0 && e.actionLockTime<=0 &&
+        b.poseMs<(std::max)(poseMark().holdMs,attack_motion::profile(b.poseAnimation).commit()))return true;
     if (e.currentAbility == AbilityNone) return true;
     const PoseMark &mark = poseMark();
     return mark.shows && e.currentAbility == mark.ability && e.timeSinceAbility >= mark.clock;
@@ -869,7 +871,7 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
     const int i = techniqueIndex(ability);
     Book *b = bookOf(c);
     if (i < 0 || i >= TechniqueTotal || !b || !b->knowsTechnique[i] || c.m_entityData.hp <= 0.f) return false;
-    if (c.m_entityData.stunTime > 0 || c.m_skillCooldowns[ability] > 0) return false;
+    if (c.m_entityData.actionLockTime>0 || c.m_entityData.binaryToggles.gliding || c.m_entityData.stunTime > 0 || c.m_skillCooldowns[ability] > 0) return false;
     if(strokeHeld(c))return false;
     const auto motion=attack_motion::profile(ability);
     const float mana = techniqueMana(c, ability);
@@ -970,7 +972,7 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
         me.retreat = aim * t.leap;
         me.retreat[2] = t.lift > 0.f ? t.lift : t.leap >= 0.f ? 3.f : 8.f; // 2.2.222: an ultimate's own height
     }
-    b->poseAnimation = motion ? ability : t.pose;
+    b->poseAnimation = motion ? ability : t.pose ? t.pose : AnimationPresentItem;
     b->poseMs = 0;
     const int fieldMs = t.pulses > 1 ? t.delayMs + t.pulses * (t.pulseMs > 0 ? t.pulseMs : 450) : 0;
     // 2.2.222: an ultimate holds its pose for its own wind-up (its hops pose again: stepFields).

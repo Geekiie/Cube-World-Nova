@@ -1332,6 +1332,40 @@ void addPopulation(World &w, Zone &z,int level) {
                 break;
             }
         }
+
+        // Sparse understory alongside the existing harvest sites. Use the
+        // native material and plant paths so picking and regrowth work in co-op.
+        if(look && z.m_cavernRelief) {
+            const std::string habitatName=look->name;
+            const bool fungi=habitatName=="Glowcap Grotto" || habitatName=="Spore Garden" ||
+                habitatName=="Glowworm Grotto" || habitatName=="Troll Grottos";
+            const bool lush=(look->trees!=0 && habitatName!="Petrified Forest" && habitatName!="Ironroot Fortress") || habitatName=="Mossy Grotto" || habitatName=="Overgrown Caverns";
+            if(lush || fungi) for(int i=0;i<5;++i) {
+                const auto &site=forage[i];
+                const int x=site[0]+(i%2?5:-5);
+                const int y=f && linked(z)?stairRow(z,f,caverns::grand_stair::Foot+caverns::grand_stair::Reach+8+site[1]+22):site[1];
+                const int wx=ax(z,f,x),wy=z.m_depthTownY+y;
+                if(!owns(z,wx,wy))continue;
+                const int foot=base(z,f)+surface(z,f,x,y)+1;
+                if(!w.getBlock(wx,wy,foot-1,&z).isSolid() ||
+                   w.getBlock(wx,wy,foot,&z).blockType()!=BlockAir ||
+                   w.getBlock(wx,wy,foot+1,&z).blockType()!=BlockAir)continue;
+                const plasma::Vector<3,Fixed> at{Fixed(wx)+.5f,Fixed(wy)+.5f,Fixed(foot)};
+                if(lush && (i==1 || i==4)) {
+                    auto *plant=new Spawn;
+                    plant->position=at;plant->race=i==1?RaceBush:RaceGinseng;
+                    plant->multipliers.hp=25.f;plant->hostilityType=HostilityAttackableObject;
+                    z.m_spawns.push_back(plant);
+                } else {
+                    Zone::ZoneItem flower;
+                    flower.item.category=ItemCategoryMaterial;
+                    flower.item.id=(fungi || i==2)?MaterialItemMushroom:MaterialItemHeartflower;
+                    flower.scale=.1f;flower.item.level=1;flower.position=at;
+                    flower.flags=1<<ZoneItemFlagGeneratedMaterial;
+                    z.m_items.push_back(flower);
+                }
+            }
+        }
         // Patch 712 (the player: "I couldn't find those flowers from that quest in the dungeon"): a designed floor is a
         // whole country, and its guild pair grew at two spots about the old tower cup. It now also grows in a stand
         // a few steps off every second foe post along the floor's way, so a gatherer who walks the floor meets it.

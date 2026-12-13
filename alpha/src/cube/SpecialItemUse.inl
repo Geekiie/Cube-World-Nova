@@ -26,6 +26,7 @@ struct UseFrame {
 struct UseState {
     bool waitRelease=false,wasHeld=false, resolved=false, fishing=false, art=false; int heldMs=0;
     bool castable=false; int castCheckMs=0;  // the rod's aim meets water in reach (fishingPrompt)
+    int windRepeatMs=0;
     bool castIce=false;                      // ... and the nearest water lies under fishing ice
     bool shoal=false; int shoalCheckMs=0;    // gliding: a sky shoal swims within net reach
 };

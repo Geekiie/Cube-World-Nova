@@ -181,7 +181,7 @@ bool SpeechWidget::drawPhrase(const std::wstring &text, const plasma::Vector<4, 
     font->measure(text, matrix, (float)m_textSize, 0.0f, 0.0f, 0.0f, 0.0f, minimum, maximum, 0, true, -1, false);
     int wordWidth = (int)(maximum[0] - minimum[0]);
     bool punctuation = spoken_tongue::tight(text);
-    const int limit=int(getContentWidth())-(pageFull?8:30);
+    const int limit=int(getContentWidth())-(pageFull?24:30);
     if(!speech_frame::placeWord(m_textCursor[0],m_textCursor[1],wordWidth,limit,punctuation,noSpace,pageFull!=nullptr)) {
         *pageFull=true;return false;
     }

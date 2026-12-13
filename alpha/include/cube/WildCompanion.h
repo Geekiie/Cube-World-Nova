@@ -13,7 +13,7 @@ void updateCompanionBond(World &,Creature &pet,int elapsed,ServerUpdates *,std::
 inline bool acceptsPetFood(const Creature::EntityData &animal,const Item &food) {
     return food.category==ItemCategoryPetFood && food.id==animal.race &&
         !(animal.appearance.appearanceFlags&(1<<AppearanceFlagSummoned)) &&
-        fieldcraft::kind(animal.questZone)<0 && ecology::role(animal.questZone[2])!=ecology::Fawn &&
+        (fieldcraft::kind(animal.questZone)<0 || (fieldcraft::kind(animal.questZone)==72 && food.id==PetFoodCarrot)) && ecology::role(animal.questZone[2])!=ecology::Fawn &&
         !ecology::roostSpirit(ecology::role(animal.questZone[2]));
 }
 }

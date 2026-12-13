@@ -7,8 +7,8 @@
 
 namespace cube::cliff_hook {
 using Point=plasma::Vector<3,Fixed>;using Vec=plasma::Vector<3,float>;
-constexpr float Reach=28.f,Snap=30.f;
-constexpr int Rest=1600;
+constexpr float Reach=36.f,Snap=39.f;
+constexpr int Rest=220;
 struct Seat {Point point{0,0,0},top{0,0,0};Vec normal{0,0,0},out{0,0,0};float distance=0;bool rim=false;};
 inline bool furniture(const Zone::Object &o) {
     const int t=o.type;
@@ -41,6 +41,13 @@ inline bool solid(World &w,const plasma::Vector<3,int> &p) {
 }
 inline bool holds(World &w,const Point &point,const Vec &normal) {
     return solid(w,toBlock(point+Point(normal*.145f)));
+}
+inline Vec sightAim(World &w,Creature &c,Point eye,Vec direction) {
+    const float d=w.cameraTerrainRay(eye,direction,Reach+32.f);
+    Vec toward(eye+Point(direction*(d+.04f))-c.sightPosition());
+    if(toward.squaredLength()<.1f)return direction;
+    toward.normalize();
+    return toward;
 }
 inline bool find(World &w,Creature &c,const Point &from,Vec aim,Seat &seat) {
     const float length=aim.length();if(!std::isfinite(length) || length<.001f)return false;

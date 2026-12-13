@@ -688,6 +688,7 @@ float World::terrainProfile(int x,int y,Zone *zone,float *wildRelief,bool sample
         }
     }
 
+    const float naturalHeight=height;
     if (square && square->kind != Region::Record::SceneryNone) {
         // A lake: a sunken landscape lowers the ground around the record's centre (a noisy disc of the
         // record's radius plus 256 blocks).
@@ -752,11 +753,29 @@ float World::terrainProfile(int x,int y,Zone *zone,float *wildRelief,bool sample
             }
         }
     }
-    if (!square || square->kind == Region::Record::SceneryNone || square->kind == Region::Record::SceneryForest) {
+    // The survey and live terrain share this calculation. A warped lake
+    // can reach the edge of its 2048-block record. Fade into the underlying
+    // surface before switching records instead of cutting a straight shore.
+    float rim=1.f;
+    if(m_livingGeography && square) {
+        constexpr int side=BlocksPerSceneryRecord;
+        const int u=x%side,v=y%side;
+        const int edge=(std::min)({u,v,side-1-u,side-1-v});
+        if(edge<200) {
+            const float spread=145.f+50.f*noise(x*.012+33.,y*.012+12.);
+            rim=relief::smooth(float(edge)/spread);
+            if(square->kind==Region::Record::SceneryLake || square->kind==Region::Record::SceneryCanyon ||
+               square->kind==Region::Record::SceneryPeak || square->kind==Region::Record::SceneryValley)
+                height=naturalHeight+(height-naturalHeight)*rim;
+        }
+    }
+    if (rim<1.f || !square || square->kind == Region::Record::SceneryNone || square->kind == Region::Record::SceneryForest) {
         NOVA_GEN_SPAN(DBiome);
         wollay::Land land = wollay::landAt(m_generationSeed,x,y,m_compactSettlements,m_livingGeography);
         if (land.biome != wollay::Native && height > 0.f) {
             float blend = (std::min)(1.f, land.edge/150.f) * (std::min)(1.f, height/18.f);
+            if(square && square->kind!=Region::Record::SceneryNone && square->kind!=Region::Record::SceneryForest)
+                blend*=1.f-rim;
             float ripple = noise(x*0.0085+317.0, y*0.0085+742.0);
             if (land.biome == wollay::Swamp)
                 height += blend * (-0.38f * height + 3.f*ripple);
@@ -8743,7 +8762,7 @@ void World::generateZone(int x, int y)
                 continue;
             const int px = int(plant->position[0]), py = int(plant->position[1]), pz = int(plant->position[2]);
             const unsigned key = wollay::landHash(unsigned(m_generationSeed) ^ 0x77696c64u, px, py);
-            if (key % 2u) continue;
+            if (key % 4u) continue;
             plant->race = randomCreatureRace(px, py, pz, false, zone);
             plant->hostilityType = HostilityEnemy;
             plant->multipliers = Spawn().multipliers;
@@ -9400,7 +9419,8 @@ void World::generateZone(int x, int y)
     ::cube::nova_perf::zoneMark(::cube::nova_perf::GenTownRoads);
     wollay::generateCaves(*this,*zone);
     if(m_hasMarketWard) heights::buildSky(*this,*zone);
-    wollay::generateArena(*this,*zone);
+    // Retire the painted wilderness pitch and its wildlife truce together.
+    zone->m_arenaKind=0;zone->m_arenaFloor=0;
     // Patch 697 (the player: "This road into the village went over water and there's no support beams
     // under it"): any paved deck left hanging over water, whoever laid it (cart road, ward street,
     // frontage lane), stands on joists every fourth block and piles driven to the bed where the
@@ -9591,15 +9611,6 @@ void World::generateZone(int x, int y)
             const int wx=int(drop.position[0]),wy=int(drop.position[1]),z=int(drop.position[2]);
             if (wx<baseX || wx>=baseX+BlocksPerZone || wy<baseY || wy>=baseY+BlocksPerZone)
                 return false;
-            // 2.2.5: Alpha strews a mushroom or heartflower on 1 grass column in 150 (about
-            // 400 in an open zone) and a frozen heartflower on 1 snow column in 300. Worlds from
-            // revision 6 keep 1 in 5 of the grass finds and 1 in 2 of the snow ones, chosen by
-            // position hash after Alpha's own draws, so no later rand() shifts. Saved zones keep
-            // what they hold.
-            if (m_marketTerritories>=6) {
-                const unsigned keep=drop.item.id==MaterialItemFrozenHeartflower?2u:5u;
-                if (wollay::landHash(m_generationSeed^0x464c5752,wx,wy)%keep!=0u) return true;
-            }
             // This also covers country paths and weathered stones outside town plans.
             if (getBlock(wx,wy,z-1,zone).blockType()==BlockRoad ||
                 getBlock(wx,wy,z,zone).blockType()==BlockRoad) return true;
@@ -10060,6 +10071,31 @@ void World::generateZone(int x, int y)
                 setBlock(baseX+plank.cell%256,baseY+plank.cell/256,plank.z,plank.block,zone);
                 deckTop[plank.cell]=short(plank.z);
             }
+        }
+    }
+    if(atTown && m_livingGeography) {
+        // Recheck the actual street deck after late terrain, tree and bank passes.
+        const int common=wollay::townPublicFloor(roadTown,int(record.height));
+        for(int j=0;j<256;++j)for(int i=0;i<256;++i) {
+            const int x=baseX+i,y=baseY+j;
+            const auto &field=zone->m_fields[i+256*j];
+            if(!field.m_blocks || !field.m_size || zone->roadParcel(x,y))continue;
+            const auto street=wollay::streetAt(roadTown,x,y);
+            if(!street.within || !(street.road || street.plaza) || street.channel || street.crossing ||
+               street.wall || wollay::townPublicPlot(street.u,street.v) || wollay::civicHallPlot(roadTown,street.u,street.v))continue;
+            const int ground=common+wollay::terraceAt(roadTown,street.u,street.v);
+            const auto type=getBlock(x,y,ground,zone).blockType();
+            if(type==BlockBuilding || type==BlockWater)continue;
+            bool obstructed=false;
+            for(int h=1;h<=5;++h) {
+                const auto b=getBlock(x,y,ground+h,zone).blockType();
+                if(b==BlockSolid || b==BlockTree || b==BlockLeaves || b==BlockGrass || b==BlockRock ||
+                   b==BlockGround || b==BlockSand || b==BlockSnow || b==BlockRoad) {
+                    setBlock(x,y,ground+h,airCube,zone);obstructed=true;
+                }
+            }
+            if(obstructed && type!=BlockRoad && getBlock(x,y,ground-1,zone).isSolid())
+                setBlock(x,y,ground,Block({118,114,106},BlockRoad),zone);
         }
     }
     ::cube::nova_perf::zoneMark(::cube::nova_perf::GenRestore);

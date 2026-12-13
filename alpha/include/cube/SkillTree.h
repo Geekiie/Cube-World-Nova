@@ -1063,7 +1063,7 @@ inline int tierPoints(int tree) { return general(tree) ? 3 : 2; }
 constexpr int UltimateRow = 7;
 inline int tierRows(int tree) { return general(tree) ? 7 : UltimateRow + 1; }
 inline int tierLevel(int row) { return row >= UltimateRow ? 20 : 1 + 2 * row; }
-inline int tierNeed(int tree, int row) { return row >= UltimateRow && !general(tree) ? 20 : row * tierPoints(tree); }
+inline int tierNeed(int tree, int row) { return row >= UltimateRow && !general(tree) ? 20 : (row == 1 && !general(tree) ? 1 : row * tierPoints(tree)); }
 // A node the character may hold: a general node, or one of its class (a specialization node only of
 // the chosen specialization).
 inline bool belongs(const Node &n, int cls, int spec)

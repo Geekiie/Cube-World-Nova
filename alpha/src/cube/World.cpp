@@ -1587,8 +1587,7 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
             updates->particles.push_back(particles);
         }
         if (target->m_entityData.hostilityType == HostilityEnemy &&
-            (target->m_entityData.binaryToggles.dodge ||
-             (target->m_entityData.flags & (1 << CreatureFlagMovementBlocked)))) {
+        target->m_entityData.binaryToggles.dodge) {
             ServerUpdates::SoundPacket sound;
             sound.position = target->m_entityData.position;
             sound.pitch = (float)rand() * 0.3f / float(RAND_MAX) + 1.0f;
@@ -2826,7 +2825,7 @@ void World::dropLoot(Creature *creature, std::set<Zone *> *changedZones)
     if (!m_client && creature->m_entityData.questZone[2]==0x56414c45) {
         Item lantern;
         if (nova::makeDefinedItem("lantern-vale:lantern",lantern))
-            dropReservedItem(lantern,creature->m_entityData.position,0,1.f,changedZones,owner);
+            dropReservedItem(lantern,creature->m_entityData.position,0,1.f,changedZones,nullptr);
     }
     if (!m_client && !getName().empty()) sky::mineGlass(*this,*creature,owner,changedZones);
     if (!m_client && !getName().empty()) guild::spoil(*this,*creature,owner,changedZones);
@@ -2864,7 +2863,7 @@ void World::dropLoot(Creature *creature, std::set<Zone *> *changedZones)
         ecology::spoils(*this,*creature,owner,changedZones);
     if (role==omen::Pollen) {
         Item pollen;pollen.category=ItemCategoryMaterial;pollen.id=omen::PollenMaterial;pollen.level=1;
-        dropReservedItem(pollen,creature->m_entityData.position,0,1.f,changedZones,owner);
+        dropReservedItem(pollen,creature->m_entityData.position,0,1.f,changedZones,nullptr);
         return;
     }
     if (creature->m_entityData.hostilityType == HostilityEnemy &&
@@ -2876,7 +2875,7 @@ void World::dropLoot(Creature *creature, std::set<Zone *> *changedZones)
         armor.modifier = rand();
         armor.rarity = (unsigned char)(ItemRarityGreen + rand()%2);
         armor.level = (short)creature->m_entityData.level;
-        dropReservedItem(armor,creature->m_entityData.position,0.f,1.f,changedZones,owner);
+        dropReservedItem(armor,creature->m_entityData.position,0.f,1.f,changedZones,nullptr);
     }
 
     std::vector<Item *> worn;
@@ -2903,7 +2902,7 @@ void World::dropLoot(Creature *creature, std::set<Zone *> *changedZones)
                                                                  1.0f - rand() * 2.0f / float(RAND_MAX), 0.0f));
         // Each offset below draws x, then y; here the original draws the index, then the rotation.
         dropReservedItem(*worn[rand() % worn.size()], creature->m_entityData.position + offset,
-                         rand() * 360.0f / float(RAND_MAX), 1.0f, changedZones,owner);
+                         rand() * 360.0f / float(RAND_MAX), 1.0f, changedZones,nullptr);
     }
 
     // A rolled weapon or armour: was one kill in 10 for every enemy, now one in
@@ -2921,14 +2920,14 @@ void World::dropLoot(Creature *creature, std::set<Zone *> *changedZones)
             plasma::Vector<3, Fixed> offset(plasma::Vector<3, float>(1.0f - rand() * 2.0f / float(RAND_MAX),
                                                                      1.0f - rand() * 2.0f / float(RAND_MAX), 0.0f));
             dropReservedItem(item, creature->m_entityData.position + offset, rand() * 360.0f / float(RAND_MAX),
-                             1.0f, changedZones,owner);
+                             1.0f, changedZones,nullptr);
         } else {
             Item item = randomArmor(level, randomRarity(creature->m_entityData.rarity, false), -1);
             item.varyLevel(0.05f, true);
             plasma::Vector<3, Fixed> offset(plasma::Vector<3, float>(1.0f - rand() * 2.0f / float(RAND_MAX),
                                                                      1.0f - rand() * 2.0f / float(RAND_MAX), 0.0f));
             dropReservedItem(item, creature->m_entityData.position + offset, rand() * 360.0f / float(RAND_MAX),
-                             1.0f, changedZones,owner);
+                             1.0f, changedZones,nullptr);
         }
     }
     // Pet food keeps its old one-in-fifty rate (one in 10 times one in 5) now that
@@ -2944,7 +2943,7 @@ void World::dropLoot(Creature *creature, std::set<Zone *> *changedZones)
         dropItem(food, creature->m_entityData.position + offset, rand() * 360.0f / float(RAND_MAX), 1.0f,
                  changedZones);
     }
-    loot::spoils(*this, *creature, owner, changedZones);
+    loot::spoils(*this, *creature, nullptr, changedZones);
     // 2.2.39: a great foe may leave a weapon with a spirit of its own (WeaponSpirits.h).
     if (!m_client && creature->m_entityData.hostilityType == HostilityEnemy)
         spirits::bestow(*this, *creature, owner, spiritSource(*this, *creature), changedZones);

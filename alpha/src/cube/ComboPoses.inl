@@ -46,6 +46,29 @@
         m_animation = AnimationNone;
         break;
     }
+    if(combo::pairedDaggers(nd) && (nMove==combo::AirSlash || nMove==combo::AerialStrike || nMove==combo::AirLunge)) {
+        // A compact right cut, left return and paired thrust. Keep the feet tucked.
+        const bool left=nMove==combo::AerialStrike, pair=nMove==combo::AirLunge;
+        const float side=left?-1.f:1.f;
+        auto ramp=[](float x){x=std::clamp(x,0.f,1.f);return x*x*(3.f-2.f*x);};
+        const float hit=ramp((nT-nA*.72f)/(nS*.75f));
+        const float w=ramp(nT/(nA+1.f))*(1.f-ramp((nT-nA-nS)/(std::max)(1.f,nD-nA-nS)));
+        const float arc=std::sin(hit*3.141593f);
+        for(int hand:{-1,1}) {
+            const bool active=pair || (left==(hand<0));
+            const NovaV3 to=pair?NovaV3(hand*(5.f-2.5f*hit),-1.f+12.f*hit,2.f):
+                active?NovaV3(hand*(7.f-11.f*hit),2.f+6.f*arc,5.f-6.f*hit):NovaV3(hand*6.f,1.f,2.f);
+            auto &offset=hand>0?rightHandOffset:leftHandOffset;
+            offset=(to-(hand>0?rightHandPosition:leftHandPosition))*w;
+            (hand>0?rightHandRotation:leftHandRotation)=NovaV3(active?-76.f:-24.f,0.f,
+                pair?hand*9.f:active?hand*(-57.f+123.f*hit):hand*21.f)*w;
+        }
+        bodyRotation[2]+=pair?0.f:side*(50.f*hit-24.f)*w;
+        bodyRotation[0]-=(pair?20.f:9.f)*w;
+        rightFootLift+=(left?2.f:4.f)*w;leftFootLift+=(left?4.f:2.f)*w;
+        pairedStrike=true;blendRate=.10f;
+        break;
+    }
     if (combo::greatCut(nMove)) {
         // A knot stores the grip, the cutting plane, the hips and the planted
         // foot. Each outgoing tangent is reused by every legal next cut.

@@ -110,47 +110,7 @@ inline void lay(GameController &g, const Sigil &s, int age)
     const float turn = s.yaw * .0174533f;
     const Tone steel(.72f, .88f, 1.f, 1.f);
     switch (s.kind) {
-    case concord::CircleOpen: {
-        // The circle opens around the foe, turns slowly, and brightens at each of the host's four pulses.
-        const float R = s.radius;
-        float pulse = 0.f;
-        for (int beat = 0; beat < 4; ++beat) {
-            const float d = (float(age) - float(350 + 600 * beat)) / 130.f;
-            pulse = (std::max)(pulse, std::exp(-d * d));
-        }
-        const float open = smooth(float(age) / 420.f);
-        const float a0 = turn + float(age) * .00035f;
-        tell::arcAt(g, s.at, R, a0, a0 + 6.2831853f * open, .17f + .06f * pulse,
-                    brush(s.tone, (.50f + .25f * pulse) * envelope, 1.f + .2f * pulse), .5f, 64);
-        tell::arcAt(g, s.at, R * .82f, a0, a0 + 6.2831853f * open, .07f, brush(s.tone, .38f * envelope), .45f, 56);
-        if (open < .98f)
-            break;
-        // Eight runes between the rings, turning against them.
-        for (int i = 0; i < 8; ++i) {
-            const float a = turn - float(age) * .0006f + .7853982f * float(i);
-            const Pos at = tell::offset(s.at, std::cos(a) * R * .91f, std::sin(a) * R * .91f);
-            const float deg = a * 57.29578f;
-            const tell::Brush b = brush(s.tone, (.55f + .2f * pulse) * envelope, 1.1f);
-            tell::piece(g, at, deg + 90.f, .34f, .10f, .03f, b);
-            tell::piece(g, at, deg, .10f, .26f, .03f, b);
-        }
-        // A star of two triangles, turning the other way.
-        for (int t = 0; t < 2; ++t)
-            for (int k = 0; k < 3; ++k) {
-                const float r = R * .55f;
-                const float a1 = turn + float(age) * .0004f + 3.1415927f * float(t) / 3.f * 1.f + 2.0943951f * float(k);
-                const float a2 = a1 + 2.0943951f;
-                const float mid = (a1 + a2) * .5f, half = (a2 - a1) * .5f;
-                const float d = r * std::cos(half), length = 2.f * r * std::sin(half);
-                tell::runAt(g, s.at, mid + 1.5707963f, -length * .5f, length * .5f, -d, .06f,
-                            brush(s.tone, (.30f + .25f * pulse) * envelope), .45f, 16);
-            }
-        // Motes rising off the ring.
-        const float a = turn + float(age) * .0071f;
-        mote(g, tell::offset(s.at, std::cos(a) * R, std::sin(a) * R) + Pos(Fixed(0), Fixed(0), Fixed(.2f)),
-             {0.f, 0.f, 1.4f + 1.2f * pulse}, s.tone, .14f, 900);
-        break;
-    }
+    case concord::CircleOpen: break;
     case concord::Launch: {
         // A column of light lifts the foe; a ring at its feet draws in.
         const float R = s.radius * (1.f - .6f * smooth(u));

@@ -556,7 +556,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     const auto &cast=m_creature->m_journey;
     int attackClock=m_animationTime;
     const bool chargingArt=cast.pose==journey::Windup;
-    const auto chargedMotion = cast.poseMs>0 && m_animation!=AnimationActionLocked
+    const auto chargedMotion = m_skillPoseLength<=0 && cast.poseMs>0 && m_animation!=AnimationActionLocked
         ? attack_motion::journeyProfile(chargingArt ? cast.windupArt : cast.pose, chargingArt,
               cast.poseLength-cast.poseMs, cast.poseLength, attackClock)
         : attack_motion::Profile{};
@@ -3406,7 +3406,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     }
     // Shape the native detached hand joints throughout a charged move. The
     // observer reconstructs the same family from the equipment on the cast cue.
-    if(!chargedMotion && cast.poseMs>0 && cast.poseLength>0 && m_animation!=AnimationActionLocked) {
+    if(m_skillPoseLength<=0 && !chargedMotion && cast.poseMs>0 && cast.poseLength>0 && m_animation!=AnimationActionLocked) {
         const bool preparing=cast.pose==journey::Windup;
         const int art=preparing?cast.windupArt:cast.pose;
         const float passed=float(cast.poseLength-cast.poseMs);

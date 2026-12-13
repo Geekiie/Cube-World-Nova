@@ -482,13 +482,8 @@ void drawDecision(GameController &g) {
     const auto *p=g.m_player;
     if(!p || !isDowned(*p) || g.m_mapOpen){
         closeDecision();
-        if(p && !g.m_mapOpen && !aidStatus.empty())
-            skin::text(aidStatus,float(g.m_windowWidth)*.5f,float(g.m_windowHeight)*.29f,11.f,skin::pal::ink,1,true,2.f);
         return;
     }
-    const int seconds=(p->m_downBleedMs+999)/1000;
-    std::wstring status=p->m_downState==Pending?L"Down":p->m_downReviver?L"Being revived":L"Down  "+std::to_wstring(seconds)+L" s";
-    skin::text(status,float(g.m_windowWidth)*.5f,float(g.m_windowHeight)*.29f,11.f,skin::pal::ink,1,true,2.f);
     if(choice.sheet.open){if(canAnswer(g))dialog_menu::draw(g,choice.sheet);else closeDecision();}
 }
 bool controls(GameController &g,bool held,int ms,bool available,bool pressed) {
@@ -522,7 +517,7 @@ bool controls(GameController &g,bool held,int ms,bool available,bool pressed) {
             sheet.title=L"Waiting for help";sheet.body=L"An ally can still bring you back. Giving in ends this rescue.";
             sheet.choices={{1,L"Wait for help"},{2,L"Give in"}};
         }
-        g.m_livingInteractionHint=ready && !decisionOpen()?controls::interactionPrompt("interact",L"Choose"):std::wstring{};
+        g.m_livingInteractionHint=ready && !decisionOpen()?controls::interactionPrompt("interact",L"Recover"):std::wstring{};
         return true;
     }
     p->m_downHoldMs=(std::min)(p->m_downHoldMs,200);
@@ -613,33 +608,23 @@ void draw(GameController &g,Creature &c,const plasma::Matrix<float> &view) {
         }
     }
     const float radius=(std::max)(.55f,e.appearance.size[0]*.42f);
-    const int now=g.m_world.getClock();
     const float fill=std::clamp(c.m_downShown,0.f,1.f);
-    const bool late=c.m_downBleedMs<10000;
-    const float beat=.5f+.5f*std::cos(float(now%900)*(6.2831853f/900.f));
-    constexpr int Count=24;
+    constexpr int Count=64;
     auto *sprite=g.m_cubeSprite;
     for(int i=0;i<Count;++i) {
         const float a=(float(i)+.5f)/Count*6.2831853f;
         const Dir offset=right*(std::sin(a)*radius)+up*(std::cos(a)*radius);
         const float start=float(i)/Count,end=float(i+1)/Count;
         const float lit=std::clamp((fill-start)/(end-start),0.f,1.f);
-        const bool leading=fill>start && fill<end;
-        plasma::Vector<4,float> track=late?plasma::Vector<4,float>(.42f+.3f*beat,.08f,.06f,.85f):
-                                            plasma::Vector<4,float>(.16f,.13f,.10f,.8f);
-        const plasma::Vector<4,float> gold(1.f-.45f*fill,.78f+.22f*fill,.30f+.15f*fill,1.f);
-        plasma::Vector<4,float> color=track*(1.f-lit)+gold*lit;
-        float size=.055f+.03f*lit;
-        if(leading){color=plasma::Vector<4,float>(1.f,.96f,.80f,1.f);size=.095f+.02f*beat;}
+        const plasma::Vector<4,float> track(.08f,.10f,.14f,.88f), full(.44f,1.f,.78f,1.f);
+        const auto color=track*(1.f-lit)+full*lit;
+        const float size=.071f;
         g.m_shader->setMaterialColor(color);
         // Each cube tumbles about the ring as it turns; the filled ones spin faster.
-        const float spin=float(now%3600)*(lit>0.f?.3f:.1f)+i*15.f;
         plasma::Matrix<float> model;
         model.identity();
         model.translate(Dir(center+Pos(offset)));
         model.translate(float(g.m_drawOriginX),float(g.m_drawOriginY),0.f);
-        model.rotateZ(spin);
-        model.rotateX(spin*.6f);
         model.scale(size,size,size);
         model.translate(float(sprite->sizeX())*-.5f,float(sprite->sizeY())*-.5f,float(sprite->sizeZ())*-.5f);
         g.m_shader->setMatrices(model,view,g.m_projectionMatrix);

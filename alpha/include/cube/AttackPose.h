@@ -126,11 +126,11 @@ inline Pose sample(Profile m, int ms, bool twoHands, bool bowRight, bool crossbo
     case A::Stab: case A::Bash: {
         const bool bash=m.action==A::Bash;
         const float drive=m.action==A::Rush ? k : hit;
-        p.right=V(5.f-3.f*drive,1.f+10.5f*drive,1.f+1.6f*drive);
-        p.wrist=V(-84.f,0,-8.f);
-        p.left=V(-6.f,-1.f,1.f);
-        p.twist=-30.f+56.f*drive; p.lean=-19.f*drive;
-        p.stride=drive; p.dip=-1.1f; p.grip=twoHands && !bash;
+        p.right=V(6.f-4.7f*drive,-2.f+16.f*drive,3.f+1.2f*drive);
+        p.wrist=V(-43.f-46.f*drive,8.f,-20.f+21.f*drive);
+        p.left=V(-4.f-2.f*drive,5.f-7.f*drive,3.f);
+        p.twist=-37.f+73.f*drive; p.lean=6.f-31.f*drive;
+        p.stride=1.38f*drive; p.dip=-1.5f; p.grip=twoHands && !bash;
         if (bash) {
             p.left=V(-4.f+2.f*drive,4.f+7.5f*drive,2.f);
             p.off=V(0,0,90); p.right=V(5.f,-2.f,1.f);

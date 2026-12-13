@@ -166,7 +166,13 @@ int Creature::anticipationTime(int ability)
     // pose and the parry all read this. tell::natural gives Alpha's own.
     if (tell::rawDepth() == 0 && tell::candidate(*this, ability)) {
         const int raw = tell::natural(*this, ability);
-        return tell::windup(*this, ability, raw);
+        const int shown=tell::windup(*this,ability,raw);
+        const bool trained=isBoss() || m_entityData.classType!=ClassNone ||
+            (m_entityData.appearance.appearanceFlags & (1<<AppearanceFlagTinted));
+        if(!trained || shown<=raw)return shown;
+        // Compress only Nova's additional wind-up, keeping the native contact
+        // frame and a readable cue for the fastest attacks.
+        return (std::min)(shown,(std::max)(300,raw+(shown-raw)*3/5));
     }
     // 2.2.15: a combo move's timing comes from its table (CombatCombos.h), scaled as Alpha's are.
     if (const combo::Move *move = combo::find(ability))
@@ -3266,8 +3272,14 @@ float Creature::maxHP()
     // Patch 722 (the player: "for every extra person that attacks the enemy, it adds 1.25x max health"): a foe's
     // health is a quarter larger for each traveler beyond the first who has struck it (it was half as much
     // again per traveler, added on top).
-    if (m_entityData.hostilityType == HostilityEnemy)
-        hp *= std::pow(1.25f, float((std::clamp)(m_entityData.extraAttackers, 0, 9))) * difficulty::enemyHp(); // 2.2.20: world difficulty
+    if (m_entityData.hostilityType == HostilityEnemy) {
+        // Bound stacked spawn, rarity and gear multipliers before co-op scaling.
+        const float level=float((std::max)(1,m_entityData.level));
+        const float budget=(340.f+58.f*level+1.35f*level*level);
+        const bool boss=isBoss() || (m_entityData.appearance.appearanceFlags & (1<<AppearanceFlagTinted));
+        if(boss || hp>budget) hp=(std::min)(hp*(boss?.70f:1.f),budget);
+        hp *= (1.f+.14f*float((std::clamp)(m_entityData.extraAttackers,0,4)))*difficulty::enemyHp();
+    }
     return hp;
 }
 

@@ -1195,6 +1195,7 @@ inline int recoverLength(Creature &c, Mind &m, const Profile &p)
         scale = .65f;
     if (m.flags & Enraged)
         scale *= .8f;
+    if(bossTier(c) || c.m_entityData.classType!=ClassNone)scale*=.68f;
     return jitter(m, int(p.recover * scale));
 }
 inline int stalkLength(Creature &c, Mind &m, const Profile &p)
@@ -1204,6 +1205,7 @@ inline int stalkLength(Creature &c, Mind &m, const Profile &p)
         scale *= .6f; // 2.2.19
     if (m.bossPhase >= 2 || (m.flags & Enraged))
         scale *= .7f;
+    if(bossTier(c) || c.m_entityData.classType!=ClassNone)scale*=.52f;
     return int(float(between(m, p.stalkMin, p.stalkMax)) * scale);
 }
 inline int skillCooldown(Creature &c, Mind &m, unsigned char skill)
@@ -2695,11 +2697,17 @@ Verdict drive(World &w, Creature &c, Creature &t, int elapsed, ServerUpdates *ou
         e.binaryToggles.faceAim = false;
         e.binaryToggles.fastMovement = true;
         float x = -s.ux, y = -s.uy;
-        if (e.flags & (1 << CreatureFlagMovementBlocked)) {
-            const float turn = m.orbit;
-            const float ox = x;
-            x = -y * turn;
-            y = ox * turn;
+        // Steer around windows and break off the retreat if both sides are blocked.
+        auto clear=[&](float dx,float dy) {
+            auto at=c.sightPosition();
+            return w.interactionLine(at,at+Pos(Fixed(1.9f*dx),Fixed(1.9f*dy),Fixed(0)),2.5f);
+        };
+        if ((e.flags & (1 << CreatureFlagMovementBlocked)) || !clear(x,y)) {
+            const float side=m.orbit<0?-1.f:1.f;
+            const float tx=-y*side,ty=x*side;
+            if(clear(tx,ty)){x=tx;y=ty;}
+            else if(clear(-tx,-ty)){x=-tx;y=-ty;}
+            else {x=s.ux;y=s.uy;m.phaseLen=m.phaseMs;}
         }
         steer(e, x, y, 80.f);
         if (m.phaseMs >= m.phaseLen) {
@@ -2918,8 +2926,10 @@ Verdict drive(World &w, Creature &c, Creature &t, int elapsed, ServerUpdates *ou
         if (s.d <= s.reach * 1.05f) {
             halt(e);
             int length = jitter(m, p.windup, .8f, 1.25f);
-            if (unit(m) < .25f)
-                length += between(m, 300, 550); // a hesitation that baits an early dodge
+            if(bossTier(c) || e.classType!=ClassNone) {
+                length=length*3/4;
+                if(unit(m)<.12f)length+=between(m,120,240);
+            } else if(unit(m)<.25f)length+=between(m,300,550);
             enter(m, Windup, length);
             m.hurtWindup = 0.f;
             if (m.family == Undead && !armed(c)) {

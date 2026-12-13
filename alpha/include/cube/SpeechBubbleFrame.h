@@ -9,7 +9,7 @@ constexpr float tipX=125.f, tipY=170.f;
 // Native speech art gives text seven baselines above the tail and bottom rail.
 inline bool placeWord(int &x,int &y,int wordWidth,int limit,bool punctuation,bool noSpace,bool bubble)
 {
-    if(!noSpace)x+=punctuation?3:(bubble?8:14);
+    if(!noSpace)x+=punctuation?3:(bubble?10:14);
     if(!punctuation && x+wordWidth>limit && (x || !bubble)) {
         x=0;y+=18;
     }

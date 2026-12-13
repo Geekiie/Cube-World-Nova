@@ -531,9 +531,6 @@ void InventoryWidget::draw()
     }
 
     // The stack the pointer carries.
-    if (m_game->m_player->m_inventory.m_cursor.quantity)
-        m_game->drawItem(m_engine->getPointer()[0], m_engine->getPointer()[1], m_game->m_previewRotation, 0.05f * skin::scaleOf(this),
-                         &m_game->m_player->m_inventory.m_cursor.item, 0.0f);
 }
 
 bool InventoryWidget::contains(const plasma::Vector<2, float> &point)

@@ -519,9 +519,9 @@ std::wstring scenarioWords(const ServerUpdates::ScarPassage &e) {
     case 5:return L"You're carrying four of our notices already. That's as many as the guild lets one traveler hold.";
     case 6:return L"Somebody has already seen to that one.";
     case 7:return L"Quiet! They're close. I can't get out while they're about.";
-    case 8:return L"The door's open! I know the way home if you'll walk it with me.";
+    case 8:return L"I'm free! Walk me home?";
     case 9:return s && s->goal==Lost?L"You found me! I'll stay right behind you.":L"I'm right behind you.";
-    case 10:return L"Home! I could sit down right here in the road. Thank you.";
+    case 10:return L"Home at last! Collect your pay at the guild.";
     case 11:return L"They circle and circle. I cannot rest while they are here.";
     case 12:return L"Quiet at last. Thank you, traveler.";
     case 13:return s?L"So you're the one this town sends? We fight when you're ready. No hard feelings, after.":L"";

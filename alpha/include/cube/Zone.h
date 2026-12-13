@@ -540,6 +540,9 @@ public:
     Region::Cell cell;
     // Owned houses created by the house generator.
     std::vector<House *> m_houses;
+    // Derived from the same occupied lot as the counter. Never serialized.
+    struct ShopRoof { int x,y,z,trade; };
+    std::vector<ShopRoof> m_shopRoofs;
     std::vector<Record94 *> unused94; // owned; nothing fills or reads it, the destructor deletes its elements
     int m_harborCrewFirst=0,m_harborCrewCount=0;
     // 2.2.10 rare elites (RareElites.h): their base slots, so a zone saved before them keeps its timers.

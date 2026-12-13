@@ -31,7 +31,7 @@ int tradeValue(const Item &);
 // dropped a worn piece one time in 4 and a rolled weapon or armour one time
 // in 10 (about one kill in three left gear). Elites (tinted), boss races and
 // vases keep the old odds.
-constexpr int OrdinaryWornGearChance=14, OrdinaryRolledGearChance=30;
+constexpr int OrdinaryWornGearChance=4, OrdinaryRolledGearChance=10;
 constexpr int EliteRolledGearChance=10, PetFoodChance=50;
 // Coins replace part of the gear value: the native coin roll is multiplied by
 // CoinBonusPercent / 100 for ordinary enemies.

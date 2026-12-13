@@ -12,6 +12,7 @@
 // Header-only data and identity (client and host): the table, the actor tag, the boss tint, the
 // keepsake items (names, lore, models). The host logic is src/cube/QuestScenarios.inl (TownGuild.cpp).
 #include "cube/Item.h"
+#include "cube/CreatureIds.h"
 #include "cube/ItemIds.h"
 #include "cube/RaceIds.h"
 #include <string>
@@ -739,6 +740,26 @@ inline Item keepsake(int scenarioIndex,int level) {
     item.level=short(level<1?1:level);
     return item;
 }
+// Keep old named trinkets readable. New contracts alternate supplies and wearable gear.
+inline Item award(int id,int level,int profession) {
+    const auto *s=scenario(id);
+    if(!s)return Item();
+    const unsigned roll=(unsigned(id)*2654435761u)>>24;
+    if(s->tier>=Rare && roll%4==0)return keepsake(id,level);
+    Item item;
+    item.level=short(level<1?1:level);
+    if(s->tier==Common && roll%3==0) {
+        item.category=ItemCategoryConsumable;item.id=ConsumableLifePotion;
+        return item;
+    }
+    const int gear[]={ItemCategoryHands,ItemCategoryFeet,ItemCategoryShoulder,ItemCategoryChest,ItemCategoryRing};
+    item.category=gear[roll%(s->tier==Common?4:5)];item.id=0;
+    item.material=item.category==ItemCategoryRing?ItemMaterialSilver:
+        profession==ClassWarrior?ItemMaterialIron:profession==ClassRogue?ItemMaterialCotton:
+        profession==ClassRanger || profession==ClassRunekeeper?ItemMaterialLinen:ItemMaterialSilk;
+    item.rarity=static_cast<unsigned char>(s->tier);
+    return item;
+}
 inline const wchar_t *keepsakeName(const Item &item) {
     const auto *s=scenario(keepsakeScenario(item));
     return s?s->gift:nullptr;
@@ -769,7 +790,7 @@ inline Item picture(int id,int level) {
         Item chart;chart.category=ItemCategoryNeck;chart.modifier=KeepsakeMark+0xff00;chart.rarity=2;chart.level=short(level<1?1:level);
         return chart;
     }
-    return keepsake(id,level);
+    return award(id,level,ClassWarrior);
 }
 inline bool chartPicture(const Item &item){return item.category==ItemCategoryNeck && item.modifier==KeepsakeMark+0xff00;}
 } }

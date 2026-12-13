@@ -1049,7 +1049,7 @@ inline void build(Grid &G,const Plan &p,bool scar) {
         if(!linkedLower){at(9,9,x,y);plannedMark(Stall,x,y,1,1,4,2,false);spot(5,y,Market,0);}
         at(11,5,x,y);plannedMark(Crate,x,y,0,0,1,0,false);
         at(12,6,x,y);plannedMark(Crate,x,y,0,0,2,1,false);
-        if(!linkedLower){at(11,14,x,y);plannedMark(Cart,x,y,1,2,3,p.theme,false);}
+        at(11,14,x,y);plannedMark(Cart,x,y,2,2,1,91,false);
         if(!linkedLower){at(-9,9,x,y);plannedMark(Stall,x,y,1,1,4,1,false);spot(-5,y,Market,1);}
         at(-11,5,x,y);plannedMark(Crate,x,y,0,0,2,0,false);
         at(-12,7,x,y);plannedMark(Crate,x,y,0,0,1,1,false);
@@ -3109,6 +3109,11 @@ inline Part markPart(const Mark &m,int x,int y,int h,int standing=-1000) {
     }
     case Cart: {
         const int ax=std::abs(dx),ay=std::abs(dy);
+        if(m.style==91) {
+            // Stair camp drinking trough. Leave the walking surface open over the water.
+            if(k!=1 || dx< -2 || dx>1 || ay>2)return Part::None;
+            return dx==-2 || dx==1 || ay==2?Part::Iron:Part::FallWater;
+        }
         if(k<1 || k>2 || ax>m.radius || ay>m.stalk)return Part::None;
         if(k==1)return (ax==m.radius && ay==m.stalk)?Part::Iron:Part::Plank;
         return (ax==m.radius || ay==m.stalk)?Part::Iron:Part::Ore;

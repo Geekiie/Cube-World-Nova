@@ -13,10 +13,13 @@ void drawCliffHook(Creature &traveler,SpriteManager &sprites,Sprite *unit,CubeSh
     const V hand=rig.m_rightHandMatrix*V(rig.m_handsSprite->sizeX()*.5f,rig.m_handsSprite->sizeY()*.5f,
                                        rig.m_handsSprite->sizeZ()*.54f);
     const auto &q=state.visibleHook;
-    const V seat(float(q[0]+originX),float(q[1]+originY),float(q[2]));
+    const V anchorPoint(float(q[0]+originX),float(q[1]+originY),float(q[2]));
+    const float age=float(state.poseLength-state.poseMs);
+    const float flight=(std::clamp)(age/110.f,0.f,1.f);
+    const V seat=hand+(anchorPoint-hand)*flight;
     V outward=hand-seat;
     const float span=outward.length();
-    if(span<.83f || span>30.f)return;
+    if(span<.83f || span>42.f)return;
     outward*=1.f/span;
     const float yaw=std::atan2(-outward[0],outward[1])*57.29578f;
     const float tilt=std::atan2(outward[2],std::hypot(outward[0],outward[1]))*57.29578f;

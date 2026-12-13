@@ -64,6 +64,7 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/FollowCamera.h"
 #include "cube/ShrineView.h"
 #include "cube/ShrineOffering.h"
+#include "cube/PartyRoster.h"
 #include "cube/TownGuild.h"
 #include "cube/QuestScenarios.h"
 #include "cube/GuildContracts.h"
@@ -396,7 +397,7 @@ enum {
     PlantSpriteSlots = PlantCaveGrowth+cave_foliage::Looks*cave_foliage::Kinds
 }; // m_plantSprites, by plant type
 enum {
-    PartyLifeBarCount = 3
+    PartyLifeBarCount = 10
 }; // the other members of a party of four
 enum {
     PetSearchRadiusSquared = 25
@@ -3819,7 +3820,6 @@ void GameController::craft()
         int sound=SoundCraft;
         float volume=1.f;
         switch(m_craftingFormula.workstationRequired) {
-        case WorkstationWater:sound=SoundWaterSplash01;volume=.46f;break;
         case WorkstationCampfire:sound=field_sound::Ladle;volume=.46f;break;
         default:break;
         }
@@ -8103,6 +8103,18 @@ Creature *GameController::activeMerchant()
 
 void GameController::closeMerchant()
 {
+    if(m_player && (m_boundMerchantId || m_tradePanel->isVisible())) {
+        auto &bag=m_player->m_inventory;
+        if(bag.m_cursor.quantity>0) {
+            const int tab=bag.itemTab(bag.m_cursor.item);
+            if(tab>=0) {
+                bag.stowStack(bag.m_cursor,tab);
+                bag.m_cursor=ItemStack{};
+                m_inventoryWidget->updateRows();
+                m_inventoryWidget->updateScrollButton();
+            }
+        }
+    }
     m_tradePanel->setVisible(false);
     m_tradeCreature = nullptr;
     m_boundMerchantId = 0;
@@ -9862,7 +9874,9 @@ void GameController::update(int elapsed)
     if(m_player)m_player->m_fieldWorkingProgress=-1.f;
     const bool holdingCraft = m_player && m_blueprintNode && m_blueprintNode->isVisible() &&
         m_blueprintPreview->isCraftButtonHovered() && m_inputs[InputMouseLeft];
-    if (!holdingCraft || !wollay::sameRecipe(m_craftingFormula,m_blueprintPreview->m_formula)) {
+    if (!holdingCraft && m_craftingProgress<0.f) m_craftStreak=0;
+    if (!m_player || !m_blueprintNode || !m_blueprintNode->isVisible() ||
+        !wollay::sameRecipe(m_craftingFormula,m_blueprintPreview->m_formula)) {
         m_craftStreak = 0;
         m_craftingProgress = -1.0f;
     }
@@ -10473,11 +10487,21 @@ void GameController::update(int elapsed)
             continue;
         }
         if(e.reply==wollay::inns::RoomReply) {
-            inn_rental::reply(*this,e);
+            const auto receipt=inn_rental::reply(*this,e);
             auto &menu=chatMenu();auto *keeper=m_world.creatureByID(e.anchor);
+            if(receipt.empty())continue; // Retransmission of an already settled booking.
             if(keeper && menu.open && menu.speaker==keeper->m_id) {
-                for(auto &choice:menu.choices)if(choice.ask==AskRent)choice.label=inn_rental::label(*this,*keeper);
+                if(m_livingSpeaker==keeper->m_id)clearNearbySpeech();
+                for(auto &choice:menu.choices)if(choice.ask==AskRent) {
+                    choice.label=inn_rental::label(*this,*keeper);
+                    choice.note.clear();
+                }
                 rebuildChat(*this,*keeper);
+                menu.ui.choicesOnly=false;
+                menu.ui.body=receipt;
+            } else if(m_player) {
+                const bool nearKeeper=keeper && m_world.interactionLine(m_player->sightPosition(),keeper->sightPosition(),7.f);
+                speakNearby(nearKeeper?keeper->m_id:m_player->m_id,receipt,true);
             }
             continue;
         }
@@ -11285,16 +11309,10 @@ void GameController::update(int elapsed)
     for (std::vector<plasma::Node *>::iterator it = m_partyLifeBars.begin(); it != m_partyLifeBars.end(); it++)
         (*it)->setVisible(false);
     int partyIndex = 0;
-    int partyBarX = 310;
-    for (std::map<long long, Creature *>::iterator it = m_world.m_creatures.begin(); it != m_world.m_creatures.end();
-         it++) {
-        Creature *&member = it->second;
-        if (!member)
-            continue;
-        if (partyIndex >= (int)m_partyLifeBars.size())
-            break;
-        if (member->m_entityData.hostilityType != HostilityPlayer || member == m_player)
-            continue;
+    const int partyColumns=party_roster::columns(m_windowWidth);
+    for (auto *member:party_roster::members(m_world,m_player)) {
+        if (partyIndex >= (int)m_partyLifeBars.size())break;
+        const int partyBarX=310+220*(partyIndex%partyColumns);
         std::wstringstream text;
         text << (int)member->m_entityData.hp << L"/" << (int)member->maxHP();
         m_partyLifeBars[partyIndex]->setVisible(true);
@@ -11324,9 +11342,8 @@ void GameController::update(int elapsed)
         m_partyLifeBars[partyIndex]->setText(L"class", text.str(), true);
         plasma::Transformation *transformation = m_partyLifeBars[partyIndex]->transformation();
         transformation->m_translation =
-            plasma::Vector<2, float>((float)partyBarX, 30.0f) - transformation->m_pivot.value();
+            plasma::Vector<2, float>((float)partyBarX, 30.0f+80.f*(partyIndex/partyColumns)) - transformation->m_pivot.value();
         m_partyLifeBars[partyIndex]->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
-        partyBarX += 220;
         m_partyLifeBarFills[partyIndex]->transformation()->m_deformation.value().identity();
         m_partyLifeBarFills[partyIndex]->transformation()->m_deformation.value().scale(
             member->m_entityData.hp / member->maxHP(), 1.0f, 1.0f);
@@ -11376,7 +11393,10 @@ void GameController::update(int elapsed)
         if(m_inputs[InputKeyControl] && !specialUse.art) action.pickupKey|=8;
         // 2.2.39: this jump's air dash already went to the Shift dash (AirArts.inl).
         if(combat_moves::airborne(*m_player) && m_player->m_moves.airDashUsed) action.pickupKey|=journey::SpentDashBit;
-        action.position=plasma::Vector<3,int>(cursorRay*1000.f);
+        const auto &tool=m_player->m_entityData.equipment.special;
+        const bool grappling=specialUse.art && tool.category==ItemCategorySpecial && tool.id==journey::Hook;
+        const auto ray=grappling?cliff_hook::sightAim(m_world,*m_player,m_cameraPosition,cursorRay):cursorRay;
+        action.position=plasma::Vector<3,int>(ray*1000.f);
         m_player->m_interactions.push_back(action);
         m_journeyPressed=artPressed;
     }
@@ -12474,7 +12494,7 @@ void GameController::update(int elapsed)
     // A click outside the interface with a carried stack drops one item of it.
     static bool clickWasDown;
     if (m_inputs[InputMouseLeft] && !clickWasDown && m_player->m_inventory.m_cursor.quantity != 0 &&
-        m_inventoryNode->isVisible() && !m_engine->getPointerNode()) {
+        m_inventoryNode->isVisible() && !m_tradePanel->isVisible() && !m_engine->getPointerNode()) {
         Interaction drop;
         drop.type = InteractionDrop;
         drop.item = m_player->m_inventory.m_cursor.item;
@@ -13184,7 +13204,13 @@ void GameController::update(int elapsed)
             // 2.2.223: no tackle card; R casts, winds, strikes or nets at once (SpecialItemUse.inl).
             line=tackle_menu::verb(*this);
             if(!line.empty() && line.find(L'(')==std::wstring::npos)line=controls::interactionPrompt("interact",line.c_str());
-            if(m_inputs[InputKeyR] && !interactWasDown)tookTackle=tackle_menu::act(*this,cursorRay,m_inputs[InputKeyShift]!=0);
+            const bool winding=angling::showingTackle(*m_player) && !m_inputs[InputKeyShift];
+            int &repeat=gear::useState().windRepeatMs;
+            repeat=(std::max)(0,repeat-milliseconds);
+            if(m_inputs[InputKeyR] && (!interactWasDown || (winding && !repeat))) {
+                tookTackle=tackle_menu::act(*this,cursorRay,m_inputs[InputKeyShift]!=0);
+                if(tookTackle)repeat=gear::LineRepeatMs;
+            } else if(m_inputs[InputKeyR] && winding)tookTackle=true;
         }
         if(line.empty() && !toolOffer.empty())line=toolOffer;
         if(line.empty())line=airways::prompt(*this,cursorRay,milliseconds);

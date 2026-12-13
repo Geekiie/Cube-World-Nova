@@ -96,7 +96,7 @@ inline Profile profile(int key)
 
     case tid(TkSmokeBomb): return {A::Stamp,E::Shadow,290,785};
     case tid(TkFanOfKnives): return {A::Scatter,E::Steel,290,775};
-    case tid(TkGouge): return {A::Stab,E::Steel,210,615};
+    case tid(TkGouge): return {A::Stab,E::Steel,255,680};
     case tid(TkEviscerate): return {A::Cross,E::Steel,290,805};
     case tid(TkToxicCloud): return {A::Pitch,E::Thorn,290,795};
     case tid(TkAmbushStrike): return {A::Stab,E::Shadow,210,705};

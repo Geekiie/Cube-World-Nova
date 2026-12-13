@@ -823,7 +823,7 @@ void pullHook(World &w,Creature &c,int ms,ServerUpdates &out) {
     s.hookTime-=ms; s.hookBeat-=ms;
     if(s.hookTime<=0) {aerialCue(w,c,HookSeatCue,0,out);return;}
     if(s.hookBeat>0) return;
-    s.hookBeat=100;
+    s.hookBeat=55;
     const Point start=c.sightPosition();
     Vec delta(s.hookPoint-start);
     const float length=std::sqrt(delta.squaredLength());
@@ -831,12 +831,15 @@ void pullHook(World &w,Creature &c,int ms,ServerUpdates &out) {
        c.m_entityData.equipment.special.id!=Hook || !w.interactionLine(start,s.hookPoint,cliff_hook::Snap) ||
        !cliff_hook::holds(w,s.hookPoint,s.hookNormal) || !cliff_hook::clearObjects(w,start,s.hookPoint,{0,0,0})) { s.hookTime=0; aerialCue(w,c,HookSeatCue,0,out);return; }
     if(s.hookLedge && mantle(w,c,out)) return; // 2.2.39: up and over the lip
-    if(length<1.6f) {aerialCue(w,c,HookSeatCue,(std::min)(s.hookTime,240),out);return;}
+    if(length<1.35f) {s.hookTime=0;aerialCue(w,c,HookSeatCue,0,out);return;}
     delta.normalize();
     const Vec &v=c.m_entityData.velocity;
     const float speed=v[0]*delta[0]+v[1]*delta[1]+v[2]*delta[2];
-    const float pull=(std::max)(0.f,(std::min)(3.2f,(std::min)(14.f,length*2)-speed));
-    if(pull>0) emit(w,c,Grapple,120,delta*pull,out);
+    const float wanted=(std::min)(23.f,4.f+length*3.f);
+    Vec impulse=delta*(wanted-speed)-(v-delta*speed)*.30f;
+    const float magnitude=impulse.length();
+    if(magnitude>8.f)impulse*=8.f/magnitude;
+    if(magnitude>.05f)emit(w,c,Grapple,120,impulse,out);
     aerialCue(w,c,HookSeatCue,(std::min)(s.hookTime,240),out);
 }
 }
@@ -1179,6 +1182,23 @@ void input(World &w,Creature &c,const Interaction &ev,ServerUpdates &out,std::se
     if(e.stunTime>0 || e.actionLockTime>0) { if(s.charging)breakCharge(w,c,out); s.charging=false; return; }
     Vec aim(ev.position); float length=aim.squaredLength(); if(length<900*900 || length>1010*1010) return;
     aim.normalize(); 
+    if(signal==Begin && (ev.pickupKey&12)==4 && e.equipment.special.category==ItemCategorySpecial &&
+       e.equipment.special.id==Hook) {
+        s.charging=false;
+        Vec impulse(0,0,0);float range=0;
+        if(aimHook(w,c,c.sightPosition(),aim,impulse,range)) {
+            s.direction=aim;
+            emit(w,c,Grapple,s.hookTime,impulse,out);
+            hookBite(w,c,out);
+        } else if(!s.hookTime) {
+            // Show the throw even if the ray finds only sky. Never pull toward air.
+            s.direction=aim;
+            emit(w,c,Grapple,270,impulse,out);
+            s.hookPoint=c.sightPosition()+Point(aim*12.f);
+            aerialCue(w,c,HookSeatCue,250,out);
+        }
+        return;
+    }
     if(signal==Begin) {
         if(!beginCharge(s,(ev.pickupKey&4)!=0,(ev.pickupKey&8)!=0,aim)) return;
         s.gripLeft=grip(e.equipment.weaponLeft);s.gripRight=grip(e.equipment.weaponRight);
