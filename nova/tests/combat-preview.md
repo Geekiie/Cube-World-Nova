@@ -1,4 +1,4 @@
-# Combat preview
+# Combat playtest
 
 Compare in the normal camera, first from behind and then side-on. Record the first impression before comparing the native model and timing. Try each action from rest, during an ordinary swing, against a target and into empty space. Check grounded feet, glove clearance, the release cue, impact on a hit only, and return to movement. Repeat on a peer where applicable. Live review is pending.
 
@@ -153,10 +153,8 @@ Use the equipped weapon art, hold it at full charge and release. Check both the 
 
 Compare Blade Tornado, Air Combo, Glider Dive, Fusion, Follow Up, Finisher and Forbidden against their existing dedicated motion, trail and contact events. Preserve their timing.
 
-## Local build and checks
+## Local checks
 
-Build the preview from this branch with nova/tools/build_nova.py. Pass the original Play Nova folder as --game and its sibling Play Nova Codex as --output. The normal installer contains the original published binaries. Keep the two preview hosts named NovaCube.exe and NovaServer.exe in the preview folder so NovaPlan includes them in its fingerprint. Write the preview revision to nova/codex-preview.json there.
-
-Compile nova/tools/NovaCodex.cs as an x86 Windows application using the .NET Framework compiler and alpha/platform/Nova.ico. Place NovaCodex.exe alongside the original NovaCube.exe. It resolves the sibling folder from its own path and runs the preview client with that folder as the working directory. Only copy saves and settings on first setup. Never synchronize saves back automatically.
+Use the [standard installation](../../README.md) for the playtest. Start `NovaCube.exe` in `Play Nova`. For co-op, check that the client and server report the same multiplayer fingerprint.
 
 The standalone combat_preview.cpp check uses the player compilation include paths and defines with assertions enabled. It samples every millisecond of the skill poses, checks the two-handed grip and verifies both greatsword loops and the charge-to-release transitions. The offline pass covered 94 technique entries, 10 elemental attacks, six class arts and 12 Journey transitions. Sound playback, perceived timing and co-op still need a live play pass.
