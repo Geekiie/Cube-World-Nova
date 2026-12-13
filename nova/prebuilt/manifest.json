@@ -1,17 +1,17 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-12 18:09:42",
-"commit": "7103d886feda911a9867d9aeae1a0f4fe98da1ba",
-"fingerprint": "2a0864cfd9e12f4181b9699b28ae9e1709b4b038246487a113ee13d837f89c87",
+"built": "2026-12-12 20:29:13",
+"commit": "929629ffaf2f4d6eae9383dabf27ce6b184be78d",
+"fingerprint": "5203dc1fcea0a63eeb49208c7448ad160ac062eed3b28704017fcada170e48ab",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
-"97936129c22e906aa1297e6eccf1ffe45980581d8b12f2a5e63568004b6ea42f"
+"689f6979d646a83b4e5bbde26f01f5db128aedcb5b423b855dbd36fb866d0717"
 ],
 "NovaServer.exe": [
 "nova/prebuilt/files/NovaServer.exe",
-"0ee88d37997fdf2a3427c05ade170db51fd4a62d4f4b44c7e5b11db6273844e8"
+"3857a4e51430d2d73c8c7cb5af04379b69d3d3c67d0a065afbe4bcc4124fbe7b"
 ],
 "concrt140.dll": [
 "nova/prebuilt/files/concrt140.dll",
@@ -507,15 +507,15 @@
 ],
 "nova/content/lantern-vale/vale_client.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_client.dll",
-"73fbd0a01662ebb17c10854c699db43c12b2dd142c7beb50d27f47c48de7812a"
+"1a42105e61ac2adf3e18a7417b64c227bd00a4d0dd7178f1747160cf1ead76a6"
 ],
 "nova/content/lantern-vale/vale_draw.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_draw.dll",
-"4d242adf49de7ab29c5e9d415c68a01229b8e9868a1bc3162766ff5d8042f5ca"
+"796ab235d9058ea4e0777bfdb64685cd3e8639df8bbca1bf1683ccf2fc60729a"
 ],
 "nova/content/lantern-vale/vale_server.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_server.dll",
-"427593e321105b5eecdf667167626afb39c855426f067e4895f401e18351abf1"
+"c99376e7fdf69fffb9b483857a45d0c9053ed49617be0a67a4b81441d090438a"
 ],
 "nova/content/lantern-vale/vale_visual.lua": [
 "nova/mods/lantern-vale/vale_visual.lua",
@@ -3523,7 +3523,7 @@
 ],
 "nova/content/wollay-quests/quest_client.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_client.dll",
-"73fb7506a33ed433c3c97e5f036a4aa955df917e4e4ea1251998a28874c39e77"
+"7a6e6539950bcbdd25c8dbbb394a2b88e7fd58a0d3393bce7a3978d10526e16b"
 ],
 "nova/content/wollay-quests/quest_exchange.lua": [
 "nova/mods/wollay-quests/quest_exchange.lua",
@@ -3535,7 +3535,7 @@
 ],
 "nova/content/wollay-quests/quest_server.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_server.dll",
-"62115386faeef4e7b19f9cd8982468be335add3a13046127877d1d701c901f06"
+"e726e034a483fe58297cbb88bf27e8f7cee772c7e8a03c69ea26cdac45406250"
 ],
 "nova/content/wollay-quests/quest_ui.lua": [
 "nova/mods/wollay-quests/quest_ui.lua",
@@ -3995,7 +3995,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/00-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/00-3.cub",
-"06c7995c98fc5f4f98ea69ed718e642ffab434852ed665d890bc8874ea40c413"
+"57a29b1167fb215787c3a81c2613d91ba49c9e961e97ff4b35de70e745233dca"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/00-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/00-4.cub",
@@ -4003,31 +4003,31 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/00-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/00-5.cub",
-"a00f978234cc6bff25c3bd708c069f7b71cd159fd1f0223b43a2ce984c36a916"
+"6cc9be43072a3a02a5fac3e9de0375d1f8d07a03cafba689bfcd9af178156f08"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/04-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/04-0.cub",
-"a07a1fae78cc70ce916e9eb2e1d6c656e8e4ba194f04726b0a98b6763d4b6167"
+"9a9e0528b9dbb69205b8920ba4b8a2e3ecfa7d5345c1dda7b9131844e7286c83"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/04-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/04-1.cub",
-"226ca98c1d8d55902be0a82b82793aae730e0cafff1a000a1bfac12b79439a24"
+"faeb66a937ced34ac123a591e1ddb61cbbb4690b8a282980100879ad0ce0b345"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/04-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/04-2.cub",
-"e71895d9cdebf4bad7b4413033b968c241a87cc9257611867d24523f9357d3f1"
+"d7f4d5b5ffffd2f106e5f0fa267e793414ebc00ff69d8e2e508a4568eeb29169"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/04-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/04-3.cub",
-"e046e164c36b51e7f1585ab9d6252733ac6f10e86cd7711ce618751eaaac2f2f"
+"b57b820ffa1c7a67c7d9e20938c59491056168a4bdffc85f75da830f79581147"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/04-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/04-4.cub",
-"7a6fce2bb2813c443f2d4d92a18301818cfdf62452b614018d4d799a20d0a25b"
+"61b31d8b0073f47389d6a3fa5b5fa0924752208fa7f35539479ba3b07699a450"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/04-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/04-5.cub",
-"3c9a8cad1db365f593f678a148100ace28aeae3a035de6b8bccdb44a45d9385c"
+"30cb2f6342764adc0f2d96bfd9f38018eb84976eba128e6c994dca81b3f8640b"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/08-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/08-0.cub",
@@ -4043,7 +4043,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/08-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/08-3.cub",
-"e1acfddfaba45067854374f7c1f17e55dfd5b055d7d3c5090434f8c0e9129369"
+"d3624df0073f0eeafdf1f10702c0e331d3174c4c4b64ed92ef4a7a3e74161a6a"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/08-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/08-4.cub",
@@ -4051,7 +4051,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/08-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/08-5.cub",
-"e2289e383eaf4508d21217f18160da2d4c21a0c8de73cd02d08a24f3c65cf44e"
+"4f309f141c68946474933c6ce71104ecaf4845a9b85431ebe856d1ff6865198b"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/09-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/09-0.cub",
@@ -4067,7 +4067,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/09-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/09-3.cub",
-"ae58fab7571933b17f429064ccff9a7a5f8149cd48b1bab7a07df61263bb98c7"
+"8dccb68ed8a6b2ced1683f58efb8a1dd76eab989a5780aae708d0d515e3ca605"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/09-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/09-4.cub",
@@ -4075,31 +4075,31 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/09-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/09-5.cub",
-"8ed4400c61fb2d07b75289090d51051626dcba72878833cc4d0cf00184157616"
+"5bc818aace3af7119a98ea2defe90841bedc1d4de3c70be9730099c2b0a90fc7"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/10-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/10-0.cub",
-"da83efd1efbeec7f2d65a35bbad391f96fcf63bfeecf1dafbaf3b092d57dc423"
+"70d8eecbaa4b6ea588c9464300012210dfdf11714fd69b254491d10541dc9114"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/10-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/10-1.cub",
-"5e442a96eb1634349bbdee17399c7c789a87eec4c20ec0d56b464f5016d01bd9"
+"804aadb0096f7e035f9c5c2d0873a91d502c5465d0e5a4b4eb0c3943543c8d02"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/10-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/10-2.cub",
-"869fb14b1b3728798599627bb5a903aec2952e9fb860402075d0b989894a8af7"
+"459500e119f15c2c1122fc8285df4ba296a15bf02448609e7d723a1a859b686e"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/10-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/10-3.cub",
-"a4fe5413bd0bebe4ff93738263071b759b0f83932b61ac79b44fa4191d922f8b"
+"fa4d5eb605c64179ef8272bfc60a68b795635b1553e7f549a92f1759d3c7d480"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/10-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/10-4.cub",
-"e9ab06f1aae5dcd31884899ad4db22fa45bf89ef7be0ca8e338ac54abbebec3a"
+"24451e6e6b778cc5782f6ecb81505a70bcf69f572bc76a3bcc6af38bb0c8350f"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/10-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/10-5.cub",
-"721de5e78c503fc8726b56f9d462e75d4760a8ced8cd379a405a2bcee0ab9930"
+"a363e0f9679cbe191e74057f3be8f4cfebc72bfb496496831669cff39c78d923"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/11-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/11-0.cub",
@@ -4115,7 +4115,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/11-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/11-3.cub",
-"bf9950ed33e60f079907a074b2d7f7c53f42da0a0e71f5a94ae9c26bcbd8692f"
+"e58b1d0203635700c9334b830c86348202fc0bd28c3831d482d751213bad537b"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/11-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/11-4.cub",
@@ -4123,7 +4123,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/11-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/11-5.cub",
-"9e35283afbe286bf1a5ea4a53dfa240c2c6d3cb82c5a6225369f945a890036ae"
+"a1e210885cfc4aa77533dd8300ab727f7ef9d3badad864ddce84ddab53985dbf"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/12-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/12-0.cub",
@@ -4139,7 +4139,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/12-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/12-3.cub",
-"380564b826f9eeb097621ab7d07ef5fbfe0696a286d35271562fbe0a06a4aa96"
+"dea2f87b5054cf6d4d727a65b72727ef1e5926ac3b8daf0cfab10cf6b2f1a9e4"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/12-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/12-4.cub",
@@ -4147,55 +4147,55 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/12-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/12-5.cub",
-"acfed8deeb09baaac611cba8bd359889c6fee64634ae5f084c6c457c658a858b"
+"e8a3f2cf8dc4068f4e8c2eac70dae095b86d94373ca995aaf330e3236a0a3553"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/13-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/13-0.cub",
-"e3ea935d995f480bc0fd902c692c1fd3c2142b1d777bf0fec95f8c53d12b0235"
+"5bc3af5a3295b1120c3dd5fd71e33733c47fe331ab2000be1ca0e94557d57752"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/13-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/13-1.cub",
-"baaa54d527ef9e43738f80add843c429eb644c61b202cb81e7b9d5447daa764c"
+"7b33b858365debd752dc3fa4926828081c0367f9130843e9e0baf5ba135b292f"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/13-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/13-2.cub",
-"74810a234d80cfe7aa743d9c2baa9a3d28a1ad5730a4cf34ae1256f44cef2b2e"
+"f1a4b6d6a51540f284fa40cd008992cbe210e4e1ab6da18c1fccb0ee5e18c9bf"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/13-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/13-3.cub",
-"7b30c15d422fddd5b7f24be68cf468e01d6dfb7fb28fb859e9cb17bb44bc2b55"
+"57721c8e849e1d1838febf76db5d6e9c3e9fd5523007480773cc645a73c33724"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/13-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/13-4.cub",
-"aa87d67286ce35a23b46b7693971e146bbdf475bcd01838991a4f221784733f7"
+"d7805e29eb462e73741c7d64dab8feb062b1b90dc00f3a4fd0688fb0252f381e"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/13-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/13-5.cub",
-"91bf484021efadbeefbc27b62a7d5a1f73433bf2d6eca48b294d82b430566d70"
+"74fc672438c1ce5a62c797b05de39518145d0368762295a331f50dd68bc7f2d9"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/17-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/17-0.cub",
-"29cb5496066b749ebbf426a9c08666967753ec2fcaba554fdff13a9868562054"
+"0018284461e7fc7e473d8e55cfda675805ecaede44cb7b4c6df75c5149ad752c"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/17-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/17-1.cub",
-"e4583c4fe5c2ab7e6c0e825103731ef06c4dcfde1f63bf27c8fc7a2c03569c59"
+"30c44ce8116c1c4ab5632525ce504a2aee097e0c13cc0b3e1c33e696eb7ea79e"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/17-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/17-2.cub",
-"761e049f291b3689ff6fd605cf53d382cc8931538dc844f49618250076c204e1"
+"407a2761d37f1a28e5364293009cdc99568ed9487dcc30533f73ee986689ca48"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/17-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/17-3.cub",
-"b7364d4a333b5098425acef6bcc17a072930a1bdbfab9c97a6448259c2880c60"
+"08ed5f4bf7d32d419109df5e8e4106f14f19b7186b8012418a426f7530490942"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/17-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/17-4.cub",
-"52966525541811873eef59a6740f42653fc70048e670e434943e438c776ef224"
+"ccba570b7b1548acbe9f4173558b88274dd7779d41546322dc7c57b737bec2dd"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/17-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/17-5.cub",
-"b7f9751663b1877d4a9dbee61bf1ecc2d8747f3ce8238503ae1e07d044d03b66"
+"4db43f97489664d06566f0e5cfd7feecdaa6a41db05cce23a7d4651765c1bfea"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/18-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/18-0.cub",
@@ -4211,7 +4211,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/18-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/18-3.cub",
-"c376b2b922fdd81d804c0a887778bd2720eabdf1ad0e0e8dbe72d657441dd3a2"
+"6110825581c4fea9468c2cecaef175b5395ce28798bc25894d06eb39a96eb1bf"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/18-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/18-4.cub",
@@ -4219,7 +4219,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/18-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/18-5.cub",
-"c8ff5dd7b3326387b27db0b182ff9019e05a86e021d12918a09fa71138dc3bc9"
+"505ca81f021ee4dab397625517a309a95c0f935a5e300c04162000139155f905"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/24-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/24-0.cub",
@@ -4235,7 +4235,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/24-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/24-3.cub",
-"514ceeebf7b00d06ee82e24298c11e8499a9d51a872a5f04a9ee487b2234dbe9"
+"14afd515a0f46683dcb43924dc90ec292d950375a3c9ff2a10981f68e917baa7"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/24-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/24-4.cub",
@@ -4243,7 +4243,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/24-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/24-5.cub",
-"345af95c64a69be3df4899ea6f18218ad3b2c98815dab8d71ef117df3711cd25"
+"a2d7dc02e9681ec110c667b6219b33e1b8d818d857001ff3c3d6d9bbc298eba2"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/25-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/25-0.cub",
@@ -4259,7 +4259,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/25-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/25-3.cub",
-"1d2061650f9eebabb6d02097166b664382769a1f98807b0631f0b87cdf93ba80"
+"b093791fdf2648b91f8abb017fc57e603e4b63e2b463bb706e4fa2cf7948dc3a"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/25-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/25-4.cub",
@@ -4267,7 +4267,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/25-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/25-5.cub",
-"e95ddd8f92c953a7ceab779d201a9025806661fdcb50107a65e36a5ebe831950"
+"247804c7cb65d67c2202cfba7b05a7d92cb45f48e806935c5505ab4f9ac3f040"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/26-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/26-0.cub",
@@ -4283,7 +4283,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/26-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/26-3.cub",
-"edf683ac1b94c9f6431ba64571deba5a222ddce0bd8ce72f752eb1e81582e754"
+"dae63122c9e0a1b34b21777df8696f5a536d4a0807c316764d7888b34877e147"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/26-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/26-4.cub",
@@ -4291,31 +4291,31 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/26-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/26-5.cub",
-"51a2c9319219f2fb4bc36c60d333b70efc7902f8df867e663c8990092de802e5"
+"9895a3d0c279676ace35fad590b4c3a1e3a72c3b0595ccf2f9988d46f5800d96"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/27-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/27-0.cub",
-"1f972287a80ff8074bceaec9e5538946cd2cd96f703e49edb95f0766f1e4253a"
+"d394768b629183723b00e36ce938b8111b2e66d69215019c4747082269319e4b"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/27-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/27-1.cub",
-"cb9c36f6cb65338c3a05a603924f36fe462fde855688bb73299c3240ceac5a3c"
+"e8f2494c8a5dddf1d1482107a50f6e3dc4d8c9a02a9763133ffaa3aa61979083"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/27-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/27-2.cub",
-"5acf2d58cf7b54a0eb079cab5b29c1a14810d053e413ff5c88939d9b02740a05"
+"10887db9a5474c921c5c2eae5c84c01de7f24da7e27852f7c5c0ab88b5f1b6e7"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/27-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/27-3.cub",
-"ee4d9a5191a71c21d6982b2a276d3bc3c589c085dd9e10827304786d644df632"
+"73588f239235ebb937f7367bb3b723967d8ccfcdfcb89a80fed1446f784d057d"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/27-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/27-4.cub",
-"12db125bd4146b5cfdd2f1f276b6e11c0d840879bd9c47591bee6b23109878ce"
+"28d65fdf02772c7aa4028650afecfc7e1d39e3e7eec050459b06f60247cc4994"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/27-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/27-5.cub",
-"cd75d5e1203990fb7312d672cb294d099ce03110192f437e653b200317f38e6e"
+"88e4ae8c143b84d0f0c6b233423a3f1f8b77a5e5fa2775dd35c24a2db5bc4fa9"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/28-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/28-0.cub",
@@ -4331,7 +4331,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/28-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/28-3.cub",
-"828733647552173bbb56b2ca1e09775124ee4d92539a930d2b8def68abd8628c"
+"7c3dab51fea3dbc088c00696bb79aaf081ddca8daae676d06b61f77d5663c7bc"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/28-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/28-4.cub",
@@ -4339,7 +4339,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/28-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/28-5.cub",
-"456e997404da586ae9a1d98cc941806a9250525f5179dfec279aa9bb4c6bf9ad"
+"8c2feb41f6f767aa8246ab05ee6a24745a498b6e8ed07bb821c310f034294b72"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/33-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/33-0.cub",
@@ -4355,7 +4355,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/33-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/33-3.cub",
-"1e91a41c41304b1c861661b9a02531aaec43b31875f0d08bfcace7ddbb686335"
+"b1ec756eca051af33214fd30c49336b7d7de77af55a0e1bc31bf45c3cc20d90d"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/33-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/33-4.cub",
@@ -4363,31 +4363,31 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/33-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/33-5.cub",
-"97e4de3a6b1b6737a6c03cd6170e31020e08ef30c9620b383f64ad997a76c902"
+"17b8ada7a2ad3ede3c9d99e0de76f1fa93718cc7b6ea9ce795f7443bc10e4f4b"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/34-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/34-0.cub",
-"a2d74e6cf7fdcf94d0b21c338683f501c9c6d340e22b7a55c4c39f5cc5420545"
+"e98f528c14bf8d02705352b6d458555318bf950bbe63b816298bdf56fd864ad2"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/34-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/34-1.cub",
-"26811e563d529d61a16306288c488a1fff7c5462c498d1b31df071f8f9f806ef"
+"9c8d32f0857251bea0c8261e7861a767b9a6de72a00fee3111a3eab2e3ee895b"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/34-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/34-2.cub",
-"50fe840f79c63952920b2d7024384ad203d9dba3b0670ae6165c818ccb4db6fb"
+"9069a35ae3fc96500ee7e8a9acc5c597fb0c4bcc3185864bfc6363cdd5528a5c"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/34-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/34-3.cub",
-"9b5495f469b91cf01f8cb99d4687da2d9a3d68928f1858b0f9e4b02d840f9e85"
+"67d09a62e21c62a737109f71e5de94462b1920f2087956e568b29a4d3fd3e0df"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/34-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/34-4.cub",
-"8102869aaaa531cdab95e321d89899ffcfb9b209d10d97790ec207e568f6f2e6"
+"a33124220f32b8a308d03fb6bb352dbc8dfae176f0914b1635737b8d9774befd"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/34-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/34-5.cub",
-"1de024a270304c84fa777d29c61badcf5b027eb5f600be7a575239e8f4b49a6f"
+"4332faf2a227c592282e5be68fc05166c465e1ef00dc2e23336cbf69d66182f8"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/35-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/35-0.cub",
@@ -4403,7 +4403,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/35-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/35-3.cub",
-"b0f4a3d7979de24622f5dff1dc09d04e9d37d48b6d89051afb30cdfb5177753f"
+"2cc68f5956f80c75e7eef5925ff2269dea0731b740a935d71832860793877666"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/35-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/35-4.cub",
@@ -4411,55 +4411,55 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/35-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/35-5.cub",
-"8929aa0889470dcb517c6aedb25c4e6e39b22f2e445d8b8acf2fe37f10f709bf"
+"21f40ee161caa665d753e92bb6913b6b5b8d8d32eb75a7774b5db4336bf4ff02"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/44-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/44-0.cub",
-"20af802f0375ab386b3a676a293ad8421e0b221f6670d6dfa203635d468c52b3"
+"d439f9045e9307f39223c886cc2e93da3754e4379da42ab7c1e9715c3905a698"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/44-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/44-1.cub",
-"c63d43465eb32d8558ecc46ca54982a1be597a5f27142f87990e24b297b82fea"
+"9091d486bb03ab0c9e4a8baf0a0ca9daee85ff9f79dba1610fab28b85639fee6"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/44-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/44-2.cub",
-"8c29223d868e49f3462b723f1844b00fa71baf4980e2c7a0085669e08e9d1b27"
+"eabc98cd538e8791dcde07bc1a344d3c94fe8d6b36f4174d23ae2074ca830ae2"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/44-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/44-3.cub",
-"156148e54a18a18b45dbd9a2fdbb8f6cea66ce760ef8126eded512d8a413e25b"
+"21b9979894e88994a483a3da1be99218bad97e6565f2d7ff533e91f0309e4278"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/44-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/44-4.cub",
-"bdb846dd8f54958ec3ac938b02bff95361ecd360a84f0b92f8cf36ae4d39f6fc"
+"a012de291d1f8f5d0bf45b6cc24b51527d1852e05bc3762f459e5e4aaac9e83f"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/44-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/44-5.cub",
-"5d1f6af51a64453263e0d26f2a6531dcba5f174989e00d2c3052167b9d6d1df0"
+"8c162b15cf743c7cdc645ad005b0f34a3357636baa49d236af650f597a2e5de1"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/45-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/45-0.cub",
-"40b3e411d8c8b45bcb8ca620f63d6f09ae652b8888a656fb206eb8d71623f600"
+"910f50d4d312d55d7c815ec5e59da002e2647e222b47ca941364fb54e18902f3"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/45-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/45-1.cub",
-"bea7bf1ebe5d1168402aab523ac3b5d11adc25bef25d9f5a5e15b7eb3ebfb956"
+"3c67f5fe2c61793f0d5dd2d898ac372dc4e5211d9446f804188ed54634a47e56"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/45-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/45-2.cub",
-"2cee55655a3050abe6d1d463744ea87d84d19e0f09709fc485a30ed282d8d6cd"
+"c790ad3db032863aa2e432e354faa2c2a8d7f01735ea2b3855f69dd6f4b2a2da"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/45-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/45-3.cub",
-"0a01f080389f9d40a15cae7eefa2774e3da8aa06379c0edbc6fa7eabd1eb0c18"
+"a2fe7ac49e8b80c8b36c1c85e43a2024e1eaec39acd1e0f69d9bb020a8b66233"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/45-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/45-4.cub",
-"a979fc9a4cdc45d45c188a657eddaeadc1861df8c0cbda3290b9482a80312b2b"
+"c12d480e6bbc799118ca0f5716863757ef55215094a03f244b20f8bf7329bf3a"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/45-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/45-5.cub",
-"bbdb55a02d8e73d449c658c87c3e8e65f8ca21df500f880bf977adaf7596dcc8"
+"ed435c6d8a81d95aa1bcee4cb79a7a287bf6dfb1aeb741e1ed057ed49f64fe94"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/47-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/47-0.cub",
@@ -4475,7 +4475,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/47-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/47-3.cub",
-"2acfc2982088df82402c827f359c1974a0ecc5b311f23478e50b8aacb79477d4"
+"a91d1e7d5243bd80ac7148f23e38f9054f993dbdcdac22b2c879fe7094882a0e"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/47-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/47-4.cub",
@@ -4483,7 +4483,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/47-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/47-5.cub",
-"a7cd35ec33f0ea42977ad264ada5e69450b3a21af214e31ea015bb1832d7cc29"
+"f2d808bcaebc31827da35bb2fb3889b3c53d7853ebdeb0f1e374dd9f1621d658"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/49-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/49-0.cub",
@@ -4499,7 +4499,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/49-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/49-3.cub",
-"8eee32c963465d8bae1f104b9e62f6b41db508bdd6463a65b6a2125d628fe1b1"
+"081b757ebc71793f3b18d650ae5122aa20372cfd72a693ff1f8d2eebae5f8639"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/49-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/49-4.cub",
@@ -4507,55 +4507,55 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/49-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/49-5.cub",
-"b9aee8d0be258678fe80ef34075f4d4fbb49ebdcb598594e2f2ad18bf57f49d3"
+"00005b00b1bfa9a9b50719e0f203f0206b9c9def77210996746d4f8dc75070e0"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/52-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/52-0.cub",
-"aab42805ce05649c89a77eb81b22b7451ba0e4deaba7ef2f96f231f472305c61"
+"a1858a16405485ca7fa804e1f3fab5b4439be00cae385b4544ff4e588659e1bf"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/52-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/52-1.cub",
-"fbb972d7b4a7729a2dbe6fe5be1a7d6abb1da410373c1d3c0fb4fe4f41b58834"
+"b4991377beb62219f6fbdd3d29a57da632014d1c4e01e58b1d3fd018c5aa0e0e"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/52-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/52-2.cub",
-"3e36c3c32a804979212a57ea9dd2094edfb947a8e7746423c091737df4a77554"
+"d99b86d3f96e965dbcb09036ad9875ee23945e6b52110aa2969eb1049de511f2"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/52-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/52-3.cub",
-"59f57dbdd0c300e839335ef66e735cae2632f3694f4e604fe8f8d0064eb10daf"
+"984985ff320a75675d0287baf0ec87c04debb6b53e6edfb940c236af0e6663ea"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/52-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/52-4.cub",
-"73334fbb3ea521180853ecb3a743a7f7152515ab0327e14e43f245b42aabbdf0"
+"441e940b09a29429ac7c6e8301e2623ea91ad01da2142d371a408d8085a89ae2"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/52-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/52-5.cub",
-"137baf69ff27ba46a665dd9f5251068005a5c6f5dc4270ff88c7d7422fc146ff"
+"5f99b06d3bd3d343c9cb3a859fa79dbb019199ae813d3f539f08fa0e34647f29"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/53-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/53-0.cub",
-"a3d8159a14a2416b0ce84de3e323ef142360d9063561f6b570d4511b88f1e86f"
+"fcec9d51d0ab54a1b62bac957347dc2bd779dced9a2c9071f4d8e19796419b17"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/53-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/53-1.cub",
-"3f34217b51bc1af67f6fc6d76b8212986555f2e5d714dab77c15ceb5f8cd8ed5"
+"7993128709bdc8e65c3239a6ccda1362f87513c808e2d0dd4671a235dd630cc6"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/53-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/53-2.cub",
-"5fb4a164e125497259906926f53f66963a499a4d1b321a2bb34ec47744bf5c6e"
+"0d7a37ed171eefb3398790144804202abd5192eaefa4f2af30979e6fbf1b09b9"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/53-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/53-3.cub",
-"b1b85409a68007d3cf91c98107819a5283619355dd45a953fbff33bb2df537c9"
+"878c28e513975a8bd73c4babbad0bab947a041a4c9cc668e5de658a0f023ccf1"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/53-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/53-4.cub",
-"3b6b406e9c85e93a0f6e8dbf5e8162f1bec9e472210ce41421387fe69292386a"
+"80de57878d6f6b73c5e57474799763b84b8a3fc3d7cc657e1605ca75126f90f4"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/53-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/53-5.cub",
-"5974738a3c242e6e6b5c4386ce21c1d4558cbcf40607c20d9ca1ffe69761f4f9"
+"be82ec80b633b343d2303bae238125c70d744c1001624aa4389cb0f6f1ad6629"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/64-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/64-0.cub",
@@ -4571,7 +4571,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/64-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/64-3.cub",
-"807f508716d9a91f08a2852475ef3a197cb71917658d675b161dab03f134d636"
+"3b62e163fda3cbc0d6391dbf357a731652365f9efd913fa9ec8d380ccf53381e"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/64-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/64-4.cub",
@@ -4579,7 +4579,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/64-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/64-5.cub",
-"17e299b9641ab83ad72f05cbcec580a49085d089ad8a028166d86bc2935a1757"
+"987ecfd9b807036ebb0e951a2ed496f9b4fe95482cc7f7d828aca975e06cfb04"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/65-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/65-0.cub",
@@ -4595,7 +4595,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/65-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/65-3.cub",
-"9cbff209b3aa33676bcad5f1b7830f5813f7c94e2db9712f2a1afe99d884af17"
+"72c4994749a160a223c3a4e75ec3d9498ea6ea3588d7c74cf395a41654790e8c"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/65-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/65-4.cub",
@@ -4603,7 +4603,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/65-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/65-5.cub",
-"7a18e5ad747a5e2c06bb7dc18eaaf8734790e3d9551b768a42e3f542969887f4"
+"f114cbaf680834b594e4424cf5fcb4b436190c15cf6bed58d69ede4a75f6b1df"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/67-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/67-0.cub",
@@ -4619,7 +4619,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/67-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/67-3.cub",
-"a19be2f7bff50e14d1e289ed09a21e9b474de5539149454a2e7f6fad8f077537"
+"d64c0da4160ae27ef4e5554c7760ef41a05a3c49476cdf2ce4b942d8067e0f32"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/67-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/67-4.cub",
@@ -4627,7 +4627,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/67-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/67-5.cub",
-"b09833ff176cb9bff8d9b70579c1a81a0cffb1bc45fcae2020a4c87eaef82d61"
+"8bf1c24939a8522da30e7a2b0a2cd8e8340f3ad821d4897268fe5c7d5937f73a"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/68-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/68-0.cub",
@@ -4643,7 +4643,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/68-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/68-3.cub",
-"061bb62a702357e8b7f1caf98f8668a15e1aa3f275d85a5f9b3dd1b066d9e27d"
+"58727336d3ba3e3059e7d44a330c195acf9c52ee6f2b821fb2f929ff9a94915e"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/68-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/68-4.cub",
@@ -4651,7 +4651,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/68-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/68-5.cub",
-"a1111fad906896ad82b2b2947fba98bfa0b1e490b8a23bb54845dc28a7aed641"
+"c6974eb3319e9bf6c542d52f350bf3ad64754a97c783547c95c1c84f8329e409"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/71-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/71-0.cub",
@@ -4667,7 +4667,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/71-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/71-3.cub",
-"03a720ed3d0bd2a400bedb142ebddd9a9203f21f529bee1c8cc48c2354df0583"
+"543e21a1a1ef969ab3ab9a8161b2840fb677e1340e7b37355770c4d531ec95cf"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/71-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/71-4.cub",
@@ -4675,79 +4675,79 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/71-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/71-5.cub",
-"3d697cecc3f7ee47347a050a08caec65923a5ffbcbff3d8e2f6713f681320023"
+"40ab25f9ae62c8df1f045db08760dd01b4eb9e0965575c886c3d79460138b24b"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/72-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/72-0.cub",
-"781c28ca18c1cf2cd1ca5710109b40fcfd2f98a67fdf0b231487162ced9c6d08"
+"1269bd7b0be149f36f9ed519f2397d2f008a2c08f5d509ed5e1fd2643f6155bf"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/72-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/72-1.cub",
-"d298e27feeec61dc8918237c7fb2d186bd81f567a2b415d662664ca70cb8c363"
+"0826b5bd031cea1632a68f66a74629ab5e1c0849e5bb5a3a541ede8b771c60a4"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/72-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/72-2.cub",
-"6002a859735d976ca32fa0a853f0ed67d61dbbc70efaeb4f31c4d4b1cf3b1734"
+"de2f2e3158c72eca0d1cb953388eb8ac8f0d88adff4302316264a7b552f6e1f0"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/72-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/72-3.cub",
-"4b727fbff11eade7864b46de47d97ce49475bf471b8718a59cddc1ba79d39cc1"
+"4d2cd74ec7abac383f8a4801dea53b92a7448361e0161f31b760325530e03820"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/72-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/72-4.cub",
-"6bc1a54e30d7868703f14de3fa7178d3b775fed2e2ca1fbe46c6162756406846"
+"702f91942e49e41cfccb450fe81342f2f3a69dff1d1982edac5fc88c933647e8"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/72-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/72-5.cub",
-"20891fd99806e1b4c7cde0bd9da070aba1339b7ab3c95360dfd09d29915bc82e"
+"79d5362f2aa46a625b71d2b50cd5ca6c2762dd41f062c3ea80e8048b6c59764a"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/76-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/76-0.cub",
-"4ed17eded4078a8eb27429ae3d03d4c6c13400096134fc153047e2203c585788"
+"22a39254cb692b9991ee64f1cdbdb29fb5a36ae2b82e16d5e1a3ca1be35f4490"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/76-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/76-1.cub",
-"3a17c383c0a582c5b77301926db9f53d467a154ffd0cf3afc823aab141e22135"
+"da93243c7852d75dc028a040cf43ae4d9b47ca080f5a419c74c63f287b1469b8"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/76-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/76-2.cub",
-"a14c207299f5319dabe0806d98d3d4b2e5efcf3f8039fb2ffc9cf481dab65225"
+"686cb206bce590a4264bcecc3b6f0185b004a8c57b6a326c10ac5e456def33d9"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/76-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/76-3.cub",
-"5300aa2c6ea75d0d21fec51541344ebfab0e0693bfb609945f691b036d598b04"
+"42aef8f840017baa10b0051a83f6cde9308800ed04465c1e88f52b9985ad1221"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/76-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/76-4.cub",
-"02fe076f67f866ebd77d2e1a9eb07f3e3dbac10d922464985785ee135b2b2691"
+"362ce22b9b64a7032ba585d11792dbaf58730fedb40b90986ffe3717d71b748b"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/76-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/76-5.cub",
-"76c0de3665d921c4fb7babe650663b727fb209fb9cb8d00342e9cdbaaa066f65"
+"01904bf9bbd850f63cd86e75be533c4f11fa00b1536447b516accfcb3c8ee393"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/77-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/77-0.cub",
-"7cafe64561e69257a793cda9bb8fa738410c35955533b91eb90668430a28801d"
+"8264051db96d354378bef348f86a50b6af0963b9090cd1456f5981765c68c42e"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/77-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/77-1.cub",
-"6dcc36ac008c0499c310bc2a0168df3c4c30dc876f6255ff6977be721b697e4e"
+"41ba3d5f911a1ec044b8f545bc7169898eeab6b0e9a8c0925cb414371d430f2a"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/77-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/77-2.cub",
-"f4c7283f9fda5841c067aeec80dd2fa45bbd0e5adfb62fc6d13253a07f85bebc"
+"ff73463d074f7d1d7ec2fc07de4e3e68e663c98dc39f9c7a16adc68c46db08a2"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/77-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/77-3.cub",
-"f7e7d9f0d038ee57f9253a246861dcd5028bc7d23c914894394173ee891c2a54"
+"c74ed2bff11d4590fcc464fa092533a27465d18ce6d7142832c8213682bcadc3"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/77-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/77-4.cub",
-"6793eb4788745193235209914010c507a3677a291348ef97c3b70e2a8247d95b"
+"045da849fd60dd3ff0e22efa6b7831107c5e60f7147e0492dc0b1213ad8b96b5"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/77-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/77-5.cub",
-"27ac460eb029301335cb39d0dfcf12e12a48ca5fbad1e1842b7d70fb9a132c4a"
+"babbca067e4cb10851195001c89be1d8a6840b94b94e259a541a6483f48c1a61"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/78-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/78-0.cub",
@@ -4763,7 +4763,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/78-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/78-3.cub",
-"43c6321eae30ff05bdae6768837a08d129707d4c734cd94b734c6c335608a027"
+"e45362cdd7fef71c8f097424bbca2c978f8a3d2ed356fc57ec26658ebda2391d"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/78-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/78-4.cub",
@@ -4771,7 +4771,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/78-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/78-5.cub",
-"51c25f9d0c787620bc81d3870d4ccb39ad26a02877c17f2c89fc32d7d0f87333"
+"f8339ece4e716cf66637018cf0f9f4485c5f3429c16a8501654698b36f6cd7f9"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/81-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/81-0.cub",
@@ -4787,7 +4787,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/81-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/81-3.cub",
-"38b405e890ca974e2f93ff705d1e4b1ea0c948f7a5b562a30a1e7adce5664b44"
+"58727336d3ba3e3059e7d44a330c195acf9c52ee6f2b821fb2f929ff9a94915e"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/81-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/81-4.cub",
@@ -4795,7 +4795,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/81-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/81-5.cub",
-"ca9d31553e61ba3a0ae39480862a57bbd8b5280f0a35df423b839d425d07181a"
+"014cf7ee35a4acae5fb3012e9312a3b75bd3b0d8e3be0ca4529cd865ea491265"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/85-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/85-0.cub",
@@ -4811,7 +4811,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/85-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/85-3.cub",
-"2ee4eb9eb68e00c732ff595d7bc8482dba9084fe18cd5b70ac733c0865ee0d60"
+"3a825c25a82d97df05ff89ee8ad8a285b49617097809eb632310210997b0e33b"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/85-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/85-4.cub",
@@ -4819,7 +4819,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/85-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/85-5.cub",
-"3a06d5b5f10eb40388758330433c3edfa22445f1703b7c8fd60d6cd34eebb940"
+"2fdd22e41accc0e6a2cf36a845d2f2909080567ccaa9628b0eccca63cb47d038"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/87-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/87-0.cub",
@@ -4835,7 +4835,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/87-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/87-3.cub",
-"0b839fe404d7da6a3bd569ec10273359eb16b7273a961cb84e4e26c58fbed63f"
+"66d141a38f8e7c56d847eab3b338742ec0e54832996a1db0ee9590cce3befa7c"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/87-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/87-4.cub",
@@ -4843,31 +4843,31 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/87-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/87-5.cub",
-"78358de879a90a974bed1d95cac1f46fd5baf4fd0455120101d9a401a377f496"
+"c9ee3441f71a17fff79c8f8d706daac34433b0277ff5533128aa97de37a700cc"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/95-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/95-0.cub",
-"4f027db22164f369e4ef0770922290c268e89369c97dbf64d93110ecb5b308f2"
+"0b484ab70463efe92ba6ff41a56ba627f6fbae3e06b86acd961c424405d46539"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/95-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/95-1.cub",
-"d2ff4ae1bc9f353c779e0602f382fd5bcd9159f2e33f69afe12be40217683304"
+"b97a74e82b52fb03b33c833ceddc99d0c66092a63eb6ea86483b8038168b2412"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/95-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/95-2.cub",
-"a99e6d10e40d860734d4bfb66c371bc04a75ab419d0a703c19f6e30517561cc1"
+"b8ebb22f8897f5f5df86ce5a840fc2f1784f04645657fc4fc4e6323e0ba3e1aa"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/95-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/95-3.cub",
-"0f46927f0083e669f1e76fff4195158f85f88d1849804c3ba7ad175f6c537e35"
+"5a01af660dafe26304457e9ccc1a34e80e2de36d17b41e7da2d17728b67b5bb1"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/95-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/95-4.cub",
-"a84c4a218d339e46f89fdd071c94f9da02fcd002115e148b7dcce20addd4d554"
+"2876c5d504ee9239c31cb0aa4c041100727e74373441fd91efa5a7884892ff64"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/95-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/95-5.cub",
-"49d968a016f535b4633de53a38c9c3c465fa9398cdf3e8f78bcf714a186dbfcb"
+"381c9926faec904344d8d94f7a7ae9b37cdbb4807c8b3647825f11ed6c1ff3a7"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/96-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/96-0.cub",
@@ -4883,7 +4883,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/96-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/96-3.cub",
-"fcbaa46e6c2951f7abc9816a0f1eb6413745ceacaa10fd592af584db55be1623"
+"1f872a395c563ce89b28a55776c0397fa43dead09bfa32e592c0c1e1fd43653f"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/96-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/96-4.cub",
@@ -4891,31 +4891,31 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/96-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/96-5.cub",
-"45a185b88a0f6e7a5c6237ed1d2af28dd7212d50efd30056bf4fd07cc658acc4"
+"d194e7a15ad17d15040d214d0caceca2194faecc79788f2461f3172c76ce6859"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/98-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/98-0.cub",
-"6c30ece1238a5a7e810b81f453a4f42f8c6d569befba576e17328a751039efe9"
+"1393cc37da819391e58d6536dd00b2cb9754189b3f73e70eb44e9909b7611d97"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/98-1.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/98-1.cub",
-"ac41da5c132a00248517de6a857df652b801a35f72c3717c835453aee35fc463"
+"15346810f0a9894be196afb49b97ba8ddb55f7a692de7c9515f504f3bab394f7"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/98-2.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/98-2.cub",
-"5923262ddc461327004e52ce890badb988919aea0339aac35c8b65ea12a4ba68"
+"82ee997b2d41b02e27c1534c32a1cd1f4c165ede78ca6224691e62d5e7500079"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/98-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/98-3.cub",
-"c4d89480f59fd89b10bcb6608b344fd8d9dd02761bbf8de050919a6688b0627a"
+"0498106b8f6141d77ae9973f84c75538b9c7e27b565374062b3ca9032cbc9002"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/98-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/98-4.cub",
-"4deaa95c8b9c69cce28ebd9626a3b72577004add5ec458525a8b16fab1938bd8"
+"37b06e274f14b9536952118f14ecbb2055b864f6b7c92c56fd98eb80819e7148"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/98-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/98-5.cub",
-"c5358c5255a7798add2e30d302875b2b8185a95c8ff1d13fc45d30916994d3f6"
+"58fd5dabe80870f1b28a2f6c866e624b69fe23ed905752b8f71f3d006bb00774"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/99-0.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/99-0.cub",
@@ -4931,7 +4931,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/99-3.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/99-3.cub",
-"34393744ce7e4e364004c30f99f687d0e48bf05c823285d499cbfe3d0111d6a1"
+"e8909163e7240cb37fdc8cab9b0084fdeec4d0d62a949cff44f7472a79d21e6f"
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/99-4.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/99-4.cub",
@@ -4939,7 +4939,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/models/cave-growth/99-5.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cave-growth/99-5.cub",
-"94198895e766c72a673e0d90ddd79e41ef84bbbfe2cd06c76ff61f30ca7f17ed"
+"8f1fa39d28a16dfff1a47170f55d31d9c596b784c39fa17738d47883c82377f4"
 ],
 "nova/content/zz-nova-fieldcraft/models/cook-crab-meat.cub": [
 "nova/mods/zz-nova-fieldcraft/models/cook-crab-meat.cub",
@@ -22531,7 +22531,7 @@
 ],
 "nova/engine-pack/build-sha256.json": [
 "nova/prebuilt/files/nova/engine-pack/build-sha256.json",
-"cbfd2115add39b7223919562b25dd59c61916f1172e924c2b9415426bc5e0462"
+"dd619b06617b5e15694b84702dbcb0d12d573d0dbea6d332dd4712b5947e94d9"
 ],
 "nova/engine-pack/pack.json": [
 "nova/prebuilt/files/nova/engine-pack/pack.json",
@@ -22575,11 +22575,11 @@
 ],
 "nova/native/NovaCube.lib": [
 "nova/prebuilt/files/nova/native/NovaCube.lib",
-"9f7c4e5b092b1ab144ee69a7b2b5037f5d85ca40d95a0765de61a187f40cf221"
+"9342a31d383ee76f19f6533f014a944a2842cedf2aab2eeaf35aabd23e5f2416"
 ],
 "nova/native/NovaServer.lib": [
 "nova/prebuilt/files/nova/native/NovaServer.lib",
-"a48fed1652189f46e5fe9fbb43f9415bf0412d0cf2fad36d306a6edbbfb188c5"
+"243cb2136367449047e1a6e44b9fab209f5557e4e6dfa8d754155bcf196cf566"
 ],
 "nova/native/include/Thread.h": [
 "alpha/include/Thread.h",
@@ -22803,11 +22803,15 @@
 ],
 "nova/native/include/cube/CaveFoliage.h": [
 "alpha/include/cube/CaveFoliage.h",
-"696134a41a660bbe7dd600ff6f4a0792af8caaea31545e5e4a1d2923cf03e139"
+"0420e9b1b41943adb53cd638dc7b7c700c70a2d94f5d63771fb9a4dd6a457927"
 ],
 "nova/native/include/cube/CaveLife.h": [
 "alpha/include/cube/CaveLife.h",
 "2953794c68696a6826eeee880f272ff5c4f0ff34e3cfbf7c8fce61e4295013f1"
+],
+"nova/native/include/cube/CaveWildlife.h": [
+"alpha/include/cube/CaveWildlife.h",
+"922a3011c3b41aa34d0adfaabe3fd3158afb4b639dd05365a2ad71ede7ce5469"
 ],
 "nova/native/include/cube/CavernAnchor.inl": [
 "alpha/include/cube/CavernAnchor.inl",
@@ -22975,7 +22979,7 @@
 ],
 "nova/native/include/cube/CombatCombos.h": [
 "alpha/include/cube/CombatCombos.h",
-"1abaf611ea35b6852a71f37457620ad7eb4a5b221a931c621d5880cdf131a55c"
+"2a808e4f4819eacd30d225e3871c18d4372ca72c1fd4b86566e59adfd0d539fa"
 ],
 "nova/native/include/cube/CombatMoves.h": [
 "alpha/include/cube/CombatMoves.h",
@@ -23551,7 +23555,7 @@
 ],
 "nova/native/include/cube/ImpactFeel.h": [
 "alpha/include/cube/ImpactFeel.h",
-"f0d8b2631ada807311dc2b4fb5a010b10a84d1850dd9280d947f3d42032e6098"
+"cb29df924ccacdac2f619f966309e0c753b3246bb86fb30d0ffadae1f48ce4b2"
 ],
 "nova/native/include/cube/ImpactFracture.h": [
 "alpha/include/cube/ImpactFracture.h",
