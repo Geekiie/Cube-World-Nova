@@ -1,17 +1,21 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-12 20:29:13",
-"commit": "929629ffaf2f4d6eae9383dabf27ce6b184be78d",
-"fingerprint": "5203dc1fcea0a63eeb49208c7448ad160ac062eed3b28704017fcada170e48ab",
+"built": "2026-12-13 09:22:40",
+"commit": "e39345f3bc2f01b87e7fe7e1ec96fc6193575171",
+"fingerprint": "3677026db48902d3a0b7b09f60345de05b1c4939ea2af0ca335b5a74af708ef2",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
-"689f6979d646a83b4e5bbde26f01f5db128aedcb5b423b855dbd36fb866d0717"
+"ee7c58c247151e8a03ff23098f4f3033a82f5cc256d6fb129a12b77ddf599041"
 ],
 "NovaServer.exe": [
 "nova/prebuilt/files/NovaServer.exe",
-"3857a4e51430d2d73c8c7cb5af04379b69d3d3c67d0a065afbe4bcc4124fbe7b"
+"8c42de2e7635a43da3fa2f3a9a87cc1b0c2b3091ace4f29705e8479a57a07232"
+],
+"Update Nova.exe": [
+"nova/prebuilt/files/Update Nova.exe",
+"c5b3c154fa0b48780f512a837ad303e36c4f6a965df6f77689cd9aec3508390c"
 ],
 "concrt140.dll": [
 "nova/prebuilt/files/concrt140.dll",
@@ -507,15 +511,15 @@
 ],
 "nova/content/lantern-vale/vale_client.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_client.dll",
-"1a42105e61ac2adf3e18a7417b64c227bd00a4d0dd7178f1747160cf1ead76a6"
+"5c96a093336b6abd23cd9f46ebe450d1db7505aa25b4eea3ca9ca2df63012ec0"
 ],
 "nova/content/lantern-vale/vale_draw.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_draw.dll",
-"796ab235d9058ea4e0777bfdb64685cd3e8639df8bbca1bf1683ccf2fc60729a"
+"b7bbaf1c4276674c991ee509b18751f46f05e0a8d9582e18f6ddaa8975912578"
 ],
 "nova/content/lantern-vale/vale_server.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_server.dll",
-"c99376e7fdf69fffb9b483857a45d0c9053ed49617be0a67a4b81441d090438a"
+"ed8b7b4e7d66a929a7a4e31cb006f2ab8342b2751736685f9cf937b59a80847e"
 ],
 "nova/content/lantern-vale/vale_visual.lua": [
 "nova/mods/lantern-vale/vale_visual.lua",
@@ -3291,7 +3295,7 @@
 ],
 "nova/content/wollay-quests/main.lua": [
 "nova/mods/wollay-quests/main.lua",
-"490d1b49d91879a36356eb5b91acd7431edb3ff06162a76cad3aa66f7f1fac7c"
+"ba4b93bc4c17a25289e5870aa0bb40721ae5ea37d641c8d4e9c52eb1f786e244"
 ],
 "nova/content/wollay-quests/mod.json": [
 "nova/mods/wollay-quests/mod.json",
@@ -3523,7 +3527,7 @@
 ],
 "nova/content/wollay-quests/quest_client.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_client.dll",
-"7a6e6539950bcbdd25c8dbbb394a2b88e7fd58a0d3393bce7a3978d10526e16b"
+"bd3235fee56012efb0ccee2ecdb73624d6a78c9e2e0756a33514fda9871d6ae6"
 ],
 "nova/content/wollay-quests/quest_exchange.lua": [
 "nova/mods/wollay-quests/quest_exchange.lua",
@@ -3535,7 +3539,7 @@
 ],
 "nova/content/wollay-quests/quest_server.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_server.dll",
-"e726e034a483fe58297cbb88bf27e8f7cee772c7e8a03c69ea26cdac45406250"
+"555c9e092d4c12066f60a2d261fe5652053391a21cdc581ca088452e78c415f3"
 ],
 "nova/content/wollay-quests/quest_ui.lua": [
 "nova/mods/wollay-quests/quest_ui.lua",
@@ -3543,7 +3547,7 @@
 ],
 "nova/content/wollay-quests/quests.cpp": [
 "nova/mods/wollay-quests/quests.cpp",
-"c21833993615175b705c7959c45ba30cc6b3431dfd5d0eb3d72eadb5c12f2170"
+"d855464cdd4bc82bd0d70a56d3204c05fea2b6440e06c5ff618cfd87afb49127"
 ],
 "nova/content/wollay-quests/reef_plates.lua": [
 "nova/mods/wollay-quests/reef_plates.lua",
@@ -3567,11 +3571,11 @@
 ],
 "nova/content/wollay-quests/sites.lua": [
 "nova/mods/wollay-quests/sites.lua",
-"2f86259ce8fbcfb87aeeaf6a9ee66f20ec833ce81849df9b6525b8d366d63f3c"
+"a2a120e17a3888fc7f99a01040ce66431b81fd412d6ae16f7d553a18ce7999b7"
 ],
 "nova/content/wollay-quests/stories.lua": [
 "nova/mods/wollay-quests/stories.lua",
-"d4db3f9a3bcd0234e56dc2522a01acf04c303675cc56746e60da50b1643130b5"
+"6a9bbcba7de8425e1e0d69645cea2da938d17380c571f7c4bc87641752d782e2"
 ],
 "nova/content/wollay-quests/travel_art.lua": [
 "nova/mods/wollay-quests/travel_art.lua",
@@ -3607,7 +3611,7 @@
 ],
 "nova/content/zz-nova-fieldcraft/model-slots.tsv": [
 "nova/mods/zz-nova-fieldcraft/model-slots.tsv",
-"1d27813a6c0e15992df97a5d0cf4a331b388146400fdbb144a0556ed876ea747"
+"e3d15c055ac6e9b5e5461e65028279c971797ba61cd461c12a3d91cb33340d20"
 ],
 "nova/content/zz-nova-fieldcraft/models/body-agave-runner-foot.cub": [
 "nova/mods/zz-nova-fieldcraft/models/body-agave-runner-foot.cub",
@@ -21045,6 +21049,10 @@
 "nova/mods/zz-nova-fieldcraft/models/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-nova-civic-dispatch-stand.cub",
 "a58d286a669e41597d32e19c13c8571c0ffc05ec62b467e5a300d9a855a6c636"
 ],
+"nova/content/zz-nova-fieldcraft/models/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-guild-fireplace.cub": [
+"nova/mods/zz-nova-fieldcraft/models/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-guild-fireplace.cub",
+"51e21a2dfc77291eb2bd7c384a417fa2b98048effdfaf0a366cfa8b48ce4c5d2"
+],
 "nova/content/zzz-nova-motion/assets/db/data2.db/nova-coopers-hoop.wav": [
 "nova/mods/zzz-nova-motion/assets/db/data2.db/nova-coopers-hoop.wav",
 "56f8ee7dc20cd693b5f8483b44fb912e46b427bf573fdf1110852b500ff30d19"
@@ -22531,7 +22539,7 @@
 ],
 "nova/engine-pack/build-sha256.json": [
 "nova/prebuilt/files/nova/engine-pack/build-sha256.json",
-"dd619b06617b5e15694b84702dbcb0d12d573d0dbea6d332dd4712b5947e94d9"
+"9c3b1bbd71e3df36aa7ab86c4ae583d013674c0775c724147bfd7d144f19d787"
 ],
 "nova/engine-pack/pack.json": [
 "nova/prebuilt/files/nova/engine-pack/pack.json",
@@ -22575,11 +22583,11 @@
 ],
 "nova/native/NovaCube.lib": [
 "nova/prebuilt/files/nova/native/NovaCube.lib",
-"9342a31d383ee76f19f6533f014a944a2842cedf2aab2eeaf35aabd23e5f2416"
+"c77ee0793c591c9b314beaf819e950f3c50f4f135ed13819cf255eede1b623b0"
 ],
 "nova/native/NovaServer.lib": [
 "nova/prebuilt/files/nova/native/NovaServer.lib",
-"243cb2136367449047e1a6e44b9fab209f5557e4e6dfa8d754155bcf196cf566"
+"ffd6ab4b5857952a0f74d102907d3655498ebe37207ca8235a7534006d92916c"
 ],
 "nova/native/include/Thread.h": [
 "alpha/include/Thread.h",
@@ -22968,6 +22976,10 @@
 "nova/native/include/cube/CoilSpine.h": [
 "alpha/include/cube/CoilSpine.h",
 "451afff2a499f153ac455122852945dfcd5c39ada9c94aee76d282c09822bcd7"
+],
+"nova/native/include/cube/CoinDrop.h": [
+"alpha/include/cube/CoinDrop.h",
+"f697b1742ee053ed84190eba29eaea1a34cc0ba2f4ef8d847c09e5539e837ac2"
 ],
 "nova/native/include/cube/CombatBehavior.h": [
 "alpha/include/cube/CombatBehavior.h",
@@ -23493,6 +23505,10 @@
 "alpha/include/cube/GuildEmblem.h",
 "9670b5f82210255cfde3bfc74c6ddd461a37a852d7a41af7a0d62933e4f992ed"
 ],
+"nova/native/include/cube/GuildHearth.h": [
+"alpha/include/cube/GuildHearth.h",
+"1a7b113fdb857bf0f88b1299e8d37f78b4dd22cc2f040ba96e0a7db0d1b51489"
+],
 "nova/native/include/cube/GuildJournalPage.h": [
 "alpha/include/cube/GuildJournalPage.h",
 "38249566512760b035f7cad3171a4f009c05a4476aa31316b043dbb42d42f00c"
@@ -23776,6 +23792,10 @@
 "nova/native/include/cube/Mycology.h": [
 "alpha/include/cube/Mycology.h",
 "1f6f29478b323eea0613ac433f9e78bc14c8b36922eba5f3b53c7569e00b4695"
+],
+"nova/native/include/cube/NearbyFixtures.h": [
+"alpha/include/cube/NearbyFixtures.h",
+"1657f51d1ef0537f8a56e7f8aebbf0eca770614b0fda46e81fc9bbc47ab9f0bb"
 ],
 "nova/native/include/cube/NeckCord.h": [
 "alpha/include/cube/NeckCord.h",
@@ -24427,7 +24447,7 @@
 ],
 "nova/native/include/cube/StaticFit.h": [
 "alpha/include/cube/StaticFit.h",
-"7fd8d4309054138a0e74a23e7c339f32e6c16b56d3ff8a84feef7b81dd74b6b1"
+"a0d05d92d7b59485aa810b5ebcd3817ab6c3d7984237d6e021689e316cf10df6"
 ],
 "nova/native/include/cube/StillwaterFerry.h": [
 "alpha/include/cube/StillwaterFerry.h",
@@ -24488,6 +24508,10 @@
 "nova/native/include/cube/Tidewatch.h": [
 "alpha/include/cube/Tidewatch.h",
 "4a0d77ccc4df8048364e5c86ee5f30cdba457c4ebe229bcee25ed6c4f24c26c7"
+],
+"nova/native/include/cube/TitleUpdate.h": [
+"alpha/include/cube/TitleUpdate.h",
+"1ea0e787a32d5501c5835a1c52300741a53676a1f68d9525ea70f911f3f74f4e"
 ],
 "nova/native/include/cube/TowerCrystal.h": [
 "alpha/include/cube/TowerCrystal.h",
@@ -24807,7 +24831,7 @@
 ],
 "nova/native/include/cube/WollayGrovePortal.h": [
 "alpha/include/cube/WollayGrovePortal.h",
-"6c04411555533b6864f74aa2126f7633dc8916937ada8f4b6b26bdffdf068809"
+"eda2e36e896e4382046f6871c8d33d0903d7aeb0193e0aee1d5b1d254768ab69"
 ],
 "nova/native/include/cube/WollayHeights.h": [
 "alpha/include/cube/WollayHeights.h",
@@ -25291,7 +25315,7 @@
 ],
 "nova/native/include/cube/widgets/StartMenuWidget.h": [
 "alpha/include/cube/widgets/StartMenuWidget.h",
-"ecf3cc3098c3b1e39353ab60bc69005943704889fac9059a5f325905e10c012e"
+"44876b4f95f1b571845e7ddc70143c17704ee14de718d5ff8b35dafc3d54d873"
 ],
 "nova/native/include/cube/widgets/StatisticsWidget.h": [
 "alpha/include/cube/widgets/StatisticsWidget.h",
