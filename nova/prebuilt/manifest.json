@@ -1,21 +1,21 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-13 10:58:26",
-"commit": "581ada95038ba89bcf9c6fde34bc0470675a7805",
-"fingerprint": "a22dc34eea32195d94897e12c802936dab1a468301b3bdc1788a407209be3938",
+"built": "2026-12-13 17:36:20",
+"commit": "0d4c3a3b74a02bd043d5e20327c4b7a91af2dd4b",
+"fingerprint": "36446eab142d5234651db835f15d4dbbabfe8011e2914b6b31afbf9dc501592d",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
-"c7429c9f1fc4c31c731df569f3e3dbd919547749cd71d127babf2d8685268b1e"
+"96b8b4874eb8f92695f36b328b5ed537e4c2ed5602e2d4ded5a5c30c892c820c"
 ],
 "NovaServer.exe": [
 "nova/prebuilt/files/NovaServer.exe",
-"8c42de2e7635a43da3fa2f3a9a87cc1b0c2b3091ace4f29705e8479a57a07232"
+"d922a5014b47f58c386bd0a4dec750f89dbfe93a49391522efc4839585456061"
 ],
 "Update Nova.exe": [
 "nova/prebuilt/files/Update Nova.exe",
-"8560b65b62bb70429168f4c8911c6eb2359427c3747fdc4431efa2a9a44a8ad4"
+"fcae134f4cf1871834bb8d362b057419a14fff3ed46964ee1ed121be696d99ed"
 ],
 "concrt140.dll": [
 "nova/prebuilt/files/concrt140.dll",
@@ -511,15 +511,15 @@
 ],
 "nova/content/lantern-vale/vale_client.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_client.dll",
-"31fd6472e17baa0a39351ba5a13566d76cf4b30282480718086935fd46a0eec3"
+"5ae741bcaa95d23a13c741ce799d46dbf5ee0f75e4c0c455bdaeb3c375c17f53"
 ],
 "nova/content/lantern-vale/vale_draw.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_draw.dll",
-"7224fea973e248a8b79bb130c7f74a2af50242b5ca68b8f28e0f27f4faee839d"
+"cfb9c4f2a1f6cb796a30581347a7bbe7924519904ebe2c9a1aee17e3bba44fed"
 ],
 "nova/content/lantern-vale/vale_server.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_server.dll",
-"4d0e75c6db7702998254a8b33fee07bb1907a92715b3a5ebb5765cbeb92e6f44"
+"159bbd49025802a214fde48838c6acf87e20078faeb808877fe6f1d3227ee455"
 ],
 "nova/content/lantern-vale/vale_visual.lua": [
 "nova/mods/lantern-vale/vale_visual.lua",
@@ -3527,7 +3527,7 @@
 ],
 "nova/content/wollay-quests/quest_client.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_client.dll",
-"b1c6be1eff0ecdab6b34bf48dc1f3faba71de6d0b57073082aa17cbd73b9d379"
+"8df503164510acd7f76aa4f0a4bfeb2f9266641e152c1a111a06244638af31fd"
 ],
 "nova/content/wollay-quests/quest_exchange.lua": [
 "nova/mods/wollay-quests/quest_exchange.lua",
@@ -3539,7 +3539,7 @@
 ],
 "nova/content/wollay-quests/quest_server.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_server.dll",
-"9aa75db8deab42e78ef1591dd7e9c0b09737c94d3a2652aa059e915d8f3f79ed"
+"94f6a2c19e574711aaa99ff3ac8b428acadca7ad2a78931af8c0ecb595f0cba0"
 ],
 "nova/content/wollay-quests/quest_ui.lua": [
 "nova/mods/wollay-quests/quest_ui.lua",
@@ -22539,7 +22539,7 @@
 ],
 "nova/engine-pack/build-sha256.json": [
 "nova/prebuilt/files/nova/engine-pack/build-sha256.json",
-"95afde30fa6be0d88adac0bdd479f87554d7d7698002ab8ac0514da1f607aae7"
+"4ca1e40957d57aea970d312506a11ae57f2b716c44ca18a864693f43adcb9c89"
 ],
 "nova/engine-pack/pack.json": [
 "nova/prebuilt/files/nova/engine-pack/pack.json",
@@ -22583,11 +22583,11 @@
 ],
 "nova/native/NovaCube.lib": [
 "nova/prebuilt/files/nova/native/NovaCube.lib",
-"246682320859b57a30b5b143ed13b37325fd4400d30b272519cf2462a81a1cf6"
+"14ec6bd312f88729711e1e2caf2ee0f87e481bedbd15b52f79f6a0e16e50eb93"
 ],
 "nova/native/NovaServer.lib": [
 "nova/prebuilt/files/nova/native/NovaServer.lib",
-"ffd6ab4b5857952a0f74d102907d3655498ebe37207ca8235a7534006d92916c"
+"56d58efa3307d3c017ca29b033f475067c1a9c1084b6fa1a7028ec49057e64f4"
 ],
 "nova/native/include/Thread.h": [
 "alpha/include/Thread.h",
@@ -22679,11 +22679,11 @@
 ],
 "nova/native/include/cube/AttackMotion.h": [
 "alpha/include/cube/AttackMotion.h",
-"1e0cc47794486e77066131acac535744050c1a16f16ecaa216b1d9c052650561"
+"bbc36507615d246ca40e747fa16e0b0e60cad9d50d8aa5f43557f2223357e669"
 ],
 "nova/native/include/cube/AttackPose.h": [
 "alpha/include/cube/AttackPose.h",
-"4b4740e3c67d61be800e5dd0871097734be31211fcab14fe417c97227f4603a3"
+"99028eb2807dbd749a2e0981eb0d266000c8628235a4e23040c244d28f1f5bf5"
 ],
 "nova/native/include/cube/Audio.h": [
 "alpha/include/cube/Audio.h",
@@ -22855,7 +22855,7 @@
 ],
 "nova/native/include/cube/CavernLandscape.inl": [
 "alpha/include/cube/CavernLandscape.inl",
-"1be735733a8dc232e923d20e2abe5eecee0ced4f56924b3f434dbc9c0502d4ba"
+"0c1df996535c8e8f2fcca294d9141087dc0babc4695ee7f68ffbb726a46ada67"
 ],
 "nova/native/include/cube/CavernLayouts.inl": [
 "alpha/include/cube/CavernLayouts.inl",
@@ -22959,7 +22959,7 @@
 ],
 "nova/native/include/cube/CliffHook.h": [
 "alpha/include/cube/CliffHook.h",
-"8ffdf0c98dd0a51b465bbe8345272efd73f2c0a9661b974f3200494542acf7fc"
+"03bff73cc998afd4c6ab34a7da1b95ee7c38f086d621c8e0c6179b3c5fa44856"
 ],
 "nova/native/include/cube/Clipboard.h": [
 "alpha/include/cube/Clipboard.h",
@@ -23683,7 +23683,7 @@
 ],
 "nova/native/include/cube/LootLedger.h": [
 "alpha/include/cube/LootLedger.h",
-"75f7a4959b90a2cd0f715862bf2e086d503963ffec1de299100121262562feb7"
+"d1101d801ea0d0d9868eb32d23fe9135ce18dabb8e14d7d8e9e0aa936312690a"
 ],
 "nova/native/include/cube/LowerCourtTools.h": [
 "alpha/include/cube/LowerCourtTools.h",
@@ -23879,7 +23879,7 @@
 ],
 "nova/native/include/cube/NovaShopIcons.h": [
 "alpha/include/cube/NovaShopIcons.h",
-"349686a007ee6f029e66533cffaf0012a070fb3df35cf387d163d9d5e91d5e10"
+"25c2c5e26eb804b67dab4885aa65e4e321a8b5090c5ea99140a52a69fff9570b"
 ],
 "nova/native/include/cube/NovaSkin.h": [
 "alpha/include/cube/NovaSkin.h",
@@ -23956,6 +23956,10 @@
 "nova/native/include/cube/PartyDowned.h": [
 "alpha/include/cube/PartyDowned.h",
 "c15b04b1682e9dcf41e6846ea5665d94a446ef5eed2cc7af787b07267fbf12c8"
+],
+"nova/native/include/cube/PartyRoster.h": [
+"alpha/include/cube/PartyRoster.h",
+"2cef0370688e1de1de3ee4cf33c5d615b15ea463b6ad2e4cdc206beec21c2d45"
 ],
 "nova/native/include/cube/PartyStrikes.h": [
 "alpha/include/cube/PartyStrikes.h",
@@ -24047,7 +24051,7 @@
 ],
 "nova/native/include/cube/QuestScenarios.h": [
 "alpha/include/cube/QuestScenarios.h",
-"3c9f91f95eb2b56a73c06e5b2889e0bd9720eea81a290520c43cd6c136e4869d"
+"df73ff5eb1939bc2f8c3238ffbb7140a97ddd3a5d5100e1b371876e0c2cc6521"
 ],
 "nova/native/include/cube/QuestText.h": [
 "alpha/include/cube/QuestText.h",
@@ -24331,7 +24335,7 @@
 ],
 "nova/native/include/cube/SkillTree.h": [
 "alpha/include/cube/SkillTree.h",
-"66f7dbeae95b10e6f63b396ee194b03a298ad2aba0394da75fe42d9eed53f8e6"
+"dd933590a9e6d3d555eef1923810f0bc331529ada6f665567d4d3a47d7e23c82"
 ],
 "nova/native/include/cube/SkillTreeBook.h": [
 "alpha/include/cube/SkillTreeBook.h",
@@ -24347,7 +24351,7 @@
 ],
 "nova/native/include/cube/SkillTreeWorld.h": [
 "alpha/include/cube/SkillTreeWorld.h",
-"de0274e0e90a90ccdee694aab288d30e09b1d7aa2e7020c9acd3cdc3b8b2a43f"
+"106bbbe5cc6de27c20b3b96733eab62d2a7156bdd2ffba4b5caf96050435c0a5"
 ],
 "nova/native/include/cube/SleepingHill.h": [
 "alpha/include/cube/SleepingHill.h",
@@ -24387,7 +24391,7 @@
 ],
 "nova/native/include/cube/SpeechBubbleFrame.h": [
 "alpha/include/cube/SpeechBubbleFrame.h",
-"1967518c661e9042fcfa78ceb91353c4fdb1f51c7bb683f89f571cc28cb42c12"
+"2a514cc7bb1dcfbbe15aa2f82b4acb60f8765f0032f6d5c2cb96e27ffbd68973"
 ],
 "nova/native/include/cube/SpellCraft.h": [
 "alpha/include/cube/SpellCraft.h",
@@ -24731,7 +24735,7 @@
 ],
 "nova/native/include/cube/WildCompanion.h": [
 "alpha/include/cube/WildCompanion.h",
-"016eac8a5a672ef8ec24afe4c35b2520fad4e8af130fcff20a2d6fd68564fa86"
+"0f74e44c753698e86ce47d700cab9fea671358200a8aedbee860da1b5c08f9dd"
 ],
 "nova/native/include/cube/WildPlaces.h": [
 "alpha/include/cube/WildPlaces.h",
@@ -25003,7 +25007,7 @@
 ],
 "nova/native/include/cube/Zone.h": [
 "alpha/include/cube/Zone.h",
-"cd9452080dafd81749c04e95131e4080a99f33892c83b5472e2643029bddf71f"
+"fc6d98892a4d3c4599484d224d1a490c2697e7a8c572921753304e610dd322de"
 ],
 "nova/native/include/cube/ZoneIdentity.h": [
 "alpha/include/cube/ZoneIdentity.h",
