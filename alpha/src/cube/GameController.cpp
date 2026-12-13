@@ -250,8 +250,6 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/StatCurves.h"
 #include "cube/widgets/StartMenuWidget.h"
 #include "cube/widgets/StatisticsWidget.h"
-#include "cube/Scripting.h"
-#include "cube/System.h"
 #include "cube/widgets/SystemWidget.h"
 #include "cube/WorldInfo.h"
 #include "cube/widgets/WorldPreviewWidget.h"
@@ -617,10 +615,6 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
       m_showPathSearch(false)
 {
     m_world.m_spriteManager.loadSprites("");
-    std::string unused = "";
-#if CUBE_SCRIPTING
-    System system(false);
-#endif
     // The menu world is one fixed backdrop (MenuBackdrop.h), not a random wilderness.
     m_seed = menu_backdrop::seed();
     m_world.setup(m_seed, m_worldName);
@@ -649,20 +643,6 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
 
     m_textFxNode = m_engine->createNode(0, 0, 0, m_engine->root(), L"textFX");
     m_minimapNode = m_engine->createNode(0, 0, 0, m_gameScreen, L"minimap");
-
-    // The database file is checked by the interface script (in builds that have it: cube/Scripting.h).
-    std::ifstream file("db.dat");
-    file.seekg(0, std::ios::end);
-    int size = file.tellg();
-    file.seekg(0, std::ios::beg);
-    if (size == 0)
-        return;
-    std::string databaseScriptSource(size, ' ');
-    file.read(&databaseScriptSource[0], size);
-    file.close();
-#if CUBE_SCRIPTING
-    m_quit = system.m_machine.evaluate<int>("db", system.m_firstText, databaseScriptSource) == 0;
-#endif
 
     // The interface is laid out in pixels: below, the text shapes' sizes, stroke radii and line
     // spacings, the widgets' sizes (resizeTo: width, height) and places (moveTo, translations: x, y),

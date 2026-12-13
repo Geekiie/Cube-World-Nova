@@ -16,7 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 NOVA = HERE.parent
 REPO = NOVA.parent
-OWNED = ("data1.db", "data2.db", "data3.db", "data4.db", "db.dat", "gui.plx", "cursor.plx", "start.plx",
+OWNED = ("data1.db", "data2.db", "data3.db", "data4.db", "gui.plx", "cursor.plx", "start.plx",
          "help.plx", "quest-tag.plx", "logo.bmp", "resource1.dat", "resource2.dat", "FreeImage.dll")
 
 

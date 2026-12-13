@@ -372,7 +372,7 @@ namespace Nova {
 '@
 }
 
-$owned = @('data1.db','data2.db','data3.db','data4.db','db.dat','gui.plx','cursor.plx','start.plx',
+$owned = @('data1.db','data2.db','data3.db','data4.db','gui.plx','cursor.plx','start.plx',
            'help.plx','quest-tag.plx','logo.bmp','resource1.dat','resource2.dat','FreeImage.dll')
 function Test-Game([string]$folder) {
     foreach ($name in $owned) { if (-not [NovaDisk]::FileExists([NovaDisk]::Join($folder,$name))) { return $false } }

@@ -31,7 +31,7 @@ Options:
 
 | option | default | effect |
 | --- | --- | --- |
-| `-DCUBE_SCRIPTING=OFF` | `ON` | leave out the interface script engine (abstr::Machine and cube::System); the game then skips the script check of `db.dat` at start |
+| `-DCUBE_SCRIPTING=OFF` | `ON` | leave out the legacy interface script engine (abstr::Machine and cube::System) |
 | `-DREBUILD_SHADERS=ON` / `OFF` | `ON` when fxc is found | compile the HLSL with fxc / use the checked-in shader bytecode |
 | `-DFXC_EXECUTABLE=PATH` | | the fxc to use |
 
@@ -40,7 +40,7 @@ Output: `build/Cube.exe` and `build/Server.exe` (or `build-msvc/Release/`).
 ## Run
 
 Copy the data from your own installation next to the executables:
-- `data1.db` to `data4.db`, `db.dat`, `resource1.dat`, `resource2.dat`, `logo.bmp`;
+- `data1.db` to `data4.db`, `resource1.dat`, `resource2.dat`, `logo.bmp`;
 - the `.plx` files.
 
 Then create an empty `Save/` directory. `Server.exe` listens on TCP port 12345 and stops on `q`.

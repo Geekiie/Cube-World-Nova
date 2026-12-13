@@ -14,7 +14,7 @@ internal static class Launcher {
     static readonly Regex Id = new Regex(@"^[a-z][a-z0-9._-]{0,63}\z");
     static readonly Regex Version = new Regex(@"^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}\z");
     static readonly string[] Hosts = {"NovaCube.exe","NovaServer.exe","nova-lua.dll"};
-    static readonly string[] GameFiles = {"data1.db","data2.db","data3.db","data4.db","db.dat",
+    static readonly string[] GameFiles = {"data1.db","data2.db","data3.db","data4.db",
         "gui.plx","cursor.plx","start.plx","help.plx","quest-tag.plx","logo.bmp","resource1.dat","resource2.dat","FreeImage.dll"};
     sealed class Mod {
         public string id, version;

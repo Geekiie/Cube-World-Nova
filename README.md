@@ -31,7 +31,7 @@ Nova is still growing, so this is a list of the kinds of things it adds rather t
 ## Requirements
 
 - Windows 10 or 11.
-- Your own copy of Cube World Alpha (2013).
+- Your own copy of Cube World Alpha (2013). Nova uses the original files `data1.db` through `data4.db` and does not require or copy `db.dat`.
 - The legacy [DirectX End-User Runtime (June 2010)](https://www.microsoft.com/en-us/download/details.aspx?id=8109), which provides the audio component the Alpha uses.
 
 ## Install

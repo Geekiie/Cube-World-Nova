@@ -196,7 +196,7 @@ def main():
                 entries.append((key,elem.tag,elem.get("key",""),"|".join(ch.tag for ch in elem)))
     finally:
         db.close()
-    for file in ("data4.db","resource1.dat","resource2.dat","db.dat"):
+    for file in ("data4.db","resource1.dat","resource2.dat"):
         inputs.append(("owned-word-or-font-source",file,digest(a.owned/file)))
     save_rows(a.out/"dictionary-origins.tsv",("database entry","family","key","form tags"),entries)
     save_rows(a.out/"word-origins.tsv",("owner","file","line","candidate type","count","first 96 characters"),origins)
