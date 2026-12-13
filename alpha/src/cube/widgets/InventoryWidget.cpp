@@ -1,6 +1,7 @@
 // InventoryWidget displays inventory, crafting and vendor pages.
 #include "cube/widgets/InventoryWidget.h"
 #include "cube/GearLevel.h"
+#include "cube/CoinDrop.h"
 #include "cube/Gamepad.h" // 2.2.224
 #include "cube/GameController.h"
 #include "plasma/Node.h"
@@ -310,10 +311,44 @@ void InventoryWidget::draw()
         // The footer: the bag's purse.
         if (m_viewMode == InventoryViewBag && m_footer > 0) {
             const float y = getViewHeight() - 13.0f * k;
-            skin::coins(m_inventory->m_copperBalance, viewWidth() - 18.f * k, y, 10.f, false, true);
-            std::wstringstream platinum;
-            platinum << m_inventory->m_platinumCoins << L" platinum";
-            skin::text(platinum.str(), 18.f * k, y, 10.f, skin::rgba(.86f, .70f, 1.f), 0, false, 2.f);
+            auto &choice=coin_drop::panel();
+            const int balance=m_inventory->m_copperBalance;
+            const bool enabled=m_game->m_player && m_inventory==&m_game->m_player->m_inventory &&
+                !m_inventory->m_cursor.quantity && m_game->m_player->m_entityData.hp>0.f;
+            if(!enabled)choice={};
+            auto button=[&](float x,float width,const std::wstring &label,bool active=true) {
+                const skin::Rect q{x*k,y-14.f*k,width*k,20.f*k};
+                const bool over=active && local[0]>=q.x && local[0]<q.r() && local[1]>=q.y && local[1]<q.b();
+                skin::textTab(q,label,false,over,false);
+                return over && clicked;
+            };
+            if(!choice.open) {
+                skin::coins(balance,viewWidth()-18.f*k,y,10.f,false,true);
+                skin::text(std::to_wstring(m_inventory->m_platinumCoins)+L" platinum",18.f*k,y,10.f,
+                           skin::rgba(.86f,.70f,1.f),0,false,2.f);
+                if(button(162,98,L"Drop coins",enabled && balance>0)) {
+                    choice.open=true;
+                    m_game->playSound(SoundMenuTab);
+                }
+            } else {
+                static const wchar_t *names[]={L"Copper",L"Silver",L"Gold"};
+                if(button(12,84,names[choice.metal])) {
+                    choice.metal=(choice.metal+1)%3;
+                    choice.count=1;
+                }
+                if(button(100,26,L"-"))choice.adjust(balance,-1);
+                if(button(130,30,L"+"))choice.adjust(balance,1);
+                if(button(164,40,L"+10"))choice.adjust(balance,10);
+                if(button(208,48,L"+100"))choice.adjust(balance,100);
+                if(button(260,100,choice.payable(balance)?L"Drop "+std::to_wstring(choice.count):L"Too little",
+                          choice.payable(balance))) {
+                    // The network worker drains this queue under the region lock.
+                    m_game->m_world.enterRegions();
+                    coin_drop::pay(choice,m_inventory->m_copperBalance,m_game->m_player->m_interactions);
+                    m_game->m_world.leaveRegions();
+                }
+                if(button(364,68,L"Cancel"))choice={};
+            }
         }
         // The vendor's deal line: the purse, and what a right-click would buy or sell.
         if (m_viewMode == InventoryViewVendor && m_footer > 0 && m_game->m_player) {

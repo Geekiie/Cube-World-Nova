@@ -61,20 +61,83 @@ local function groveThreshold(p,stoneRune,surface)
             flagstone(xx-1,yy,height,true); flagstone(xx+1,yy,height,true)
         end
     end
-    -- Rubble-built piers leave the carved sockets visible at their inside edges.
-    for _,side in ipairs({-1,1}) do
-        for h=0,8 do
-            for dy=0,1 do
-                local tone=(h%3==0) and ledge or rock
-                block(x+side*5,y+1+dy,z+h,tone)
-                if h<2 or h>6 then block(x+side*6,y+1+dy,z+h,tone) end
+    -- The carved model owns the entire arch, including the lintel and piers.
+    -- Its collision follows the ritual state. No second masonry shell here.
+end
+
+-- The second circle floats above open country. Keep both ends in one
+-- generated zone so the original journal key and return rune survive reloads.
+local function highGrove(n,zone,nodes,surface)
+    local ax,ay,az=table.unpack(nodes[4])
+    local x=ax+(ax<128 and 78 or -78)
+    local y=ay+(ay<128 and 46 or -46)
+    local z=az+74
+    for u=-19,19 do for v=-19,19 do
+        z=math.max(z,surface(x+u,y+v)+26)
+    end end
+    local slate={65,78,91}
+    local face={93,111,119}
+    local chalk={164,184,173}
+    local turf={68,140,100}
+    local gold={238,190,96}
+    local rune={68,215,215}
+    local function put(u,v,h,c,t) block(x+u,y+v,z+h,c,t) end
+    -- A sloping underside with pointed roots and a level inner ring.
+    for u=-18,18 do for v=-18,18 do
+        local r=math.sqrt(u*u+v*v)
+        local grain=(u*19+v*23+u*v*3)%13
+        local edge=16.8+math.sin(u*.46)+math.cos(v*.7)
+        if r<=edge then
+            local depth=2+math.floor((1-r/edge)*10)+grain%3
+            for h=-depth,-2 do put(u,v,h,h<-5 and slate or face) end
+            local avenue=(math.abs(u)<=2 and v<=5) or (math.abs(v)<=1 and math.abs(u)<=10)
+            local ring=r>=9 and r<10.6
+            local path=avenue or ring or r<3.3
+            put(u,v,-1,path and (grain<4 and face or chalk) or turf,path and id.BlockBuilding or id.BlockGrass)
+            if r>=edge-1.5 then
+                put(u,v,0,grain<5 and face or slate)
+                if grain<4 then put(u,v,1,face) end
             end
         end
-    end
-    for dx=-6,6 do for dy=1,2 do
-        block(x+dx,y+dy,z+8,dx%4==0 and ledge or rock)
     end end
-    box(x-3,y+1,z,7,1,7,{43,51,62})
+    -- Two split-crown trees framing the approach. Their roots are well
+    -- outside the arrival pads, walking circuit and the rider patrols.
+    local bark={85,58,62}
+    for _,side in ipairs({-1,1}) do
+        local u,v=side*11,-6
+        for h=0,10 do
+            put(u,v,h,bark,id.BlockTree)
+            put(u+side,v,h,bark,id.BlockTree)
+            if h<5 then put(u,v-1,h,bark,id.BlockTree) end
+        end
+        for i=1,4 do
+            put(u+side*i,v,0,bark,id.BlockTree)
+            put(u-side*i,v,7+i//2,bark,id.BlockTree)
+            put(u,v+i,6+i//2,bark,id.BlockTree)
+        end
+        for _,b in ipairs({{0,0,11,5},{-side*4,0,10,4},{0,4,9,3}}) do
+            local radius=b[4]
+            for a=-radius,radius do for c=-radius,radius do for h=-2,2 do
+                if a*a+c*c+3*h*h<=radius*radius then
+                    local shade=(a*5+c*3+side*7)%10
+                    put(u+b[1]+a,v+b[2]+c,b[3]+h,
+                        h>0 and {103+shade,192,146} or {44,125+shade,116},id.BlockLeaves)
+                end
+            end end end
+        end
+        -- The return stone sits between two amber-tipped markers.
+        for h=0,3 do put(side*3,1,h,h==3 and gold or slate) end
+        n.light(zone,x+side*3,y+1,z+3,"votive")
+        for i=0,2 do put(side*2,-3-i,-1,rune) end
+        for h=0,5 do put(side*8,10,h,h==4 and rune or face) end
+        put(side*8,10,6,chalk)
+    end
+    put(0,0,-1,rune)
+    n.light(zone,x,y,z+2,"cyan")
+    nodes[7]={x,y,z}
+    nodes[8]={x-7,y,z}
+    nodes[9]={x-5,y+7,z}
+    nodes[10]={x+5,y+7,z}
 end
 
 local function berth(cx,cy,length,width,boats,surface)
@@ -322,6 +385,7 @@ function S.generate(n,e,stories)
     if kind==1 then yards.solarWatch(block,n,e.zone,nodes[3],surface); yards.keep(block,n,e.zone,nodes[6],nodes[5],surface)
     elseif kind==2 then
         groveThreshold(nodes[4],nodes[3],surface)
+        highGrove(n,e.zone,nodes,surface)
         local rune=nodes[3]
         n.light(e.zone,rune[1],rune[2],rune[3]+2,"cyan")
     elseif kind==4 then
@@ -366,8 +430,10 @@ function S.generate(n,e,stories)
         if kind==3 and i==2 then n.mark_inn(e.zone)
         else
             nova.spawn(p[1],p[2],p[3],assert(id[node.race]),math.max(1,level or 1),node.name)
-            n.mark(e.zone,kind,i,hostility,96,id[node.class or "ClassWarrior"],not node.enemy or node.still,node.unlock~=nil)
-            if node.patrol then
+            n.mark(e.zone,kind,i,hostility,kind==2 and (i==4 or i==7) and 340 or 96,id[node.class or "ClassWarrior"],not node.enemy or node.still,node.unlock~=nil)
+            if kind==2 and (i==9 or i==10) then
+                n.patrol(e.zone,p[1],p[2]-6,p[3])
+            elseif node.patrol then
                 for _,offset in ipairs({{sign*8,-3},{-sign*9,2},{0,-10},{0,10},{sign*14,-8},{-sign*14,8}}) do
                     local x,y,z=n.floor_at(e.zone,p[1]+offset[1],p[2]+offset[2],0,9)
                     if x and (x-p[1])^2+(y-p[2])^2>=16 then n.patrol(e.zone,x,y,z);break end

@@ -46,7 +46,7 @@ It takes about a minute. The installer makes a `Play Nova` folder inside your Cu
 
 To play, start `NovaCube.exe` in `Play Nova`, create a character and begin a new world. `NovaServer.exe` is the dedicated server. `nova\docs\NOVA-START-HERE.md` in the same folder covers controls, special items, and how to carry an earlier Nova world forward. Windows may ask you to confirm the first start, because the programs are not signed.
 
-To update, download the repository again, drag it in over the old files and run `Install Nova.cmd` again. Your Nova saves and settings in `Play Nova` are kept.
+When a newer build is available, click **Update** in the bottom-left corner of the title screen. The game closes and starts the updater. You can also run **Update Nova.exe** directly in **Play Nova**. Close any server running from that folder so the update can finish. It checks GitHub for a newer prebuilt package, verifies the files and rebuilds models using your local Alpha data. Your characters, worlds, maps and settings stay in place. If an update is interrupted, run the same file again to recover. Everyone joining a server should use the same build.
 
 ### Playing together
 

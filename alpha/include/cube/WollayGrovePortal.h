@@ -4,6 +4,9 @@ namespace cube::wollay {
 // Rune Grove story 2, node 4. The authority replicates this tag, the floor
 // anchor and sprite slot. Picking uses the same 57 x 9 x 48 model as drawing.
 constexpr int runePortalNode = 0x51540204;
+constexpr bool groveScenery(int tag) {
+    return tag==runePortalNode-3 || tag==runePortalNode-1 || tag==runePortalNode || tag==runePortalNode+3;
+}
 // The old y=1, z=5 put the rider's eyes inside the front wall of the trunk.
 constexpr float groveSaddleForward=2.75f, groveSaddleHeight=9.75f;
 // Arrivals prefer the druids' (-y) side, in front of the arch. Landing on the

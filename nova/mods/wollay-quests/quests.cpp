@@ -289,6 +289,10 @@ int appearance(lua_State *L) {
         a.headScale=float(size);
         a.headPosition={0,0,0};
         a.size={float(size*0.70),float(size*0.70),float(size*0.85)};
+        const int kind=e.questZone[2];
+        if(kind==cube::wollay::runePortalNode-3)a.size={3.1f,2.f,5.1f};
+        if(kind==cube::wollay::runePortalNode-1)a.size={1.4f,.98f,2.1f};
+        if(kind==cube::wollay::runePortalNode+3)a.size={1.65f,1.15f,2.47f};
         e.equipment=cube::Equipment();
     }
     const char *attire=luaL_optstring(L,5,"");
@@ -515,6 +519,11 @@ int motion(lua_State *L) {
     }
     e.position={cube::Fixed(x),cube::Fixed(y),cube::Fixed(z)};
     e.velocity={0,0,0}; e.acceleration={0,0,0};
+    if(e.hostilityType==cube::HostilityPlayer) {
+        e.retreat={0,0,0};
+        c->m_fallStartHeight=float(z);
+        c->m_stepOffset=0;
+    }
     if (lua_gettop(L)>=8) e.velocity={float(luaL_checknumber(L,6)),float(luaL_checknumber(L,7)),float(luaL_checknumber(L,8))};
     return 0;
 }

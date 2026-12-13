@@ -57,6 +57,8 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/Lifeways.h"
 #include "cube/WollayResidents.h"
 #include "cube/MineCounter.h"
+#include "cube/NearbyFixtures.h"
+#include "cube/CoinDrop.h"
 #include "cube/MiningStrike.h" // 2.2.222: bombs' strength against ore (tooltip)
 #include "cube/RoadWalkSurvey.h"
 #include "cube/FollowCamera.h"
@@ -4719,6 +4721,10 @@ void GameController::handleButtonDown(int button)
         case StartMenuExit:
             m_quit = true;
             break;
+        case StartMenuUpdate:
+            if (!m_quit && m_startMenuWidget->launchUpdate())
+                m_quit = true; // Normal Exit path. The updater waits for this process.
+            return;
         }
     }
     m_characterListScrollSpeed = 0;
@@ -7771,7 +7777,9 @@ float focusHit(World &world,const plasma::Vector<3,Fixed> &camera,const plasma::
         if (entryDistance>exitDistance) return -1;
     }
     const auto hit=camera+plasma::Vector<3,Fixed>(aim*entryDistance);
-    if (!world.interactionLine(person,hit,reach,subject) || !world.interactionLine(camera,hit,64.f,subject)) return -1;
+    if (!world.interactionLine(camera,hit,64.f,subject)) return -1;
+    if (!world.interactionLine(person,hit,reach,subject) &&
+        (!subject || !world.canTouch(person,*subject,reach)))return -1;
     return entryDistance*entryDistance;
 }
 
@@ -9982,7 +9990,20 @@ void GameController::update(int elapsed)
                 if (wollay::isTravelCamp(it->object)) {
                     wollay::receiveCampObject(m_world,*zone,index,it->object);
                 } else if (index >= 0 && index < (int)zone->m_objects.size()) {
-                    static_cast<Zone::ObjectState &>(zone->m_objects[index]) = it->object;
+                    // A host snapshot may replace the locally generated slot
+                    // with one from a different eight-block cell. Keep the
+                    // navigation and station searches in sync with the mesh.
+                    auto &o=zone->m_objects[index];
+                    auto cell=[&](const Zone::ObjectState &s) {
+                        return m_world.getCellObjects(int(s.position[0])/8,int(s.position[1])/8,zone);
+                    };
+                    auto *oldCell=cell(o);
+                    auto *newCell=cell(it->object);
+                    if(oldCell!=newCell) {
+                        if(oldCell)oldCell->remove_if([&](const Zone::CellRecord &r){return r.object==&o;});
+                        if(newCell)newCell->emplace_back(&o,it->key);
+                    }
+                    static_cast<Zone::ObjectState &>(o)=it->object;
                 }
                 if(m_player && index>=0 && index<int(zone->m_objects.size()))
                     rest_seat::confirm(m_world,zone->m_objects[index],it->key,*m_player,unsigned(m_world.getClock()));
@@ -12441,6 +12462,7 @@ void GameController::update(int elapsed)
     if (m_enchantPanel->isVisible() || m_adaptionPanel->isVisible())
         m_inventoryNode->setVisible(true);
     if (!m_inventoryNode->isVisible()) {
+        coin_drop::panel()={};
         if (m_boundMerchantId) {
             Creature *seller = m_world.creatureByID(m_boundMerchantId);
             const bool finishedVisit = seller && seller == m_tradeCreature && m_player &&
@@ -12530,6 +12552,19 @@ void GameController::update(int elapsed)
         m_crosshair->setText(controls::prompt("interact", L"Revive"));
     Creature *partner = m_world.creatureByID(m_interactionCreatureId);
     auto *campObject=m_world.object(m_hoveredObject);
+    // The supply table can serve through its cook, or as a food preparation
+    // surface in an unstaffed camp. The shop retains its usual range checks.
+    Creature *tableKeeper=nullptr;
+    const bool provisions=campObject && campObject->type==StaticObjectCounter &&
+        campObject->unused38>=mine_counter::Mark && campObject->unused38<mine_counter::Mark+town_depths::ThemeCount;
+    if(provisions)for(const auto &pair:m_world.m_creatures) {
+        auto *seller=pair.second;
+        if(!seller || mine_counter::theme(seller->m_entityData.questZone[2])!=campObject->unused38-mine_counter::Mark ||
+           std::strcmp(seller->m_entityData.name,"Camp Cook") || !shopping::canServe(*m_player,*seller) ||
+           plasma::Vector<3,float>(seller->m_entityData.position-campObject->position).squaredLength()>20.f)continue;
+        tableKeeper=seller;
+        break;
+    }
     const bool campProp=campObject && wollay::isTravelCamp(*campObject);
     const int campRole=campProp?wollay::campRole(*campObject):-1;
     // The light itself is quiet once the traveler has fitted its crystal.
@@ -12931,13 +12966,14 @@ void GameController::update(int elapsed)
                 default:offered=!m_world.m_livingGeography || !tag;break;
                 }
             }
-            if(tag)offered=offered || town_depths::worksite(tag) || town_depths::expeditionFixture(tag) || town_depths::poiFixture(tag) ||
+            if(tag)offered=offered || provisions || town_depths::worksite(tag) || town_depths::expeditionFixture(tag) || town_depths::poiFixture(tag) ||
                 tag==wollay::WardBellRope || country::fitting(tag) || freight::fixture(tag) || // patch 725: no atlas desk
                 guild_board::fixture(tag) || guild::surveyFind(tag) || local::tagged(tag) || voices::marked(tag) ||
                 ancients::marked(tag) || heights::reachMarked(tag) || wollay::roadOffice(tag) || endless_tower::tagged(tag) ||
                 wollay::scarTagged(tag) || wollay::isHome(*object) || wollay::wardStation(tag);
             // 2.2.222: the object's own short verb (a tagged fixture's comes from its label's lead word).
             auto objectVerb=[&](const Zone::Object &o)->std::wstring {
+                if(provisions)return tableKeeper?L"Trade":L"Cook";
                 const int t=o.unused38;
                 if(t) {
                     if(town_depths::worksite(t) || town_depths::expeditionFixture(t) || town_depths::poiFixture(t))
@@ -13318,7 +13354,16 @@ void GameController::update(int elapsed)
             if (m_hoveredObject[0] >= 0) {
                 Zone::Object *object = m_world.object(m_hoveredObject);
                 if (object) {
-                    if (town_depths::expeditionFixture(object->unused38) || town_depths::worksite(object->unused38)) {
+                    if(provisions && object==campObject) {
+                        if(tableKeeper) {
+                            m_interactionCreatureId=tableKeeper->m_id;
+                            openInteraction();
+                        } else {
+                            m_craftingNode->setVisible(true);
+                            m_craftingWidget->setTabIndex(CraftingTabCooking);
+                            updateFormulas();
+                        }
+                    } else if (town_depths::expeditionFixture(object->unused38) || town_depths::worksite(object->unused38)) {
                         // Props can borrow a runestone, chest or lamp model. Only the host operates their tagged job.
                         Interaction use{};
                         use.position=m_hoveredObject;use.type=InteractionUseObject;
@@ -13919,70 +13964,61 @@ void GameController::update(int elapsed)
             aimPoint = m_player->m_abilityTarget;
     }
 
-    // The objects of the 3 x 3 cells (8 blocks each) around the player; their box turns with them (odd
-    // rotations swap x and y).
-    int cellX = (int)m_player->m_entityData.position[0] / 8;
-    int cellY = (int)m_player->m_entityData.position[1] / 8;
-    for (int x = cellX - 1; x <= cellX + 1; x++) {
-        for (int y = cellY - 1; y <= cellY + 1; y++) {
-            std::list<Zone::CellRecord> *cell = m_world.getCellObjects(x, y);
-            if (!cell)
+    // Use the same live, rotated boxes as movement, including streamed camp slots.
+    static thread_local std::vector<Zone::CellRecord> fittings;
+    fixtures::nearby(m_world,m_player->m_entityData.position,12,fittings);
+    for(auto it=fittings.begin();it!=fittings.end();++it) {
+        // 2.2.6: plain furniture with no use of its own (an untagged barrel, crate, vase,
+        // flower box, shelf, cupboard, table, desk, counter, stand, fence or lamp) is not
+        // offered: Alpha's "Examine" only said "There is nothing special." Every fitting
+        // that does something carries a tag in unused38 and stays reachable.
+        if (m_world.m_livingGeography && !it->object->unused38) {
+            const int t=it->object->type;
+            if (t==StaticObjectBarrel || t==StaticObjectCrate || t==StaticObjectOpenCrate ||
+                (t>=StaticObjectVase1 && t<=StaticObjectVase9) ||
+                (t>=StaticObjectFlowerBox1 && t<=StaticObjectFlowerBox3) ||
+                (t>=StaticObjectShelf1 && t<=StaticObjectSandstoneShelf3) ||
+                t==StaticObjectCupboard || t==StaticObjectTable || t==StaticObjectTable14 ||
+                t==StaticObjectStoneTable || t==StaticObjectBedTable || t==StaticObjectDesktop ||
+                t==StaticObjectCounter || (t>=StaticObjectMarketStand1 && t<=StaticObjectMarketStand3) ||
+                (t>=StaticObjectFence1 && t<=StaticObjectFence4) ||
+                t==StaticObjectStreetLight || t==StaticObjectFireStreetLight)
                 continue;
-            for (std::list<Zone::CellRecord>::iterator it = cell->begin(); it != cell->end(); it++) {
-                // 2.2.6: plain furniture with no use of its own (an untagged barrel, crate, vase,
-                // flower box, shelf, cupboard, table, desk, counter, stand, fence or lamp) is not
-                // offered: Alpha's "Examine" only said "There is nothing special." Every fitting
-                // that does something carries a tag in unused38 and stays reachable.
-                if (m_world.m_livingGeography && !it->object->unused38) {
-                    const int t=it->object->type;
-                    if (t==StaticObjectBarrel || t==StaticObjectCrate || t==StaticObjectOpenCrate ||
-                        (t>=StaticObjectVase1 && t<=StaticObjectVase9) ||
-                        (t>=StaticObjectFlowerBox1 && t<=StaticObjectFlowerBox3) ||
-                        (t>=StaticObjectShelf1 && t<=StaticObjectSandstoneShelf3) ||
-                        t==StaticObjectCupboard || t==StaticObjectTable || t==StaticObjectTable14 ||
-                        t==StaticObjectStoneTable || t==StaticObjectBedTable || t==StaticObjectDesktop ||
-                        t==StaticObjectCounter || (t>=StaticObjectMarketStand1 && t<=StaticObjectMarketStand3) ||
-                        (t>=StaticObjectFence1 && t<=StaticObjectFence4) ||
-                        t==StaticObjectStreetLight || t==StaticObjectFireStreetLight)
-                        continue;
-                    // 2.2.9: sacks, shelters and parasols have no use either. 2.2.18: a camp tent is
-                    // slept in (CampTents.h), so it is offered again.
-                    if (t==StaticObjectSack || t==StaticObjectShelter ||
-                        t==StaticObjectBeachUmbrella)
-                        continue;
-                }
-                // 2.2.9 (town fixtures): tagged displays that are only looked at are not offered
-                // either: a household's laid dish or mended cask, the weigh-house goods counter,
-                // the pilgrim road's wrecked cart and spilled freight, and in revision-7 worlds
-                // the carrier's table and the roadside workings (CountryReceivers.inl use).
-                if (m_world.m_livingGeography && it->object->unused38) {
-                    const int tag=it->object->unused38;
-                    if(town_depths::expeditionFixture(tag)) {
-                        if((tag&255)==12 && it->object->active!=StaticObjectStockedChest)continue;
-                        if(!town_depths::expeditionCanUse(tag,it->object->active))continue;
-                    }
-                    if(town_depths::worksite(tag) || town_depths::poiFixture(tag)) {
-                        const auto *owner=m_world.zone(it->id[0],it->id[1]);
-                        if(!owner || !town_depths::offersWorksiteAction(*owner,it->id[2]))continue;
-                    }
-                    if (tag==wollay::orders::PantryDish || tag==wollay::orders::WorkshopBarrel ||
-                        wollay::cargoDisplay(tag) || wollay::wreckFitting(tag) ||
-                        (m_world.m_marketTerritories>=7 && country::fitting(tag)))
-                        continue;
-                }
-                if(rest_seat::usable(*it->object) && it->object->occupantId &&
-                   !wollay::isHome(*it->object) && !wollay::roadOffice(it->object->unused38))continue;
-                auto half=it->object->size*.5f;
-                if (it->object->rotation%2!=0) std::swap(half[0],half[1]);
-                const auto center=it->object->position+plasma::Vector<3,Fixed>(0,0,Fixed(half[2]));
-                const float hit=focusHit(m_world,m_cameraPosition,cursorRay,handRangeOrigin,center,half,4.f,it->object);
-                interactionHits.observe(hit,0);
-                if (hit>=0 && (hoverDistance<0 || hit<hoverDistance)) {
-                    m_interactionCreatureId=0;
-                    hoverDistance=hit;
-                    m_hoveredObject=it->id;
-                }
+            // 2.2.9: sacks, shelters and parasols have no use either. 2.2.18: a camp tent is
+            // slept in (CampTents.h), so it is offered again.
+            if (t==StaticObjectSack || t==StaticObjectShelter ||
+                t==StaticObjectBeachUmbrella)
+                continue;
+        }
+        // 2.2.9 (town fixtures): tagged displays that are only looked at are not offered
+        // either: a household's laid dish or mended cask, the weigh-house goods counter,
+        // the pilgrim road's wrecked cart and spilled freight, and in revision-7 worlds
+        // the carrier's table and the roadside workings (CountryReceivers.inl use).
+        if (m_world.m_livingGeography && it->object->unused38) {
+            const int tag=it->object->unused38;
+            if(town_depths::expeditionFixture(tag)) {
+                if((tag&255)==12 && it->object->active!=StaticObjectStockedChest)continue;
+                if(!town_depths::expeditionCanUse(tag,it->object->active))continue;
             }
+            if(town_depths::worksite(tag) || town_depths::poiFixture(tag)) {
+                const auto *owner=m_world.zone(it->id[0],it->id[1]);
+                if(!owner || !town_depths::offersWorksiteAction(*owner,it->id[2]))continue;
+            }
+            if (tag==wollay::orders::PantryDish || tag==wollay::orders::WorkshopBarrel ||
+                wollay::cargoDisplay(tag) || wollay::wreckFitting(tag) ||
+                (m_world.m_marketTerritories>=7 && country::fitting(tag)))
+                continue;
+        }
+        if(rest_seat::usable(*it->object) && it->object->occupantId &&
+           !wollay::isHome(*it->object) && !wollay::roadOffice(it->object->unused38))continue;
+        auto half=fixtures::bounds(*it->object).span*.5f;
+        const auto center=it->object->position+plasma::Vector<3,Fixed>(0,0,Fixed(half[2]));
+        const float hit=focusHit(m_world,m_cameraPosition,cursorRay,handRangeOrigin,center,half,4.5f,it->object);
+        interactionHits.observe(hit,0);
+        if (hit>=0 && (hoverDistance<0 || hit<hoverDistance)) {
+            m_interactionCreatureId=0;
+            hoverDistance=hit;
+            m_hoveredObject=it->id;
         }
     }
     // A dead player picks nothing.

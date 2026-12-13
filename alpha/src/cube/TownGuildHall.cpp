@@ -1,4 +1,5 @@
 #include "cube/GuildContracts.h"
+#include "cube/GuildHearth.h"
 #include "cube/TownGuildGoods.h"
 #include "cube/World.h"
 #include "cube/WorldBlocks.h"
@@ -1021,8 +1022,8 @@ void build(World &w,Zone &z,const Region::Record &r) {
     }
     if(nova) {
         // Against the west wall, a five-course-wide masonry surround, a soot-black fireback,
-        // recessed fire dogs, projecting mantel and stepped chimney. The actual logs are Alpha's
-        // little campfire mesh. The dark opening remains visible above and beside the fuel.
+        // recessed fire dogs, projecting mantel and stepped chimney. The three opening
+        // cells run from -2 through 0. Center the grate and its embers on -0.5.
         const Color hearthStone(121,115,104),cutStone(156,146,127),soot(48,43,40);
         const int hearth=west+1;
         for(int j=-3;j<=1;++j) {
@@ -1037,10 +1038,10 @@ void build(World &w,Zone &z,const Region::Record &r) {
         for(int h=6;h<=9;++h)for(int j=-2;j<=0;++j)cell(hearth,j,h,h==6?cutStone:hearthStone);
         for(int h=5;h<=roofAt(-1)+3;++h)for(int j=-2;j<=0;++j)
             cell(west,j,h,h==roofAt(-1)+3?soot:((j+h)%3?hearthStone:cutStone));
-        const auto fire=spot(west+2.,-1.,1.);
+        const auto fire=spot(west+1.98,-.5,1.01);
         if(inside(fire)) {
-            Zone::ObjectState logs;logs.type=StaticObjectCampfire;logs.position=fire;
-            logs.size={2.15f,2.15f,.72f};logs.rotation=turned(1);
+            Zone::ObjectState logs;logs.type=StaticObjectCampfire;logs.unused38=guild_hearth::Tag;logs.position=fire;
+            logs.size={2.56f,1.44f,1.12f};logs.rotation=town.turn?2:1;
             z.m_guildDisplays.push_back(logs);
         }
         // The survey room cantilevers three courses past the original south wall on
@@ -1174,7 +1175,7 @@ void build(World &w,Zone &z,const Region::Record &r) {
         auto receiver=point(12,5);
         receiver[town.turn?0:1]+=Fixed(.67f);receiver[2]+=Fixed(2.02f);
         fixture(receiver,DispatchCradle,{1.1f,.64f,.48f});
-        fixture(point(30,5),DispatchStand,{.94f,.74f,1.37f});
+        // Leave the dungeon arch clear. The dispatch bird still has its wall cradle.
         // A timber peg beside the east wall catches the messenger's bird.
         for(int i=10;i<=12;++i) {
             const auto at=point(i,5);if(!inside(at))continue;

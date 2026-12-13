@@ -5,6 +5,8 @@
 #include "cube/GameController.h"
 #include "cube/NovaLogo.h"
 #include "cube/NovaSkin.h"
+#include "cube/TitleUpdate.h"
+#include "plasma/Node.h"
 #include "plasma/Engine.h"
 #include "plasma/FontEngine.h"
 #include "plasma/ScalableFont.h"
@@ -16,6 +18,7 @@ StartMenuWidget::StartMenuWidget(plasma::Engine *engine, plasma::Node *node, Gam
       m_game(game)
 {
     m_hoveredButton = -1;
+    title_update::start();
 }
 
 // 2.2.18 (the player on 2.2.17's framed plaques with pictures: "I dont like the new main menu. It looks like
@@ -35,7 +38,7 @@ namespace {
 enum { MenuWidth = 300, MenuHeight = 180, PaneWidth = 256, PaneHeight = 40, PanePitch = 54, PaneTop = 10 };
 constexpr float LabelSize = 17.f, LabelStroke = 3.f;
 
-void pane(const skin::Rect &q, const wchar_t *label, bool hover, bool down)
+void pane(const skin::Rect &q, const wchar_t *label, bool hover, bool down, bool window = false)
 {
     using skin::rgba;
     const float k = skin::K();
@@ -74,7 +77,7 @@ void pane(const skin::Rect &q, const wchar_t *label, bool hover, bool down)
     // The label (skin::text flushes the panes first), Alpha's font over its dark stroke.
     const skin::Color ink = hover ? rgba(1.f, .88f, .46f) : rgba(1.f, 1.f, 1.f);
     const float sink = down ? float(skin::kr(1.f)) : 0.f;
-    skin::text(label, q.cx(), q.cy() + 6.f * k + sink, LabelSize, ink, 1, false, LabelStroke);
+    skin::text(label, q.cx(), q.cy() + 6.f * k + sink, LabelSize, ink, 1, window, LabelStroke);
 }
 }
 
@@ -115,5 +118,35 @@ void StartMenuWidget::draw()
         pane(q, entries[i].label, over, over && down);
     }
     skin::flush(false);
+    if (!m_game || !title_update::available.load() || m_game->m_waitNode->isVisible() ||
+        m_game->m_optionsPanel->isVisible()) return;
+
+    // The central widget doesn't cover the corner. Use the same window
+    // coordinate space as the logo for both the label and its hit target.
+    const auto p = title_update::place(m_game->m_windowWidth, m_game->m_windowHeight, k);
+    if (p.scale <= 0.f) return;
+    const auto mouse = m_engine->getPointer();
+    const bool over = p.contains(mouse[0], mouse[1]);
+    if (over) m_hoveredButton = StartMenuUpdate;
+    auto &state = skin::state();
+    const float savedScale = state.k;
+    state.k = p.scale;
+    const skin::Rect update{p.x, p.y, p.w, p.h};
+    skin::text(m_updateFailed ? L"Updater unavailable" : L"Update available",
+               update.cx(), p.y - 10.f * p.scale, m_updateFailed ? 10.f : 12.f,
+               m_updateFailed ? skin::pal::bad : skin::pal::gold, 1, true, 2.f);
+    pane(update, m_updateFailed ? L"Retry" : L"Update", over, over && down, true);
+    state.k = savedScale;
+}
+
+bool StartMenuWidget::launchUpdate()
+{
+    if (!m_game || !title_update::available.load() || m_game->m_waitNode->isVisible() ||
+        m_game->m_optionsPanel->isVisible()) return false;
+    const auto mouse = m_engine->getPointer();
+    if (!title_update::place(m_game->m_windowWidth, m_game->m_windowHeight, skin::state().scale)
+            .contains(mouse[0], mouse[1])) return false;
+    m_updateFailed = !title_update::launch();
+    return !m_updateFailed;
 }
 }

@@ -4071,7 +4071,7 @@ bool World::interactionLine(const plasma::Vector<3,Fixed> &from,const plasma::Ve
 
 bool World::canTouch(const plasma::Vector<3,Fixed> &from,const Zone::Object &subject,float range)
 {
-    auto half=subject.size*.5f;
+    auto half=static_fit::fitted(subject)*.5f;
     if(subject.rotation%2)std::swap(half[0],half[1]);
     const auto centre=subject.position+plasma::Vector<3,Fixed>(0,0,Fixed(half[2]));
     plasma::Vector<3,float> hand(from-centre);
@@ -4153,8 +4153,7 @@ bool World::isBlocked(const plasma::Vector<3, Fixed> &position, const plasma::Ve
                     continue;
                 if (position[2] + Fixed(size[2] * 0.5f) < object->position[2])
                     continue;
-                // Half the object's height, not the box's, below the position.
-                if (position[2] - Fixed(objectSize[2] * 0.5f) < object->position[2] + Fixed(objectSize[2]))
+                if (position[2] - Fixed(size[2] * 0.5f) < object->position[2] + Fixed(objectSize[2]))
                     return true;
             }
         }

@@ -210,17 +210,21 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         return;
     }
 
-    if (m_creature->m_entityData.questZone[2] == wollay::runePortalNode) {
+    if (wollay::groveScenery(m_creature->m_entityData.questZone[2])) {
         // A masonry landmark is fixed to the generated aperture even while an
         // NPC nearby turns to face the player or steps onto the threshold.
         const auto &portal = m_creature->m_entityData;
         m_headSprite = spriteManager->sprite(portal.appearance.headModel);
         if (m_headSprite) {
             m_headMatrix.identity();
+            const int tag=portal.questZone[2];
+            const bool gate=tag==wollay::runePortalNode;
+            const float voxel=gate?wollay::runePortalVoxel:tag==wollay::runePortalNode-3?.155f:
+                              tag==wollay::runePortalNode+3?.165f:.14f;
             m_headMatrix.translate(float(portal.origin[0] + originX),
-                                   float(portal.origin[1] + originY) + 1.0f,
-                                   float(portal.origin[2]));
-            m_headMatrix.scale(wollay::runePortalVoxel, wollay::runePortalVoxel, wollay::runePortalVoxel);
+                                   float(portal.origin[1] + originY) + (gate?1.f:0.f),
+                                   float(portal.origin[2])+.015f);
+            m_headMatrix.scale(voxel,voxel,voxel);
             m_headMatrix.translate(-0.5f * m_headSprite->sizeX(), -0.5f * m_headSprite->sizeY(), 0.f);
             shader->setMatrices(m_headMatrix, view, projection);
             shader->setMaterialColor(color);

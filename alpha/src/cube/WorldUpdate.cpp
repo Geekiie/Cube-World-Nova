@@ -1,4 +1,7 @@
 #include "cube/ChargeTravel.h"
+#include "cube/NearbyFixtures.h"
+#include "cube/CoinDrop.h"
+#include "cube/WollayGrovePortal.h"
 #include "cube/StaticFit.h"   // patch 729
 #include "cube/WollayLegends.h"
 #include "cube/PlaytestSlay.h"
@@ -2439,6 +2442,17 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             if (stepMs > 0)
                 nova::fire(nova::Step,stepMs,{this,creature});
         }
+        // Story scenery occupies spawn slots for dialogue and replication, but
+        // must never participate in NPC steering, gravity or separation.
+        if(wollay::groveScenery(creature->m_entityData.questZone[2])) {
+            auto &e=creature->m_entityData;
+            e.position=e.origin;
+            e.position[2]+=Fixed(.5f*e.appearance.size[2]);
+            e.velocity=e.acceleration=e.retreat={0,0,0};
+            creature->m_drawnPosition=e.position;
+            creature->m_drawnRotation=e.rotation;
+            continue;
+        }
         if(legacy::memorial(*creature)==legacy::Dead) {
             // Human bones carry the model, but current, gravity, swimmers and
             // passing creatures must never push the stone down the bank.
@@ -2495,6 +2509,29 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         for (std::list<Interaction>::iterator it2 = creature->m_interactions.begin();
              it2 != creature->m_interactions.end(); it2++) {
             Interaction &interaction = *it2;
+            // Handle a prepaid purse drop before dialogue/action locks can
+            // discard it. Placement always comes from the host, never the packet.
+            if(interaction.type==InteractionDrop && (interaction.item.category==ItemCategoryCoin ||
+               interaction.item.category==ItemCategoryPlatinumCoin || interaction.homeRevision==coin_drop::Payment)) {
+                Item coins;
+                if(m_client || creature->m_entityData.hostilityType!=HostilityPlayer ||
+                   !coin_drop::decode(interaction,coins))continue;
+                const auto &e=creature->m_entityData;
+                auto landing=e.position;
+                landing[2]=Fixed(int(std::floor(float(landing[2])-.5f*e.appearance.size[2]+.35f)));
+                reachable_drops::settle(*this,landing);
+                if(!reachable_drops::openFloor(*this,landing) || reachable_drops::inChest(*this,landing,.1f) ||
+                   !reachable_drops::reachable(*this,creature->sightPosition(),e.position,landing)) {
+                    ServerUpdates::ItemPickupPacket refund;
+                    refund.creatureId=creature->m_id;
+                    refund.item=coins;
+                    outgoing->pickedUpItems.push_back(refund);
+                    if(creature==m_localPlayer)creature->m_inventory.add(coins);
+                } else {
+                    dropReservedItem(coins,landing,0.f,1.f,&changedZones,nullptr,false);
+                }
+                continue;
+            }
             if (!m_client && creature->m_entityData.hostilityType==HostilityPlayer) {
                 traveler::Seal seal{};
                 std::memcpy(seal.data(),interaction.homeOwner,seal.size());
@@ -6142,6 +6179,32 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         plasma::Vector<3, Fixed> &position = creature->m_entityData.position;
         const auto *roadInn=creature->m_entityData.hostilityType==HostilityPlayer?
             wollay::nearWagon(*this,position):nullptr;
+        static thread_local std::vector<fixtures::Box> nearbySolids;
+        const bool checkPlayer=creature==m_localPlayer;
+        if(checkPlayer && parts>0) {
+            fixtures::collect(*this,position,10+parts,nearbySolids);
+            for(const auto &body:pushBodies) {
+                if(std::abs(body.x-float(position[0]))>12+parts || std::abs(body.y-float(position[1]))>12+parts)continue;
+                auto *other=creatureByID(body.id);
+                if(!other)continue;
+                const auto &e=other->m_entityData;
+                const int tag=e.questZone[2];
+                if(!wollay::groveScenery(tag))continue;
+                if(tag==wollay::runePortalNode) {
+                    // The arch is a single carved model. Keep its middle open
+                    // only after the ritual and never push the traveler back.
+                    const auto center=e.origin+fixtures::Point{0,1,0};
+                    for(float offset:{-4.65f,4.65f})
+                        nearbySolids.push_back({center+fixtures::Point{offset,0,0},{1.5f,1.5f,8.6f}});
+                    nearbySolids.push_back({center+fixtures::Point{0,0,8.6f},{11.4f,1.5f,1.f}});
+                    if(!(e.appearance.appearanceFlags&wollay::runePortalLit))
+                        nearbySolids.push_back({center,{8.f,.35f,8.6f}});
+                } else {
+                    const bool thorn=tag==wollay::runePortalNode-3;
+                    nearbySolids.push_back({e.origin,thorn?fixtures::Size{1.5f,1.3f,3.8f}:fixtures::Size{1.28f,.9f,2.f}});
+                }
+            }
+        }
         for (int part = 0; part < parts; part++) {
             Fixed shipBase(0);
             for (int axis = 0; axis < 3; axis++) {
@@ -6183,7 +6246,17 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 }
                 if (colliding && (axis != 2 || landed))
                     respond = true;
-                if (!respond) {
+                if(!respond && checkPlayer) {
+                    for(const auto &box:nearbySolids)if(fixtures::enters(box,position,size,axis,move)) {
+                        if(axis==2 && move<0.f)landed=true;
+                        hitWall=true;
+                        canStepUp=false;
+                        respond=true;
+                        break;
+                    }
+                    if(colliding)respond=true;
+                }
+                if (!respond && !checkPlayer) {
                     // The objects of the 3 x 3 column cells: open doors and windows, traps, levers and the objects it
                     // is leaving let it pass, as does moving away from one.
                     int cellX = (int)position[0] / BlocksPerObjectCell;
@@ -6209,7 +6282,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                                          type == StaticObjectGate) &&
                                         !cell.object->active)
                                         continue;
-                                    plasma::Vector<3, float> extent = cell.object->size;
+                                    plasma::Vector<3, float> extent = static_fit::fitted(*cell.object);
                                     if (cell.object->rotation % 2 != 0)
                                         std::swap(extent[0], extent[1]);
                                     if ((coordinate - cell.object->position[axis]) * move >= 0.0f)

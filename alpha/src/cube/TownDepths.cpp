@@ -1007,8 +1007,8 @@ void actor(Zone &z,int f,int x,int y,int race,const char *name,Role role,int lev
         }
         // Patch 712: the camp's people of every linked floor keep its Landing, and belong to its zone.
         if(linked(z) && (role==Surveyor || (role==Quartermaster && x==-22 && y==19) || role==LakeGuide || role==LakeCook)) {
-            fx=role==Surveyor?8:role==Quartermaster?13:role==LakeGuide?-13:-9;
-            fy=stairRow(z,f,caverns::grand_stair::Foot+(role==Surveyor?24:role==Quartermaster?20:role==LakeGuide?15:19));
+            fx=role==Surveyor?8:role==Quartermaster?15:role==LakeGuide?-13:-9;
+            fy=stairRow(z,f,caverns::grand_stair::Foot+(role==Surveyor?24:role==Quartermaster?19:role==LakeGuide?15:19));
             moved=true;
         }
         if(moveTo){fx=moveTo[0];fy=moveTo[1];radius=47.f;moved=true;}
@@ -1066,8 +1066,8 @@ void actor(Zone &z,int f,int x,int y,int race,const char *name,Role role,int lev
             // Keep each original spawn slot. The new station stays on the flat, lit landing,
             // on the visitor's side of the stair and clear of the path out.
             const auto ground=relief(z,f);
-            const int cx=survey?8:cook?13:role==LakeGuide?-13:-9;
-            const int row=survey?24:cook?20:role==LakeGuide?15:19;
+            const int cx=survey?8:cook?15:role==LakeGuide?-13:-9;
+            const int row=survey?24:cook?19:role==LakeGuide?15:19;
             const int cy=stairRow(z,f,caverns::grand_stair::Foot+row);
             underfolk::groundPoint(z,f,ground,cx,cy,s->position);
             if(cook)s->setName("Camp Cook");
@@ -1080,9 +1080,8 @@ void actor(Zone &z,int f,int x,int y,int race,const char *name,Role role,int lev
     // cook keep their spawn slots (so every later slot keeps its identity) but are never called up.
     if(linked(z) && f>0 && (role==Surveyor || role==Quartermaster || role==LakeGuide || role==LakeCook || role==Resident))
         s->spawnRadius=0.f;
-    // The first floor's landing keeps a couple: the two stand keepers at their counters (the miner and the
-    // provisioner). Its surveyor, its camp cook and a lake floor's guide and cook are away.
-    if(linked(z) && f==0 && (role==Surveyor || role==LakeGuide || role==LakeCook || (role==Quartermaster && x==-22 && y==19)))
+    // Only the entrance counter is staffed. Keep the cook's original spawn slot.
+    if(linked(z) && f==0 && (role==Surveyor || role==LakeGuide || role==LakeCook))
         s->spawnRadius=0.f;
     if (role==Sentinel) {
         s->rarity=2;
@@ -1103,7 +1102,14 @@ void furnish(Zone &z,int f,int x,int y,int type,float span=1.4f,int rise=0,int m
     // 2.2.9 (the player: "a campfire in the dungeon that is super small"): a campfire is Alpha's own
     // camp size (World::placeCamp, 2.4 x 2.4 x .5), not drawn into a 1.4 block box.
     if(type==StaticObjectCampfire)item.size={2.4f,2.4f,.5f};
-    if(type==StaticObjectSleepingMat)item.size={2.f,2.f,.1f};
+    if(type==StaticObjectSleepingMat)item.size={1.65f,3.17f,.25f};
+    if(type==StaticObjectTent)item.size={span,span*18.f/19.f,span*11.f/19.f};
+    if(type==StaticObjectBench)item.size={span,span*5.f/13.f,span*2.f/13.f};
+    if(type==StaticObjectAnvil)item.size={1.1f,2.2f,1.26f};
+    if(type==StaticObjectCounter && mark>=mine_counter::Mark && mark<mine_counter::Mark+ThemeCount) {
+        item.size={4.6f,4.6f*7.f/26.f,4.6f*7.f/26.f};
+        item.rotation=0;
+    }
     z.m_objects.push_back(item);
 }
 // Patch 700 (the player: "Chests keep spawning in collision and turning black"): a dungeon chest is a

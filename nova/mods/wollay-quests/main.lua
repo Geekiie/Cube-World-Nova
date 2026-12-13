@@ -216,7 +216,7 @@ local function act(w,p,k,expected,node)
     if not r or r.stage~=expected then return end
     local story=stories[r.k]
     local step=story.steps[r.stage]
-    local rows=n.vicinity(w,p.id,150)
+    local rows=n.vicinity(w,p.id,r.k==2 and 340 or 150)
     local at=find(rows,k,node)
     if not at or at[5]>6 or not at[10] or not at[16] then return end
     local definition=story.nodes[node]
@@ -340,7 +340,8 @@ local function refresh(w,p,rows,outgoing,dt)
         local first=parts[1]
         local shared=bits(w,k)
         local far=parts[7]
-        local discovered=first and (first[5]<=58 or first[3]==2 and shared&2~=0 and far and far[5]<=6)
+        local discovered=first and (first[5]<=58 or first[3]==2 and shared&2~=0 and
+            ((far and far[5]<=12) or (parts[4] and parts[4][5]<=16)))
         if discovered and journal.discover(p.book,first[3],first[1],first[2],first[13],first[14],first[15],writer(w,p)) then
             sendRecord(p,p.book.records[k])
         end
@@ -487,14 +488,17 @@ local function refresh(w,p,rows,outgoing,dt)
             -- threshold to this generation before considering a physical crossing.
             n.open_grove_threshold(w,outgoing,gate[9])
             local x,y,z=n.position(w,p.id)
-            if x and far and crossedGrove(p,k,gate,x,y,z,clock) then
-                local tx,ty,tz=n.grove_landing(w,far[9])
-                if tx then
-                    move(w,p,tx,ty,tz)
-                    p.groveApproach=nil
-                    if step and step.verb=="travel" and step.node==4 then
-                        complete(w,p,r,step,r.stage)
-                        step=nil
+            if x and crossedGrove(p,k,gate,x,y,z,clock) then
+                far=far or find(n.vicinity(w,p.id,340),k,7)
+                if far then
+                    local tx,ty,tz=n.grove_landing(w,far[9])
+                    if tx then
+                        local progress=step and step.verb=="travel" and step.node==4
+                        if not progress or complete(w,p,r,step,r.stage) then
+                            move(w,p,tx,ty,tz)
+                            p.groveApproach=nil
+                            if progress then step=nil end
+                        end
                     end
                 end
             end

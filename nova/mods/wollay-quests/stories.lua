@@ -61,8 +61,8 @@ return {
             step(3,"examine","Read the glowing rune stone.","A second rune pulses on the dark portal."),
             step(4,"examine","Examine the dormant rune portal.","The two druids raise their staves. Wait for their beams to meet.",{flag=1}),
             step(4,"channel","Watch the druids activate the portal.","The runes ignite. A blue surface stretches across the circle.",{flag=2,ms=5200}),
-            step(4,"travel","Step through the active rune portal.","You step out into the far grove. Damarin lowers his branches.",{to=7}),
-            step(8,"talk","Meet the rider in the far grove.","The druids will keep this crossing open for travelers."),
+            step(4,"travel","Step through the active rune portal.","High above the land, Damarin bows. Touch the Far Rune to return.",{to=7}),
+            step(8,"talk","Meet Damarin in the sky grove.","The druids will keep this crossing open for travelers."),
         },
     },
     {

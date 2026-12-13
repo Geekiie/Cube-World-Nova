@@ -47,6 +47,27 @@ template <class Object>
 inline plasma::Vector<3, float> fitted(const Object &o)
 {
     plasma::Vector<3, float> size = o.size;
+    // Use the Alpha mesh on both sides of a connection, even before the first draw.
+    // A tagged exhibit can substitute a completely different model.
+    if(!o.unused38 && size[0]>.05f) {
+        switch(o.type) {
+        case StaticObjectTable:case StaticObjectStoneTable:case StaticObjectTable14:
+            return {size[0],size[0],size[0]/3.f};
+        case StaticObjectTent:return {size[0]*17.f/19.f,size[0]*18.f/19.f,size[0]*11.f/19.f};
+        case StaticObjectSleepingMat:return {size[0],size[0]*25.f/13.f,size[0]*.15f};
+        case StaticObjectCounter:case StaticObjectDesktop:case StaticObjectBedTable:
+        case StaticObjectBench:case StaticObjectStool:case StaticObjectCupboard:
+        case StaticObjectMarketStand1:case StaticObjectMarketStand2:case StaticObjectMarketStand3:
+        case StaticObjectAnvil:case StaticObjectWorkbench:case StaticObjectSpinningWheel:
+        case StaticObjectLoom:case StaticObjectSaw:case StaticObjectCustomizationBench:
+        case StaticObjectFurnace:case StaticObjectCampfire:
+            if(const auto *m=furniture::model(o.type)) {
+                const float scale=size[0]/m->w;
+                return {scale*(m->x1-m->x0+1),scale*(m->y1-m->y0+1),
+                        scale*(o.type==StaticObjectCampfire?9:m->h)};
+            }
+        }
+    }
     const auto &t = drawn();
     const auto found = t.find(&o);
     if (found == t.end()) return size;

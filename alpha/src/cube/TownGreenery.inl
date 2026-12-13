@@ -550,7 +550,7 @@ void grow(const Ctx &c) {
     }
 
     // 2. The yards and gaps between the houses; 3. bushes and flowers on the verges and under the walls.
-    static const Rgb petals[] = {Rgb(236, 96, 110), Rgb(250, 214, 80), Rgb(246, 240, 232), Rgb(150, 110, 220), Rgb(240, 150, 60), Rgb(110, 160, 240)};
+    static constexpr int verge[]={PlantFlowers,PlantTulipsColorful,PlantCornflower,PlantFlowers2,PlantGrass2,PlantGrass3};
     for (int gx = (c.bx >> 3); gx <= ((c.bx + 255) >> 3); ++gx) for (int gy = (c.by >> 3); gy <= ((c.by + 255) >> 3); ++gy) {
         const unsigned h = c.hash(gx, gy, 0x7472);
         {
@@ -579,20 +579,20 @@ void grow(const Ctx &c) {
             for (int up = 2; up <= 14 && !roofed; ++up) roofed = c.w.getBlock(x, y, top + up, &c.z).blockType() != BlockAir;
             if (!edge || roofed) continue;
             const unsigned kind = (k >> 8) % 6u;
-            if (land == roadsurf::Desert) {
-                for (int i = 1; i <= 2 + int(kind % 2u); ++i) leaf(c, x, y, top + i, Rgb(70, 146, 78));
-                if (kind == 0) leaf(c, x, y, top + 4, Rgb(240, 110, 150));
-            } else if (land == roadsurf::Spore) {
-                c.put(x, y, top + 1, Rgb(234, 226, 210), BlockTree);
-                leaf(c, x, y, top + 2, kind % 2u ? Rgb(196, 70, 84) : Rgb(124, 92, 180));
-            } else if (land == roadsurf::Ash) {
-                leaf(c, x, y, top + 1, Rgb(96, 88, 84));
-            } else {
-                const Rgb green = land == roadsurf::Snow ? Rgb(52, 104, 70) : land == roadsurf::Savanna ? Rgb(128, 146, 64) : Rgb(58, 126, 54);
-                leaf(c, x, y, top + 1, grand::tint(green, int((k >> 12) % 5u) * 4 - 8));
-                if (kind < 3) leaf(c, x, y, top + 2, land == roadsurf::Snow ? Rgb(238, 242, 248) : petals[(k >> 16) % 6u]);
-                else if (kind == 3) leaf(c, x, y, top + 2, grand::tint(green, 10));
-            }
+            // Native ground cover, never a column of solid trunk and leaf blocks.
+            Zone::Plant tuft;
+            tuft.type=verge[kind];
+            if(land==roadsurf::Desert)tuft.type=kind%2?PlantDesertFlower01:PlantDesertFlower02;
+            else if(land==roadsurf::Ash)tuft.type=kind==0?PlantLavaFlower:PlantLavaGrass;
+            else if(land==roadsurf::Snow)tuft.type=kind<2?PlantFrostedSeedheads:PlantGrass3;
+            else if(land==roadsurf::Spore)tuft.type=kind<3?PlantMeadowBell:PlantEchinacea2;
+            else if(land==roadsurf::Savanna && kind>=2)tuft.type=PlantGrass;
+            tuft.position={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(top+1)};
+            tuft.scale=(land==roadsurf::Desert?.038f:tuft.type==PlantCornflower?.052f:.088f)*
+                       (.85f+float((k>>17)%31u)*.01f);
+            tuft.rotation=float(k%360u);
+            tuft.flags=(1u<<PlantFlagNeedsSupport)|(1u<<PlantFlagSway);
+            c.z.m_plants.push_back(tuft);
         }
     }
 

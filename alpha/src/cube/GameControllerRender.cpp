@@ -117,6 +117,7 @@
 #include "cube/CavernHitLight.h"
 #include "cube/CavernVisibility.h"
 #include "cube/WollayGrovePortal.h"
+#include "cube/GuildHearth.h"
 #include "cube/WollayFortressWraith.h"
 #include "cube/SchoolWater.h"
 #include "cube/WollayScar.h"
@@ -3403,12 +3404,10 @@ void GameController::render()
                 for(auto &desk:zone->m_guildDisplays) {
                     const float extent=desk.unused38==wollay::BrokenAxleDisplay?5.f:3.f;
                     if(!isSphereVisible(desk.position,extent,entityFadeEnd))continue;
-                    // The guild hearth is render-only so old object slots stay stable. Give its
-                    // logs the same animated native flame used for a campfire on the ground.
-                    if(desk.type==StaticObjectCampfire)
-                        drawRisingCubeRing(desk.position + plasma::Vector<3,Fixed>{Fixed(0),Fixed(0),Fixed(.32f)},
+                    if(desk.unused38==guild_hearth::Tag)
+                        drawRisingCubeRing(desk.position + plasma::Vector<3,Fixed>{Fixed(0),Fixed(0),Fixed(.65f)},
                                            {1.f,.23f,.04f,1.f},{1.f,.73f,.18f,1.f},m_world.getClock(),view,
-                                           m_projectionMatrix,.68f,.15f,15);
+                                           m_projectionMatrix,.48f,.16f,18);
                     const float distance=plasma::Vector<3,float>(desk.position-m_cameraPosition).squaredLength();
                     if(distance>entityFadeStart*entityFadeStart) {
                         DeferredSprite later;later.object=&desk;later.distanceSquared=distance;
@@ -6147,7 +6146,13 @@ void GameController::render()
         arena_view::draw(*this); // patch 740: the colosseum's screen, a traveler's challenge and the bout's banners (ArenaView.inl)
         cook_pot::draw(*this); // 2.2.223: the cooking pot screen (CookingPotView.inl), while open
         sea_ships::draw(*this); // 2.2.12: the shipwright's yard and the helm line (SeaShipsView.inl)
-        menu_bar::drawName(*this); // 2.2.12: the hovered Esc menu icon's name (NovaMenuBar.h)
+        if (m_gameMenuOpen) {
+            // The portraits restore 3D depth testing. A text-only overlay
+            // has no panel triangles to disable it before the outlined glyphs.
+            m_engine->beginWindowDrawing();
+            menu_bar::drawName(*this);
+            m_engine->endWindowDrawing();
+        }
     }
     ui_feel::draw(*this); // 2.2.39: the runes and the raven's letter over the menus; the heartbeat and the muffle
     if (NOVA_ON(LuaHud)) {
@@ -6647,6 +6652,10 @@ void GameController::renderStaticEntity(const Zone::ObjectState &entity, float d
     else if(entity.type==StaticObjectSack && !entity.unused38 && m_world.m_livingGeography)
         mine=town_depths::savedCounterTheme(m_world,entity.position);
     Sprite *sprite=m_staticEntitySprites[mine>=0?StaticObjectCounter:entity.type];
+    if(entity.unused38==guild_hearth::Tag) {
+        static const int slot=nova::modelSlot("zz-nova-fieldcraft",std::string(113,'z')+"-guild-fireplace.cub",-1);
+        if(slot>=0)sprite=m_world.m_spriteManager.sprite(slot);
+    }
     // 2.2.222 (InnRooms.h, TownGuild.h): the inn's reception counter and key cabinet and the guild
     // hall's front desk, drawn from their own models (tools/inn_reception.py) at their objects' width.
     if(entity.unused38==wollay::inns::DeskTag || entity.unused38==wollay::inns::KeyRackTag || entity.unused38==guild::FrontDeskCounter) {
@@ -6827,7 +6836,7 @@ void GameController::renderStaticEntity(const Zone::ObjectState &entity, float d
     }
     if (!sprite || (regionalLamp ? sprite->sizeZ() : sprite->sizeX()) <= 0)
         return;
-    float scale = regionalLamp ? (std::max)(2.4f,entity.size[2])/sprite->sizeZ() : (mine>=0?3.4f:entity.size[0])/float(sprite->sizeX());
+    float scale = regionalLamp ? (std::max)(2.4f,entity.size[2])/sprite->sizeZ() : (mine>=0 && entity.type==StaticObjectSack?3.4f:entity.size[0])/float(sprite->sizeX());
     plasma::Matrix<float> model;
     model.identity();
     // What rises and sinks when used: the gate (5) by 0.8 of its height, the spike trap (7) downwards
@@ -6859,7 +6868,7 @@ void GameController::renderStaticEntity(const Zone::ObjectState &entity, float d
         house_doors::transform(model,entity,sprite->sizeX(),sprite->sizeY(),sprite->sizeZ(),openness(entity,.001f));
     } else {
     // Patch 729: the drawn depth and height, for the collision test (StaticFit.h).
-    if (!regionalLamp && mine < 0)
+    if (!regionalLamp)
         static_fit::note(entity, (float)sprite->sizeY() * scale, (float)sprite->sizeZ() * scale);
     model.scale(scale, scale, scale);
     model.rotateZ((float)(entity.rotation * 90));
@@ -7021,7 +7030,7 @@ void GameController::renderStaticEntity(const Zone::ObjectState &entity, float d
         // A cutting sample, the dish cooked with it and a clipped bundle of its
         // herb. These are the same item sprites the shopper receives in hand.
         const float top=float(entity.position[2])+scale*sprite->sizeZ();
-        constexpr float positions[][2]={{-1.01f,.07f},{-.06f,-.13f},{.97f,.07f}};
+        constexpr float positions[][2]={{-1.32f,.07f},{-.06f,-.13f},{1.28f,.07f}};
         constexpr float widths[]={.89f,.73f,.91f};
         for(int sample=0;sample<=mine_counter::Meal;++sample) {
             auto actual=fieldcraft::catalogItem(mine_counter::item(mine,sample));
