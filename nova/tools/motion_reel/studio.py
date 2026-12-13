@@ -1,13 +1,23 @@
 """Offscreen 3-D voxel turntable, with two views of a shared animation."""
 from catalog import *
-import sys, math, sqlite3, json
+import sys, math, sqlite3, json, os
 sys.path[:0]=[str(DATA.parent/'video-libs'),str(ROOT/'nova/tools')]
 from restore_vanilla_models import unscramble
 from PIL import Image, ImageFont, ImageDraw
 import moderngl as gl
 from functools import lru_cache
 
-db=sqlite3.connect('file:D:/Cube World Nova/Play Nova/data1.db?mode=ro',uri=True)
+def model_database():
+    # Use the player's own copy. Never create an empty DB when the path is wrong.
+    play = os.environ.get("NOVA_PLAY")
+    folders = [Path(play)] if play else [p / "Play Nova" for p in (ROOT, *ROOT.parents)]
+    for folder in folders:
+        source = folder / "data1.db"
+        if source.is_file():
+            return sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)
+    raise FileNotFoundError("Set NOVA_PLAY to the installed Play Nova folder containing data1.db")
+
+db=model_database()
 scramble=json.loads((ROOT/'nova/vanilla-models/index.json').read_text())['scramble']
 def model(key):
     d=unscramble(db.execute("select value from blobs where key=?",(key+".cub",)).fetchone()[0],scramble)
