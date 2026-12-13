@@ -3649,13 +3649,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 sound.position = creature->m_entityData.position;
                 sound.pitch = (float)rand() * 0.2f / float(RAND_MAX) + 0.9f;
                 int swingAbility = creature->m_entityData.currentAbility;
-                if (combo::greatCut(swingAbility)) {
-                    const bool reverse = swingAbility == combo::GreatReturn || swingAbility == combo::GreatBackhand;
-                    sound.sound = reverse ? SoundLongBlade2 : swingAbility == combo::GreatReap ? SoundSwing : SoundLongBlade1;
-                    sound.pitch *= swingAbility == combo::GreatBreaker ? .72f :
-                                   swingAbility == combo::GreatWheel ? .79f : reverse ? 1.04f :
-                                   swingAbility == combo::GreatReap ? .95f : .86f;
-                } else if (swingAbility == AbilityBlockJab) {
+                if (swingAbility == AbilityBlockJab) {
                     sound.sound = SoundShieldSwing;
                 } else if (swingAbility == AbilitySwirlStrike) {
                     sound.sound = SoundSwirl;

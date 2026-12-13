@@ -19,6 +19,7 @@
 #include "cube/Lifeways.h"
 #include "cube/GalleryFossils.h"
 #include "cube/DungeonBossRuntime.h"
+#include "cube/CaveWildlife.h"
 #include "cube/DungeonHabitat.h"
 #include "cube/CavernSocial.h"
 #include "cube/MineCounter.h"
@@ -159,7 +160,9 @@ const deep_floors::Foe *themedFoe(int look,unsigned key,int floor,const plasma::
         const auto &k=t.keepers[deep_floors::keeperOf(key,floor)];
         return k.race==race?&k:nullptr;
     }
-    if(fieldcraft::kind(home)>=0)return nullptr;
+    // A race match with a retired floor variant must not repaint a native
+    // visitor or replace its body. Named roster bodies are resolved first.
+    if(fieldcraft::kind(home)>=0 || cave_wildlife::nativeRace(look,race))return nullptr;
     for(const auto &f:t.foes)if(f.race==race)return &f;
     return nullptr;
 }
@@ -1024,9 +1027,15 @@ void actor(Zone &z,int f,int x,int y,int race,const char *name,Role role,int lev
     s->position={Fixed(ax(z,f,x))+.5f,Fixed(z.m_depthTownY+y)+.5f,Fixed(base(z,f)+surface(z,f,x,y)+1)};
     s->questZone={z.m_depthTownX,z.m_depthTownY,actorTag(z,f,role)};
     s->hostilityType=(role==Wanderer || role==Sentinel)?HostilityEnemy:HostilityFriendlyNpc;
+    // An empty title requests Alpha's localized species name. Do this at
+    // enrollment so nests, patrols and guards share the same rule.
+    if(role==Wanderer && race==RaceGnobold && cave_wildlife::habitat(lookOf(z,f))) {
+        race=cave_wildlife::resident(lookOf(z,f),race,caverns::hash(unsigned(f),x,y));
+        name="";
+    }
     s->race=race;
     s->setName(name);
-    if(z.m_cavernRelief && role==Wanderer) {
+    if(z.m_cavernRelief && role==Wanderer && name[0]) {
         unsigned key=caverns::hash(relief(z,f).seed,x,y);
         // 2.2.11: a themed floor keeps to its theme's beasts; only a theme of the habitat's own
         // country (native) is home to that habitat's field species.
@@ -1247,8 +1256,8 @@ void addPopulation(World &w, Zone &z,int level) {
                 race=boss->body.foe.race;keeper=boss->body.foe.name;
             }
         }
-        auto foeRace=[&](int slot,int n,int race0){return look?castFoe(z,f,*look,slot,n).race:race0;};
-        auto foeName=[&](int slot,int n,const char *name0){return look?castFoe(z,f,*look,slot,n).name:name0;};
+        const auto *habitat=look?cave_wildlife::habitat(lookOf(z,f)):nullptr;
+        const unsigned wildlifeSeed=caverns::hash(unsigned(z.m_depthTownX),z.m_depthTownY,f);
         // 2.2.17 (the player: "I ran around the dungeon and I also didn't find a single enemy at all"): a land's
         // first floor sent every wanderer to three or four country nodes in its far third (47 blocks round
         // each), and a deeper floor's to random ground about its arrival cup; nothing stood along the way. On
@@ -1263,8 +1272,14 @@ void addPopulation(World &w, Zone &z,int level) {
             const auto previous=z.m_spawns.size();
             const int slot=i%2?0:(i%4==0?1:2);
             const int *post=postOf(i);
-            actor(z,f,positions[i][0],positions[i][1],foeRace(slot,i,i%2?g.swarmRace:g.hunterRace),
-                  foeName(slot,i,i%2?g.swarm:g.hunter),Wanderer,rank+i%2,post);
+            // Reserve two of the seven patrol positions for local Alpha species.
+            // Preserve actor order and count so existing worlds keep their timers.
+            const auto *foe=look?&castFoe(z,f,*look,slot,i):nullptr;
+            const bool native=habitat && (i==1 || i==4);
+            const int patrolRace=native?habitat->race[(wildlifeSeed%3u+(i==4))%3u]:
+                                 foe?foe->race:i%2?g.swarmRace:g.hunterRace;
+            const char *title=native?"":foe?foe->name:i%2?g.swarm:g.hunter;
+            actor(z,f,positions[i][0],positions[i][1],patrolRace,title,Wanderer,rank+i%2,post);
             if(post){if(z.m_spawns.size()!=previous)z.m_spawns.back()->spawnRadius=PostRadius;continue;}
             // Two old, slot-stable denizens forage on opposite branches. Their
             // species and drops still use the original roll and saved identity.
@@ -1665,6 +1680,8 @@ void addPopulation(World &w, Zone &z,int level) {
             // spitter or caster behind it, a guard with a mender, a brute with its swarm, a pair of ambushers... A
             // side hoard holds one of the biome's elites or its mini-boss with a mid-liner and a ranged escort.
             if(look && !posts.empty()) {
+                const auto *habitat=cave_wildlife::habitat(lookOf(z,f));
+                const unsigned wildlifeSeed=caverns::hash(unsigned(z.m_depthTownX),z.m_depthTownY,f);
                 namespace dbr=dungeon_bosses;
                 static const signed char groups[7][3]={{dbr::Hunter,dbr::Swarm,-1},{dbr::Guard,dbr::Ranged,-1},
                     {dbr::Brute,dbr::Support,dbr::Swarm},{dbr::Ambusher,dbr::Ambusher,-1},{dbr::Hunter,dbr::CasterRole,-1},
@@ -1693,11 +1710,15 @@ void addPopulation(World &w, Zone &z,int level) {
                         // Every other ordinary post shows the next resident species of this biome.
                         // Escorts and guarded hoards retain their assigned tactical duties.
                         if(!hard && m==0 && k%2==0)if(const auto *biome=dbr::biomeOf(lookOf(z,f))) {
-                            const unsigned offset=caverns::hash(unsigned(z.m_depthTownX),z.m_depthTownY,f);
-                            foe=&dbr::foes[biome->foeFirst+(offset%biome->foeCount+k/2)%biome->foeCount].foe;
+                            foe=&dbr::foes[biome->foeFirst+(wildlifeSeed%biome->foeCount+k/2)%biome->foeCount].foe;
                         }
-                        actor(z,f,posts[k][0],posts[k][1],foe->race,foe->name,Wanderer,
-                              rank+(hard?3:0)+(m%2)+lift,posts[k].data());
+                        // Mix one ordinary Alpha creature into two posts in three.
+                        // Leave the rotating roster lead, hoards and their escorts intact.
+                        const unsigned local=caverns::hash(wildlifeSeed,posts[k][0],posts[k][1]);
+                        const bool native=habitat && !hard && m==1 && local%3u!=0u;
+                        const int nativeSlot=graded && way<.25f?int((local>>9)%2u):int((local>>9)%3u);
+                        actor(z,f,posts[k][0],posts[k][1],native?habitat->race[nativeSlot]:foe->race,
+                              native?"":foe->name,Wanderer,rank+(hard?3:0)+(m%2)+lift,posts[k].data());
                         if(z.m_spawns.size()!=previous){z.m_spawns.back()->spawnRadius=PostRadius;++here;}
                     }
                 }
@@ -3338,6 +3359,7 @@ void dress(Spawn &s) {
         }
         a.size*=1.18f; a.headScale*=1.2f; a.chestScale*=1.13f; a.handsScale*=1.15f;
     } else if (roleOf(tag)==Wanderer) {
+        if(!s.name[0])return; // Alpha anatomy and equipment, no generic gallery skill
         const int hunters[]={AbilitySmash,AbilityIntercept,AbilityWaterSplash,AbilityAmbush,AbilityFireball,AbilityScream};
         const int swarms[]={AbilityRetreat,AbilityKick,AbilityMonsterCharge,AbilityForwardRoll,AbilityExplosion,AbilityRetreat};
         s.specialSkills.push_back(s.race==g.hunterRace?hunters[theme]:swarms[theme]);

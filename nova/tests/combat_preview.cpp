@@ -88,6 +88,8 @@ int main() {
         const int moves[]={GreatReturn,GreatBreaker,GreatReap,GreatWheel,GreatBackhand,GreatCascade};
         int current=greatStep(0,held);
         assert(current==GreatCross);
+        const Move *opener=find(current);
+        assert(opener && opener->a+opener->s/2==401 && greatLinkTime(opener->a,opener->s)==554);
         for(int pass=0;pass<12;pass++) {
             int cycle=0;
             float power=0;
@@ -100,11 +102,11 @@ int main() {
                 const int link=greatLinkTime(m->a,m->s);
                 for(int dt:{8,16,33,50})for(int t=dt;t<link;t+=dt)
                     assert(greatQueue(t,link,dt)>link-t+dt);
-                assert(link>=330 && link<=560);
+                assert(link>=394 && link<=630);
                 cycle+=link;power+=m->damage;
             }
-            assert(cycle==(held?2574:2014));
-            assert(power*1000/cycle>2.4f && power*1000/cycle<2.8f);
+            assert(cycle==(held?2898:2268));
+            assert(std::abs(power-(held?6.60f:5.43f))<.001f);
         }
     }
     std::printf("%d techniques, %d elemental attacks, %d class arts, 12 Journey transitions, %d poses, 12 greatsword loops per input passed\n",

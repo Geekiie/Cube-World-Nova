@@ -14,6 +14,7 @@
 //  * the target flashes white and is shoved and tipped along the blow, springing back.
 // State is a fixed ring of 16 marks; per drawn creature the cost is 16 id compares.
 #include "cube/GameController.h"
+#include "cube/CombatCombos.h"
 #include "cube/Creature.h"
 #include "cube/CreatureIds.h"
 #include "cube/HitPacket.h"
@@ -129,6 +130,7 @@ void onHit(World &world,Creature *player,const HitPacket &hit,std::list<Particle
     const bool taken=target==player;
     if(!dealt && !taken) return;
     const auto &a=attacker->m_entityData;
+    const bool great=combo::greatCut(a.currentAbility);
     int weight=abilityWeight(a.currentAbility);
     if(hit.powered) weight=(std::max)(weight,int(Medium));
     if(hit.critical) weight=(std::min)(int(Heavy),weight+1);
@@ -145,7 +147,6 @@ void onHit(World &world,Creature *player,const HitPacket &hit,std::list<Particle
         auto &ma=mark(attacker->m_id,now);
         // Let the target sell the impact. The local swing clock keeps running
         // during hit-stop, so a long freeze skips most of the follow-through.
-        const bool great=a.currentAbility>=224 && a.currentAbility<=230;
         ma.holdMs=great ? (std::min)(stop,weight==Heavy?28:12) : stop;
     }
     // The target: hold, white flash, shove along the blow and spring back.
@@ -212,7 +213,8 @@ void onHit(World &world,Creature *player,const HitPacket &hit,std::list<Particle
         if(p.lifetime>0) particles.push_front(p);
     }
     // A layered thud on the heavy blows: each class sounds like what it is.
-    if(weight==Heavy && !blocked) {
+    // World already plays the equipped weapon sound for a greatsword hit.
+    if(weight==Heavy && !blocked && !great) {
         const plasma::Vector<3,Fixed> at=hit.position;
         if(fireAbility(a.currentAbility)) sound(SoundFireHit,at,.55f,.85f);
         else if(waterAbility(a.currentAbility)) sound(SoundWatersplashHit,at,.55f,.85f);

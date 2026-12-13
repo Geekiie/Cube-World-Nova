@@ -1,6 +1,6 @@
 // 2.2.226 (the player: "there's no foliage or things growing out of the ground in any of the dungeons ... make unique
 // foliage for every single dungeon biome"). Included by TownDepths.cpp inside namespace town_depths. Each designed
-// floor look has three growths of its own (CaveFoliage.h, models zz-nova-fieldcraft/cave-growth): a ground cover
+// floor look has six growths of its own (CaveFoliage.h, models zz-nova-fieldcraft/cave-growth): a ground cover
 // laid in drifts, a flower or fruiting head through the drifts, and a taller accent at wall feet and banks. They
 // stand on open natural floor only: never on a walking lane, a road, paving, a deck, water, lava or ice, in a
 // settlement or camp, in the keeper's den, or within two blocks of a chest, door or other fixture. Zone plants
@@ -46,33 +46,16 @@ void growFoliage(World &w,Zone &z) {
             const float drift=L::vnoise(seed^0x5eedu,float(sx)/13.f,float(sy)/13.f);
             const unsigned roll=(h>>8)%1000u;
             const bool edge=cover==4 || cover==3 || (c.flags&L::Shore);
-            int kind=-1;
-            if(edge && roll<130u)kind=2;
-            else if(drift>-.08f) kind=roll<560u?0:roll<720u?1:-1;
-            else kind=roll<210u?0:roll<280u?1:-1;   // patch 701: thinner between the drifts, never bare
-            // Patch 712 (the player: "it's still not varied enough. There should be taller ones, smaller ones, ones that're
-            // less frequent"): about a quarter of the cover comes up as sprouts, one accent in five is a tall stand
-            // (and a few stand alone in the open under a high roof), and once in a long while, where the roof is
-            // high, a single great lit specimen grows (CaveFoliage.h kinds 3, 4, 5).
-            const unsigned sort=(h>>18)%100u;
-            const int room=int(c.roof)-int(c.ground);
-            if(kind==0 && sort<24u)kind=3;
-            else if(kind==2 && sort<20u && room>=9)kind=4;
-            else if(kind<0 && room>=10 && roll>=985u && roll<994u)kind=4;
-            if(room>=11 && roll>=994u && (kind<0 || kind==0 || kind==3))kind=5;
             // Guard the shoulders of the lane too. Outcrops cluster along
             // an exposed seam, with open ground between clusters.
             bool lane=false;
             if(!G.lanes.empty())for(int dy=-2;dy<=2 && !lane;++dy)for(int dx=-2;dx<=2;++dx)
                 if(G.inside(sx+dx,sy+dy) && G.lanes[std::size_t((sy+dy-G.y0)*G.w+sx+dx-G.x0)]){lane=true;break;}
             if(lane)continue;
-            if(CF::mineral(G.look)) {
-                const float seam=std::abs(L::vnoise(seed^0xcee1u,sx/23.f,sy/19.f));
-                const unsigned chance=edge?360u:seam<.115f?215u:23u;
-                if(roll>=chance)continue;
-                kind=edge && room>10 && sort<10?5:edge && sort<31?4:
-                     edge || sort<15?2:sort<38?1:sort<72?0:3;
-            } else if((h>>25)%100u>(edge?76u:drift>.10f?62u:32u))continue;
+            const bool stone=CF::mineral(G.look);
+            const bool seam=stone && std::abs(L::vnoise(seed^0xcee1u,sx/23.f,sy/19.f))<.115f;
+            const unsigned variety=caverns::hash(seed^0x314be9u,wx,wy)%100u;
+            const int kind=CF::choose(stone,edge,seam,int(c.roof)-int(c.ground),drift,roll,variety);
             if(kind<0)continue;
             // The footing must really be there: a natural top block with two blocks of air over it.
             const int top=bed+c.ground;
@@ -87,7 +70,7 @@ void growFoliage(World &w,Zone &z) {
             plant.scale=g.scale*(kind>=4?.9f+.3f*float((h>>21)%64u)/63.f:.72f+.56f*float((h>>21)%64u)/63.f);   // patch 712: a wider spread of sizes
             if(g.sway)plant.flags|=1<<PlantFlagSway;
             if(g.glow)plant.flags|=1<<PlantFlagEmissive;
-            plant.daylight=CF::mineral(G.look)?158.f:178.f;
+            plant.daylight=stone?158.f:178.f;
             z.m_plants.push_back(plant);
         }
     }

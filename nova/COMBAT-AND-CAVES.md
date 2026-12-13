@@ -1,21 +1,21 @@
-# Combat and caves • local preview pass
+# Combat and caves â€¢ local preview pass
 
 References for this pass are the supplied Amberstone capture (Near Reach), the Alpha iron greatsword, dagger, hand and wood bow voxels from data1.db, and the paired preview frames. Check silhouettes from the playing camera at normal speed first. The blade's narrow axis is X and its cutting plane is YZ.
 
-* C01–02. Grounded greatsword, tap and hold. Carry weight from a descending draw into the reverse cut. Follow the tip through the change of direction and compare the two finishes on a hit and a miss.
+* C01â€“02. Grounded greatsword, tap and hold. Carry weight from a descending draw into the reverse cut. Follow the tip through the change of direction and compare the two finishes on a hit and a miss.
 * C03. Aim Charge past a foe, then at a wall. Check the crouch, sustained travel, actual contact corridor and stop.
-* C04–05. Check a low leg cut with Hamstring and a wider rising draw with Reave. The narrow edge should lead.
+* C04â€“05. Check a low leg cut with Hamstring and a wider rising draw with Reave. The narrow edge should lead.
 * C06. Draw Volley, watch the shaft leave and check all four landings. Compare each other attack's load, hit frame, sound, particles and recovery with the same clock.
 * C07. Check both saved bars and each skill tree. Keep old ranks, retire duplicate buttons, retain distinct roles for targeting, movement, control, party support and finishers. Check the individual catalogue entries below.
-* D01–40. In each named floor below, follow the main route and a side passage through the chamber. Compare the outline, vertical profile, lighting at an inside corner, liquid edge, obstacles, and surface dressing. Check stairs, camp and keeper access on return.
+* D01â€“40. In each named floor below, follow the main route and a side passage through the chamber. Compare the outline, vertical profile, lighting at an inside corner, liquid edge, obstacles, and surface dressing. Check stairs, camp and keeper access on return.
 * D41. Walk past a light and across a chunk boundary. Compare bright spots against sources, test a crowded fight under a low ceiling and check point shadow transitions.
 * D42. Inspect amber deposits near the shore and mineral growths in stone, salt, ice, glass, volcanic and crystal rooms. Keep the walking surface clear.
 
 Whole-build play review is pending. This desktop pass uses the standalone sampler, file checks and builds only.
 
-## Follow-up to C01 and C02 · continuous greatsword
+## Follow-up to C01 and C02 Â· continuous greatsword
 
-The previous build returned to ready after a thrust or an overhead. The player reported that the three swings still felt slow and disconnected. Use the same 3 × 13 × 37 Alpha iron greatsword and detached hands at normal speed. Try both the starter and a forged sword.
+The previous build returned to ready after a thrust or an overhead. The player reported that the three swings still felt slow and disconnected. Use the same 3 Ã— 13 Ã— 37 Alpha iron greatsword and detached hands at normal speed. Try both the starter and a forged sword.
 
 * GS01. Press to draw across from high right, landing with the weight on the front foot.
 * GS02. Carry the low left guard up into an underhand lift. The tip passes the shoulder and keeps climbing.
@@ -26,54 +26,62 @@ The previous build returned to ready after a thrust or an overhead. The player r
 * GS07. Carry the sword over the shoulder and back down diagonally. It feeds directly into GS02. Hold through two turns, then try a miss and change targets.
 * GS08. Release after each beat, then test rolling, dashing, parrying and using a skill. No extra attack should be stored beyond a single queued press.
 
-The isolated input replay exercises the actual combo driver with a test creature. All 96 combinations of a starter or forged sword, hold or tap, hit or miss, four frame intervals and three attack speeds ran through two cycles, release and an interrupted queue. At base speed the opening cut connects at 356 ms. The six held attacks then repeat every 2,574 ms. The five tapped continuations repeat every 2,014 ms if queued.
+The isolated input replay exercises the actual combo driver with a test creature. All 96 combinations of a starter or forged sword, hold or tap, hit or miss, four frame intervals and three attack speeds ran through two cycles, release and an interrupted queue. At base speed the opening cut reaches its contact pose at 401 ms. The six held attacks repeat every 2,898 ms. The five tapped continuations repeat every 2,268 ms when queued. Each cut keeps its damage and flows straight into the next windup.
+
+* GS09. Swing all seven cuts in empty space. Listen for the original two-handed lift and swing with no metallic impact. Then hit a target with both the starter and a forged sword. Check normal hits, criticals and blocks for the original contact sounds without a second ground slam.
 
 Live verification remains pending. Check cadence, silhouette, blade edge, steering, audio and effects as one sequence.
 
 ## Chamber designs
 
-|ID|Floor|Outline|Clear passage width|Vault height|
-|---|---|---|---|---|
-|D01|Overgrown Caverns|Petal|14|30|
-|D02|Dripstone Cave|Flute|12|40|
-|D03|Firefly Hollow|Hollow|16|24|
-|D04|Mushroom Meadow|Round|20|40|
-|D05|Limestone Galleries|Gallery|16|28|
-|D06|Glowworm Grotto|Ribbon|14|43|
-|D07|Mudroot Burrows|Fork|12|22|
-|D08|Amberstone Cave|Facet|18|38|
-|D09|The Brass Works|Court|16|26|
-|D10|Stillwater Reach|Hollow|20|42|
-|D11|Goblin Warrens|Fork|12|19|
-|D12|The Bat Roost|Flute|16|52|
-|D13|Beetle Hive|Hex|14|28|
-|D14|Salt Flats|Pan|24|24|
-|D15|Sunless River|Ribbon|20|38|
-|D16|Thornroot Tangle|Petal|12|36|
-|D17|Geode Hollows|Hollow|14|45|
-|D18|Dripping Catacombs|Cross|14|24|
-|D19|Magma Depths|Ridge|16|38|
-|D20|Frozen Caverns|Flute|20|36|
-|D21|Sunken City|Court|22|39|
-|D22|Fungal Cathedral|Petal|18|54|
-|D23|Haunted Mineshaft|Cross|12|21|
-|D24|Glass Desert Hollow|Ridge|20|46|
-|D25|Coral Grotto|Hollow|18|36|
-|D26|Witchlight Bog|Fork|16|28|
-|D27|Troll Kingdom|Gallery|22|45|
-|D28|Minotaur Labyrinth|Cross|12|31|
-|D29|Silkweb Hollows|Ribbon|12|48|
-|D30|Void Gardens|Petal|14|50|
-|D31|Crystal Cathedral|Facet|18|56|
-|D32|Heart of Magma|Hollow|20|50|
-|D33|Dead King's Necropolis|Court|14|30|
-|D34|Titans' Graveyard|Ridge|18|49|
-|D35|Vampire Court|Pan|20|39|
-|D36|The Lich Library|Gallery|14|46|
-|D37|Glacial Citadel|Facet|22|41|
-|D38|The Kraken Deep|Fork|20|51|
-|D39|Starfall Crater|Pan|18|53|
-|D40|The Worldroot|Petal|16|55|
+* D43. On each floor, compare ordinary patrols against the Alpha species below. Plain native creatures should display the localized species name and use the original model. The named defenders at hoards and bosses keep their roles.
+* D44. Check Gnobolds in Mudroot Burrows. They retain the plain name. Check Overgrown Caverns, Dripstone Cave and Amberstone Cave for local wildlife in the former Gnobold slots.
+* D45. Inspect deposits from the side and above. Look for uninterrupted flat faces and a sharp tip. Follow the seams to the walls, then cross the lower tufts and second growth away from the main path.
+
+The seed 2015 terrain sampler found candidates for all six scenery slots in each of the forty floor types. Final placement also checks live world blocks and fixtures. Check the finished rooms in play.
+
+|ID|Floor|Outline|Clear passage width|Vault height|Alpha wildlife|
+|---|---|---|---|---|---|
+|D01|Overgrown Caverns|Petal|14|30|Leaf Runner, Bark Beetle, Plant Creature|
+|D02|Dripstone Cave|Flute|12|40|Bat, Spitter, Rockling|
+|D03|Firefly Hollow|Hollow|16|24|Midge, Lemon Beetle, Hornet|
+|D04|Mushroom Meadow|Round|20|40|Onionling, Pink Slime, Radish Creature|
+|D05|Limestone Galleries|Gallery|16|28|Bat, Rockling, Snout Beetle|
+|D06|Glowworm Grotto|Ribbon|14|43|Midge, Spitter, Bat|
+|D07|Mudroot Burrows|Fork|12|22|Mole, Bark Beetle, Gnobold|
+|D08|Amberstone Cave|Facet|18|38|Lemon Beetle, Bark Beetle, Yellow Slime|
+|D09|The Brass Works|Court|16|26|Rockling, Fire Beetle, Golem|
+|D10|Stillwater Reach|Hollow|20|42|Frog, Spitter, Turtle|
+|D11|Goblin Warrens|Fork|12|19|Biter, Goblin|
+|D12|The Bat Roost|Flute|16|52|Bat, Frightener|
+|D13|Beetle Hive|Hex|14|28|Snout Beetle, Bark Beetle, Insect Guard|
+|D14|Salt Flats|Pan|24|24|Sand Horror, Yellow Slime, Desert Runner|
+|D15|Sunless River|Ribbon|20|38|Spitter, Blue Slime, Crocodile|
+|D16|Thornroot Tangle|Petal|12|36|Bark Beetle, Spike Creature, Plant Creature|
+|D17|Geode Hollows|Hollow|14|45|Rockling, Spike Creature, Golem|
+|D18|Dripping Catacombs|Cross|14|24|Bat, Skeleton, Zombie|
+|D19|Magma Depths|Ridge|16|38|Fire Beetle, Imp, Ember Golem|
+|D20|Frozen Caverns|Flute|20|36|Snow Runner, Polar Gnoll, Snow Golem|
+|D21|Sunken City|Court|22|39|Sea Crab, Skeleton, Merman|
+|D22|Fungal Cathedral|Petal|18|54|Onionling, Green Slime, Spitter|
+|D23|Haunted Mineshaft|Cross|12|21|Bat, Skeleton, Spectrino|
+|D24|Glass Desert Hollow|Ridge|20|46|Desert Onionling, Desert Runner, Sand Horror|
+|D25|Coral Grotto|Hollow|18|36|Crab, Sea Crab, Spitter|
+|D26|Witchlight Bog|Fork|16|28|Mosquito, Frog, Green Slime|
+|D27|Troll Kingdom|Gallery|22|45|Biter, Ogre, Troll|
+|D28|Minotaur Labyrinth|Cross|12|31|Bat, Skull Bull, Minotaur|
+|D29|Silkweb Hollows|Ribbon|12|48|Fly, Midge, Snout Beetle|
+|D30|Void Gardens|Petal|14|50|Frightener, Spectrino, Imp|
+|D31|Crystal Cathedral|Facet|18|56|Rockling, Spike Creature, Golem|
+|D32|Heart of Magma|Hollow|20|50|Imp, Fire Beetle, Ember Golem|
+|D33|Dead King's Necropolis|Court|14|30|Skeleton, Zombie, Frightener|
+|D34|Titans' Graveyard|Ridge|18|49|Skeleton, Frightener, Skull Bull|
+|D35|Vampire Court|Pan|20|39|Bat, Vampire, Werewolf|
+|D36|The Lich Library|Gallery|14|46|Spectrino, Skeleton, Imp|
+|D37|Glacial Citadel|Facet|22|41|Snow Runner, Snow Golem, Polar Gnoll|
+|D38|The Kraken Deep|Fork|20|51|Sea Crab, Merman, Mermaid|
+|D39|Starfall Crater|Pan|18|53|Rockling, Spectrino, Golem|
+|D40|The Worldroot|Petal|16|55|Leaf Runner, Plant Creature, Bark Beetle|
 
 ## Changes to learned skills
 

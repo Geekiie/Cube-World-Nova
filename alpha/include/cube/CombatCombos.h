@@ -221,14 +221,15 @@ inline const Move *find(int ability)
         {AirLand,        20,   0, 130,   0,   0, 0.00f,  0.f, 0.f, 0.f,  1.0f, 0.0f, 1, Paced, AnimationNovaCombo},
         // Greatsword timing includes weight. Only a released button plays the hold.
         // Lower push on linking cuts keeps a normal target in the next arc.
-        // Six sustained cuts total 6.60 damage in 2574 ms at base speed.
-        {GreatCross,    220,272,340, 0,104, 1.29f,3.4f,0.f, .00f, 2.75f,1.0f, 1, 0,     AnimationNovaCombo},
-        {GreatReturn,   115,265,340, 0,  0,  .92f,2.4f,0.f, .00f, 2.60f,1.0f, 1, Juggle,AnimationNovaCombo},
-        {GreatBreaker,  165,296,340, 0, 74, 1.55f,4.2f,0.f, .15f, 2.65f,1.2f, 1, Spike, AnimationNovaCombo},
-        {GreatReap,     125,268,340, 0,  0,  .94f,2.6f,0.f, .00f, 2.95f, .8f, 1, 0,     AnimationNovaCombo},
-        {GreatWheel,    260,300,340, 0,  0, 1.17f,4.6f,0.f, .04f, 3.10f, .3f, 1, Spin,  AnimationNovaCombo},
-        {GreatBackhand, 100,250,340, 0,  0,  .85f,2.5f,0.f, .00f, 2.80f,1.0f, 1, 0,     AnimationNovaCombo},
-        {GreatCascade,  150,280,340, 0, 76, 1.17f,3.6f,0.f, .08f, 2.80f,1.1f, 1, 0,     AnimationNovaCombo},
+        // Give the windups and strikes about one eighth more time. No pause at the links.
+        // Base repeat times are 2898 ms held and 2268 ms tapped. Damage per cut is unchanged.
+        {GreatCross,    248,306,340, 0,104, 1.29f,3.4f,0.f, .00f, 2.75f,1.0f, 1, 0,     AnimationNovaCombo},
+        {GreatReturn,   130,298,340, 0,  0,  .92f,2.4f,0.f, .00f, 2.60f,1.0f, 1, Juggle,AnimationNovaCombo},
+        {GreatBreaker,  186,334,340, 0, 74, 1.55f,4.2f,0.f, .15f, 2.65f,1.2f, 1, Spike, AnimationNovaCombo},
+        {GreatReap,     140,302,340, 0,  0,  .94f,2.6f,0.f, .00f, 2.95f, .8f, 1, 0,     AnimationNovaCombo},
+        {GreatWheel,    292,338,340, 0,  0, 1.17f,4.6f,0.f, .04f, 3.10f, .3f, 1, Spin,  AnimationNovaCombo},
+        {GreatBackhand, 112,282,340, 0,  0,  .85f,2.5f,0.f, .00f, 2.80f,1.0f, 1, 0,     AnimationNovaCombo},
+        {GreatCascade,  170,314,340, 0, 76, 1.17f,3.6f,0.f, .08f, 2.80f,1.1f, 1, 0,     AnimationNovaCombo},
         // Forward air cut with a short carry.
         {AirLunge,       90, 200, 180,   0, 100, 0.85f,  6.f, 0.f, 0.f,  2.5f, 1.0f, 1, Paced | Aerial | Juggle, AnimationNovaCombo},
     };
