@@ -32,6 +32,11 @@ The isolated input replay exercises the actual combo driver with a test creature
 
 Live verification remains pending. Check cadence, silhouette, blade edge, steering, audio and effects as one sequence.
 
+## Lightning mage bangles
+
+* LM01. Hold attack while standing still, then strafe in both directions and switch sides during a cast. Watch five alternating bolts followed by a chain discharge or a ring at close range. At base speed the first five hand casts each wind up for 200 ms. Regular bolts are spaced 375 to 425 ms apart.
+* LM02. Move forward and backward. The original alternating hand casts keep their full timing. Check misses and hits at low and high attack speed.
+
 ## Chamber designs
 
 * D43. On each floor, compare ordinary patrols against the Alpha species below. Plain native creatures should display the localized species name and use the original model. The named defenders at hoards and bosses keep their roles.

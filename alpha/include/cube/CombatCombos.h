@@ -1096,10 +1096,14 @@ inline const Beat *beats(int family, int element, int &count)
     static const B earthBangles[] = { // slow heavy thuds, a quick knuckle pair, the boulder
         {R, 0.f, .85f, SpellBolt, 280, 0},   {L, 0.f, .85f, SpellBolt, 280, 0},  {R, .35f, .60f, SpellBolt, 50, 0},
         {L, .50f, .60f, SpellBolt, 340, 0},  {W, 0.f, 2.1f, SpellBurst, 480, 260, R, .20f, 1.3f, SpellRing}};
-    static const B electricBangles[] = { // zt-zt-zt . zt-zt . zt-zt-zt-zt . discharge
-        {R, .55f, .32f, SpellBolt, 30, 0},  {L, .65f, .32f, SpellBolt, 30, 0},  {R, .65f, .32f, SpellBolt, 200, 0},
-        {L, .55f, .32f, SpellBolt, 30, 0},  {R, .65f, .32f, SpellBolt, 240, 0}, {L, .55f, .32f, SpellBolt, 30, 0},
-        {R, .65f, .32f, SpellBolt, 30, 0},  {L, .65f, .32f, SpellBolt, 30, 0},  {R, .65f, .32f, SpellBolt, 260, 0},
+    // Give each lightning bolt the full 200 ms hand windup, including during
+    // a sidestep. Keep an even bar length so moving forward or back still
+    // alternates hands. Fewer, stronger bolts keep the ranged damage rate
+    // near 1.72 per second before arcs. The final chain or ring is unchanged.
+    static const B electricBangles[] = {
+        {R, 0.f, .72f, SpellBolt, 175, 0}, {L, 0.f, .72f, SpellBolt, 225, 0},
+        {R, 0.f, .72f, SpellBolt, 175, 0}, {L, 0.f, .72f, SpellBolt, 225, 0},
+        {R, 0.f, .72f, SpellBolt, 200, 0},
         {W, .20f, 1.3f, SpellChain, 380, 80, R, .35f, 1.0f, SpellRing}};
     // ---- wands: a precise caster's instrument
     static const B fireWand[] = { // crack ... crack-crack ... the charged burst
