@@ -1,13 +1,13 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-13 18:03:15",
-"commit": "e6d719b9616d502a801020b5813286bb3f2f7dcb",
-"fingerprint": "716ae9eaaf026a5ae2256bf9faba745eb51fa7ac1fdb63dbb6b19f1dbd775776",
+"built": "2026-12-13 18:39:36",
+"commit": "1749474f9fec628a7edc746983077c1bc8ec0faf",
+"fingerprint": "6610122cc15fa3cbb14b37b0d07ab137d702e1bdf5972a1a36c4260d01f3ce73",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
-"841ef1f5ce1be60524c08c0b7ad3598ee83cd8938a59126fe5613a04323ecccf"
+"c0c80fb49e0896a406a3dde203cb388e742ad0af98797dff81045b18aec2f39e"
 ],
 "NovaServer.exe": [
 "nova/prebuilt/files/NovaServer.exe",
@@ -511,11 +511,11 @@
 ],
 "nova/content/lantern-vale/vale_client.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_client.dll",
-"91fdfbe9b088ea50e457c6f294af37815339311952e029cb03536fe1cac94462"
+"d9d1f7fb2f0beaf23c9f064e0140c7f6183940e06f6d219c2b92e74ff2746901"
 ],
 "nova/content/lantern-vale/vale_draw.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_draw.dll",
-"d5d42b13910d9efef593176ba1fec06e524b95c06893ead4f2f2ee96a24b6829"
+"407704e982788074a683e3b521c1cb4f030f01e96a30f1288ea7a1960f010965"
 ],
 "nova/content/lantern-vale/vale_server.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_server.dll",
@@ -3527,7 +3527,7 @@
 ],
 "nova/content/wollay-quests/quest_client.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_client.dll",
-"45eed278e390168efe7e38c7da33ea9a01a604d59ffbf12ecdf5ade0f9fe52f0"
+"bfc733dbecca39cb2dad880f57340bfcfc2a7bdd97fb901cd252e331ae67e2a0"
 ],
 "nova/content/wollay-quests/quest_exchange.lua": [
 "nova/mods/wollay-quests/quest_exchange.lua",
@@ -22539,7 +22539,7 @@
 ],
 "nova/engine-pack/build-sha256.json": [
 "nova/prebuilt/files/nova/engine-pack/build-sha256.json",
-"ae06ca3519f4784379cae29f99091ea1d6f5bbd751878c38c2177cdf32382262"
+"960bccdd6a71e3f8fa9febd8e2bbc9cbe5c9d4206eb38ae3c0ff6e6247760d92"
 ],
 "nova/engine-pack/pack.json": [
 "nova/prebuilt/files/nova/engine-pack/pack.json",
@@ -22583,7 +22583,7 @@
 ],
 "nova/native/NovaCube.lib": [
 "nova/prebuilt/files/nova/native/NovaCube.lib",
-"6fe2f4b6ea8e343c9f69591f0cc9677525c1f8a3f6e2d08e88c31c8eadb45802"
+"4404ed1cb50b89cdb50ef2cd822464181904238e35991e0b14aa1cd4b4cbcd86"
 ],
 "nova/native/NovaServer.lib": [
 "nova/prebuilt/files/nova/native/NovaServer.lib",
