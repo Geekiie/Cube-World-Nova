@@ -1,13 +1,13 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-13 21:37:34",
-"commit": "77bda134556e97a09b6657b347597d1e34c1e29f",
-"fingerprint": "2f2d8e84045863232ea1e8509994894371ba7a9fddbd28e105927ce2c1318544",
+"built": "2026-12-13 22:55:08",
+"commit": "2dd2a813f97eab22d1d549325a0a2f3be5e27491",
+"fingerprint": "ecac1e86c252beb7d34fb9f0ecf87c7c40083cc51674c440fb89028e3e3a5689",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
-"8de0005716d0319c1630d207f8c3cb9964514792777ed2ff20b42537caf790fd"
+"a82d47ab04f31d19b6475e4693c5c3f102df52f0c2046ff8ebe5438b6ca9a9f6"
 ],
 "NovaServer.exe": [
 "nova/prebuilt/files/NovaServer.exe",
@@ -22539,7 +22539,7 @@
 ],
 "nova/engine-pack/build-sha256.json": [
 "nova/prebuilt/files/nova/engine-pack/build-sha256.json",
-"a4cd3374d57df578b0359f0240adf4d9e32f409406f17a7c9bfb77534458a8bf"
+"a28a83bf5a9e3b9670031039a65d309fa98d9574972001dee54d7047e92f1e07"
 ],
 "nova/engine-pack/pack.json": [
 "nova/prebuilt/files/nova/engine-pack/pack.json",
