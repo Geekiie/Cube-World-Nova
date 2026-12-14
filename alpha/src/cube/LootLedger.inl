@@ -180,6 +180,7 @@ const wchar_t *tierName(int tier) {return tier>=0 && tier<=Prized?tierNames[tier
 const wchar_t *familyName(int family) {return family>=0 && family<=Herb?familyNames[family]:L"";}
 
 const wchar_t *hint(const Item &item) {
+    if(int n=glade::find(item);n>=0)return glade::hint(n);
     if(const wchar_t *mushroom=mycology::lore(item)) return mushroom;
     if(const wchar_t *potion=elixir::lore(item)) return potion; // patch 748: the brewed potions (ElixirItems.h)
     if(const wchar_t *humble=starter::lore(item)) return humble; // the tallow stub (StarterKit.h)

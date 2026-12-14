@@ -102,7 +102,10 @@
 
 #include "cube/SpriteIds.h"
 
+#include "MoonGoods.h"
 namespace cube {
+
+#include "MoonWorld.inl"
 
 Dungeon::Dungeon(int sizeX, int sizeY, int sizeZ)
     : m_rotation(0),
@@ -508,6 +511,7 @@ Block World::terrainBlock(int x, int y, int z, float humidity, float temperature
     }
     block.color = color;
     wollay::tintSurface(block, wollay::landAt(m_generationSeed, x, y,m_compactSettlements,m_livingGeography), x, y, z, firelands);
+    if(m_livingGeography && shownWorld())glade::surface(block,glade::at(m_generationSeed,x,y),x,y,z);
     block.type |= (1 << BlockFlagDestructible);
     return block;
 }
@@ -688,6 +692,10 @@ float World::terrainProfile(int x,int y,Zone *zone,float *wildRelief,bool sample
         }
     }
 
+    if (m_livingGeography && shownWorld()) {
+        const auto moon=glade::at(m_generationSeed,x,y);
+        if(moon.mix>0)height=glade::relief(moon,x,y,height);
+    }
     const float naturalHeight=height;
     if (square && square->kind != Region::Record::SceneryNone) {
         // A lake: a sunken landscape lowers the ground around the record's centre (a noisy disc of the
@@ -6818,7 +6826,8 @@ float World::wildSurfaceAt(int wx,int wy)
     auto belt=[&](int i,int j){return noise(m_cliffNoiseOffsets[0]+(zx+256*i)*.00024,m_cliffNoiseOffsets[1]+(zy+256*j)*.00024);};
     const float b=(belt(0,0)*(1-fx)+belt(1,0)*fx)*(1-fy)+(belt(0,1)*(1-fx)+belt(1,1)*fx)*fy;
     const float hard=(std::min)(1.f,(std::max)(0.f,(std::abs(b)-.37f)*5.f));
-    return h+(raw-h)*cube::relief::share(m_generationSeed,wx,wy,hard)*route;
+    const float calm=glade::at(m_generationSeed,wx,wy).mix;
+    return h+(raw-h)*cube::relief::share(m_generationSeed,wx,wy,hard)*route*(1-.94f*calm);
 }
 
 // Patch 711: the same seed-only wild surface for the readers that know only a town's plan (WollayLands.h
@@ -7356,6 +7365,9 @@ void World::generateZone(int x, int y)
                 outcropBase=reliefCountry?cube::relief::outcrop(m_generationSeed,bx,by,hard):hard;
                 outcrop=outcropBase*route;
                 level=height+(level-height)*(reliefCountry?cube::relief::share(m_generationSeed,bx,by,hard):.16f+.84f*hard)*route;
+                const float calm=glade::at(m_generationSeed,bx,by).mix;
+                level+=(height-level)*(.94f*calm);
+                outcrop*=1.f-calm;sand*=1.f-calm;
                 if(nearbyTown) {
                     // Commit the town grade after relief and terrain callbacks.
                     // The field under the square, gate and verges must meet the
@@ -8451,6 +8463,7 @@ void World::generateZone(int x, int y)
             const auto treeLand = wollay::landAt(m_generationSeed, px, py,m_compactSettlements,m_livingGeography);
             wollay::Biome biome = wollay::scatterBiome(treeLand, wollay::landHash(0x54524545u, px, py));
             if (column->firelands > 0.4f || z < 4) biome = wollay::Native;
+            if(m_livingGeography && shownWorld() && glade::at(m_generationSeed,px,py))continue;
             // Palm crowns lean as much as half their height. Use their entire
             // envelope when reserving a later cut, including the hanging foliage.
             int spread=(std::max)(16,radius*2);
@@ -9938,6 +9951,26 @@ void World::generateZone(int x, int y)
         }
     }
     // Patch 723: the late fixed spawns, which a population refresh keeps (LateSpawns.h).
+    if(m_livingGeography && shownWorld() && zone->cell.kind==Region::Cell::StructureNone &&
+       !nearbyTown && !nearPilgrim && !wollay::crownCivicGround(baseX+128,baseY+128)) {
+        auto moon=glade::at(m_generationSeed,baseX+128,baseY+128);
+        if(moon && (record.kind==Region::Record::SceneryNone || record.influence(Fixed(baseX+128),Fixed(baseY+128))<.25f)) {
+            const auto first=zone->m_spawns.size();
+            glade::Grove land{*this,*zone,baseX+128,baseY+128,0,std::max(1,int(record.level)),moon,
+                               glade::hash(moon.key,x,y),glade::place(moon)};
+            land.make();
+            for(auto i=first;i<zone->m_spawns.size();++i) {
+                auto *s=zone->m_spawns[i];
+                s->creatureId=0x474c000000000000LL+((long long)y*GeneratedCreatureZoneRadix+x)*GeneratedCreatureIndexRadix+(long long)(i-first);
+                fillAppearance(s->race,s->appearance,0);
+                equip(s,true);
+                angling::breed(*s);
+                glade::dress(*s);
+            const int resident=glade::kind(s->questZone[2]);
+            if(resident==glade::Miri || resident==glade::Sailor)s->classType=ClassItemVendor;
+            }
+        }
+    }
     if(zone->m_spawns.size()>lateFirst && lateFirst>=std::size_t((std::max)(0,zone->m_baseSpawnCount)))
         zone->m_lateSpawns.assign(zone->m_spawns.begin()+lateFirst,zone->m_spawns.end());
     ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);

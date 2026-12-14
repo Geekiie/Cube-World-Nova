@@ -20,6 +20,8 @@
 #include "FieldArrival.h"
 #include <limits>
 #include "cube/NovaFxIds.h" // 2.2.16: which effects fall (the particle update)
+#include "MoonGoods.h"
+#include "MoonFerry.h"
 namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void resetFalls();}}
 #include "cube/PlainSight.h" // patch 713: work sounds are heard only from a source in sight
 #include "cube/AirWays.h" // 2.2.39: rope ladders, old lifts, ziplines and the glide air (AirWaysClient.inl)
@@ -7881,6 +7883,7 @@ void GameController::talkTo(Creature *creature, bool restart)
 {
     if (!creature) return;
     if (m_player && creature != m_player) skill_tree::chatted(*m_player, int(creature->m_id & 0x7fffffff), m_world.getClock()); // 2.2.19: Trade & Social practice
+    if(int k=glade::kind(creature->m_entityData.questZone[2]);k>=glade::Pella && k<=glade::Sailor){speakNearby(creature->m_id,glade::greeting(m_world,creature->m_entityData.questZone),true);return;}
     if(shopping::takingCover(*creature)) {
         speakNearby(creature->m_id,creature->m_entityData.binaryToggles.fastMovement?
             L"Inside, quick!":L"Stand back!",true);
@@ -8196,6 +8199,9 @@ void GameController::openInteraction()
         updateVendor();
         holdMerchant();
         smithy::greet(*this,*creature);
+        const auto &plot=creature->m_entityData.questZone;
+        if(glade::kind(plot[2])==glade::Miri || glade::kind(plot[2])==glade::Sailor)
+            speakNearby(creature->m_id,glade::greeting(m_world,plot),true);
     }
     if (creature->m_entityData.classType == ClassAdapter) {
         m_adaptionWidget->offer(-1,-1);m_adaptionPanel->setVisible(true);
@@ -12037,7 +12043,9 @@ void GameController::update(int elapsed)
             for (std::list<Creature::Buff>::iterator buff = tamed->m_buffs.begin(); buff != tamed->m_buffs.end();
                  buff++) {
                 if (buff->type == BuffTameness && buff->strength >= 1.0f && buff->sourceId == m_player->m_id) {
-                    m_player->m_entityData.equipment.pet = Item();
+                    Item companion;
+                    glade::carryBond(companion,m_player->m_entityData.equipment.pet);
+                    m_player->m_entityData.equipment.pet = companion;
                     m_player->m_entityData.currentAbility = AbilityNone;
                     m_player->m_companionId = tamed->m_id;
                     m_player->m_entityData.equipment.pet.category = ItemCategoryPet;
@@ -15839,7 +15847,7 @@ void GameController::updateFormulas()
     }
     // Savanna Hash, Glowcap Broth, Vigor Tonic, Focus Draught and the Restored Artifact were known
     // by every character from the first refresh; each now waits for its key ingredient.
-    if (m_player) recipe_lore::learnHeld(*m_player);
+    if (m_player) {recipe_lore::learnHeld(*m_player);glade::teach(*m_player);}
     if (m_player && m_player->m_playerData && m_player->m_playerData->knownFormulas.size() > knownBefore) {
         auto learnt=m_player->m_playerData->knownFormulas.begin();
         std::advance(learnt, knownBefore);
@@ -15902,6 +15910,12 @@ void GameController::updateFormulas()
                 break;
             // 2.2.15: lights (the pitch candle, StarterKit.h, and the Glowcap Lantern, Mycology.h)
             // had no tab, so a known light recipe was never listed.
+            case ItemCategoryPetFood:
+                if(glade::find(*item)>=0)food.push_back(formula);
+                break;
+            case ItemCategoryHeadgear:
+                if(glade::find(*item)>=0)armor.push_back(formula);
+                break;
             case ItemCategoryLamp:
                 materials.push_back(formula);
                 break;
@@ -16040,6 +16054,21 @@ void GameController::updateVendor()
         crownshop::display(*this,*seller);
         // Last: the forge rows keep a pointer into the finished shelf.
         smithy::display(*this,*seller);
+        const auto &plot=seller->m_entityData.questZone;
+        int resident=glade::kind(plot[2]);
+        if(resident==glade::Miri || resident==glade::Sailor){
+            m_tradeInventory.m_inventoryTabs[VendorTabStock].clear();
+            auto stock=[&](int n){m_tradeInventory.add(glade::good(n),VendorTabStock);};
+            if(resident==glade::Miri) {
+                stock(glade::Pocket);stock(glade::night(m_world.getTime())?glade::Tart:glade::Soup);
+                if(glade::restored(m_world,plot))
+                    for(int n:{glade::Flour,glade::Jam,glade::Stew,glade::Biscuit})stock(n);
+            } else {
+                stock(glade::Rattle);stock(glade::Lure);stock(glade::Ration);
+                const int curios[]={glade::Pane,glade::Tear,glade::Cage,glade::Pipe,glade::Chalk};
+                stock(curios[glade::hash(m_world.m_day,plot[0],plot[1])%5]);
+            }
+        }
     }
     m_tradeWidget->updateRows();
     m_tradeWidget->updateScrollButton();

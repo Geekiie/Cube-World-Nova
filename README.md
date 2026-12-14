@@ -48,6 +48,10 @@ To play, start `NovaCube.exe` in `Play Nova`, create a character and begin a new
 
 When a newer build is available, click **Update** in the bottom-left corner of the title screen. The game closes and starts the updater. You can also run **Update Nova.exe** directly in **Play Nova**. Close any server running from that folder so the update can finish. It checks GitHub for a newer prebuilt package, verifies the files and rebuilds models using your local Alpha data. Your characters, worlds, maps and settings stay in place. If an update is interrupted, run the same file again to recover. Everyone joining a server should use the same build.
 
+After a successful update, Nova reopens automatically. If you are upgrading from an older updater, open **NovaCube.exe** once after that update. This installs the new updater for future releases.
+
+For the new region, see [A first evening in Moonlit Glades](nova/Moonlit-Glades.md).
+
 ### Playing together
 
 Everyone who plays together must run the same Nova build: the game compares a fingerprint of the installed files and refuses a mismatch instead of failing in play. Everyone who installs the same download has the same build, and the installer tells you so at the end. A group can host from inside the game, or run `NovaServer.exe` for a dedicated server.

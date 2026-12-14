@@ -14,6 +14,7 @@
 
 #include "cube/Fixed.h"
 
+#include "MoonGoods.h"
 namespace cube {
 
 namespace {
@@ -137,6 +138,7 @@ static float baseNourishment(const Item &i)
         const float fish[]={290,285,310,320,420,245,260};
         return fish[i.id-angling::FirstDish];
     }
+    if(int n=glade::find(i);n==glade::Stew || (n>=glade::Ration && n<=glade::Skewer))return n==glade::Stew?340.f:250.f;
     if (const float stew=mycology::nourishment(i); stew>0) return stew; // Mushroom Woods stews
     const int field=fieldcraft::itemIndex(i);
     if (field>=fieldcraft::FirstPattern && field<fieldcraft::Pairs && (field-fieldcraft::FirstPattern)%10==5)
@@ -330,6 +332,7 @@ int Item::price() const
     }
     int star=sky::relicIndex(*this);
     if(star>=0) return star==sky::Meridian?155:24+star*8;
+    if(int n=glade::find(*this);n>=0)return glade::price(n);
     if(const int mushroom=mycology::price(*this);mushroom>0) return mushroom;
     if(const int potion=elixir::price(*this);potion>0) return potion; // patch 748 (ElixirItems.h)
     int field=fieldcraft::itemIndex(*this);

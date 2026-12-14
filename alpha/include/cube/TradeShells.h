@@ -200,6 +200,11 @@ inline bool ashLand(const C &c) { return c.land==DeadLands; }
 inline M rubble(const C &c) { return (c.z%4)==3 ? M::WeatheredStone : M::Stone; }
 
 // ---- Smithy ------------------------------------------------------------------------------
+// The solid timber rail is separate from the building wall, so the
+// automatic window pass leaves the ventilated bay open.
+inline bool smithRail(int ax,int y,int z,int w,int d) {
+    return z==2 && ax==w && y>=0 && y<d;
+}
 inline M smithy(const C &c) {
     const int x=c.x,y=c.y,z=c.z,ax=c.ax,w=c.w,d=c.d;
     const int e=c.ward ? 8 : 10;      // 2.2.9: the street forge's bay stands two blocks taller
@@ -238,6 +243,7 @@ inline M smithy(const C &c) {
         // One wide working bay under a doubled lintel between corner piers and one mid post.
         if(z>=e-1 && z<=e) return M::DarkWood;
         if(z>e) return (z==e+1 || x==0) ? M::DarkWood : stone ? M::Stone : M::Board;
+        if(ax==w && z>=2) return M::DarkWood;
         if(ax==w || ax==w/2+1) return z==1 && !stone ? M::Stone : pier;
         // 2.2.16 (the player: houses and shop buildings need doors): a door in the middle under an oak
         // lintel between jambs (HouseDoors.h hangs it), and the rest of the bay a low stone wall
@@ -248,13 +254,13 @@ inline M smithy(const C &c) {
         return M::Air;
     }
     if(side && y>=0) {
-        // Frame the side opening to the same three-high pane course as the
-        // back windows. Short runs let WindowPanes glaze even a deep workshop.
+        // The working half vents the forge. Frame one broad opening per side,
+        // with a single central support on long spans and short knee braces.
         if(z>e) return z==e+1 ? M::DarkWood : stone ? M::Stone : M::Board;
-        if(y==0 || y%4==0) return pier;
-        if(z>=e-1 || z==6) return M::DarkWood;
-        if(z<=2) return M::Stone;
-        return z<=5 ? M::Air : rubble(c);
+        if(z==1) return M::Stone;
+        if(smithRail(ax,y,z,w,d) || z>=e-1 || y==0 || (d>=10 && y==d/2))return M::DarkWood;
+        if(d>=7 && z==e-2 && (y==1 || y==d-1))return M::Wood;
+        return M::Air;
     }
     // The enclosed back: rubble stone, sooted above the hearth and along the top courses.
     if(side && z>e) return z==e+1 ? M::DarkWood : M::Soot;

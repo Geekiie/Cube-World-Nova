@@ -98,6 +98,18 @@ static void survey(GameController &g,float daylight,bool open,float rain) {
         const palette::Climate climate{w.blendedTemperature(x,y),w.blendedHumidity(x,y),w.oceanShare(x,y),
                                        w.blendedFirelands(x,y)};
         target=palette::at(w.m_generationSeed,x,y,w.m_compactSettlements,climate);
+        const auto glades=glade::at(w.m_generationSeed,x,y);
+        if(glades.mix>0) {
+            auto &air=target.air;
+            auto blend=[&](float (&into)[3],float r,float g,float b) {
+                const float values[]={r,g,b};
+                for(int i=0;i<3;++i)into[i]+=(values[i]-into[i])*glades.mix;
+            };
+            blend(air.sky,.95f,1.02f,1.08f);blend(air.front,1.07f,1.f,.93f);
+            blend(air.moon,.84f,1.08f,1.32f);blend(air.night,.68f,.84f,1.24f);
+            blend(air.fog,.84f,.97f,1.19f);blend(air.dusk,.09f,-.02f,.055f);
+            air.flora*=1.f-.82f*glades.mix;
+        }
         targetAura=findAura(g,eye);
         f.sampledAt=w.m_clock;f.sampledFrom=here;
     }

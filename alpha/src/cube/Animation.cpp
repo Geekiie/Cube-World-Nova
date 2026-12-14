@@ -66,6 +66,7 @@
 #include "cube/SpriteIds.h"
 #include "cube/WeaponSpirits.h" // 2.2.39: a kindred weapon's own colours (stage 4)
 
+#include "MoonGoods.h"
 namespace cube {
 
 namespace {
@@ -272,6 +273,15 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                         m_chestSprite, m_handsSprite, m_feetSprite, m_tailSprite, m_wingsSprite, m_shouldersSprite);
     // 2.2.17: themed-floor foes, keepers, scenario bosses, elites, beasts, hunters and camp chiefs wear
     // their own parts (VariantBodies.h), only where the race's own appearance part is drawn.
+    if(int k=glade::kind(m_creature->m_entityData.questZone[2]);k>=0 && (k<glade::Pella || k==glade::Smoker)) {
+        if(k==glade::False && !(m_creature->m_entityData.questZone[2]&glade::Active))k=glade::Fawn;
+        auto apply=[&](Sprite *&part,char set) {
+            int model=glade::art(set,k);
+            if(model>=0 && part)if(auto *asset=spriteManager->sprite(model))part=asset;
+        };
+        apply(m_headSprite,'h');apply(m_chestSprite,'b');
+        m_hairSprite=nullptr;
+    }
     variant_bodies::dress(*m_creature, *spriteManager, m_headSprite, m_chestSprite, m_handsSprite,
                           m_feetSprite, m_tailSprite, m_wingsSprite, m_shouldersSprite);
     // Patch 712: a dungeon beast's hide in its kind's accent (FoeSkin.h), on the parts that are its own body.

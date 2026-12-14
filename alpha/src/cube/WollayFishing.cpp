@@ -40,6 +40,7 @@
 #include <cstring>
 #include <vector>
 
+#include "MoonGoods.h"
 namespace cube { namespace angling {
 namespace {
 using Pos=plasma::Vector<3,Fixed>;
@@ -738,6 +739,15 @@ bool finishedCatch(World &w,Creature &player,Creature &fish,int kind,std::set<Zo
     changed.insert(bank);changed.insert(home);
     skill_tree::practice(player,skill_tree::PracticeCraft,skill_tree::pace::Fish);
     angler_book::notice(w,player,book,out);
+    if(w.m_livingGeography && glade::at(w.m_generationSeed,int(pos[0]),int(pos[1]))) {
+        unsigned roll=glade::hash(unsigned(fish.m_id),w.m_day,w.m_time/1000)%100;
+        int n=glade::Butter;
+        if(roll<8 && sky::rainfall(sky::at(w.m_generationSeed,w.m_day,w.m_time),w.m_generationSeed,int(pos[0]),int(pos[1]))>.1f)n=glade::Button;
+        else if(roll<(glade::has(player,glade::Lure)?40u:18u))n=glade::Pike;
+        else if(roll<55 && (glade::night(w.m_time) || glade::has(player,glade::Nectar)))n=glade::Saucer;
+        else if(roll>=(glade::has(player,glade::Rattle)?56u:82u))n=glade::Eel;
+        w.dropReservedItem(glade::good(n),pos,0.f,1.f,&changed,&player,false);
+    }
     fish.m_entityData.hp=0;
     return true;
 }
@@ -905,6 +915,11 @@ void riverSchools(World &w,Zone &z) {
 // zone in two, a shoal of 18 to 26 perch of one breed under the surface, and where the whole zone is water,
 // one zone in three, eight char lower down. Their fish keep together (School::Update, ShoalRun). Called after
 // every older spawn of the zone; a zone either adds its whole count or nothing, by its own water alone.
+// These waters are dug after the regular open-water pass. Use the same
+// depth and obstruction tests, AI and hook state as a natural ford.
+void gladePool(World &w,Zone &z,int x,int y,int top) {
+    school(w,z,x-1,y,top-2,Perch,3,RiverFord);
+}
 void openWaterShoals(World &w,Zone &z) {
     const int ox=z.m_position[0]*256,oy=z.m_position[1]*256;
     const unsigned key=wollay::landHash(unsigned(w.m_generationSeed)^0x53484f4cu,z.m_position[0],z.m_position[1]);
@@ -1700,8 +1715,11 @@ static void advanceLine(World &w,CastStep &cast,int elapsed,ServerUpdates &out,s
         const float counter=(std::max)(0.f,(std::min)(1.f,.35f+l.rod*.6f-
                               sign*(sideways[0]*l.aim[0]+sideways[1]*l.aim[1])*.65f));
         const float lastStrain=l.fight.strain,priorLine=l.fight.line;
-        windLine(l.fight,step,d,counter,surge,pulling,feeding,giant);
-        if (l.fight.strain>=.81f && lastStrain<.81f) sound(out,rod,field_sound::Ratchet,.29f);
+    windLine(l.fight,step,d,counter,surge,pulling,feeding,giant);
+    if (l.fight.strain>=.81f && lastStrain<.81f) {
+            sound(out,rod,field_sound::Ratchet,.29f);
+            if(giant && glade::has(p,glade::Reel))sound(out,hand,SoundCraft,.21f);
+        }
         if(l.fight.overload>(l.braided?BraidHoldSeconds:LineHoldSeconds) || d>(l.braided?50.f:44.f)) { observeLine(w,p,"line-broke"); ripple(w,out,fish->m_entityData.position,1.15f,true); sound(out,rod,field_sound::BrokenThread,.37f);
             // The fish that parted the line bolts and stays shy for a while.
             const Pos parted=l.lure; release(w,p,out);

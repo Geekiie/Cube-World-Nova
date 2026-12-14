@@ -14,6 +14,8 @@
 #include <pugixml.hpp>
 #include <sstream>
 
+#include "MoonGoods.h"
+#include "cube/Spawn.h"
 namespace cube {
 // The random dialogs' choices (anonymous: this file's own): five vendor wares, eleven monsters,
 // the dialogs random:1.. random:30; and the influence below which a scenery record does not name
@@ -346,6 +348,20 @@ std::wstring Speech::landscapeName(World *world, int x, int y)
     if (scenery && scenery->kind != Region::Record::SceneryNone && scenery->kind != Region::Record::SceneryPortal &&
         !(scenery->influence(Fixed(x), Fixed(y)) < 0.2f))
         return regionName(world, scenery);
+    if(world->m_livingGeography) {
+        const auto moon=glade::at(world->m_generationSeed,x,y);
+        if(moon){
+            auto *z=world->zone(x/256,y/256);
+            if(z)for(auto *s:z->m_lateSpawns){
+                if(!s || glade::kind(s->questZone[2])<0)continue;
+                const int u=x-s->questZone[0],v=y-s->questZone[1];
+                if(std::abs(u)>48 || std::abs(v)>48)continue;
+                int place=glade::landmark(s->questZone[2]);
+                if(place>=0)return glade::title[place];
+            }
+            return std::wstring(L"Moonlit Glades - ")+glade::district[moon.kind];
+        }
+    }
     World::RegionRecord *region = world->nearestRegionRecord(x, y);
     if (!region)
         return L"";

@@ -19,6 +19,7 @@
 #include <string>
 #include <cstdlib>
 
+#include "MoonGoods.h"
 namespace cube { namespace guild {
 namespace {
 struct Forage { const wchar_t *name; int sprite; };
@@ -186,6 +187,7 @@ void harvest(World &,Zone &z,int x,int y,int h,int theme,int stand) {
     sprig(z,x,y,h,galleryMaterial(theme,stand&1));
 }
 bool renewable(const Zone::ZoneItem &d) {
+    if((d.flags&(1<<ZoneItemFlagGeneratedMaterial)) && glade::find(d.item)>=0)return true;
     if((d.flags&(1<<ZoneItemFlagGeneratedMaterial)) && mycology::forage(d.item)) return true;
     // 2.2.17: field and wild produce grows back after it is picked (FarmPlots.h).
     if(wollay::farm::produce(d)) return true;

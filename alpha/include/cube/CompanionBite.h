@@ -120,6 +120,7 @@ bool receive(Database &db,Creature &p,const Gift &g,Save save,bool &equipped) {
     else for(auto &tab:p.m_inventory.m_inventoryTabs) {
         for(auto &stack:tab) {
             if(stack.quantity<=0 || !matches(stack.item))continue;
+            glade::carryBond(pet,stack.item);
             if(stack.quantity==1){slot=&stack.item;break;}
             // Older saves can have several treats in one pocket. Add may resize this tab.
             auto original=p.m_inventory.m_inventoryTabs;
@@ -130,7 +131,7 @@ bool receive(Database &db,Creature &p,const Gift &g,Save save,bool &equipped) {
         if(slot)break;
     }
     if(!slot)return false;
-    const auto old=*slot;*slot=pet;
+    const auto old=*slot;glade::carryBond(pet,old);*slot=pet;
     const auto ability=p.m_entityData.currentAbility;
     equipped=slot==&p.m_entityData.equipment.pet;
     if(equipped && ability==AbilityOfferPetFood)p.m_entityData.currentAbility=AbilityNone;

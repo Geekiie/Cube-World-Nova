@@ -31,6 +31,7 @@
 
 #include "cube/SpriteIds.h"
 
+#include "MoonGoods.h"
 namespace cube {
 
 namespace {
@@ -2972,6 +2973,7 @@ bool Creature::isBlocking()
 // The bosses' races.
 bool Creature::isBoss()
 {
+    if(int k=glade::kind(m_entityData.questZone[2]);k>=0)return glade::boss(k);
     int race = m_entityData.race;
     return race == RaceTroll || race == RaceDarkTroll || race == RaceYeti || race == RaceMammoth ||
            race == RaceCyclops || race == RaceRuneGiant || race == RaceSeaCrab || race == RaceLich ||
@@ -3003,6 +3005,7 @@ bool Creature::isGliding()
 // AppearanceFlagMissionLevel never are.
 bool Creature::isPeaceful()
 {
+    if(glade::kind(m_entityData.questZone[2])>=0)return glade::gentle(m_entityData.questZone[2]);
     // A dungeon encounter can borrow a tame Alpha rig. Its encounter tag determines its allegiance.
     // Polish pass (the player: a dungeon creature "didn't target me at all"): an Endless Tower guardian (a dungeon boss
     // on a crab or moth rig) and a wild camp's fighters (the hive's hornets) are enemies too, red bar and all.

@@ -26,6 +26,9 @@
 #include "cube/ParticleIds.h"
 #include "cube/Fieldcraft.h"
 #include "cube/Mycology.h"
+#include "MoonGoods.h"
+#include "MoonFerry.h"
+#include "cube/WollaySky.h"
 #include "cube/QuestScenarios.h"
 #include "cube/TravelRemedies.h"
 #include "cube/CookingMeal.h" // 2.2.223
@@ -1204,6 +1207,8 @@ static bool audibleStep(World &w, const Creature *creature, const Creature *list
     return gap.squaredLength() < 48.0f * 48.0f;
 }
 
+#include "MoonLife.inl"
+
 void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *incoming)
 {
     field_timing::WorldStep timing(m_clock,milliseconds);
@@ -1878,6 +1883,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         appearance = Creature::Appearance();
                         fillAppearance(race, appearance, 0);
                         initCompanion(player->m_id, companion);
+                        glade::restore(*companion,player->m_entityData.equipment.pet);
                     }
                     player->m_lastPetSkillLevel = player->m_entityData.skillLevels[SkillPetTaming];
                     player->m_lastPetItem = player->m_entityData.equipment.pet;
@@ -1909,6 +1915,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     }
                     fillAppearance(pet->m_entityData.race, pet->m_entityData.appearance, 0);
                     initCompanion(player->m_id, pet);
+                    glade::restore(*pet,player->m_entityData.equipment.pet);
                 } else {
                     // Without a pet item the companion dies, unless a type-7 buff holds it.
                     Creature *companion = creatureByID(player->m_companionId);
@@ -2487,6 +2494,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if(!(committedToCourt && archiveSector==-ash::Rooms))
             fieldcraft::encounter(*this,*creature,milliseconds,*outgoing,changedZones);
         mycology::step(*this,*creature,milliseconds,*outgoing,changedZones);
+        glade::step(*this,*creature,milliseconds,*outgoing,changedZones);
+        glade::travel(*this,*creature,milliseconds,*outgoing);
         wollay::updateCompanionBond(*this, *creature, milliseconds, outgoing, changedZones);
         NOVA_SPAN_END(CreatureNova);
         NOVA_SPAN(CreatureEarly);
@@ -2850,6 +2859,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     } else if(guild::renewable(dropped)) zone->m_items[index].hiddenTimeRemaining=wollay::farm::produce(dropped)?wollay::farm::RegrowMs:300000;
                     else zone->m_items.erase(zone->m_items.begin() + index);
                 }
+                glade::found(*this,*creature,dropped,*outgoing,changedZones);
                 if (treasury) {
                     zone->m_modified = true;
                     saveZone(zone);
@@ -3284,7 +3294,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 {
                     Item remainder=interaction.item;
                     const int used=guild::consignUnits(*this,*creature,remainder);
-                    if(!used)dropItem(remainder,creature->m_entityData.position,0.f,1.f,&changedZones);
+                    if(!used){dropItem(remainder,creature->m_entityData.position,0.f,1.f,&changedZones);glade::offer(*this,*creature,remainder,*outgoing,changedZones);}
                     else if(remainder.category==ItemCategoryMaterial && remainder.level>used) {
                         remainder.level-=static_cast<short>(used);
                         dropItem(remainder,creature->m_entityData.position,0.f,1.f,&changedZones);
@@ -6507,6 +6517,33 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             }
         }
         // In water the creature floats up by how deep it is (ability 107 more so).
+        if(creature==m_localPlayer && m_livingGeography && !onShip && fall<=.1f &&
+           creature->m_entityData.currentAbility!=AbilitySailBoat) {
+            auto deck=glade::passage(*this,int(position[0]),int(position[1]));
+            if(deck.site!=glade::Wild) {
+                auto prev=deck;
+                prev.move(m_time-NormalWorldClockRate*std::clamp(milliseconds,0,120));
+                const float foot=float(position[2]-Fixed(deck.floor))-.5f*size[2];
+                const float before=float(start[2]-Fixed(deck.floor))-.5f*size[2];
+                if(before>=prev.h-.16f && foot<=deck.h+.16f && foot>=deck.h-2.f &&
+                   std::abs(float(position[0]-Fixed(deck.x))-prev.u-.5f)<deck.halfX+.08f &&
+                   std::abs(float(position[1]-Fixed(deck.y))-prev.v-.5f)<deck.halfY+.08f) {
+                    auto ride=position;
+                    ride[0]+=Fixed(deck.u-prev.u);ride[1]+=Fixed(deck.v-prev.v);
+                    ride[2]=Fixed(deck.floor)+Fixed(deck.h+.5f*size[2]+.01f);
+                    bool clear=true;
+                    for(int x=int(ride[0]-.48f*width);clear && x<=int(ride[0]+.48f*width);++x)
+                    for(int y=int(ride[1]-.48f*size[1]);clear && y<=int(ride[1]+.48f*size[1]);++y)
+                    for(int z=int(ride[2]-.5f*size[2]);z<=int(ride[2]+.5f*size[2]);++z)
+                        if(getBlock(x,y,z,nullptr).isSolid()){clear=false;break;}
+                    if(clear){
+                        position=ride;fall=0;onShip=true;
+                        creature->m_entityData.flags|=1<<CreatureFlagOnGround;
+                        creature->m_fallStartHeight=float(position[2]);
+                    }
+                }
+            }
+        }
         bool wet = false;
         if (creature->m_entityData.hostilityType != HostilityAttackableObject) {
             int surface = low[2];
@@ -6609,6 +6646,17 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             // 2.2.40: on a river the current carries the hull downstream; rapids kick and can roll it (TravelWays.h).
             if(creature==m_localPlayer && m_hasMarketWard)
                 travelways::riverBoat(*this,*creature,motion,milliseconds);
+            if(creature==m_localPlayer && !anchored && glade::has(*creature,glade::Rudder)){
+                const float x=sail.acceleration[0],y=sail.acceleration[1];
+                const float mag=std::hypot(x,y),v=std::hypot(motion[0],motion[1]);
+                if(mag>.1f && v>.25f){
+                    float angle=std::atan2(motion[1],motion[0]);
+                    const float maxTurn=.0024f*milliseconds;
+                    angle+=std::clamp(std::atan2(motion[0]*y-motion[1]*x,motion[0]*x+motion[1]*y),
+                                      -maxTurn,maxTurn);
+                    motion[0]=v*std::cos(angle);motion[1]=v*std::sin(angle);
+                }
+            }
             float drag = friction * 0.1f;
             float zero = 0.0f;
             blend(motion[0], zero, milliseconds, drag);

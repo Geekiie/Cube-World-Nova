@@ -95,6 +95,7 @@
 #include "cube/CookingPot.h" // 2.2.223 the cooking pot
 #include "cube/SupplyRuns.h"
 
+#include "MoonGoods.h"
 namespace cube {
 
 namespace {
@@ -2246,6 +2247,7 @@ std::wstring World::createItemName(const Item &item)
     if (const auto *label=way_keepsakes::read(item))return label;
     if (const auto *label=endless_tower::relicName(item)) return label; // 2.2.40: the Endless Tower relics
     if (const auto *label=fieldcraft::name(item)) return label;
+    if(int n=glade::find(item);n>=0)return glade::labels[n];
     if (const auto *label=mycology::name(item)) return label;
     if (const auto *label=elixir::name(item)) return label; // patch 748: the brewed potions (ElixirItems.h)
     if (const auto *label=starter::name(item)) return label;
@@ -3443,6 +3445,7 @@ bool World::findFormula(const Item &item, Formula &formula)
         formula.workstationRequired=WorkstationCampfire;
         return true;
     }
+    if (glade::formula(item,formula))return true;
     if (fieldcraft::formula(item,formula) || guild::recipe(item,formula) || mycology::formula(item,formula)) {
         benchLevel(formula,m_localPlayer);
         return true;

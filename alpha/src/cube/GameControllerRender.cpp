@@ -156,10 +156,14 @@
 #include "cube/ImpactGallery.h"
 #include "cube/CrownbackFooting.h"
 #include "cube/MimicTells.h"
+#include "MoonGoods.h"
+#include "MoonFerry.h"
+#include "cube/Spawn.h"
 #include "cube/WindowPane.h"   // patch 732 (out here: it opens namespace cube itself)
 
 namespace cube {
 namespace compass { void draw(GameController &g); }
+#include "MoonPrint.inl"
 namespace boss_hud { Creature *opponent(GameController &); std::wstring name(World &,Creature &,bool); }
 namespace {
 #include "CountryHorizon.inl"
@@ -3336,6 +3340,7 @@ void GameController::render()
     NOVA_SPAN_END(TerrainDraw);
     // The items on the ground and the objects of the zones around the player.
     NOVA_SPAN(GroundObjects);
+    if(!m_drawPlayerOnly)glade::impressions(*this,view,drizzle);
     if (!m_drawPlayerOnly) {
         for (int x = zoneX0; x <= zoneX1; x++) {
             for (int y = zoneY0; y <= zoneY1; y++) {
@@ -3387,6 +3392,13 @@ void GameController::render()
                     itemModel.translate((float)(position[0] + m_drawOriginX), (float)(position[1] + m_drawOriginY),
                                         (float)position[2]);
                     itemModel.scale(item->scale, item->scale, item->scale);
+                    if((item->flags&(1<<ZoneItemFlagGeneratedMaterial)) && glade::find(item->item)==glade::Nectar) {
+                        float turn=glade::ease((m_world.m_time/3600000.f-17.4f-.001f*(int(position[0])%256))*1.6f);
+                        if(m_world.m_time<5*3600000)turn=1.f;
+                        float r=.76f+.33f*turn;
+                        itemModel.scale(r,r,.75f+.4f*turn);
+                        itemModel.rotateX(18.f*(1.f-turn)+3.f*std::sin(m_world.m_clock*.003f+int(position[1])%256));
+                    }
                     // In the light of its block.
                     plasma::Vector<4, float> color(1.0f, 1.0f, 1.0f,
                                                    m_world.cubeLight((int)item->position[0], (int)item->position[1],

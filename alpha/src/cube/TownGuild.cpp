@@ -39,6 +39,7 @@
 #include <cstdlib>
 #include <limits>
 
+#include "MoonGoods.h"
 namespace cube { namespace guild {
 namespace {
 std::string bookKey(const Creature &p){return traveler::key("nova/guild/v1/",p.m_legacySeal.data());}
@@ -1335,6 +1336,15 @@ void spoil(World &w,Creature &creature,Creature *owner,std::set<Zone*> *changed)
     if(scenarioFallen(w,creature,owner,changed))return;
     if(creature.m_entityData.hostilityType!=HostilityEnemy)return;
     // The Mushroom Woods' creatures leave their own parts, never a native race trophy.
+    if(int k=glade::kind(creature.m_entityData.questZone[2]);k>=0){
+        if(!w.m_client && k<glade::Pella) {
+            auto at=creature.m_entityData.position;
+            w.dropReservedItem(glade::good(glade::guide[k].gift),at,0.f,1.f,changed,owner);
+            if(k==glade::Duke || k==glade::Mother)
+                w.dropReservedItem(glade::good(k==glade::Duke?glade::Hat:glade::Diver),at,0.f,1.f,changed,owner);
+        }
+        return;
+    }
     if(mycology::drop(w,creature,owner,changed))return;
     int part=trophyForRace(creature.m_entityData.race);
     // 2.2.3: trophies and specimen parts fell from every kill. Now they fall

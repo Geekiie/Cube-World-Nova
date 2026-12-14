@@ -34,6 +34,7 @@
 
 #include "cube/Fixed.h"
 
+#include "MoonGoods.h"
 namespace cube {
 enum {
     WeaponModelVariants = 11,
@@ -268,6 +269,7 @@ Sprite *SpriteManager::itemSprite(const Item *item)
         static const char *names[]={"nettle-poultice.cub","clearwater-tonic.cub","firekeepers-cordial.cub","oracles-tisane.cub"};
         return sprite(nova::modelSlot("wollay-items",names[medicine-25],SpriteLifePotion));
     }
+    if(int n=glade::find(*item);n>=0)if(int id=glade::art('i',n);id>=0)return sprite(id);
     if(const int mushroom=mycology::model(*item);mushroom>=0) return sprite(mushroom);
     if(const int humble=starter::model(*item);humble>=0) return sprite(humble); // StarterKit.h
     // 2.2.9 guild scenario keepsakes, and the rolled chart on an expedition's notice (QuestScenarios.h).

@@ -322,6 +322,9 @@ void layColumn(World &world,Zone &zone,const TownPlan &town,int base,WardPoint p
             material=Material::Soil; // grass under the eaves
         }
         unsigned char type=BlockBuilding;
+        if(shell==shells::Family::Smithy && material==Material::DarkWood && dressed &&
+           shells::smithRail(magnitude(p.u-dressed->u),(p.v-dressed->v)*dressed->front,dz,
+                             dressed->halfU,dressed->halfV))type=BlockSolid;
         if(dz==0 && material==Material::Soil) type=BlockGrass;
         if(dz==0 && (material==Material::Flagstone || material==Material::Road)) type=BlockRoad;
         Color color=pigment(material,town,p,dz,lot);
