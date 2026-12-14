@@ -357,7 +357,7 @@ enum {
 enum {
     PlayableMeshRadius = 8
 }; // "Please wait..." until the meshes reach this far around the camera The world and the player.
-static arrival::Watch hostView;
+static arrival::Watch arrivalView;
 enum {
     ChunkGridSide = 66
 }; // chunks per side of the view square (2.2.9: 40 -> 66, room for the 1,024-block reach at 100%)
@@ -2849,7 +2849,7 @@ void GameController::changeWorld(int seed, const std::string &name, LayoutSource
     airways::clearRide();
     airways::clearCues();
     foottrail::reset();
-    hostView={};
+    arrivalView={};
     wonder_sky::resetFalls();
     ui_feel::leaveLetters();
     m_returnCamera=false;m_fieldCameraObserved=false;m_cameraBookmarkKey.clear();
@@ -8422,8 +8422,8 @@ void GameController::update(int elapsed)
     // counters and dropped items. Subsequent zone crossings stay continuous.
     const bool joined=m_connected && m_remoteLayoutReady && m_remoteClockReady &&
         !worldChangePending() && m_player && m_world.getName()==m_worldName;
-    bool playableHost=false;
-    if(joined && m_hostingOwn.load() && (!m_sceneMeshReady || m_remoteArrivalPending || m_firstStreet.sight)) {
+    bool playableView=false;
+    if(joined && (!m_sceneMeshReady || m_remoteArrivalPending || m_firstStreet.sight)) {
         const auto &p=m_player->m_entityData.position;
         const int zx=int(p[0])/BlocksPerZone,zy=int(p[1])/BlocksPerZone;
         const Zone *home=m_world.zone(zx,zy);
@@ -8432,16 +8432,16 @@ void GameController::update(int elapsed)
             return m_chunks && m_viewDistance>0 && x>=0 && y>=0 && x<ChunksPerWorld && y<ChunksPerWorld &&
                 m_chunks[(y%m_viewDistance)*m_viewDistance+x%m_viewDistance].hasPublishedMesh(x,y);
         };
-        playableHost=hostView.localView(GetTickCount64(),zx,zy,home && home->m_travelCampBase>=0 &&
+        playableView=arrivalView.localView(GetTickCount64(),zx,zy,home && home->m_travelCampBase>=0 &&
             published(p) && published(m_cameraPosition) && wollay::currentDeepScar(m_world,*home));
-    } else hostView={};
+    } else arrivalView={};
     if (joined && m_remoteArrivalPending) {
         const auto &pos=m_player->m_entityData.position;
         const int zx=int(pos[0])/BlocksPerZone,zy=int(pos[1])/BlocksPerZone;
         const Zone *home=m_world.zone(zx,zy);
-        if (home && (!home->m_needsServerUpdate || playableHost)) {
+        if (home && (!home->m_needsServerUpdate || playableView)) {
             m_remoteArrivalPending=false;
-            playtest::zoneStream(home->m_needsServerUpdate?"host-streaming-props":"guest-arrival-ready",zx,zy);
+            playtest::zoneStream(home->m_needsServerUpdate?"arrival-streaming-props":"guest-arrival-ready",zx,zy);
         }
     }
     const bool waitingForHost=m_connected && m_remoteArrivalPending;
@@ -8461,7 +8461,7 @@ void GameController::update(int elapsed)
         // A stuck distant column cannot hold a standable character indefinitely.
         const bool timedOut=m_streetReadySince && (now-m_streetAdvancedAt>=6500 || now-m_streetReadySince>=22500);
         m_previousStreetTarget=m_firstStreet.opticalRange(m_viewRadius-22.4f);
-        if (departed || timedOut || playableHost || m_streetCameraCovered) {
+        if (departed || timedOut || playableView || m_streetCameraCovered) {
             m_streetReleaseReason=departed ? 3 : m_streetCameraCovered ? 1 : 2;
             m_firstStreet={};
             m_streetReadySince=0;
@@ -8476,7 +8476,7 @@ void GameController::update(int elapsed)
         const auto &position=m_player->m_entityData.position;
         if(m_sceneMeshReady && plasma::Vector<3,float>(position-m_lastScenePosition).squaredLength()>64.f*64.f)
             m_sceneMeshReady=false;
-        if((m_loadedMeshRadius>=PlayableMeshRadius || playableHost) && !waitingForHost && !presentingStreet)m_sceneMeshReady=true;
+        if((m_loadedMeshRadius>=PlayableMeshRadius || playableView) && !waitingForHost && !presentingStreet)m_sceneMeshReady=true;
         m_lastScenePosition=position;
     } else m_sceneMeshReady=false;
     // 2.2.222f (the player: "now the camera is looking up at the sky, and it had to slowly move down and it

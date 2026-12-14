@@ -19,8 +19,8 @@ struct Receipt {
     }
 };
 
-// A host plays through the same network client as a guest. Its local server
-// may be retrying optional props after both play chunks are already drawn.
+// Both guests and hosts can have a playable world while the server is
+// retrying a partial object snapshot. Require a stable, current view.
 // The wait UI is independent of the receipt flag. Leave retries running.
 struct Watch {
     unsigned long long since=0;
