@@ -17,6 +17,7 @@
 #include "cube/TowerCrystal.h"
 #include <climits>
 #include "cube/CaravanEscort.h"
+#include "FieldArrival.h"
 #include <limits>
 #include "cube/NovaFxIds.h" // 2.2.16: which effects fall (the particle update)
 namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void resetFalls();}}
@@ -356,6 +357,7 @@ enum {
 enum {
     PlayableMeshRadius = 8
 }; // "Please wait..." until the meshes reach this far around the camera The world and the player.
+static arrival::Watch hostView;
 enum {
     ChunkGridSide = 66
 }; // chunks per side of the view square (2.2.9: 40 -> 66, room for the 1,024-block reach at 100%)
@@ -2847,6 +2849,7 @@ void GameController::changeWorld(int seed, const std::string &name, LayoutSource
     airways::clearRide();
     airways::clearCues();
     foottrail::reset();
+    hostView={};
     wonder_sky::resetFalls();
     ui_feel::leaveLetters();
     m_returnCamera=false;m_fieldCameraObserved=false;m_cameraBookmarkKey.clear();
@@ -3599,7 +3602,7 @@ void GameController::connect(const std::string &address)
             Creature::EntityData sent;
             bool failed = false;
             timeBeginPeriod(1);
-            int zoneTime = timeGetTime();
+            unsigned zoneTime = timeGetTime()-1001u;
             while (m_connected && !failed) {
                 if (!nova::sendMessages(m_socket)) break;
                 int packetId = PacketEntityData;
@@ -3693,7 +3696,7 @@ void GameController::connect(const std::string &address)
                     std::list<plasma::Vector<2, int>> regionRequests(m_regionRequests);
                     LeaveCriticalSection(&m_streamingLock);
                     int now = timeGetTime();
-                    if (now - zoneTime > 1000) {
+                    if (unsigned(now) - zoneTime > 1000u) {
                         zoneTime = now;
                         for (std::list<plasma::Vector<2, int>>::iterator it = zoneRequests.begin();
                              it != zoneRequests.end(); ++it) {
@@ -8417,14 +8420,28 @@ void GameController::update(int elapsed)
                              m_connectScreen->isVisible());
     // A local mesh can depict an empty town while the host restores its trade
     // counters and dropped items. Subsequent zone crossings stay continuous.
-    if (m_connected && m_remoteArrivalPending && m_remoteLayoutReady && m_remoteClockReady &&
-        !worldChangePending() && m_player && m_world.getName()==m_worldName) {
+    const bool joined=m_connected && m_remoteLayoutReady && m_remoteClockReady &&
+        !worldChangePending() && m_player && m_world.getName()==m_worldName;
+    bool playableHost=false;
+    if(joined && m_hostingOwn.load() && (!m_sceneMeshReady || m_remoteArrivalPending || m_firstStreet.sight)) {
+        const auto &p=m_player->m_entityData.position;
+        const int zx=int(p[0])/BlocksPerZone,zy=int(p[1])/BlocksPerZone;
+        const Zone *home=m_world.zone(zx,zy);
+        auto published=[&](const auto &pos){
+            int x=int(pos[0])/BlocksPerChunk,y=int(pos[1])/BlocksPerChunk;
+            return m_chunks && m_viewDistance>0 && x>=0 && y>=0 && x<ChunksPerWorld && y<ChunksPerWorld &&
+                m_chunks[(y%m_viewDistance)*m_viewDistance+x%m_viewDistance].hasPublishedMesh(x,y);
+        };
+        playableHost=hostView.localView(GetTickCount64(),zx,zy,home && home->m_travelCampBase>=0 &&
+            published(p) && published(m_cameraPosition) && wollay::currentDeepScar(m_world,*home));
+    } else hostView={};
+    if (joined && m_remoteArrivalPending) {
         const auto &pos=m_player->m_entityData.position;
         const int zx=int(pos[0])/BlocksPerZone,zy=int(pos[1])/BlocksPerZone;
         const Zone *home=m_world.zone(zx,zy);
-        if (home && !home->m_needsServerUpdate) {
+        if (home && (!home->m_needsServerUpdate || playableHost)) {
             m_remoteArrivalPending=false;
-            playtest::zoneStream("guest-arrival-ready",zx,zy);
+            playtest::zoneStream(home->m_needsServerUpdate?"host-streaming-props":"guest-arrival-ready",zx,zy);
         }
     }
     const bool waitingForHost=m_connected && m_remoteArrivalPending;
@@ -8444,7 +8461,7 @@ void GameController::update(int elapsed)
         // A stuck distant column cannot hold a standable character indefinitely.
         const bool timedOut=m_streetReadySince && (now-m_streetAdvancedAt>=6500 || now-m_streetReadySince>=22500);
         m_previousStreetTarget=m_firstStreet.opticalRange(m_viewRadius-22.4f);
-        if (departed || timedOut || m_streetCameraCovered) {
+        if (departed || timedOut || playableHost || m_streetCameraCovered) {
             m_streetReleaseReason=departed ? 3 : m_streetCameraCovered ? 1 : 2;
             m_firstStreet={};
             m_streetReadySince=0;
@@ -8459,7 +8476,7 @@ void GameController::update(int elapsed)
         const auto &position=m_player->m_entityData.position;
         if(m_sceneMeshReady && plasma::Vector<3,float>(position-m_lastScenePosition).squaredLength()>64.f*64.f)
             m_sceneMeshReady=false;
-        if(m_loadedMeshRadius>=PlayableMeshRadius && !waitingForHost && !presentingStreet)m_sceneMeshReady=true;
+        if((m_loadedMeshRadius>=PlayableMeshRadius || playableHost) && !waitingForHost && !presentingStreet)m_sceneMeshReady=true;
         m_lastScenePosition=position;
     } else m_sceneMeshReady=false;
     // 2.2.222f (the player: "now the camera is looking up at the sky, and it had to slowly move down and it
@@ -9472,7 +9489,7 @@ void GameController::update(int elapsed)
             wollay::receiveDeepScar(m_world,x,y,sheet.depth);
         }
     }
-    struct ReceivedZone {int prefix=0,expected=-1;};
+    using ReceivedZone=arrival::Receipt;
     // Reused each frame (main thread only): an MSVC std::map allocates its head node on construction.
     static std::map<std::pair<int,int>,ReceivedZone> receivedZones;
     receivedZones.clear();
@@ -10006,9 +10023,9 @@ void GameController::update(int elapsed)
                 if(m_player && index>=0 && index<int(zone->m_objects.size()))
                     rest_seat::confirm(m_world,zone->m_objects[index],it->key,*m_player,unsigned(m_world.getClock()));
                 auto found=receivedZones.find({it->key[0],it->key[1]});
-                if(found!=receivedZones.end() && index==found->second.prefix && index>=0 &&
+                if(found!=receivedZones.end() && index>=0 &&
                    index<int(zone->m_objects.size()) && zone->m_objects[index].unused38==it->object.unused38)
-                    ++found->second.prefix;
+                    found->second.record(index,int(zone->m_objects.size()));
             }
         }
         updates.objects.insert(updates.objects.end(), m_serverUpdates.objects.begin(), m_serverUpdates.objects.end());
