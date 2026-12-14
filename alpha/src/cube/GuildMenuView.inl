@@ -35,7 +35,7 @@ namespace {
 // a challenger (Fight, Not yet): a strip of choices under their words. PageParty is the clerk's page for sending a hired hand home.
 enum TalkPage { PageMain, PageBoard, PageStanding, PageDepths, PageOffer, PageParty };
 enum TalkChoice { ChoiceJoin = 1, ChoiceBoard, ChoiceHandIn, ChoiceStanding, ChoiceLeave, ChoiceBack, ChoiceWork, ChoiceJournal,
-                  ChoiceAgree, ChoiceParty, ChoicePart, ChoicePaper = 100 };
+                  ChoiceAgree, ChoiceParty, ChoicePart, ChoiceDepths, ChoicePaper = 100 };
 struct Talk {
     dialog_menu::Menu ui;
     long long speaker = 0;
@@ -301,6 +301,7 @@ void rebuild(GameController &g) {
     };
     if (!member()) add(ChoiceJoin, L"Join the guild", L"No fee", true)->glyph = pixel_art::Quill;
     add(ChoiceBoard, L"Quests at this hall", notices ? std::to_wstring(notices) + L" posted" : L"")->glyph = pixel_art::Scroll;
+    add(ChoiceDepths, L"Dungeon quests", deep ? std::to_wstring(deep) + L" posted" : L"")->glyph = pixel_art::Lantern;
     add(ChoiceJournal, L"Your quests", held ? std::to_wstring(held) + L" in hand" : L"None yet")->glyph = pixel_art::Chart;
     add(ChoiceHandIn, L"Hand in work", ready ? std::to_wstring(ready) + L" ready" : L"", ready > 0)->glyph = pixel_art::Pouch;
     add(ChoiceStanding, L"Rank and standing", member() ? std::wstring(guild_emblem::name(mine.rank)) : L"Not on the roll")->glyph = 100;
@@ -319,6 +320,7 @@ void choose(GameController &g, int id) {
     case ChoicePart: sendMenu(g, guild::MenuDismiss, 0, talk.slot); talk.page = talk.home; talk.ui.hovered = 0; break;
     case ChoiceWork: sendMenu(g, member() ? guild::MenuHandIn : guild::MenuJoin, 0, talk.slot); break; // old id, unused
     case ChoiceJoin: sendMenu(g, guild::MenuJoin, 0, talk.slot); break;
+    case ChoiceDepths: sendMenu(g, guild::MenuBoard, 0, talk.slot); talk.page = PageDepths; talk.ui.hovered = 0; wall.hovered = -1; break;
     case ChoiceBoard: sendMenu(g, guild::MenuBoard, 0, talk.slot); talk.page = PageBoard; talk.ui.hovered = 0; wall.hovered = -1; break;
     case ChoiceJournal: closeTalk(); openJournal(g); break;
     case ChoiceHandIn:
@@ -369,7 +371,7 @@ int wallReady(GameController &g) {
 }
 void wallClose(GameController &g, int source) {
     if (source == 0) wall.open = false;
-    else if (source == 1) choose(g, ChoiceBack);
+    else if (talk.home == PageMain) choose(g, ChoiceBack);
     else closeTalk();
 }
 void wallPick(GameController &g, int source, int slot) {
@@ -480,9 +482,9 @@ void drawWall(GameController &g, int source) {
     {
         std::wstring title, under;
         const std::wstring townWords = townName(g, town);
-        if (source == 0) { title = L"Notice Board"; under = townWords.empty() ? L"Work in the country" : L"Work in the country, " + townWords; }
+        if (source == 0) { title = L"Notice Board"; under = townWords.empty() ? L"Hall and dungeon quests" : townWords; }
         else if (source == 1) { title = L"Quests at this hall"; under = talk.ui.subtitle; }
-        else { title = talk.ui.title; under = talk.ui.subtitle; }
+        else { title = L"Dungeon quests"; under = talk.ui.subtitle; }
         skin::text(title, titleX, y + 21.f * k, 12.f, skin::pal::ink, 0, true, 2.f);
         if (!under.empty()) skin::text(under, titleX, y + 36.f * k, 9.f, skin::rgba(1.f, .88f, .58f), 0, true, 2.f);
     }
@@ -508,7 +510,7 @@ void drawWall(GameController &g, int source) {
         skin::text(std::to_wstring(wall.count) + (wall.count == 1 ? L" job posted" : L" jobs posted"), x + pad, footY + 12.f * k, 10.f, skin::pal::ink, 0, true, 2.f);
         skin::text(L"Pick a poster to read it in full", x + pad, footY + 26.f * k, 8.f, skin::pal::muted, 0, true, 2.f);
     }
-    const wchar_t *closeWord = source == 1 ? L"Back" : L"Close";
+    const wchar_t *closeWord = source && talk.home == PageMain ? L"Back" : L"Close";
     skin::text(gamepad::hint(std::wstring(closeWord) + L"  Esc", std::wstring(closeWord) + L"  B"), wall.close.cx(), wall.close.cy() + 4.f * k, 10.f, skin::pal::ink, 1, true, 2.f);
     if (ready) skin::text(L"Hand in work (" + std::to_wstring(ready) + L")", wall.hand.cx(), wall.hand.cy() + 4.f * k, 10.f, skin::pal::ink, 1, true, 2.f);
     st.alpha = keepAlpha; st.k = keepK;
@@ -771,7 +773,9 @@ void drawJournal(GameController &g) {
         const float tx = detailX + well + 12.f * k, tw = x + W - pad - tx;
         const auto lines = dialog_menu::wrapText(title, 12.f, tw, 2);
         for (size_t i = 0; i < lines.size(); ++i) skin::text(lines[i], tx, listTop + 18.f * k + float(i) * 16.f * k, 12.f, skin::pal::ink, 0, true, 2.f);
-        skin::text(under, tx, listTop + 22.f * k + float(lines.size()) * 16.f * k, 9.f, skin::pal::muted, 0, true, 2.f);
+        const auto sub=dialog_menu::wrapText(under,9.f,tw,2);
+        for(size_t i=0;i<sub.size();++i)
+            skin::text(sub[i],tx,listTop+(22.f+float(lines.size())*16.f+float(i)*12.f)*k,9.f,skin::pal::muted,0,true,2.f);
     };
     if (!sel && !lead) {
         skin::text(L"Nothing in hand.", detailX + detailW * .5f, listTop + 60.f * k, 11.f, skin::pal::ink, 1, true, 2.f);
@@ -795,7 +799,8 @@ void drawJournal(GameController &g) {
         // Patch 712 (the player: "this was supposed to be a private quest given by this npc, not the guild"): work asked
         // face to face (the messenger's own plea, the book's slot 4) names its asker, and is finished with them.
         const bool plea = e.layer != guild::ScenarioLayer && int((e.anchor >> 48) & 255) == 4 && daysLeft(e) == 255;
-        heading(guild::noticeTitle(e), plea ? L"Asked of you face to face" + (hall.empty() ? std::wstring() : L" in " + hall)
+        const auto source=guild::noticeGathered(e)?guild::noticeWhere(e):std::wstring();
+        heading(guild::noticeTitle(e), !source.empty() ? L"Gather in "+source : plea ? L"Asked of you face to face" + (hall.empty() ? std::wstring() : L" in " + hall)
                                             : hall.empty() ? L"Adventurers' Guild" : L"Posted at " + hall);
         // What it asks, as the notice put it (without the "yours" state), and how far along it is.
         auto asked = e; asked.anchor &= ~(static_cast<long long>(guild::NoticeYours | guild::NoticeReady) << 32);

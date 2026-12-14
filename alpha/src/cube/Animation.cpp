@@ -2975,7 +2975,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         const auto &rod=m_creature->m_rodCue;
         const float windup=(std::max)(0.f,1.f-rod.age/550.f);
         const float pull=std::clamp(rod.strain,0.f,1.35f);
-        const float turns=(rod.flags&angling::ReelIn)?std::sin(rod.age*.015f):0.f;
+        const float turns=(rod.flags&angling::ReelIn)?std::sin((rod.age&0x3ffff)*.015f):0.f;
         rightHandOffset={-1.f,7.f-3.f*windup,5.f+windup*8.f+pull*2.f};
         leftHandOffset={5.f,6.f+turns*1.6f,3.f+turns*1.3f+pull*2.f};
         rightHandRotation={-26.f-windup*32.f,5.f,8.f};
@@ -3052,16 +3052,6 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         rightHandRotation={-8.f-12.f*reach,0.f,5.f};leftHandRotation={-9.f-7.f*reach,0.f,-5.f};
         headRotation[0]+=4.f+5.f*reach;bodyRotation[0]+=5.5f*reach;
     }
-    // Patch 733 (the player: "walk up to you holding it out as an item, and then you can grab it"): a cook with
-    // this traveler's finished order holds the dish out in both hands, at chest height.
-    if(const Item *dish=served::heldBy(m_creature->m_id); dish && cook.hp>0 && cook.currentAbility==AbilityNone &&
-       !m_creature->m_opponentId) {
-        const float bob=std::sin(float(GetTickCount64()%2400ull)*.002618f);
-        m_rightWeaponSprite=spriteManager->itemSprite(dish);m_leftWeaponSprite=nullptr;
-        rightHandOffset={-1.7f,7.6f,3.5f+.25f*bob};leftHandOffset={1.9f,7.2f,3.3f+.25f*bob};
-        rightHandRotation={-8.f,0.f,5.f};leftHandRotation={-9.f,0.f,-5.f};
-        headRotation[0]+=5.f;bodyRotation[0]+=3.f;
-    }
     // Patch 733 (the player: "it should be like something that you carry"): a cook's crate of ingredients fills
     // both arms, held in front of the chest; nothing else is in the hands (GameControllerRender.cpp draws it).
     if(supply_view::carriedBy(m_creature->m_id) && cook.hp>0) {
@@ -3099,6 +3089,23 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             leftHandRotation={-9.f,0.f,-6.f};
             headRotation[0]+=6.f*lower-3.f*lift;
         }
+    }
+    // Patch 733 (the player: "walk up to you holding it out as an item, and then you can grab it"): a cook with
+    // this traveler's finished order holds the dish out in both hands, at chest height.
+    const Item *portion=served::heldBy(m_creature->m_id);
+    const bool servingMeal=portion && cook.hp>0 && cook.currentAbility==AbilityNone && !m_creature->m_opponentId;
+    if(servingMeal) {
+        const float bob=std::sin(float(GetTickCount64()%2400ull)*.002618f);
+        m_rightWeaponSprite=spriteManager->itemSprite(portion);m_leftWeaponSprite=nullptr;
+        if(!m_rightWeaponSprite)m_rightWeaponSprite=spriteManager->sprite(SpriteSnowBerryMash);
+        if(m_rightWeaponSprite) {
+            const int width=(std::max)(1,(std::max)(int(m_rightWeaponSprite->sizeX()),int(m_rightWeaponSprite->sizeY())));
+            rightWeaponScale=std::clamp(7.5f/float(width),.25f,1.f);
+        }
+        rightWeaponTurn={0.f,0.f,0.f};
+        rightHandOffset={-1.7f,7.6f,3.5f+.25f*bob};leftHandOffset={1.9f,7.2f,3.3f+.25f*bob};
+        rightHandRotation={-8.f,0.f,5.f};leftHandRotation={-9.f,0.f,-5.f};
+        headRotation[0]+=5.f;bodyRotation[0]+=3.f;
     }
     const auto workCue=m_creature->m_entityData.questZone[1];
     const int workTag=m_creature->m_entityData.questZone[2];
@@ -3594,7 +3601,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         m_chestSprite = 0;
     if (hiddenParts & (1 << HiddenCreatureShoulders))
         m_shoulderArmorSprite = 0;
-    if (hiddenParts & (1 << HiddenCreatureWeapons)) {
+    if (!servingMeal && (hiddenParts & (1 << HiddenCreatureWeapons))) {
         m_rightWeaponSprite = 0;
         m_leftWeaponSprite = 0;
     }
@@ -4223,7 +4230,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             cast.pose==journey::CometShot || cast.pose==journey::GreatOrb || cast.pose==journey::SpiritArt); // 2.2.39
         const bool staffRaised=wollay::groveCaster(m_creature->m_entityData.questZone[2]) &&
             m_creature->m_groveRayUntil>GetTickCount64();
-        if (!working && !drawnArt && !staffRaised && !skillArmed && (currentAbility == AbilityNone || currentAbility == AbilityRangerKick ||
+        if (!servingMeal && !working && !drawnArt && !staffRaised && !skillArmed && (currentAbility == AbilityNone || currentAbility == AbilityRangerKick ||
              currentAbility == AbilityPresentItem || currentAbility == AbilityRidePet ||
              currentAbility == AbilitySailBoat || currentAbility == AbilityTeleportToCity ||
              currentAbility == AbilityQuake || currentAbility == AbilityShuriken || currentAbility == AbilityDrink ||
@@ -4255,7 +4262,11 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                                        0.0f);
             m_rightWeaponMatrix.scale(rightWeaponScale, rightWeaponScale, rightWeaponScale);
             // Where the hand grips each kind of weapon.
-            if (m_rightWeaponSprite == spriteManager->sprite(SpriteArrow)) {
+            if (servingMeal) {
+                // The center of the dish rests over the two palms, clear of the wrists.
+                m_rightWeaponMatrix.translate(1.7f/rightWeaponScale-m_rightWeaponSprite->sizeX()*.5f,
+                    -m_rightWeaponSprite->sizeY()*.5f,1.4f/rightWeaponScale);
+            } else if (m_rightWeaponSprite == spriteManager->sprite(SpriteArrow)) {
                 m_rightWeaponMatrix.translate(m_rightWeaponSprite->sizeX() * -0.5f - 1.0f, 0.5f, 1.0f);
             } else {
                 unsigned char weapon = m_creature->m_entityData.equipment.weaponRight.id;

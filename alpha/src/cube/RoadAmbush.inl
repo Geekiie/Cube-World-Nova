@@ -588,6 +588,7 @@ std::vector<Piece> campPieces(World &w,int fx,int fy,int fz,unsigned seed) {
             if(b.blockType()==BlockWater || b.blockType()==BlockWet) return;
             if(!b.isSolid() || b.blockType()==BlockBuilding) continue;
             if(!natural(b.blockType()) || b.isInterior() || std::abs(z-fz)>2) return;
+            if(lift>1 && tone==pole)pieces.push_back({x,y,z+1,Block(pole,BlockBuilding)});
             pieces.push_back({x,y,z+lift,Block(tone,BlockBuilding)});
             return;
         }
@@ -688,16 +689,12 @@ bool campSite(World &w,int x,int y,int z,unsigned seed,int &fx,int &fy,int &fz) 
         const int cx=x+int(std::lround(std::cos(turn)*reach)),cy=y+int(std::lround(std::sin(turn)*reach));
         const int top=groundTop(w,cx,cy,z+5,z-5);
         if(top==NoGround || inTown(w,cx,cy) || starterDistance2(cx,cy)<1400ll*1400ll) continue;
-        bool flat=true;
-        for(int i=0;i<12 && flat;++i) {
-            const float b=float(i)*.5236f;
-            for(float r:{3.f,7.f}) {
-                const int px=cx+int(std::lround(std::cos(b)*r)),py=cy+int(std::lround(std::sin(b)*r));
-                const int t=groundTop(w,px,py,top+3,top-3);
-                if(t==NoGround || std::abs(t-top)>2 || w.getBlock(px,py,t,nullptr).blockType()==BlockRoad) { flat=false;break; }
-            }
-        }
-        if(!flat) continue;
+        int high=top;
+        if(!camp_ground::pad(cx,cy,9,top,[&](int px,int py,int &z) {
+            if(!w.zone(px/256,py/256))return false;
+            z=groundTop(w,px,py,top+2,top-2);
+            return z!=NoGround;
+        },high))continue;
         fx=cx;fy=cy;fz=top;
         return true;
     }

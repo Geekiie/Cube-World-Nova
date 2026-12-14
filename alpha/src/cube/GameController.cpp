@@ -19,6 +19,8 @@
 #include "cube/CaravanEscort.h"
 #include "FieldArrival.h"
 #include <limits>
+#include "BombBurst.h"
+#include "cube/OreMining.h"
 #include "cube/NovaFxIds.h" // 2.2.16: which effects fall (the particle update)
 #include "MoonGoods.h"
 #include "MoonFerry.h"
@@ -68,7 +70,7 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/ShrineView.h"
 #include "cube/ShrineOffering.h"
 #include "cube/PartyRoster.h"
-#include "CompassLayout.h"
+#include "CompanyRows.h"
 #include "cube/InterfaceStyle.h"
 #include "cube/TownGuild.h"
 #include "cube/QuestScenarios.h"
@@ -173,6 +175,7 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/SmithStock.h"
 #include "cube/Serializer.h"
 #include "cube/widgets/VoxelWidget.h"
+#include "BenchWorn.h"
 #include "cube/Chunk.h"
 #include "cube/FloorSkyLine.h"   // 2.2.12: floor skies' mesh cut (updateChunk)
 #include "cube/MenuStage.h"      // 2.2.222g: the stone circle on the menu lookout
@@ -219,6 +222,7 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "Inlay.h"
 #include "cube/CookOrders.h"
 #include "cube/KitchenSlip.h"
+#include "cube/ServedDish.h"
 #include "cube/CookGive.h"
 #include "cube/WaystoneMenu.h" // patch 712: the waystone menu and the teleport
 #include "cube/ArenaView.h"    // patch 740: the colosseum's screen
@@ -407,7 +411,7 @@ enum {
     PlantSpriteSlots = PlantCaveGrowth+cave_foliage::Looks*cave_foliage::Kinds
 }; // m_plantSprites, by plant type
 enum {
-    PartyLifeBarCount = 10
+    PartyLifeBarCount = 32
 }; // the other members of a party of four
 enum {
     PetSearchRadiusSquared = 25
@@ -4821,6 +4825,15 @@ void GameController::handleButtonDown(int button)
     if (button == plasma::MOUSE_BUTTON_LEFT) {
         // The crafting list shows the formula of the selected item.
         if (m_voxelPanel->isVisible() && m_player && !m_player->m_inventory.m_cursor.item.category) {
+            if(bench::showingKit(*m_inventoryWidget,*this)){
+                const auto local=m_engine->getPointer()-m_inventoryWidget->getContentPosition();
+                const int slot=bench::kitCell(local[0],local[1],skin::state().scale);
+                if(slot>=0) {
+                    auto *item=bench::wornPieces(m_player->m_entityData.equipment)[slot];
+                    if(item && item->category)m_voxelWidget->offer(-1,-1,item);
+                    return;
+                }
+            }
             if(m_voxelWidget->press())return;
             const auto cell=getHoveredSlot();
             if(cell[0]>=0 && cell[1]>=0) {
@@ -5908,6 +5921,7 @@ void GameController::learnFormulas(int level)
 // Reads a character database slot into creature, restores its drawn position and remembers its level and experience.
 bool GameController::loadCharacter(int index,Creature *creature)
 {
+    if (creature == m_player) fresh_pickup::unseen().clear();
     m_world.enterRegions();
     const auto position=creature->m_entityData.position;
     BytesIO bytes;
@@ -7976,6 +7990,9 @@ void GameController::talkTo(Creature *creature, bool restart)
     // Wonders foretold, seen and remembered; the keeper's star-vault tune (WonderNights.inl).
     // A townsperson brings it up as news in conversation (LocalConversation.inl).
     closeChatMenu(*this);
+    if (rumors::marker(*this,*creature)==1 && !serviceAction(*creature) &&
+        !travel_ui::carter(m_world,*creature) && !innScreen(m_world,*creature) &&
+        openChatMenu(*this,*creature,L"",L"")) return;
     const auto wonder=wonders::talk(m_world,*creature);
     if(!wonder.empty() && wollay::chatVoice(m_world,*creature).voice<0) {
         speakNearby(creature->m_id,wonder,true);return;
@@ -9544,6 +9561,15 @@ void GameController::update(int elapsed)
         if (groundItem)
             hoveredItem = &groundItem->item;
     }
+    // The preview widget retains this pointer while the receipt cache refreshes.
+    // Copy the portion instead of pointing into served::held(), rebuilt every 200ms.
+    static Item mealPreview;
+    if(!isCursorVisible() && !m_mapOpen && !m_ringMenuOpen && !supply_view::carrying())
+        if(auto *cook=m_world.creatureByID(m_interactionCreatureId))
+            if(wollay::cookorders::readyWith(*this,*cook)) {
+                mealPreview=*served::heldBy(cook->m_id);
+                hoveredItem=&mealPreview;
+            }
     bool previewShown = false;
     if (m_ringMenuOpen) {
         std::vector<plasma::Vector<2, int>> usable = collectUsableItems();
@@ -10089,6 +10115,7 @@ void GameController::update(int elapsed)
         Creature *creature = m_world.creatureByID(it->creatureId);
         if (creature) {
             if (creature == m_player) {
+                fresh_pickup::received(it->item);
                 playtest::inventoryEvent(*this,"pickup",int(it->item.category),int(it->item.id),it->item.modifier,0,false);
                 updateFormulas();
             }
@@ -10325,7 +10352,7 @@ void GameController::update(int elapsed)
                 }
             }
         } else if (m_player->m_entityData.hp > 0.0f) {
-            if (it->damage > 0.0f) {
+            if (it->damage > 0.0f && !smoke_cover::hidden(*m_player)) {
                 float loss = it->damage * 0.25f;
                 m_player->m_stealth -= loss / pow(2.0f, (m_player->m_entityData.level - 1) * 0.25f);
                 if (m_player->m_stealth < 0.0f)
@@ -11294,6 +11321,7 @@ void GameController::update(int elapsed)
     // five segments.
     Creature *companion = m_world.creatureByID(m_player->m_companionId);
     if (companion) {
+        const auto pet=compass::petSeat(m_windowWidth);
         m_companionLifeBar->setVisible(true);
         m_companionExperienceBar->setVisible(true);
         m_ridingBar->setVisible(true);
@@ -11301,7 +11329,7 @@ void GameController::update(int elapsed)
         text << (int)companion->m_entityData.hp << L"/" << (int)companion->maxHP();
         m_companionLifeBar->setText(L"text", text.str(), true);
         plasma::Transformation *transformation = m_companionLifeBar->transformation();
-        transformation->m_translation = plasma::Vector<2, float>(100.0f, 180.0f) - transformation->m_pivot.value();
+        transformation->m_translation = plasma::Vector<2, float>(float(pet.x+40),float(pet.y-17)) - transformation->m_pivot.value();
         m_companionLifeBar->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         m_companionLifeBar->setText(L"info", widenString(std::string(companion->m_entityData.name)), true);
         text.str(L"");
@@ -11320,7 +11348,7 @@ void GameController::update(int elapsed)
         text << companion->m_entityData.xp << L"/" << companion->maxExperience();
         m_companionExperienceBar->setText(L"text", text.str(), true);
         transformation = m_companionExperienceBar->transformation();
-        transformation->m_translation = plasma::Vector<2, float>(100.0f, 225.0f) - transformation->m_pivot.value();
+        transformation->m_translation = plasma::Vector<2, float>(float(pet.x+40),float(pet.y+23)) - transformation->m_pivot.value();
         m_companionExperienceBar->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         m_companionExperienceBarFill->transformation()->m_deformation.value().identity();
         float fill = (float)companion->m_entityData.xp / (float)companion->maxExperience() > 1.0f
@@ -11329,7 +11357,7 @@ void GameController::update(int elapsed)
         m_companionExperienceBarFill->transformation()->m_deformation.value().scale(fill, 1.0f, 1.0f);
         m_companionExperienceBarFill->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         transformation = m_ridingBar->transformation();
-        transformation->m_translation = plasma::Vector<2, float>(100.0f, 290.0f) - transformation->m_pivot.value();
+        transformation->m_translation = plasma::Vector<2, float>(float(pet.x+40),float(pet.y+60)) - transformation->m_pivot.value();
         m_ridingBar->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         int segments = std::min((int)(m_player->m_ridingStamina * 5.0f + 0.9999f), 5);
         for (std::list<plasma::Node *>::iterator it = m_ridingBar->m_children.begin();
@@ -11347,11 +11375,11 @@ void GameController::update(int elapsed)
     for (std::vector<plasma::Node *>::iterator it = m_partyLifeBars.begin(); it != m_partyLifeBars.end(); it++)
         (*it)->setVisible(false);
     int partyIndex = 0;
-    const int partyColumns=party_roster::columns(m_windowWidth);
-    for (auto *member:party_roster::members(m_world,m_player)) {
-        if (partyIndex >= (int)m_partyLifeBars.size())break;
-        const auto seat=compass::party(m_windowWidth,partyIndex,partyColumns,ui_style::vanilla());
-        const int partyBarX=seat.x+40;
+    for(auto &entry:party_roster::layout(m_world,m_player,m_windowWidth,m_windowHeight)) {
+        if(partyIndex>=int(m_partyLifeBars.size()))break;
+        auto *member=entry.actor;
+        const auto seat=entry.seat;
+        const int partyBarX=seat.x+int(40*seat.scale);
         std::wstringstream text;
         text << (int)member->m_entityData.hp << L"/" << (int)member->maxHP();
         m_partyLifeBars[partyIndex]->setVisible(true);
@@ -11380,8 +11408,10 @@ void GameController::update(int elapsed)
         }
         m_partyLifeBars[partyIndex]->setText(L"class", text.str(), true);
         plasma::Transformation *transformation = m_partyLifeBars[partyIndex]->transformation();
+        transformation->m_deformation.value().identity();
+        transformation->m_deformation.value().scale(seat.scale,seat.scale,1.f);
         transformation->m_translation =
-            plasma::Vector<2, float>((float)partyBarX, float(seat.y-15)) - transformation->m_pivot.value();
+            plasma::Vector<2, float>((float)partyBarX, float(seat.y-15*seat.scale)) - transformation->m_pivot.value();
         m_partyLifeBars[partyIndex]->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         m_partyLifeBarFills[partyIndex]->transformation()->m_deformation.value().identity();
         m_partyLifeBarFills[partyIndex]->transformation()->m_deformation.value().scale(
@@ -11412,13 +11442,13 @@ void GameController::update(int elapsed)
     const bool attached=ropeState.hookViewMs>0;
     const bool secondPress=attached && specialUse.art && !m_journeyPressed;
     hook_swing::releasedMs=(std::max)(0,hook_swing::releasedMs-milliseconds);
-    hook_swing::winding=attached && acceptsArt && m_inputs[InputKeyControl];
+    hook_swing::winding=attached && acceptsArt && m_inputs[InputKeySpace];
     if(!attached)hook_swing::rope={};
     const auto &rider=m_player->m_entityData;
     if(attached && (secondPress || rider.hp<=0 || rider.stunTime>0 || rider.rollTime>0 ||
        rider.equipment.special.category!=ItemCategorySpecial || rider.equipment.special.id!=journey::Hook ||
        (acceptsArt && (controls::dashHeld() || m_inputs[InputMouseLeft] || m_inputs[InputMouseRight] ||
-        m_inputs[InputMouseMiddle] || m_inputs[InputKeySpace] || m_inputs[InputKey1] ||
+        m_inputs[InputMouseMiddle] || m_inputs[InputKey1] ||
         m_inputs[InputKey2] || m_inputs[InputKey3] || m_inputs[InputKey4] || controls::journeyHeld())))) {
         Interaction drop;
         drop.type=InteractionJourneyArt;
@@ -11647,9 +11677,7 @@ void GameController::update(int elapsed)
                 m_castBarFill->transformation()->m_deformation.value().scale(1.0f - progress, 1.0f, 1.0f);
                 m_castBar->setText(L"name", artName(caster.currentAbility), true);
             } else if (m_player->m_moves.keySneak && combat_moves::sneaking(*m_player)) {
-                // 2.2.15: the sneak key's hint: Alpha's stealth bar, at least as full as the class's skill.
-                m_castBarFill->transformation()->m_deformation.value().scale(
-                    (std::max)(m_player->m_stealth, combat_moves::sneakSkill(*m_player)), 1.0f, 1.0f);
+                m_castBarFill->transformation()->m_deformation.value().scale(m_player->m_stealth, 1.f, 1.f);
                 m_castBar->setText(L"name", combat_moves::crawling(*m_player) ? L"Crawling" : L"Sneaking", true);
             } else if (!m_player->isCaster() && m_player->m_stealth > 0.0f) {
                 m_castBarFill->transformation()->m_deformation.value().scale(m_player->m_stealth, 1.0f, 1.0f);
@@ -11763,6 +11791,7 @@ void GameController::update(int elapsed)
         m_player->m_shownLevel = m_player->m_entityData.level;
         m_player->m_shownXp = 0;
         learnFormulas(m_player->m_entityData.level);
+        updateFormulas();
     }
     if ((int)m_player->m_shownXp < m_player->m_entityData.xp) {
         m_player->m_shownXp = m_player->m_entityData.xp;
@@ -12117,6 +12146,12 @@ void GameController::update(int elapsed)
         if(cavernCues && &*it==firstReceivedGlow)receivedGlow=true;
         const bool networkGlow=receivedGlow;
         if(cavernCues && &*it==lastReceivedGlow)receivedGlow=false;
+        // Wear is block state. Even the overhead ore we're striking can
+        // count as a ceiling for ordinary particles at its center.
+        if(it->type==ore_mining::WearPacket) {
+            ore_mining::mirror(m_world,*it);
+            continue;
+        }
         if (m_player && m_world.ceilingBetween(m_player->sightPosition(), it->position)) continue;
         if(tell::receive(*this,*it))continue; // 2.2.18: an enemy's telegraph mark -> ground decal (FoeTelegraphFx.h)
         if(concord_view::receive(*this,*it))continue; // 2.2.40: a co-op concord's sigil (ConcordView.inl)
@@ -12154,6 +12189,64 @@ void GameController::update(int elapsed)
             if(m_player && it->count==1 &&
                plasma::Vector<3,float>(it->position-m_player->m_entityData.position).squaredLength()<170.f*170.f)
                 legends::noteRemains(*this,it->position,it->acceleration,it->size);
+            continue;
+        }
+        if (it->type == bomb_burst::Packet) {
+            if (!m_player || !(it->size >= 1.f && it->size <= 10.f) ||
+                plasma::Vector<3,float>(it->position - m_player->m_entityData.position).squaredLength() > 110.f*110.f) continue;
+            const float radius = it->size, size = .70f + radius*.12f;
+            using V = plasma::Vector<3,float>;
+            auto add = [&](int type, V offset, V velocity, plasma::Vector<4,float> color, float width, int life) {
+                Particle p;
+                p.type = type;
+                p.position = it->position + plasma::Vector<3,Fixed>(offset);
+                p.startPosition = p.position;
+                p.color = color;
+                p.size = width;
+                p.velocity = velocity;
+                p.lifetime = life;
+                p.collidesWithBlocks = type == fx::Shard;
+                if (type != fx::Shock) p.spin = {velocity[1]*29.f, 37.f, velocity[0]*22.f};
+                m_particles.push_front(p);
+            };
+            // Hot core, expanding pressure ring, outward dust, tumbling debris and slower rising soot.
+            add(fx::Flash,{0,0,.45f},{0,0,1},{1.f,.88f,.53f,2.f},1.7f*size,205);
+            add(fx::Shock,{0,0,.08f},{0,0,0},{1.f,.63f,.18f,2.f},radius,410);
+            const int count = m_options.particles < 2 ? 9 : (m_options.particles == 2 ? 14 : 21);
+            for (int k=0; k<count; ++k) {
+                const float a = k*2.39996f, t = float((k*7)%13)/13.f;
+                const V radial(std::cos(a),std::sin(a),0.f);
+                const V low = radial*(.2f+size*.45f*t) + V(0,0,.18f);
+                add(fx::Ember, low, radial*((2.f+t*4.f)*size)+V(0,0,1.4f+t*3.f),
+                    {1.f,.4f+.45f*t,.06f,2.f},size*(.45f+.65f*t),260+k%5*58);
+                add(fx::Smoke,low,radial*(.4f+t*size)+V(0,0,1.25f+t*2.2f),
+                    {.16f+.17f*t,.15f+.14f*t,.16f+.11f*t,1.f},size*(.48f+t*.42f),1450+k%6*190);
+                add(fx::Spark,low,radial*(6.f+t*6.f)+V(0,0,5.f+9.f*t),
+                    {1.f,.68f,.17f,2.f},.075f+.09f*t,480+k%5*100);
+                if (k%2) add(fx::Shard,low,radial*(2.f+5.f*t)+V(0,0,6.f+6.f*t),
+                    {.26f,.21f,.18f,1.f},.13f+t*.14f,630+k%4*90);
+                else add(fx::Dust,low,radial*(radius*.88f)+V(0,0,.27f),
+                    {.51f,.39f,.28f,1.f},size*.85f,800+k%4*60);
+            }
+            continue;
+        }
+        if (it->type == smoke_cover::Puff) {
+            if (!m_player || plasma::Vector<3,float>(it->position - m_player->m_entityData.position).squaredLength() > 80.f*80.f) continue;
+            // A dense perimeter marks the play space. Keep the middle low so attacks remain visible.
+            for (int i=0; i<18; ++i) {
+                const float a = i*2.39996f + float(m_world.getClock()%5000)*.003f;
+                const float r = smoke_cover::Radius * (i < 12 ? .88f : .15f+.1f*(i-12));
+                Particle puff;
+                puff.type = fx::Smoke;
+                puff.color = it->color;
+                puff.position = it->position + plasma::Vector<3,Fixed>(plasma::Vector<3,float>(
+                    r*std::cos(a), r*std::sin(a), -.74f+.14f*(i%4)));
+                puff.velocity = {.09f*std::cos(a),.09f*std::sin(a),i<12 ? .95f : .35f};
+                puff.spin = {9.f, 16.f, (i%2 ? 28.f : -28.f)};
+                puff.size = i<12 ? .68f : .45f;
+                puff.lifetime = std::clamp(int(it->spread)+180, 300, 1300);
+                m_particles.push_front(puff);
+            }
             continue;
         }
         if(it->type==ParticleFishingRipple || it->type==ParticleCoilWake) {
@@ -12612,7 +12705,7 @@ void GameController::update(int elapsed)
     // interaction talks (R starts the conversation, or closes a finished one); the player's own pet is
     // ridden (ability 106) with the riding skill. Otherwise the hovered object names its use, unless
     // the player occupies it.
-    static bool interactWasDown;
+    static bool interactWasDown, pickUpWasDown;
     m_crosshair->setText(L"");
     if (m_player->m_entityData.hp <= 0.0f)
         m_crosshair->setText(controls::prompt("interact", L"Revive"));
@@ -12891,11 +12984,18 @@ void GameController::update(int elapsed)
                     m_interactionCreatureId=counterId;
                     openInteraction();
                 }
+    const bool mealPickup=partner && !campInput && !legacyInput && !downedInput && !cursorShown &&
+        !m_mapOpen && !m_ringMenuOpen && !supply_view::carrying() && player.hp>0 && wollay::cookorders::readyWith(*this,*partner);
+    const bool kitchenMenu=partner && !campInput && !cursorShown && !m_mapOpen && !m_ringMenuOpen &&
+        !shopping::takingCover(*partner) && cook_give::canOffer(*this,*partner);
     if (updateChatMenu(*this,m_inputs[InputKeyR] && !interactWasDown)) {
     } else if (downedInput) {
         m_crosshair->setText(m_livingInteractionHint);
     } else if (legacyInput) {
         m_crosshair->setText(m_livingInteractionHint.empty()?L"":controls::prompt("interact",m_livingInteractionHint.c_str()));
+    } else if(mealPickup) {
+        m_crosshair->setText(controls::interactionPrompt("pickup",L"Pick up"));
+        if(m_inputs[InputKeyE] && !pickUpWasDown)wollay::cookorders::takeMeal(*this,*partner);
     } else if(nextTurn) {
         m_crosshair->setText(controls::prompt("interact",L"Listen"));
         if(m_inputs[InputKeyR] && !interactWasDown) {
@@ -12914,10 +13014,14 @@ void GameController::update(int elapsed)
         // Patch 733: the cook's crate in the traveler's arms, and the cook it is for: R hands it over.
         m_crosshair->setText(controls::interactionPrompt("interact",L"Hand over"));
         if(m_inputs[InputKeyR] && !interactWasDown)supply_view::deliver(*this,*partner);
-    } else if (!campInput && partner && !cursorShown && wollay::cookorders::readyWith(*this,*partner)) {
-        // Patch 733: a cook holding a finished order out to its guest; R takes the dish from their hands.
-        m_crosshair->setText(controls::interactionPrompt("interact",L"Take"));
-        if(m_inputs[InputKeyR] && !interactWasDown)wollay::cookorders::takeMeal(*this,*partner);
+    } else if (kitchenMenu) {
+        m_crosshair->setText(controls::interactionPrompt("interact",L"Talk"));
+        // Browsing is local to each customer. Only placing or collecting an order
+        // needs the counter on the host. Leave the cook free to finish other orders.
+        if(m_inputs[InputKeyR] && !interactWasDown) {
+            closeChatMenu(*this);
+            if(!openChatMenu(*this,*partner,L"",L""))cook_give::open(*this,*partner);
+        }
     } else if (!campInput && partner && !cursorShown && local::resident(partner->m_entityData.questZone[2]) &&
                (partner->m_entityData.questZone[2]&255)>=local::Cook && (partner->m_entityData.questZone[2]&255)<=local::WeaverGuest) {
         m_crosshair->setText(controls::interactionPrompt("interact",L"Talk"));
@@ -13275,11 +13379,13 @@ void GameController::update(int elapsed)
             repeat=(std::max)(0,repeat-milliseconds);
             if(m_inputs[InputKeyR] && (!interactWasDown || (winding && !repeat))) {
                 tookTackle=tackle_menu::act(*this,cursorRay,m_inputs[InputKeyShift]!=0);
-                if(tookTackle)repeat=gear::LineRepeatMs;
+                if(tookTackle)repeat=(m_player->m_rodCue.flags&angling::HasFish)?65:gear::LineRepeatMs;
             } else if(m_inputs[InputKeyR] && winding)tookTackle=true;
+            else if(!m_inputs[InputKeyR] && interactWasDown && winding && (m_player->m_rodCue.flags&angling::HasFish))
+                tookTackle=tackle_menu::act(*this,cursorRay,false,true);
         }
         if(line.empty() && !toolOffer.empty())line=toolOffer;
-        if(line.empty())line=airways::prompt(*this,cursorRay,milliseconds);
+        if(line.empty())line=airways::prompt(*this);
         if(line.empty() && !legacyInput && !campInput && !m_buildingMode && travelways::active(m_world) &&
            wagon_ticket::offered(m_world,*m_player,travelways::ride())!=wagon_ticket::None) {
             // 2.2.223: no ticket card. The key boards (the fare is paid as you climb on; the carter
@@ -13369,7 +13475,7 @@ void GameController::update(int elapsed)
     // map to teleport, the customization bench its panel with the inventory, a crafting station
     // toggles the crafting panel on its tab; anything else is used through the world (or closes a
     // finished conversation).
-    if (!tookWagon && !tookPrism && !tookTackle && !tookLadder && !tookFixture && !nextTurn && !downedInput && !downed::blocksRespawn(*this) && !legacyInput && !legacy::immobilized(*m_player) && !campInput && !campSlime &&
+    if (!mealPickup && !kitchenMenu && !rumors::talkOpen() && !tookWagon && !tookPrism && !tookTackle && !tookLadder && !tookFixture && !nextTurn && !downedInput && !downed::blocksRespawn(*this) && !legacyInput && !legacy::immobilized(*m_player) && !campInput && !campSlime &&
         !(partner && storyActor(partner->m_entityData.questZone[2])) && !m_ringMenuOpen && !cook_pot::isOpen() && m_inputs[InputKeyR] && !interactWasDown) {
         if (m_player->m_entityData.hp <= 0.0f) {
             wollay::markDeath(*this);
@@ -13485,7 +13591,10 @@ void GameController::update(int elapsed)
                         m_worldMap.m_canTeleport = true;
                     } else if (object->type == StaticObjectCustomizationBench) {
                         // 2.2.15: the bench's tag says whether it also adapts (CustomizationBench.h).
-                        if (!m_voxelPanel->isVisible()) m_voxelWidget->open(object->unused38);
+                        if (!m_voxelPanel->isVisible()) {
+                            m_voxelWidget->open(object->unused38);
+                            m_inventoryWidget->setTabIndex(InventoryTabEquipment);
+                        }
                         m_voxelWidget->cancelUpgrade();
                         m_voxelPanel->setVisible(!m_voxelPanel->isVisible());
                         m_inventoryNode->setVisible(m_voxelPanel->isVisible());
@@ -13557,9 +13666,10 @@ void GameController::update(int elapsed)
     }
     // E picks up the hovered item if the player can carry it. With the ring menu open E uses the
     // selected item instead, so it no longer also lifts whatever lies at the traveler's feet.
-    static bool pickUpWasDown;
     // Patch 733: with a cook's crate in the arms the key sets it down and lifts or buys nothing else.
-    if (supply_view::carrying()) {
+    if (mealPickup) {
+        m_hoveredGroundItem={-1,-1,0};
+    } else if (supply_view::carrying()) {
         if (m_inputs[InputKeyE] && !pickUpWasDown && !m_ringMenuOpen) supply_view::setDown(*this);
         m_hoveredGroundItem = plasma::Vector<3, int>(-1, -1, 0);
         stand_purchase::aimed().valid = false;
@@ -13584,7 +13694,7 @@ void GameController::update(int elapsed)
     // Patch 700: E on a display stand's ware (stand_purchase). Patch 736 (the player: "instead of it being
     // instant purchase with e, it should like open a window with more details on the item with the
     // spinning model"): the key opens the ware's card; its Buy button pays and takes it.
-    else if (m_inputs[InputKeyE] && !pickUpWasDown && !m_ringMenuOpen && !ware_card::busy() && m_hoveredGroundItem[0] < 0 && stand_purchase::aimed().valid) {
+    else if (m_inputs[InputKeyE] && !pickUpWasDown && !m_ringMenuOpen && !ware_card::busy() && !mealPickup && m_hoveredGroundItem[0] < 0 && stand_purchase::aimed().valid) {
         ware_card::open(*this,stand_purchase::aimed());
         stand_purchase::aimed()=stand_purchase::Offer{};
     }
@@ -13818,6 +13928,7 @@ void GameController::update(int elapsed)
                 const bool wantCrawl = sneakKey && ctrl && skill_tree::canCrawl(*m_player);
                 const bool barred = climb || (me.flags & (1 << CreatureFlagInWater)) || me.binaryToggles.gliding;
                 if (sneakKey && !barred && grounded && combat_moves::sneakMayStart(*m_player)) {
+                    if (!smoke_cover::hidden(*m_player)) m_player->m_stealth = 0.f;
                     me.currentAbility = AbilitySneak;
                     // Already past its own duration: an attack may start at once, and the rogue's
                     // Sneak skill does not go on cooldown. The crawl's clock sits past CrawlMark.
@@ -13835,15 +13946,14 @@ void GameController::update(int elapsed)
                         if (wantCrawl != combat_moves::crawling(*m_player))
                             me.timeSinceAbility = wantCrawl ? combat_moves::CrawlMark : 100000;
                     } else {
-                        // Let go: it holds while the player stands still (a short grace for the fingers
-                        // leaving the keys), and ends with the first step taken without them.
+                        // Count actual steps after release, not time spent waiting in cover.
                         if (!moves.sneakLatched) {
                             moves.sneakLatched = true;
                             moves.sneakReleasedMs = 0;
-                        } else {
+                        } else if (moving) {
                             moves.sneakReleasedMs = (std::min)(100000, moves.sneakReleasedMs + milliseconds);
                         }
-                        if (moving && moves.sneakReleasedMs > 150) {
+                        if (moving && moves.sneakReleasedMs > 1250) {
                             me.currentAbility = AbilityNone;
                             me.timeSinceAbility = m_player->attackDuration() + 1;
                             moves.keySneak = false;
@@ -13895,6 +14005,8 @@ void GameController::update(int elapsed)
     // Squared distances; negative while nothing is found.
     wollay::ranger::ReticleHits interactionHits;
     m_creatureBehindPassenger=0;
+    float cookDistance=-1.f;
+    long long counterCook=0;
     float hoverDistance = -1.0f;     // from the camera, of what is under the cursor
     float hostileDistance = -1.0f;   // from the camera, of a hostile creature under the cursor
     const auto handRangeOrigin=m_player->sightPosition();
@@ -13933,6 +14045,10 @@ void GameController::update(int elapsed)
                 const float edge=focusHit(m_world,m_cameraPosition,cursorRay,handRangeOrigin,paper,
                                           plasma::Vector<3,float>(.32f,.25f,.26f),4.f);
                 if(edge>=0 && (hit<0 || edge<hit))hit=edge;
+            }
+            if(hit>=0 && (cookDistance<0 || hit<cookDistance) &&
+               (served::heldBy(it->creature->m_id) || cook_give::canOffer(*this,*it->creature))) {
+                cookDistance=hit;counterCook=it->creature->m_id;
             }
             interactionHits.observe(hit,it->creature->m_id);
             if (hit>=0 && (hoverDistance<0 || hit<hoverDistance)) {
@@ -14185,6 +14301,14 @@ void GameController::update(int elapsed)
             }
         }
     }
+    // A standing customer or pet at the counter can overlap the cook's reticle.
+    // Both hits already passed focusHit's range and terrain occlusion checks.
+    if(counterCook && m_interactionCreatureId && counterCook!=m_interactionCreatureId)
+        if(auto *front=m_world.creatureByID(m_interactionCreatureId)) {
+            const auto &e=front->m_entityData;
+            if((e.hostilityType==HostilityPlayer && e.hp>0) || e.hostilityType==HostilityPet)
+                m_interactionCreatureId=counterCook;
+        }
     if(m_interactionCreatureId && m_interactionCreatureId==interactionHits.first)
         m_creatureBehindPassenger=interactionHits.second;
     // Ground pickups have a separate key and remain usable at the player's feet.
@@ -14412,6 +14536,8 @@ void GameController::update(int elapsed)
         if(boss || (subject.name[0] && (reef::kind(tag)>=0 || person || depthBeast || fauna==ecology::Fawn ||
            ecology::roostSpirit(fauna) || subject.hostilityType==HostilityPet)))
             given=boss_hud::name(m_world,*it->creature,boss);
+            if ((tag & ~0xff) == town_depths::SummonMark && !std::strncmp(subject.name, "Puffball Roller", 15))
+                given = L"Puffling";
         bar->setText(L"rarename",L"",true);
         std::wstringstream text;
         std::list<plasma::Node *> infos;
@@ -15848,6 +15974,20 @@ void GameController::updateFormulas()
     // Savanna Hash, Glowcap Broth, Vigor Tonic, Focus Draught and the Restored Artifact were known
     // by every character from the first refresh; each now waits for its key ingredient.
     if (m_player) {recipe_lore::learnHeld(*m_player);glade::teach(*m_player);}
+    if (m_player && m_player->m_playerData) {
+        // Holding the materials for a found pattern is enough, even before reading its scroll.
+        for (const auto &tab : m_player->m_inventory.m_inventoryTabs) for (const auto &stack : tab) {
+            if (stack.quantity <= 0 || stack.item.category != ItemCategoryFormula) continue;
+            Item result = stack.item;
+            result.category = result.formulaCategory;
+            result.formulaCategory = ItemCategoryNone;
+            if (result.level > m_player->m_entityData.level || m_player->knowsFormula(result) ||
+                !result.fitsClass(m_player->m_entityData.classType)) continue;
+            Formula f;
+            if (m_world.findFormula(result, f) && wollay::batchesInBag(m_player->m_inventory, wollay::recipeForBook(f)) > 0)
+                m_player->m_playerData->knownFormulas.push_back(result);
+        }
+    }
     if (m_player && m_player->m_playerData && m_player->m_playerData->knownFormulas.size() > knownBefore) {
         auto learnt=m_player->m_playerData->knownFormulas.begin();
         std::advance(learnt, knownBefore);
@@ -15875,7 +16015,13 @@ void GameController::updateFormulas()
              mycology::itemIndex(*item) >= mycology::MaterialCount))
             continue;
         Formula formula;
+        if (item->level > m_player->m_entityData.level) continue;
         if (m_world.findFormula(*item, formula)) {
+            if (formula.result.level > m_player->m_entityData.level) continue;
+            if (wollay::poultice(*item)) {
+                materials.push_back(formula);
+                continue;
+            }
             switch (item->category) {
             case ItemCategoryWeapon:
                 weapons.push_back(formula);
@@ -16219,8 +16365,9 @@ void GameController::writeItemInfo(
         else if (item->id==wollay::CampKit) lore=L"A bedroll, a tarp and a flint, tied up with cord.";
         else if (item->id==journey::Hook) {
             const auto key=controls::label(controls::binding("tool"));
-            // 2.2.39: a ledge within reach is taken at its lip, and the pull ends up and over (AirArts.inl).
-            hookLore=L"Aim at a ledge and tap "+std::wstring(key.begin(),key.end())+L": the hook takes the lip and hauls you up and over.";
+            const auto jump=controls::label(controls::binding("jump"));
+            hookLore=L"Tap "+std::wstring(key.begin(),key.end())+L" to hook or detach. Steer to swing. Hold "+
+                     std::wstring(jump.begin(),jump.end())+L" to reel in.";
             lore=hookLore.c_str();
         }
         else if (item->id==journey::Wing) lore=L"A folding wing of stretched hide on a light frame.";
@@ -16492,9 +16639,9 @@ void GameController::writeItemInfo(
             detail(elixir::sorts[elixir::Antidote].second);
             detail(elixir::lasts(elixir::Antidote));
         } else if(recipe.effects) {
-            detail(L"Lasts "+std::to_wstring(recipe.seconds)+L"s");
             for(unsigned bit=1;bit<=remedies::Recovery;bit<<=1)
                 if(recipe.effects&bit) detail(remedies::benefit(bit));
+            detail(L"Lasts "+std::to_wstring(recipe.seconds)+L"s");
         }
         // Patch 748: a brewed potion says what it does and for how long (ElixirItems.h).
         if(const int potion=elixir::kind(*item);potion>=0) {

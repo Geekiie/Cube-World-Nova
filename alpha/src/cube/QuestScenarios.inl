@@ -214,7 +214,7 @@ Posting compute(World &w,int x,int y,int period,int slot) {
     if(slot==ExpeditionSlot) {
         // A real Alpha dungeon within two squares of the town, at or near the town's level, not freshly cleared.
         const unsigned h=wollay::landHash(t.key^unsigned(w.m_generationSeed),period,0x45585044);
-        if(h%100u>=80u)return p;
+        // Always offer an appropriate uncleared dungeon when one is within reach.
         struct Candidate{int sx,sy,kind,level;float d;};
         Candidate found[24];int n=0;
         for(int i=-2;i<=2;++i)for(int j=-2;j<=2;++j) {
@@ -650,6 +650,50 @@ void supportRuin(World &w,const Site &site,std::vector<Piece> &pieces,const Tone
         pieces[i].variant=gap>=0?0:3;
     }
 }
+// Camp foundations are scenario pieces, so the same cleanup can remove
+// them without deleting natural terrain. Reconstruct from beneath the
+// previous courses when a streamed site is restored.
+static bool campSoil(int t) {
+    return t==BlockGrass || t==BlockGround || t==BlockSand || t==BlockSnow || t==BlockRock;
+}
+static const Block campFill(Tone(99,78,57),BlockBuilding);
+static bool ownFill(const Block &b) {
+    return b.blockType()==BlockBuilding && b.color==campFill.color;
+}
+static void supportCamp(World &w,const Site &s,std::vector<Piece> &pieces) {
+    bool seen[17][17]{};
+    const size_t count=pieces.size();
+    for(size_t i=0;i<count;++i) {
+        const int u=pieces[i].dx,v=pieces[i].dy;
+        if(std::abs(u)>8 || std::abs(v)>8 || seen[u+8][v+8])continue;
+        seen[u+8][v+8]=true;
+        const int x=s.x+u,y=s.y+v;
+        auto *zone=w.zone(x/256,y/256);
+        if(!zone)continue;
+        for(int depth=1;depth<=2;++depth) {
+            const Block &b=w.getBlock(x,y,s.z-depth,zone);
+            if(b.blockType()!=BlockAir && !ownFill(b))break;
+            pieces.push_back({(signed char)u,(signed char)v,(signed char)-depth,0,campFill});
+        }
+    }
+}
+// Do not tear down a saved site until its entire footprint is loaded.
+static bool strandedCamp(World &w,const Site &s) {
+    bool gap=false;
+    for(int dy=-8;dy<=8;++dy)for(int dx=-8;dx<=8;++dx) {
+        const int x=s.x+dx,y=s.y+dy;
+        auto *zone=w.zone(x/256,y/256);
+        if(!zone)return false;
+        bool found=false;
+        for(int depth=1;depth<=3;++depth) {
+            const auto &b=w.getBlock(x,y,s.z-depth,zone);
+            if(b.blockType()==BlockAir || ownFill(b))continue;
+            found=campSoil(b.blockType());break;
+        }
+        if(!found)gap=true;
+    }
+    return gap;
+}
 // Where the captive, merchant or spirit stands, relative to the anchor.
 void extraSpot(const Scenario &s,int &dx,int &dy) {
     dx=0;dy=0;
@@ -741,7 +785,9 @@ bool anchor(World &w,const Scenario &sc,const Town &t,const Posting &p,Site &s) 
     const bool shore=sc.site==Wreck;
     const int radius=sc.site==Ring || sc.site==Grove || sc.site==SporeRing?8:sc.site==Well || sc.site==Tower?3:sc.site==Shrine?4:7;
     // 2.2.11: rings out to 40 blocks (41 tries), so thick wood or broken ground still finds a clearing.
-    for(int attempt=0;attempt<41;++attempt) {
+    const bool encampment=sc.site==Camp || sc.site==Wagon;
+    const int attempts=encampment?89:41;
+    for(int attempt=0;attempt<attempts;++attempt) {
         const int ring=attempt?1+(attempt-1)/8:0,k=attempt?(attempt-1)%8:0;
         const float turn=float(k*45+ring*20)*.0174533f;
         const int x=p.nx+int(std::lround(std::cos(turn)*ring*8.f)),y=p.ny+int(std::lround(std::sin(turn)*ring*8.f));
@@ -765,7 +811,18 @@ bool anchor(World &w,const Scenario &sc,const Town &t,const Posting &p,Site &s) 
             }
         }
         if(!good)continue;
-        s.anchored=1;s.x=x;s.y=y;s.z=top+1;
+        int base=top;
+        if(encampment && !camp_ground::pad(x,y,8,top,[&](int px,int py,int &z) {
+            bool wet=false;
+            z=groundAt(w,px,py,wet);
+            if(wet || z<1)return false;
+            auto *zone=w.zone(px/256,py/256);
+            const auto &b=w.getBlock(px,py,z,zone);
+            if(!campSoil(b.blockType()) || b.isInterior())return false;
+            for(int h=1;h<=6;++h)if(w.getBlock(px,py,z+h,zone).blockType()!=BlockAir)return false;
+            return true;
+        },base))continue;
+        s.anchored=1;s.x=x;s.y=y;s.z=base+1;
         return true;
     }
     return false;
@@ -965,6 +1022,17 @@ bool scenarioDesk(World &w,Creature &p,Creature &desk,int x,int y,int n,ServerUp
     if(!confirm(w,p,desk.m_id)){speak(w,p,desk.m_id,BOffer,post,x,y,post.needed,out);return true;}
     return acceptFrom(w,p,x,y,n,desk.m_id,out);
 }
+static std::string storyParty(const Held &h) {
+    return partyKey(true,h.townX,h.townY,h.period,h.slot,h.id);
+}
+static bool signScenario(World &w,const Creature &leader,const Creature &who,const Held &h,const Ledger &ledger) {
+    const auto key=ledgerKey(who);
+    if(key.empty() || !acceptTogether(w,storyParty(h),leader,who,[&]{
+        return w.m_database.write(key,reinterpret_cast<const char*>(&ledger),sizeof(ledger));
+    }))return false;
+    ledgers()[key]=ledger;
+    return true;
+}
 static void shareScenario(World &w,Creature &leader,const Held &h,ServerUpdates &out) {
     for(auto &entry:w.m_creatures) {
         auto *peer=entry.second;
@@ -985,7 +1053,7 @@ static void shareScenario(World &w,Creature &leader,const Held &h,ServerUpdates 
         BytesIO b; bool paid=false;
         if(!w.m_database.readOptional(key,b,paid)||paid)continue;
         ledger.held[slot]=h;
-        if(!writeLedger(w,*peer,ledger))continue;
+        if(!signScenario(w,leader,*peer,h,ledger))continue;
         peer->m_guildActive=1;
         if(expedition(h.id))reveal(w,*peer,post.nx,post.ny,post.siteKind,out);
         speak(w,*peer,peer->m_id,h.slot==RoyalSlot?BRoyalTaken:BTaken,post,h.townX,h.townY,h.needed,out);
@@ -1019,7 +1087,7 @@ bool scenario_host::acceptFrom(World &w,Creature &p,int x,int y,int n,long long 
     Held h;h.townX=x;h.townY=y;h.period=period;h.slot=n;h.id=post.id;h.accepted=w.m_day;h.state=1;
     h.level=post.level;h.reward=post.reward;h.needed=post.needed;h.siteX=post.nx;h.siteY=post.ny;
     ledger.held[free]=h;
-    if(!writeLedger(w,p,ledger))return true;
+    if(!signScenario(w,p,p,h,ledger))return true;
     shareScenario(w,p,h,out);
     if(s && !s->taken){s->taken=1;saveSite(w,x,y,period,n,*s);}
     speak(w,p,clerk,BTaken,post,x,y,post.needed,out);
@@ -1043,15 +1111,46 @@ bool scenarioPayout(World &w,Creature &p,Creature &clerk,int x,int y,Member &m,S
         const bool first=!expedition(scenarioIndex) && scenarioIndex>=0 && scenarioIndex<256 &&
                          !((ledger.claimed[scenarioIndex>>5]>>(scenarioIndex&31))&1u);
         if(first)ledger.claimed[scenarioIndex>>5]|=1u<<(scenarioIndex&31);
-        if(!writeLedger(w,p,ledger))return false;
-        const std::string receipt="nova/guild/scenario/receipt/v1/"+std::to_string(x)+"_"+std::to_string(y)+"/"+
-            std::to_string(done.period)+"/"+std::to_string(done.slot)+"/"+traveler::hex(p.m_legacySeal.data());
-        const char one=1;w.m_database.write(receipt,&one,1);
-        Book b;if(!read(w,p,b))return true;
+        Book b;if(!read(w,p,b))return false;
+        TurnIn group;
+        if(!group.prepare(w,p,storyParty(done)))return false;
+        const auto prefix="nova/guild/scenario/receipt/v1/"+std::to_string(x)+"_"+std::to_string(y)+"/"+
+                          std::to_string(done.period)+"/"+std::to_string(done.slot)+"/";
+        auto close=[&] {
+            auto store=[&](const party::Id &id,const Ledger &copy) {
+                const auto key=traveler::key("nova/guild/scenario/v1/",id.data());
+                const char one=1;
+                return !key.empty() && w.m_database.write(key,reinterpret_cast<const char*>(&copy),sizeof(copy)) &&
+                       w.m_database.write(prefix+traveler::hex(id.data()),&one,1);
+            };
+            if(!store(p.m_legacySeal,ledger))return false;
+            for(const auto &id:group.peers) {
+                Ledger copy;
+                if(!loadCopy(w,traveler::key("nova/guild/scenario/v1/",id.data()),copy))return false;
+                bool matched=false;
+                for(auto &entry:copy.held) {
+                    if(!entry.state || entry.townX!=x || entry.townY!=y || entry.id!=done.id ||
+                       entry.period!=done.period || entry.slot!=done.slot)continue;
+                    entry=Held{};
+                    matched=true;
+                }
+                if(!matched)continue;
+                if(!expedition(scenarioIndex) && scenarioIndex>=0 && scenarioIndex<256)
+                    copy.claimed[scenarioIndex>>5]|=1u<<(scenarioIndex&31);
+                if(!store(id,copy))return false;
+            }
+            return true;
+        };
         Job j;j.x=x;j.y=y;j.day=w.m_day;j.reward=done.reward;j.floor=-1;j.needed=1;j.progress=1;
         const auto *sc=scenario(scenarioIndex);
         j.kind=(sc && (sc->goal==Slay || sc->goal==Clear || sc->goal==Defend || sc->goal==Duel))?Cull:Supply;
-        const int result=pay(w,p,b,j,out);
+        const int result=pay(w,p,b,j,out,close);
+        if(!result)return false;
+        // Publish to clients only after the personal books, receipts and town
+        // reward committed together. A second request sees empty slots.
+        ledgers()[ledgerKey(p)]=ledger;
+        for(const auto &id:group.peers)ledgers().erase(traveler::key("nova/guild/scenario/v1/",id.data()));
+        group.publish(w,out);
         speak(w,p,clerk.m_id,royal?BRoyalPaid:BPaid,postingFromHeld(w,done),x,y,0,out);
         if(result && result!=Paid && !royal)say(w,p,clerk.m_id,result,j,out);
         if(first && sc) {
@@ -1093,9 +1192,11 @@ void tendSite(World &w,const Town &t,int period,int slot,const std::list<Creatur
         if(d<nearest){nearest=d;close=p;}
     }
     const bool alive=live(s,period,w.m_day,slot!=RoyalSlot || s.taken);   // patch 731: a royal charge's site waits for its taker
+    const bool encampment=sc->site==Camp || sc->site==Wagon;
     std::vector<Piece> pieces;
     auto shape=[&] {
         build(*sc,t,unsigned(s.x*31+s.y),pieces);
+        if(encampment)supportCamp(w,s,pieces);
         if(sc->site==Ruin)supportRuin(w,s,pieces,Tone(91,88,82));
     };
     // The escort leaves the site's streaming radius well before arriving in town.
@@ -1128,7 +1229,8 @@ void tendSite(World &w,const Town &t,int period,int slot,const std::list<Creatur
     if(s.anchored && beat%2==0 && s.stage!=Following) {
         auto *zone=s.x>=0 && s.y>=0?w.zone(s.x/256,s.y/256):nullptr;
         const int under=zone && s.z>-1000?w.getBlock(s.x,s.y,s.z-1,zone).blockType():int(BlockAir);
-        if(s.z<-1000 || under==BlockLeaves || under==BlockTree) {
+        if(s.z<-1000 || under==BlockLeaves || under==BlockTree ||
+           (encampment && !away && (!s.laid || beat%40==0) && strandedCamp(w,s))) {
             bool complete=true;
             const bool wasLaid=s.laid!=0;
             if(wasLaid && s.z>-1000)takeDown(w,s,pieces,out,complete);
@@ -1150,6 +1252,7 @@ void tendSite(World &w,const Town &t,int period,int slot,const std::list<Creatur
         const int ground=groundAt(w,post.nx,post.ny,wet);
         if(ground<-1000)return;
         if(!anchor(w,*sc,t,post,s)) {
+            if(encampment)return; // retry when surrounding zones stream in, never force a cliff placement
             if(++s.tries>=12){s.anchored=1;s.x=post.nx;s.y=post.ny;s.z=ground+1;}
             if(!s.anchored)return;
         }
@@ -1452,7 +1555,7 @@ bool royalAudience(World &w,Creature &p,Creature &monarch,ServerUpdates &out,boo
     Held h;h.townX=x;h.townY=y;h.period=period;h.slot=RoyalSlot;h.id=post.id;h.accepted=w.m_day;h.state=1;
     h.level=post.level;h.reward=post.reward;h.needed=post.needed;h.siteX=post.nx;h.siteY=post.ny;
     ledger.held[free]=h;
-    if(!writeLedger(w,p,ledger))return true;
+    if(!signScenario(w,p,p,h,ledger))return true;
     shareScenario(w,p,h,out);
     Site &s=site(w,x,y,period,RoyalSlot);
     if(!s.taken){s.taken=1;saveSite(w,x,y,period,RoyalSlot,s);}

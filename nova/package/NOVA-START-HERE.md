@@ -35,13 +35,26 @@ The world map uses the geographic center as its origin. The regional roads conve
 
 Everything worn in the special-item slot uses the same key as Alpha's hang glider and boat: **G** by default, listed as "Use special item" in Options > Controls and rebindable there. R stays the key for talking, trading and using objects, and E picks up. When a pickup lies at your feet while you face someone or something, the reticle names both keys.
 
-- **Split-cane Rod:** aim at water and press G to cast. Press G again when the cork dips to strike. Hold G to reel, hold Shift with G to pay out line and press Ctrl+G to cut it. Turn the rod or move along the bank as the line tightens. Pick up a landed fish with E.
-- **Wood Boat:** press G in the water to board. Afloat, tap G to step out, or hold it to cast the handline. With a line out, G reels, Shift+G pays out and Ctrl+G cuts, as with the rod. With no line out, Shift+G lowers or raises the stone anchor when its rope can reach bottom. Release the helm over deep water to drift. Swimming and Boat Driving train active rowing.
+- **Split-cane Rod**. Aim at water and press G to cast. Wait for the cork to dip, then strike with G or the prompted R. Keep the fish inside the band until the catch meter fills. Hold to lift the band and release to let it sink. Tap to hover. Ctrl+G cuts the line. Pick up a landed fish with E.
+- **Wood Boat:** press G in the water to board. Afloat, tap G to step out, or hold it to cast the handline. During a catch, hold G to lift the band and release to let it sink. Ctrl+G cuts the line. With no line out, Shift+G lowers or raises the stone anchor when its rope can reach bottom. Release the helm over deep water to drift. Swimming and Boat Driving train active rowing.
 - **Hang Glider:** press G at a ledge to open it. In flight, tap G to close it, or hold G to spread the net over a sky shoal. A tug at the rim is the moment to draw the net in with G.
 - **Reed Pipe:** press G to play. Face a keeper or another traveler and press G to learn their tune. R still talks to them.
 - **Traveler's Camp Roll:** stand still on open ground and press G to pitch camp.
-- **Cliff Hook and Votive Wing:** press and release G in the air to grapple or wing-surge. Shift with the weapon-art key still works.
+- **Cliff Hook**. Aim at rock, a trunk or leaves and press G. Steer to swing. Hold Space to shorten the rope and release Space to coast. Press G again, attack or dodge to detach.
+- **Votive Wing**. Press and release G in the air to wing-surge. Shift with the weapon-art key still works.
 - **Traveler's Oath:** face a keeper or sponsor and press G to swear or retire. The keeper asks again before the oath binds. R still talks.
+
+### Mining and inlays
+
+Look for a raised, stepped vein on an exposed rock face. A glint alone can be decoration. Use a pickaxe and watch for a flash and spreading cracks. The damage fades after 20 seconds without another hit.
+
+At a customization bench, pick worn gear from **Equipped** on the left or choose a piece in your bag. Choose a weapon infusion in the cube editor. Check the ingredients and cost, put the colored cubes on the weapon, then apply the upgrade.
+
+### Party expeditions
+
+Gathering jobs list the floor and its underground biome separately from the town where you return the goods. Look beside the entrance path. Only one party member needs to turn the job in. That player receives the reward.
+
+Leave together for a fresh dungeon visit. If someone stays behind, the current visit continues. Solved puzzles and one-time rewards carry over.
 
 Controls saved by 2.2.15 still load. The retired fishing key (F9) falls back to G, and any other binding that no longer fits returns to its default. F1 shows the current keys.
 

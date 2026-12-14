@@ -237,7 +237,7 @@ struct ChatMenu {
     int role=-1;
     std::vector<ChatChoice> choices;
     legends::Sighting seen;
-    int rumorX=-1,rumorY=-1; // 2.2.15: the lead told in chat (TownRumors.h)
+
     // 2.2.16: every line is spoken above the speaker's head (speakNearby); 2.2.223: the choices stand in the
     // strip under it (NovaDialogMenu.h drawStrip, drawn by rumors::drawTalk). A lead told as a story or a
     // whisper turns the strip into its offer (I'll look into it, Not now).
@@ -534,7 +534,7 @@ static void planService(GameController &g,Creature &speaker,ChatMenu &menu) {
         if(shutForNight)menu.serviceLine=smith?L"The forge is banked for the night. Come by after six.":
                                                L"We're shut for the night. I open up again at six.";
         // 2.2.17 (NightService.h): a seller whose window is not open just now still opens the counter when asked.
-        if(counterClosed)row(AskShop,smith?L"Browse the forge":L"Have a look",L"-");
+        if(counterClosed || (cooks && g.m_player && shopping::canServe(*g.m_player,speaker)))row(AskShop,smith?L"Browse the forge":L"Have a look",L"-");
         if(cooks)row(AskGive,cookAsk,cookAnswer);
         if(smith) {
             const auto bench=benchTalk(world,speaker);
@@ -590,10 +590,26 @@ bool openChatMenu(GameController &g,Creature &speaker,const std::wstring &situat
     // say too, whatever their trade.
     std::wstring rumorAnswer;
     int rumorX=-1,rumorY=-1;
-    const bool rumor=v.voice>=0 && rumors::topic(g,speaker,rumorAnswer,rumorX,rumorY);
+    const bool rumor=rumors::topic(g,speaker,rumorAnswer,rumorX,rumorY);
     // 2.2.40: an ostler or a hauler sends wagons down the roads to towns the traveler knows (TravelWaysClient.inl).
     const bool wagons=v.voice>=0 && travel_ui::carter(world,speaker);
-    if(v.voice<0 || !g.m_dialogWidget || !(knowsThings(speaker) || rumor || wagons))return false;
+    if(!g.m_dialogWidget)return false;
+    // A sign above a speaker promises an offer on the very first interaction.
+    // News, the greeting rotation and the "heard" flags must never consume it.
+    if(rumorX>=0 && !wagons && !cook_give::canOffer(g,speaker) && !innkeeperOf(speaker)) {
+        std::wstring title,where;
+        if(rumors::offerOf(g,speaker,rumorX,rumorY,title,where)) {
+            auto &menu=chatMenu();menu=ChatMenu{};
+            menu.speaker=speaker.m_id;menu.role=wollay::wardRole(speaker);
+            menu.open=true;menu.offering=true;menu.offerX=rumorX;menu.offerY=rumorY;
+            menu.offerTitle=title;menu.offerWhere=where;menu.offerTold=rumorAnswer;
+            menu.choices={{AskLookInto,L"I'll look into it",L""},{AskNotNow,L"Not now",L""}};
+            menu.ui.hovered=0;
+            showChatPage(g,speaker,rumorAnswer);
+            return true;
+        }
+    }
+    if(v.voice<0 || !(knowsThings(speaker) || rumor || wagons || cook_give::canOffer(g,speaker)))return false;
     bool fresh=false;
     auto &m=chatMemory(g,speaker,v,fresh);
     auto &menu=chatMenu();
@@ -654,7 +670,6 @@ bool openChatMenu(GameController &g,Creature &speaker,const std::wstring &situat
     auto tell=[&](int ask,const std::wstring &answer) {
         if(!answer.empty() && !(m.heard&(1ull<<unsigned(ask))))menu.pool.push_back({ask,L"",answer});
     };
-    if(rumor && rumorX>=0) {tell(AskRumor,rumorAnswer);menu.rumorX=rumorX;menu.rumorY=rumorY;}
     if(menu.role==wollay::Guard) {
         const int flags=wollay::wardActions(speaker);
         if(flags&(wollay::InDispute|wollay::HasLoad|wollay::HasStock)) {tell(AskTrouble,situation);situationUsed=true;}
@@ -731,20 +746,6 @@ bool openChatMenu(GameController &g,Creature &speaker,const std::wstring &situat
             {{"record","ward-bell-direction"},{"rx",home[0]},{"ry",home[1]},{"words",heard.c_str()}});
     }
     line+=(line.empty()?L"":L" ")+said;
-    if(told.ask==AskRumor && menu.rumorX>=0) {
-        // 2.2.16: a lead told as a story or a whisper is offered to look into, in the small strip; one told
-        // plainly goes on the map at once (2.2.15: the host records the lead as told).
-        std::wstring title,where;
-        if(rumors::offerOf(g,speaker,menu.rumorX,menu.rumorY,title,where)) {
-            menu.open=true;menu.offering=true;menu.offerX=menu.rumorX;menu.offerY=menu.rumorY;
-            menu.offerTitle=title;menu.offerWhere=where;menu.offerTold=told.answer;
-            menu.choices={{AskLookInto,L"I'll look into it",L""},{AskNotNow,L"Not now",L""}};
-            menu.ui.hovered=0;
-            showChatPage(g,speaker,line);
-            return true;
-        }
-        rumors::asked(g,speaker,menu.rumorX,menu.rumorY);
-    }
     g.speakNearby(speaker.m_id,line,true);
     if(first && tokenOnly) {
         menu.open=true;menu.choices={actions[0],{AskPassBy,L"Not now",L""}};

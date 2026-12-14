@@ -139,7 +139,7 @@ template<class Record,class Height,class Wet> bool engineeredBetween(Route &r,co
             if(was>=0) {
                 const double ax=dirs[was][0]*si,ay=dirs[was][1]*sj,bx=dirs[dir][0]*si,by=dirs[dir][1]*sj;
                 const double c=(ax*bx+ay*by)/(std::hypot(ax,ay)*std::hypot(bx,by));
-                turn=6.*(1.-c);
+                turn=13.*(1.-c);
             }
             const double total=cost[size_t(at)]+step+turn;
             if(total<cost[size_t(to)]) {
@@ -159,7 +159,7 @@ template<class Record,class Height,class Wet> bool engineeredBetween(Route &r,co
             const double dist=std::hypot(dirs[d][0]*si,dirs[d][1]*sj);
             double step=gradeCost(dist*.5,hM-hA)+gradeCost(dist*.5,hB-hM);
             step+=dist*.04*std::abs(hM-(hA+hB)*.5);
-            if(hM<Water) { if(d>=8) continue; step+=40; } // a short plank span over a stream
+            if(hM<Water) { if(d>=8) continue; step+=95; } // a short plank span over a stream
             relax(bi,bj,step,d,0);
         }
         // Bridges: straight from bank to bank, tried only where the ground falls away.
@@ -198,7 +198,7 @@ template<class Record,class Height,class Wet> bool engineeredBetween(Route &r,co
                     // 2.2.17b: a chasm (kind 3) and a big crossing (2) hang rope bridges where a
                     // short, low one (1) keeps its town's trestle (BridgeDeck.h spanStyle).
                     const int kind=(deep>=24. || L>=150.)?bridge::ChasmSpan:(deep>=14. || L>=96.)?bridge::BigSpan:bridge::ShortSpan;
-                    relax(bi,bj,L*1.9+28.,d,bridge::packSpan(kind,int(std::floor(shallow*.6))));
+                    relax(bi,bj,L*(wet?3.35:1.9)+(wet?78.:28.),d,bridge::packSpan(kind,int(std::floor(shallow*.6))));
                 }
                 break;
             }
@@ -232,7 +232,7 @@ template<class Record,class Height,class Wet> bool engineeredBetween(Route &r,co
             // A stream may pass under a short plank span; wider water needs a real bridge.
             wet=h<Water?wet+1:0;
             if(wet>=2) return 1e300;
-            if(h<Water) total+=40;
+            if(h<Water) total+=95;
             total+=gradeCost(d/pieces,h-prevH);
             prevH=h;
         }
@@ -242,14 +242,14 @@ template<class Record,class Height,class Wet> bool engineeredBetween(Route &r,co
     pulled.push_back(path.front());
     for(size_t k=0;k+1<path.size();) {
         size_t limit=k+1;
-        while(limit+1<path.size() && !path[limit+1].span && limit<k+14 && !path[k+1].span) ++limit;
+        while(limit+1<path.size() && !path[limit+1].span && limit<k+6 && !path[k+1].span) ++limit;
         size_t pick=k+1;
         if(!path[k+1].span) {
             double along=0;
             std::vector<double> prefix{0};
             for(size_t m=k+1;m<=limit;++m){along+=lineCost(path[m-1],path[m]);prefix.push_back(along);}
             for(size_t m=limit;m>k+1;--m)
-                if(lineCost(path[k],path[m])<=prefix[m-k]*1.03+1.){pick=m;break;}
+                if(lineCost(path[k],path[m])<=prefix[m-k]*1.008+.5){pick=m;break;}
         }
         pulled.push_back(path[pick]);
         k=pick;
@@ -262,6 +262,44 @@ template<class Record,class Height,class Wet> bool engineeredBetween(Route &r,co
     for(const auto &n:pulled) {
         double x,y;world(2*n.i,2*n.j,x,y);
         line.push_back({x,y,n.span});
+    }
+    // On long straight runs try two shallow arcs and favor the gentler,
+    // dry side. Leave the original path alone on steep terrain or at a
+    // bridge, and keep the surveyed gates and abutments fixed.
+    if(!spur) {
+        std::vector<Mark> bent{line.front()};
+        for(size_t k=1;k<line.size();++k) {
+            const auto &a=line[k-1],&b=line[k];
+            const double dx=b.x-a.x,dy=b.y-a.y,d=std::hypot(dx,dy);
+            if(d>=122. && !a.span && !b.span && (k+1==line.size() || !line[k+1].span)) {
+                const unsigned key=wollay::landHash(unsigned(r.a.nameSeed)^unsigned(r.b.nameSeed),int(a.x),int(a.y));
+                const double offset=(.048+.024*double((key>>8)&255)/255.)*d;
+                auto node=[&](double t,double shift) {
+                    const double c=4.*t*(1.-t);
+                    return Mark{a.x+dx*t-shift*dy/d*c,a.y+dy*t+shift*dx/d*c,0};
+                };
+                auto effort=[&](double shift) {
+                    const int count=int(std::ceil(d/10.));
+                    double prior=height(int(a.x),int(a.y)),cost=0;
+                    for(int i=1;i<=count;++i) {
+                        auto q=node(double(i)/count,shift);
+                        if(refused(q.x,q.y) || wet(int(q.x),int(q.y)))return 1e12;
+                        const double z=height(int(q.x),int(q.y));
+                        if(z<Water || std::abs(z-prior)>3.)return 1e12;
+                        cost+=gradeCost(d/count,z-prior);prior=z;
+                    }
+                    return cost;
+                };
+                const double side=(key&1)?offset:-offset;
+                const double straight=effort(0.),left=effort(side),right=effort(-side);
+                if((std::min)(left,right)<(std::min)(1e11,straight*1.05)) {
+                    const double shift=left<=right?side:-side;
+                    for(int i=1;i<=3;++i)bent.push_back(node(.25*i,shift));
+                }
+            }
+            bent.push_back(b);
+        }
+        line.swap(bent);
     }
     // The aprons are the fixed ends, so the turn out of each gate stub is rounded too.
     line.insert(line.begin(),Mark{apronA.x,apronA.y,0});

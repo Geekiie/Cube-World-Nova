@@ -645,7 +645,6 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
     // A hamlet keeps its own slower pace: the counter opens an hour later and
     // shuts two hours earlier, supper comes early and the watch walks hourly.
     const bool hamlet=p.size==Village;
-    bool gardenRow=false; // 2.2.11: the hamlet's young hand at a garden row (case Apprentice)
     const int breadHour=19-int(kin&1u)-(hamlet?1:0),closingHour=20+int((kin>>1)&1u)-(hamlet?2:0);
     const bool rain=wardRaining(w.m_generationSeed,w.m_day,w.m_time,p.cx,p.cy);
     const bool staffed=hamlet?hour>=7 && hour<18:marketHours(w.m_time);
@@ -735,14 +734,6 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
             target=hour<6 || hour>=20 ? WardPoint{21,44} : rain ? wardInn :
                    hour<10 ? WardPoint{45,15} : hour<14 ? WardPoint{75,44} :
                    hour<18 ? WardPoint{73,22} : WardPoint{46,43};
-            // 2.2.11 census: a revision-7 hamlet has no forge to run errands for. Its plot is the
-            // ward's crop garden (inns-cooks.md: four work stops between the rows), and the young
-            // hand works it from 9 to 17 with an hour off at noon, a new row every 20 minutes.
-            if(organic::active(p) && hamletWard(p) && !rain && ((hour>=9 && hour<12) || (hour>=13 && hour<17))) {
-                static const WardPoint rows[]={{71,42},{81,44},{72,52},{80,52}};
-                target=rows[unsigned(w.m_time/(Hour/3)+int(kin&3u))%4u];
-                gardenRow=true;
-            }
             break;
         case Scout:
             if(w.m_livingGeography && hour>=9 && hour<16)target=lampDesk();
@@ -785,7 +776,7 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
     // they shift to another spot a couple of blocks off (and look about there, below); the hauler
     // walks his empty cart round the depot, the market, the inn and the forge.
     bool potter=false;
-    if(organic::active(p) && staffed && !rain && !threatened && c->m_opponentId==0 && !gardenRow &&
+    if(organic::active(p) && staffed && !rain && !threatened && c->m_opponentId==0 &&
        (role==Apprentice || role==Mender || role==PitPorter || role==Lampwright || (role==Hauler && !freightHand && !carrying)) &&
        !same(target,wardSeatA) && !same(target,wardSeatB) && !same(target,wardInn) &&
        !((role==PitPorter || role==Lampwright) && (decision==role || (wardActions(*c)&InDispute)))) {
@@ -920,13 +911,6 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
         }
     }
     if (arrived && same(target,residents[role].origin)) flags|=AtWork;
-    if (arrived && gardenRow && !c->m_opponentId) {
-        // Working the row: AtWork|HasStock (the client plays the fork stroke, speech the garden),
-        // facing along the rows (+v).
-        flags|=AtWork|HasStock;
-        const Point at=place(p,base,target),ahead=place(p,base,{target.u,target.v+1});
-        c->m_entityData.rotation[2]=std::atan2(-float(ahead[0]-at[0]),float(ahead[1]-at[1]))*57.29578f;
-    }
     if (rain || !staffed || (role==Merchant && stockPlace!=OnDisplay)) flags|=Sheltered;
     if (role==Merchant || role==Smith) {
         const int mark=c->m_entityData.questZone[2]&0xffff0000;
@@ -990,11 +974,8 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
         c->m_entityData.rotation[2]=lookYaw;
     }
     // The smith uses normal Alpha vendor inventory only while at the forge.
-    // A tiered hamlet's smith mends and makes at the forge but keeps no weapons for sale.
     if (role==Smith) {
-        TownPlan tiered=p;tiered.revision=world->m_livingGeography?world->m_marketTerritories:0;
-        const bool hamletForge=settlement::tiered(tiered) && settlement::tierOf(tiered)==settlement::HamletTier;
-        c->m_entityData.classType=(arrived && same(target,wardForge) && !hamletForge)?ClassWeaponVendor:ClassSmith;
+        c->m_entityData.classType=(arrived && same(target,wardForge))?ClassWeaponVendor:ClassSmith;
     }
     return true;
 }
@@ -2226,6 +2207,39 @@ void restoreWardCart(World &w,Creature &merchant,const Zone &zone,const Spawn &s
 
 #include "TradingFactors.inl"
 
+// Even a short street grid must offer every service. Any trade that
+// did not get a house opens at its own booth on the public square.
+static void fillMarket(World &w,Zone &z,TownPlan town,int base,int level)
+{
+    if(!w.m_livingGeography || !town.compact)return;
+    town.revision=w.m_marketTerritories;
+    if(!settlement::tiered(town))return;
+    constexpr WardPoint stalls[]={{66,12},{70,12},{74,12},{78,12},{82,12},{66,15},{82,15},{66,20},{84,20}};
+    auto owns=[&](WardPoint p){return wardX(town,p)/256==z.m_position[0] && wardY(town,p)/256==z.m_position[1];};
+    if(std::none_of(std::begin(stalls),std::end(stalls),owns))return;
+    town.houseLanes=true;
+    town.workshopLand=landAt(w.m_generationSeed,town.cx,town.cy,w.m_compactSettlements,true).biome;
+    town.territory=identity::territory(w.m_generationSeed,town.cx,town.cy);
+    const auto fronts=shopFronts(town,town.workshopLand);
+    int trades[sizeof(stalls)/sizeof(stalls[0])];
+    const int count=settlement::roster(town,town.workshopLand,trades,int(sizeof(trades)/sizeof(int)));
+    for(int i=0;i<count;++i) {
+        const int trade=trades[i];
+        if(!owns(stalls[i]) || std::any_of(fronts.begin(),fronts.end(),[&](const auto &f){return f.shop==trade;}))continue;
+        auto *s=new Spawn;
+        s->position=place(town,base,stalls[i]);
+        s->spawnRadius=MarketSpawnRadius;
+        s->hostilityType=HostilityFriendlyNpc;
+        s->race=i%2?RaceHumanFemale:RaceDwarfMale;
+        s->level=(std::max)(1,level);
+        s->classType=static_cast<unsigned char>(counterClass(trade));
+        s->setName(wardKinName(wardKinKey(w.m_generationSeed,town.cx,town.cy),1850u+unsigned(i)).c_str());
+        stockCounter(w,*s,trade,town,town.workshopLand,s->level,landHash(town.key,trade,567));
+        z.m_spawns.push_back(s);
+        z.m_shopRoofs.push_back({int(s->position[0]),int(s->position[1]),int(s->position[2])+5,trade});
+    }
+}
+
 void spawnWardResidents(World &w,Zone &z,const Region::Record &record)
 {
     if (record.kind!=Region::Record::SceneryCity) return;
@@ -2235,7 +2249,6 @@ void spawnWardResidents(World &w,Zone &z,const Region::Record &record)
     for (const auto &person:residents) {
         if (!town.compact && person.role>=PitPorter) continue;
         // A revision-6 hamlet has no forge, so no smith lives there.
-        if (person.role==Smith && hamletWard(town)) continue;
         Point pos=place(town,base,person.origin);
         if (int(pos[0])/256!=z.m_position[0] || int(pos[1])/256!=z.m_position[1]) continue;
         auto *s=new Spawn;
@@ -2275,9 +2288,7 @@ void spawnWardResidents(World &w,Zone &z,const Region::Record &record)
         } else s->m_behavior=new Routine(town,base,person.role);
         TownPlan tiered=town;tiered.revision=w.m_livingGeography?w.m_marketTerritories:0;
         if (person.role==Smith && settlement::tiered(tiered)) {
-            // The ward forge sells its own land's weapons, as many and as fine as the town is
-            // large; a hamlet's forge sells none (see Routine::Update).
-            if(settlement::tierOf(tiered)!=settlement::HamletTier) {
+            {
                 const auto land=landAt(w.m_generationSeed,town.cx,town.cy,w.m_compactSettlements,true).biome;
                 Shelf shelf{*s,landHash(town.key,0x5317,person.role),s->level,settlement::tierOf(tiered)};
                 stockWeapons(shelf,land,shelf.lots(5,8,11,14));
@@ -2385,6 +2396,7 @@ void spawnWardResidents(World &w,Zone &z,const Region::Record &record)
             z.m_spawns.push_back(s);
         }
     }
+    fillMarket(w,z,town,base,record.level);
 }
 
 bool hearWayfarersVigil(World &w,Creature &guest,Creature &wayfarer,ServerUpdates &out)

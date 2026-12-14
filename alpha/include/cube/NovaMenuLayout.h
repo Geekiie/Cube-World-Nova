@@ -247,7 +247,7 @@ inline void arrange(GameController &g, bool force = false)
             rowWidth = sheetWidth + gap + bagWidth;
         } else {
             rowWidth = contextWidth + gap + bagWidth;
-            withSheet = rowWidth + gap + sheetWidth + 40.f <= (float)W;
+            withSheet = context!=Voxel && rowWidth + gap + sheetWidth + 40.f <= (float)W;
             if (withSheet) rowWidth += gap + sheetWidth;
         }
     } else {
@@ -256,6 +256,11 @@ inline void arrange(GameController &g, bool force = false)
     s.sheet = bag && withSheet;
     float x = (std::max)(10.f, ((float)W - rowWidth) * .5f);
 
+    const bool benchBag=bag && context==Voxel;
+    if(benchBag){
+        placePanel(g.m_inventoryNode,x,top);
+        x+=bagWidth+gap;
+    }
     if (withSheet) {
         placePanel(sheet, x, top);
         placeSlots(g, x, top, S);
@@ -287,7 +292,7 @@ inline void arrange(GameController &g, bool force = false)
         placePanel(panel, x, panelTop);
         x += contextWidth + gap;
     }
-    if (bag || !panel)
+    if (!benchBag && (bag || !panel))
         placePanel(g.m_inventoryNode, x, top);
     // Screens that are not open keep a sensible place for their first frame.
     if (context != Craft) {

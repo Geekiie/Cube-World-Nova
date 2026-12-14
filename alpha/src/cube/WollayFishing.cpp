@@ -555,6 +555,7 @@ bool clearSweep(World &w,const Pos &from,const Pos &to) {
     }
     return true;
 }
+bool spectralNight(World &w);
 void broadcastRod(World &w,Creature &p,ServerUpdates &out) {
     const auto &l=p.m_line;
     RodCue cue;
@@ -569,6 +570,12 @@ void broadcastRod(World &w,Creature &p,ServerUpdates &out) {
         if(l.commandMs>0) cue.flags|=l.command==Feed?PayOut:ReelIn;
         if(l.biting && !l.hooked) cue.flags|=Biting;
         cue.aim=l.aim; cue.strain=l.fight.strain; cue.lure=l.lure;
+        if(l.hooked)if(auto *caught=w.creatureByID(l.hooked)){
+            int k=species(*caught);
+            bool giant=k==Leviathan || (k==Lantern && spectralNight(w));
+            packGauge(cue,{fishDepth(k,l.age-l.biteAt,unsigned(l.hooked)^unsigned(l.biteAt)),l.fight.strain,
+                           band(k,l.braided,giant),1.f-l.fight.stamina});
+        }
         Pos cork=l.lure;
         if(!l.hooked && surfaceRipple(w,cork)) {
             const int rise=toBlock(cork[2])-toBlock(l.lure[2]);
@@ -763,7 +770,11 @@ bool landingPath(World &w,const Pos &hand,const Pos &tip,const Pos &fish,const P
         return w.interactionLine(hand,rim,10.f) && w.interactionLine(rim,fish,4.f);
     }
     if(w.interactionLine(hand,fish,4.6f))return true;
-    return w.interactionLine(hand,tip,5.f) && w.interactionLine(tip,fish,10.f);
+    if(!w.interactionLine(hand,tip,5.f))return false;
+    if(w.interactionLine(tip,fish,12.f))return true;
+    // Lift the fish to the rod height before crossing the lip of a steep bank.
+    const Pos lifted(fish[0],fish[1],tip[2]);
+    return w.interactionLine(fish,lifted,12.f) && w.interactionLine(lifted,tip,12.f);
 }
 bool admit(World &w,const Spawn &spawn) {
     const int tag=spawn.questZone[2],kind=schoolKind(tag);
@@ -1469,10 +1480,13 @@ void input(World &w,Creature &player,const Interaction &e,ServerUpdates &out,std
         if(ours)if(auto *school=schoolOf(*fish))school->miss(*fish,player.m_entityData.position);
         return;
     }
+    if(l.hooked && !l.net && e.pickupKey==Feed) {
+        l.command=Feed;l.commandMs=l.cooldown=0;return;
+    }
     if(l.cooldown>0) return;
-    l.cooldown=140;
+    l.cooldown=l.hooked && !l.net?30:140;
     if(l.active) {
-        l.command=Command(e.pickupKey); l.commandMs=e.homeRevision==tackle_menu::OnLine?320:275; l.rod=aim[2]; l.aim=aim;
+        l.command=Command(e.pickupKey); l.commandMs=l.hooked && !l.net?102:e.homeRevision==tackle_menu::OnLine?320:275; l.rod=aim[2]; l.aim=aim;
         if (l.biting && e.pickupKey==Pull && (l.net || l.age>l.biteAt+StrikeAfterMs) && l.age<=l.biteAt+(l.net?1350:StrikeWindowMs+int(skill_tree::fx(player,skill_tree::FxFishWindow)))) {
             auto *fish=w.creatureByID(l.biting);
             const School *school=fish?schoolOf(*fish):nullptr;
@@ -1481,7 +1495,8 @@ void input(World &w,Creature &player,const Interaction &e,ServerUpdates &out,std
                 (l.net || w.inRange(fish->m_entityData.position,l.lure,false,2.5f))) {
                 l.hooked=fish->m_id; fish->m_fishingOwner=player.m_id;
                 l.fight.line=distance(player.m_entityData.position,fish->m_entityData.position)+.9f;
-                if(l.net) l.biteAt=l.age;
+                l.biteAt=l.age;
+                if(!l.net){l.fight.strain=.32f;l.fight.stamina=.72f;l.fight.overload=0;l.commandMs=0;l.cooldown=0;}
                 observeLine(w,player,"hooked");
                 sound(out,l.lure,l.net?field_sound::WingNet:SoundWaterSplash01,.42f);
             } else if(ours) {
@@ -1594,7 +1609,7 @@ static void advanceLine(World &w,CastStep &cast,int elapsed,ServerUpdates &out,s
     if(p.m_entityData.hp<=0 || l.age>150000 || (!l.hooked && distance(p.m_entityData.position,l.lure)>44.f)) {
         release(w,p,out); return;
     }
-    if(l.clock<(l.net?65:160)) return;
+    if(l.clock<(l.net?65:l.hooked?34:160)) return;
     const float step=(std::min)(.4f,l.clock*.001f);
     const bool pulling=l.commandMs>0 && l.command==Pull;
     const bool feeding=l.commandMs>0 && l.command==Feed;
@@ -1712,24 +1727,20 @@ static void advanceLine(World &w,CastStep &cast,int elapsed,ServerUpdates &out,s
         const float surge=stroke.pull*l.fight.stamina;
         Vec sideways(-toward[1],toward[0],0.f);
         const float sign=stroke.side;
-        const float counter=(std::max)(0.f,(std::min)(1.f,.35f+l.rod*.6f-
-                              sign*(sideways[0]*l.aim[0]+sideways[1]*l.aim[1])*.65f));
-        const float lastStrain=l.fight.strain,priorLine=l.fight.line;
-    windLine(l.fight,step,d,counter,surge,pulling,feeding,giant);
-    if (l.fight.strain>=.81f && lastStrain<.81f) {
-            sound(out,rod,field_sound::Ratchet,.29f);
-            if(giant && glade::has(p,glade::Reel))sound(out,hand,SoundCraft,.21f);
-        }
-        if(l.fight.overload>(l.braided?BraidHoldSeconds:LineHoldSeconds) || d>(l.braided?50.f:44.f)) { observeLine(w,p,"line-broke"); ripple(w,out,fish->m_entityData.position,1.15f,true); sound(out,rod,field_sound::BrokenThread,.37f);
+        const float priorLine=l.fight.line;
+        const bool tracking=track(l.fight,l.age-l.biteAt,step,kind,unsigned(l.hooked)^unsigned(l.biteAt),pulling,l.braided,giant);
+        const bool landed=l.fight.stamina<=0.f;
+        if(l.fight.stamina>=1.f || d>(l.braided?50.f:44.f)) { observeLine(w,p,"line-broke"); ripple(w,out,fish->m_entityData.position,1.15f,true); sound(out,rod,field_sound::BrokenThread,.37f);
             // The fish that parted the line bolts and stays shy for a while.
             const Pos parted=l.lure; release(w,p,out);
             if(auto *school=schoolOf(*fish)) school->miss(*fish,parted);
             return; }
-        if((pulling || feeding) && l.age>=l.nextReelSound && std::abs(l.fight.line-priorLine)>.12f) {
-            sound(out,hand,field_sound::Ratchet,pulling?.17f:.11f);l.nextReelSound=l.age+530;
+        if(tracking && l.age>=l.nextReelSound && l.fight.line<priorLine) {
+            sound(out,hand,field_sound::Ratchet,.14f);l.nextReelSound=l.age+540;
+            if(giant && glade::has(p,glade::Reel))sound(out,hand,SoundCraft,.18f);
         }
-        const float inward=pulling ? (l.fight.strain>=StrainLimit?.4f:4.8f-1.3f*l.fight.stamina) :
-            (std::min)(2.f,(std::max)(0.f,d-l.fight.line)*.65f);
+        if(landed)l.fight.line=std::max(1.35f,l.fight.line-step*22);
+        const float inward=landed?std::min(22.f,d/step):tracking?std::min(d/step,5.f):.15f;
         Vec movement=(toward*(inward-surge*2.f)+sideways*(sign*surge*run.crossing))*step;
         // Species that sound below the angler spend their strongest pull on
         // depth. swim() still sweeps the complete hull across the real cells.
@@ -1749,7 +1760,7 @@ static void advanceLine(World &w,CastStep &cast,int elapsed,ServerUpdates &out,s
                 if(!swim(w,*fish,Vec(flat[0],0,0))) swim(w,*fish,Vec(0,flat[1],0));
                 // A stepped bed can require a short rise; under an ice shelf the
                 // same swept check rejects the cap. Never snap onto its surface.
-                if(pulling && movement[2]>0) swim(w,*fish,Vec(0,0,(std::min)(movement[2],step*.9f)));
+                if((pulling || landed) && movement[2]>0) swim(w,*fish,Vec(0,0,(std::min)(movement[2],step*.9f)));
             }
         }
         l.lure=fish->m_entityData.position;
@@ -1758,7 +1769,7 @@ static void advanceLine(World &w,CastStep &cast,int elapsed,ServerUpdates &out,s
             // A spent fish under the angler's own bank is lifted out from the hand, even where
             // the tip stands too high over the water for the tip test above.
             (distance(hand,l.lure)<4.6f && float(hand[2]-l.lure[2])>-1.f);
-        if(pulling && l.fight.strain<StrainLimit && l.fight.stamina<.18f && landingReady && landingPath(w,hand,rod,l.lure,l.ice?&p.m_iceOpening:nullptr)) {
+        if(landed && (landingReady || (l.fight.line<=1.36f && d<12.f)) && landingPath(w,hand,rod,l.lure,l.ice?&p.m_iceOpening:nullptr)) {
             if(l.measureRelease && letFishSwim(w,p,*fish,kind,out))return;
             if(!l.measureRelease && finishedCatch(w,p,*fish,kind,changed,out)) {
                 observeLine(w,p,"landed");

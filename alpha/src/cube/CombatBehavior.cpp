@@ -2,6 +2,9 @@
 #include "cube/ArenaGames.h"
 #include "cube/DefaultBlocks.h"
 #include "cube/CombatBehavior.h"
+#include "cube/SmokeCover.h"
+#include "BombBurst.h"
+#include "BroodEgg.h"
 #include "cube/CavernSocial.h"
 #include "cube/WorldDifficulty.h"
 #include "cube/CompanionBite.h"
@@ -157,10 +160,28 @@ bool CombatBehavior::Update(Creature *creature, World *world, int elapsed, Serve
     }
 
     // Pets inherit their owner's target priorities.
+    // Drop an existing lock before either the legacy AI or the tactics scorer reads it.
+    if (entity.hostilityType == HostilityEnemy) {
+        for (auto i = creature->m_aggro.begin(); i != creature->m_aggro.end();) {
+            Creature *seen = world->creatureByID(i->first);
+            if (!seen || !smoke_cover::hidden(*seen)) { ++i; continue; }
+            if (creature->m_opponentId == i->first) {
+                creature->m_opponentId = 0;
+                creature->clearPath();
+            }
+            i = creature->m_aggro.erase(i);
+        }
+    }
+    const bool leftFight = foe::disengaged(*creature);
+    if (leftFight) {
+        creature->m_aggro.clear();
+        creature->m_opponentId = 0;
+        m_obstructedMs = m_detourMs = m_pursuitTime = 0;
+    }
     Creature *target = world->creatureByID(creature->maxAggroTarget());
     // 2.2.15: an enemy scores its targets (threat, distance, roles, taunts; FoeTactics.inl).
     const bool tactics = updates && foe::active(*world, *creature);
-    if (tactics)
+    if (tactics && !leftFight)
         target = foe::chooseTarget(*world, *creature, target, elapsed);
     if (entity.hostilityType == HostilityPet) {
         Creature *owner = world->creatureByID(entity.ownerId);
@@ -271,6 +292,7 @@ bool CombatBehavior::Update(Creature *creature, World *world, int elapsed, Serve
                 continue;
             const Creature::EntityData &candidate = other->m_entityData;
             if (candidate.hostilityType == HostilityPlayer) {
+                if (entity.hostilityType == HostilityEnemy && smoke_cover::hidden(*other)) continue;
                 const auto *track = pursuit.find(other->m_id);
                 if (track && track->escaped) continue;
             }
@@ -288,6 +310,7 @@ bool CombatBehavior::Update(Creature *creature, World *world, int elapsed, Serve
                 distance /= noticed * noticed;
             }
             const bool offered=companion_bite::offering(*creature,*other);
+            if (leftFight && !offered) continue;
             // Polish pass: a traveler who comes this close is met whatever the territory (a lurker, a beast off
             // its ground on the way home); a hostile body never just stands beside you.
             const bool close=offset.squaredLength()<=CloseNotice*CloseNotice;

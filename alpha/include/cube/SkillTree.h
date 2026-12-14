@@ -376,7 +376,7 @@ inline const Technique &technique(int index)
         // ---- Rogue ----
         t[TkShadowstep] = Make().icon(GFoot, ToneShadow).cost(12000, .10f).leap(34.f).boon(3000, FxBackstab, .50f)
             .look(LkSmoke, AnimationDashForward, 400, .55f, .40f, .85f, SoundRoll).t;
-        t[TkSmokeBomb] = Make().icon(GMask, ToneShadow).cost(40000, .15f).buff(BuffCamouflage, 5000, 0.f).ring(4.f).hit(.1f, blade).slow(3000)
+        t[TkSmokeBomb] = Make().icon(GMask, ToneShadow).cost(40000, .15f).buff(BuffCamouflage, 8000, 0.f).ring(5.f).hit(.1f, blade).slow(3000)
             .look(LkSmoke, AnimationThrow, 400, .55f, .55f, .60f, SoundMagic02).t;
         t[TkFanOfKnives] = Make().icon(GDagger, ToneShadow).cost(10000, .10f).ring(5.f).hit(.8f, blade).burn(.25f)
             .look(LkBlades, AnimationSwirlStrike, 450, .80f, .80f, .90f, SoundBlade1).t;
@@ -848,7 +848,7 @@ inline const Node *catalog(int &count)
         {827, ClassRogue, TreeClass, 2, 2, 1, 2, 823, 1, KindActive, 0, GDagger, ToneShadow, FxAbUnlock, 1.f, FxNone, 0, tid(TkFanOfKnives), L"Fan of Knives", L"Spin and fling knives in every direction: foes within 5 blocks are cut, some left bleeding."},
         {828, ClassRogue, TreeClass, 3, 2, 2, 1, 820, 1, KindUpgrade, 0, GArrow, ToneShadow, FxAbCooldown, .15f, FxAbDamage, .20f, A::AbilityIntercept, L"Lunge", L"Intercept recovers %1 sooner and strikes %2 harder."},
         {829, ClassRogue, TreeClass, 1, 3, 2, 1, 823, 1, KindPassive, 0, GDagger, ToneShadow, FxBackstab, .10f, FxNone, 0, 0, L"Backstab", L"+%1 damage from behind an enemy or out of sneaking."},
-        {830, ClassRogue, TreeClass, 3, 3, 1, 2, 823, 1, KindActive, 0, GMask, ToneShadow, FxAbUnlock, 1.f, FxNone, 0, tid(TkSmokeBomb), L"Smoke Bomb", L"Vanish in a cloud of smoke for 5 s; foes caught in it stumble, slowed."},
+        {830, ClassRogue, TreeClass, 3, 3, 1, 2, 823, 1, KindActive, 0, GMask, ToneShadow, FxAbUnlock, 1.f, FxNone, 0, tid(TkSmokeBomb), L"Smoke Bomb", L"Leave smoke for 8 s. You and allies inside can attack at full stealth. Slows nearby foes."},
         {831, ClassRogue, TreeClass, 4, 3, 2, 1, 825, 1, KindUpgrade, 0, GDagger, ToneBlood, FxAbDrain, .15f, FxAbCooldown, .12f, tid(TkGouge), L"Hemorrhage", L"Gouge returns %1 of damage as health and recovers %2 sooner."},
         {832, ClassRogue, TreeClass, 2, 4, 1, 2, 827, 1, KindActive, 0, GFeather, ToneShadow, FxAbUnlock, 1.f, FxNone, 0, tid(TkTumble), L"Tumble", L"Flip away from your aim; for 2 s you shrug off half of all blows."},
         {833, ClassRogue, TreeClass, 1, 4, 2, 1, 827, 1, KindUpgrade, 0, GDagger, ToneShadow, FxAbBurn, .25f, FxAbRadius, .25f, tid(TkFanOfKnives), L"Poisoned Fans", L"Fan of Knives leaves %1 more foes bleeding and flies %2 further."},

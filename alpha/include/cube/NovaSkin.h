@@ -22,6 +22,7 @@
 #include "cube/InterfaceStyle.h" // patch 757: the vanilla look (NovaSkinVanilla.inl)
 #include "cube/Item.h"
 #include "cube/ItemIds.h"
+#include "cube/FreshPickup.h"
 #include "cube/SmithTempers.h"
 #include "cube/MapPins.h"
 #include "cube/WorldDimensions.h"
@@ -975,6 +976,12 @@ inline void drawCell(GameController &g, plasma::Node *n, bool wide)
     const bool hover = inside(r) && g.isCursorVisible();
     if (!wide) {
         well(r, hover, rarity, !filled);
+        if (filled && info.list && g.m_player && info.list->m_inventory == &g.m_player->m_inventory &&
+            fresh_pickup::highlighted(stack->item, hover)) {
+            auto wash = inset(r, float(kr(2)));
+            if (rarity >= ItemRarityGreen) wash.h -= float(kr(4));
+            rounded(wash, kr(2), rgba(.09f,.39f,.74f,.97f), rgba(.045f,.20f,.45f,.97f));
+        }
         if (filled) wellAura(r, &stack->item, info.index * 31 + (info.list ? info.list->m_tabIndex : 0) * 977); // 2.2.39
         return;
     }

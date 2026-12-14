@@ -402,7 +402,6 @@ void furnish(Zone &zone,const TownPlan &town,int base)
     // Patch 725 (the player, with a picture of the hauler's empty handcart standing by the dungeon stair hall: "There's
     // still this thing outside the dungeon that I've told you to remove like 5 times"): no handcart is parked
     // at the freight berth any more. The hauler's own cart shows only while it carries a load (GameControllerRender).
-    const bool noForge=hamletWard(town);
     // Plot coordinates include wardPlan's seeded rearrangement. A carpenter
     // fixing a fence and a smith visiting the inn are not shop locations.
     if(town.revision>=7) {
@@ -415,8 +414,6 @@ void furnish(Zone &zone,const TownPlan &town,int base)
             if(trade!=-2)zone.m_shopRoofs.push_back({wardX(town,p),wardY(town,p),
                 wardFloor(town,base,p)+house.eaves+3,trade});
         }
-        if(belongs(wardMarket))zone.m_shopRoofs.push_back({wardX(town,wardMarket),wardY(town,wardMarket),
-            wardFloor(town,base,wardMarket)+5,settlement::Grocer});
     }
     if(organic::active(town)) {
         // Revision 7: the ward's trades show at their doors: the forge's quench tub and
@@ -426,7 +423,7 @@ void furnish(Zone &zone,const TownPlan &town,int base)
             {StaticObjectTable,{38,35},2.4f,2.f,1.2f,0},{StaticObjectBench,{52,35},3.f,1.f,.8f,0},   // 2.2.16: the table stood in a porch post
             {StaticObjectSack,{93,36},1.5f,1.2f,1.3f,2},{StaticObjectSack,{103,36},1.5f,1.2f,1.3f,1}};
         for(const auto &f:outside) {
-            if(!belongs(f.at) || (noForge && f.at.u>=60 && f.at.u<88)) continue;
+            if(!belongs(f.at)) continue;
             Zone::Object object;
             object.type=f.kind;object.size=plasma::Vector<3,float>(f.width,f.depth,f.height);
             object.position=position(f.at,1);object.rotation=rotate(f.rotation);
@@ -439,7 +436,7 @@ void furnish(Zone &zone,const TownPlan &town,int base)
     for(const auto &f:furnishings) {
         inns::Refit moved{f.at,1,f.rotation,0,{0.f,0.f,0.f}};
         const bool refitted=innRooms && inns::refit(town,f.at,moved);
-        if(!belongs(moved.at) || (noForge && inForgePlot(f.at))) continue;
+        if(!belongs(moved.at)) continue;
         Zone::Object object;
         object.type=f.kind;
         object.size=plasma::Vector<3,float>(f.width,f.depth,f.height);
@@ -505,7 +502,7 @@ void furnish(Zone &zone,const TownPlan &town,int base)
         furnishWardRefit(zone,town,base);
     }
     for(const auto &s:signs) {
-        if(!belongs(s.at) || (noForge && inForgePlot(s.at))) continue;
+        if(!belongs(s.at)) continue;
         // 2.2.11 (WardSigns.inl): a revision-7 ward hangs lettered boards on projecting brackets.
         if(innRooms && (s.kind==PlantInnSign || s.kind==PlantSmithySign)) continue;
         // Patch 725: nor Alpha's shop sign, which stood inside the market canopy's corner post (WardSigns.inl).
@@ -925,7 +922,6 @@ static void dressGateApproaches(World &world,Zone &zone,const TownPlan &town) {
         const int side=(h&1u)?1:-1;
         for(int piece=0;piece<2;++piece) {
             const bool trough=piece==1;
-            if(trough && hamletWard(town)) continue;
             const int across=(trough?-side:side)*lateral,out=6+int((h>>3)%5u);
             auto cell=[&](int a,int b){ return organic::gateFrame(town,gates[gi],out+a,across+(across>0?b:-b)); };
             // Measure: every column in this zone, open ground, within one block of level.
@@ -1036,7 +1032,7 @@ void furnishCustomizationBench(World &world,Zone &zone,const Region::Record &rec
     if(!world.m_livingGeography || record.kind!=Region::Record::SceneryCity) return;
     TownPlan town=townPlan(record.seed,int(record.center[0]),int(record.center[1]),record.radius,true);
     town.revision=world.m_marketTerritories;
-    if(!organic::active(town) || hamletWard(town)) return;
+    if(!organic::active(town)) return;
     const WardPoint at{::cube::bench::WardU,::cube::bench::WardV};
     const int x=wardX(town,at),y=wardY(town,at);
     if(x/256!=zone.m_position[0] || y/256!=zone.m_position[1]) return;
@@ -1075,7 +1071,7 @@ void buildMarketWard(World &world,Zone &zone,const Region::Record &record)
     // Revision 7: the bell hangs in the ward's belfry (wardBelfry), so there is no trail.
     bool trail=!wardBelfry(town) && low.u<=bell.u+8 && low.u+255>=town.extent+4 && low.v<=bell.v+7 && low.v+255>=-2;
     const bool wholesale=town.size==TradingVillage && low.u<=-43 && low.u+255>=-71 && low.v<=-7 && low.v+255>=-29;
-    const bool passage=world.m_livingGeography && hasSmithyPassage(town) && !hamletWard(town) && low.u<=88 && low.u+255>=60 && low.v<=62 && low.v+255>=28;
+    const bool passage=world.m_livingGeography && hasSmithyPassage(town) && low.u<=88 && low.u+255>=60 && low.v<=62 && low.v+255>=28;
     if(!quarter && !trail && !wholesale && !passage) return;
     zone.m_plants.remove_if([&](const Zone::Plant &plant) {
         const auto p=wardLocal(town,int(plant.position[0]),int(plant.position[1]));

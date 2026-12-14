@@ -154,7 +154,7 @@ inline UseFrame specialItemUse(GameController &g,int ms,bool cursorShown,const p
     if (line) {
         g.m_fishingRepeat-=ms;
         if (g.m_fishingRepeat<=0) {
-            g.m_fishingRepeat=LineRepeatMs;
+            g.m_fishingRepeat=(g.m_player->m_rodCue.flags&angling::HasFish)?65:LineRepeatMs;
             Interaction action;
             action.type=InteractionFish;
             action.pickupKey=g.m_inputs[InputKeyControl]?angling::Cut:g.m_inputs[InputKeyShift]?angling::Feed:angling::Pull;
@@ -205,7 +205,7 @@ std::wstring verb(GameController &g) {
     case Line: {
         const auto &cue=p.m_rodCue;
         const bool bite=(cue.flags&(angling::Biting|angling::DippedCork))!=0 && !(cue.flags&angling::HasFish);
-        std::wstring line=controls::interactionPrompt("interact",bite?L"Strike":L"Wind");
+        std::wstring line=controls::interactionPrompt("interact",bite?L"Strike":(cue.flags&angling::HasFish)?L"Lift":L"Wind");
         if(angling::cueFish(cue.flags))
             line+=L"   "+controls::interactionPrompt("interact",(cue.flags&angling::Measuring)?L"Keep":L"Release",false,true);
         return line;
@@ -213,7 +213,7 @@ std::wstring verb(GameController &g) {
     default: return {};
     }
 }
-bool act(GameController &g,const plasma::Vector<3,float> &ray,bool shift) {
+bool act(GameController &g,const plasma::Vector<3,float> &ray,bool shift,bool relax) {
     if(!g.m_player)return false;
     auto &p=*g.m_player;const Place at=place(g.m_world,p,true,true);
     if(at==Away)return false;
@@ -226,7 +226,10 @@ bool act(GameController &g,const plasma::Vector<3,float> &ray,bool shift) {
         if(!id)return false;
         action.item.modifier=unsigned(id);action.item.formulaCategory=int(id>>32);
     }
-    if(at==Line && shift) {
+    if(relax) {
+        if(at!=Line || !(p.m_rodCue.flags&angling::HasFish))return false;
+        action.pickupKey=angling::Feed;
+    } else if(at==Line && shift) {
         const unsigned fish=angling::cueFish(p.m_rodCue.flags);
         if(!fish)return true;
         action.pickupKey=(p.m_rodCue.flags&angling::Measuring)?angling::KeepLanding:angling::MeasureRelease;

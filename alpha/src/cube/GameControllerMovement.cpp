@@ -334,7 +334,7 @@ void GameController::moveCharacter(int milliseconds)
         const bool onWall = creature == m_player && entity.binaryToggles.climbing && !entity.binaryToggles.gliding &&
                             (entity.flags & (1 << CreatureFlagAtWall)) && !(entity.flags & (1 << CreatureFlagOnGround)) &&
                             nl > 0.1f;
-        if (m_inputs[InputKeySpace] && !jumpWasDown && onWall) {
+        if (!m_player->m_journey.hookViewMs && m_inputs[InputKeySpace] && !jumpWasDown && onWall) {
             const bool roll = rollKey && combat_moves::affords(creature->m_stamina, wall_jump::RollStamina);
             const float cost = roll ? wall_jump::RollStamina : wall_jump::JumpStamina;
             if (combat_moves::affords(creature->m_stamina, cost)) {
@@ -360,7 +360,7 @@ void GameController::moveCharacter(int milliseconds)
             wall_jump::sinceJump = 100000;
         }
     }
-    if (m_inputs[InputKeySpace]) {
+    if (!m_player->m_journey.hookViewMs && m_inputs[InputKeySpace]) {
         jumpHeldTime += milliseconds;
         if (jumpHeldTime > 0) {
             if (jumpHeldTime < 200 && ((entity.flags & (1 << CreatureFlagOnGround)) || entity.rollTime != 0) &&
@@ -378,7 +378,7 @@ void GameController::moveCharacter(int milliseconds)
     } else {
         jumpHeldTime = 0;
     }
-    if (jumpRiseTime > 0 && m_inputs[InputKeySpace] && entity.velocity[2] < MaximumRiseSpeed) {
+    if (!m_player->m_journey.hookViewMs && jumpRiseTime > 0 && m_inputs[InputKeySpace] && entity.velocity[2] < MaximumRiseSpeed) {
         entity.velocity[2] += milliseconds * 0.08f;
         if (entity.velocity[2] >= MaximumRiseSpeed)
             entity.velocity[2] = MaximumRiseSpeed;

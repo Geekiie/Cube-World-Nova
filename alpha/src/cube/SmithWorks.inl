@@ -9,6 +9,7 @@
 #include "cube/ForgeTicket.h"
 #include "cube/ForgeReview.h"
 #include "BenchWork.h"
+#include "ForgeArts.h"
 #include "Inlay.h"
 #include "cube/SkillTreeFx.h" // 2.2.18
 #include "cube/GameController.h"
@@ -434,7 +435,23 @@ std::vector<Plan> plans(GameController &g,const Item &item) {
         return p;
     };
     const int current=temper(item), rank=grade(item)+1;
-    if(rank<=MaxGrade)for(int t=0;t<TemperCount;++t) {
+    const int active=forge_art::read(item);
+    if(item.category==ItemCategoryWeapon && item.id!=WeaponArrows && rank<=MaxGrade) {
+        for(int t=0;t<TemperCount;++t)for(int path=0;path<2;++path) {
+            const int id=t+TemperCount*path;
+            if((current>=0 && current!=t) || (active>=0 && id!=active))continue;
+            Item next=item;
+            setTemper(next,t,rank);forge_art::write(next,id);
+            const bool rare=rank==MaxGrade;
+            const bool lacksHeart=rare && stock.hearts[t].empty();
+            Item sample=t==Prospect?guild::goods(guild::FirstTrophy+16):fieldcraft::catalogItem(10*t+(lacksHeart?9:0));
+            auto &p=plan(t,next,3*rank,int(value*.30f*rank),forge_art::describe(id,rank),sample);
+            p.order.variant=path+1;
+            p.ready=pickParts(stock,t,p.needed,rare && !lacksHeart,p.order.materials) && !lacksHeart;
+            if(lacksHeart)p.order.terms+=L" Needs a heart.";
+        }
+    }
+    if(active<0 && rank<=MaxGrade)for(int t=0;t<TemperCount;++t) {
         if(current>=0?current!=t:!suits(t,item))continue;
         Item next=item;
         setTemper(next,t,rank);
@@ -448,7 +465,7 @@ std::vector<Plan> plans(GameController &g,const Item &item) {
     if(item.scalesWithLevel() && item.level<level && reforges(item)<MaxReforges) {
         Item next=item;
         next.level=short((std::min)(level,int(item.level)+(std::max)(2,int(item.level)/4)));
-        stamp(next,current,grade(item),rarityRaised(item),reforges(item)+1);
+        stamp(next,current,grade(item),rarityRaised(item),reforges(item)+1);forge_art::write(next,active);
         Item iron;iron.category=ItemCategoryMaterial;iron.id=MaterialItemCube;iron.material=ItemMaterialIron;
         auto &p=plan(TemperCount,next,3+2*reforges(item),int((next.price()-item.price())*1.25f+value*.1f),
                      L"Reforge to level "+std::to_wstring(next.level),iron);
@@ -457,12 +474,13 @@ std::vector<Plan> plans(GameController &g,const Item &item) {
     if(item.rarity<RarityCap && !rarityRaised(item)) {
         Item next=item;
         ++next.rarity;
-        stamp(next,current,grade(item),true,reforges(item));
+        stamp(next,current,grade(item),true,reforges(item));forge_art::write(next,active);
         Item stone;stone.category=ItemCategoryMaterial;stone.id=MaterialItemNugget;stone.material=ItemMaterialRuby;
         auto &p=plan(TemperCount+1,next,next.rarity,int((std::max)(0,next.price()-item.price())+reference(ref,next.rarity)*.15f),
                      L"Raise rarity one tier with gemstones",stone);
         p.ready=pick(stock.gems,p.needed,p.order.materials);
     }
+    std::stable_partition(list.begin(),list.end(),[](const Plan &p){return p.ready;});
     return list;
 }
 
@@ -662,6 +680,8 @@ std::vector<std::wstring> lines(GameController &g,const Item &item) {
         if(o->kind==KindCommission || o->kind==KindTemper) return out;
     }
     const int t=temper(item);
+    const int id=forge_art::read(item);
+    if(id>=0)out.push_back(forge_art::describe(id,grade(item)));
     if(t>=0)out.push_back(effect(t,grade(item)));
     if(marked(item) && (reforges(item) || rarityRaised(item))) {
         std::wstring worked=L"Smith's work:";

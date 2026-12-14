@@ -69,7 +69,7 @@ static void hangAll(World &world,Zone &zone,const TownPlan &town,int base) {
     // The forge (not in a hamlet, whose plot is a garden): front v=37, corner u=67.
     // 2.2.15: its board names the customization bench inside (43), and the artificer's adapting in a
     // market town and up (44); CustomizationBench.h. Older revisions never reach here.
-    if(!hamletWard(town)) hang(world,zone,town,base,settlement::tierOf(town)>=settlement::TownTier?44:43,{67,37},0,-1,6,12);
+    hang(world,zone,town,base,settlement::tierOf(town)>=settlement::TownTier?44:43,{67,37},0,-1,6,12);
     // The stable: front v=39, corner u=91.
     // (Patch 725: board 46, "STABLE"; 41 now reads "WAGON RIDES" for the town's one wagon office.)
     hang(world,zone,town,base,46,{91,39},0,-1,5,11);

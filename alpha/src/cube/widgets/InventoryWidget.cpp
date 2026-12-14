@@ -22,6 +22,7 @@
 #include "cube/RecipeLore.h"
 #include "cube/SkillTree.h"
 #include "cube/SmithTempers.h"
+#include "../BenchWorn.h"
 #include <algorithm>
 #include <string>
 #include <iostream>
@@ -138,7 +139,7 @@ void InventoryWidget::draw()
         const int rows = gridRows();
         const int first = columns * m_scrollRows[m_tabIndex];
         int end = rows * columns + first;
-        m_pageEnd = end;
+        m_pageEnd = end-(bench::showingKit(*this,*m_game)?2*columns:0);
         if (m_viewMode == InventoryViewBag && m_inventory->m_cursor.quantity > 0) {
             const auto pointer = m_engine->getPointer();
             const float x = pointer[0] - position[0] - GridLeft();
@@ -147,7 +148,7 @@ void InventoryWidget::draw()
                 const int col = int(x / pitchX), row = int(y / pitchY);
                 const int cell = first + row * columns + col;
                 if (x - col * pitchX < m_cellWidth && y - row * pitchY < m_cellHeight &&
-                    cell >= shownCount()) m_emptyWell = cell;
+                    cell >= shownCount()) m_emptyWell = cell-(bench::showingKit(*this,*m_game)?2*columns:0);
             }
         }
         if (end > shownCount())
@@ -185,6 +186,36 @@ void InventoryWidget::draw()
         }
         m_game->m_device->SetRenderState(D3DRS_ZENABLE, FALSE);
 
+        const bool kit=bench::showingKit(*this,*m_game);
+        if(kit){
+            const auto worn=bench::wornPieces(m_game->m_player->m_entityData.equipment);
+            const int hot=bench::kitCell(local[0],local[1],k);
+            const float kitWidth=pitchX*columns;
+            const float bottom=GridTop()+pitchY*2;
+            skin::fill(8*k,32*k,kitWidth+2*k,bottom-33*k,skin::rgba(.078f,.094f,.132f));
+            skin::section(L"EQUIPPED",11*k,47*k,kitWidth-5*k,false);
+            for(int i=0;i<11;++i){
+                skin::Rect cell{(10+i*37)*k,54*k,34*k,34*k};
+                const bool present=worn[i] && worn[i]->category;
+                skin::well(cell,hot==i,present?int(worn[i]->rarity):-1,!present);
+                if(present && m_game->m_voxelWidget->m_item==worn[i])
+                    skin::outline(cell,skin::kr(4),skin::pal::accent);
+            }
+            if(hot>=0 && worn[hot] && worn[hot]->category){
+                auto name=m_game->m_world.createItemName(*worn[hot]);
+                float size=std::min(9.f,9.f*(kitWidth-12*k)/std::max(1.f,skin::textWidth(name,9.f)));
+                skin::text(name,11*k,103*k,size,skin::pal::ink);
+            }
+            skin::section(L"IN BAG",11*k,bottom-9*k,kitWidth-5*k,false);
+            skin::flush(false);
+            m_game->m_device->SetRenderState(D3DRS_ZENABLE,TRUE);
+            m_game->m_shader->apply();
+            m_game->m_shader->setMaterialColor({1.f,1.f,1.f,1.f});
+            for(int i=0;i<11;++i)if(worn[i] && worn[i]->category)
+                m_game->drawItem(position[0]+(27+37*i)*k,position[1]+71*k,m_game->m_previewRotation,
+                                 (i==hot?.021f:.018f)*k,worn[i],0.f);
+            m_game->m_device->SetRenderState(D3DRS_ZENABLE,FALSE);
+        }
         // The header: the title at the left.
         float titleSize = 11.f;
         std::wstring title;
@@ -282,8 +313,8 @@ void InventoryWidget::draw()
             }
         } else {
             int held = 0;
-            for (int slot = 0; slot < shownCount(); ++slot) {
-                const int i = shownIndex(slot);
+            for (int slot = 0; slot < (kit?int(tab.size()):shownCount()); ++slot) {
+                const int i = kit?slot:shownIndex(slot);
                 if (i >= 0 && i < (int)tab.size() && tab[i].item.category != ItemCategoryNone &&
                     (tab[i].quantity != 0 || m_viewMode != InventoryViewBag))
                     ++held;
@@ -635,6 +666,7 @@ int InventoryWidget::shownCount()
     if (!m_inventory || m_tabIndex < 0 || m_tabIndex >= static_cast<int>(m_inventory->m_inventoryTabs.size()))
         return 0;
     const int size = static_cast<int>(m_inventory->m_inventoryTabs[m_tabIndex].size());
+    if (bench::showingKit(*this,*m_game))return size+2*gridColumns();
     if (m_section == SectionForge)
         return (std::min)(m_forgeCount, size);
     if (m_section == SectionWares)
@@ -644,6 +676,11 @@ int InventoryWidget::shownCount()
 
 int InventoryWidget::shownIndex(int slot)
 {
+    if(bench::showingKit(*this,*m_game)){
+        const int cols=gridColumns();
+        const int first=cols*m_scrollRows[m_tabIndex];
+        return slot<first+2*cols?-1:slot-2*cols;
+    }
     if (m_section == SectionForge)
         return m_forgeFirst + slot;
     if (m_section == SectionWares)

@@ -15,6 +15,7 @@
 #include "cube/ServerUpdates.h"
 #include "cube/SkillTree.h"
 #include "cube/ChargeTravel.h"
+#include "cube/SmokeCover.h"
 #include "cube/SpellSounds.h"
 #include <algorithm>
 #include <cmath>
@@ -825,12 +826,8 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
         if (f.pulsesLeft <= 0) f.technique = -1;
         // (strike may queue an echo into this array; the field was updated first.)
         strike(w, c, index, at, aim, power, out);
-        if(index==TkSmokeBomb && !echo && left==0) {
-            Creature::Buff veil;
-            veil.type=t.buffType;veil.sourceId=c.m_id;veil.strength=t.buffStrength;
-            veil.timeRemaining=int(t.buffMs*(1.f+techMod(c,index,AbDuration)));
-            w.applyBuff(&c,veil,&out);
-        }
+        if (index == TkSmokeBomb && !echo && left == 0)
+            smoke_cover::release(w, c, int(t.buffMs * (1.f + techMod(c,index,AbDuration))), out);
         if (!echo && !(t.flags & TkUltimate) && fx(c, FxEcho) > 0.f && roll01() < (std::min)(.6f, fx(c, FxEcho)))
             queueField(*b, index, 350, 1, at, aim, power * .7f, false, true);
         // A secondary explosion can outlive the caster's animation. Never steal
@@ -943,6 +940,8 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
             (!(t.flags&TkLeap) && (t.shape==ShCone || (t.shape==ShRing && t.pulses==1)));
         if (delay <= 0) {
             strike(w, c, i, centre, aim, power, out);
+            if (i == TkSmokeBomb)
+                smoke_cover::release(w, c, int(t.buffMs * (1.f + techMod(c,i,AbDuration))), out);
             --left;
             if (!ult && fx(c, FxEcho) > 0.f && roll01() < (std::min)(.6f, fx(c, FxEcho)))
                 queueField(*b, i, 350, 1, centre, aim, power * .7f, t.follow, true);

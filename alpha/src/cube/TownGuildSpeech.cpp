@@ -213,6 +213,7 @@ std::wstring line(const ServerUpdates::ScarPassage &e){
         if(e.layer==Survey)return std::wstring(L"The masons are opening a survey annex off ")+where+L". Step inside, then bring me word.";
         if(outlying)return L"Take the "+std::wstring(branch)+L" in "+where+L". Their "+pack+L" was beside the work light.";
         if(e.layer==Rescue)return std::wstring(L"Our scouts were last seen on the far shelf in ")+where+L". Drive the creatures off and speak to either scout.";
+        if(e.layer==Delve || e.layer==Remedy)return L"Look for "+requests::lowered(goods?goods:L"the herbs")+L" in "+noticeWhere(e)+L". Bring me "+amount+L".";
         if(e.layer==Cull)return L"Good hunting. Come back here when you've cleared the road.";
         // Patch 712 (the player: never "drop it beside her"): goods are handed over from the pack, by the quest
         // card's Finish button.
@@ -249,7 +250,7 @@ std::wstring line(const ServerUpdates::ScarPassage &e){
         break;
     case Delve:
         if(subject>=FirstGather+SurfaceGatherCount && subject<FirstGather+GatherCount)
-            phrase=fill(requests::delves[subject-FirstGather-SurfaceGatherCount],{amount}); // patch 750: no floor named
+            phrase=fill(requests::delves[subject-FirstGather-SurfaceGatherCount],{amount});
         else phrase=fill(L"I'm the herbalist, and my shelf is bare of {0}. Could you gather {1} and bring them to the hall?",
                          {requests::lowered(goods?goods:L"cave herbs"),amount});
         break;
@@ -264,6 +265,8 @@ std::wstring line(const ServerUpdates::ScarPassage &e){
         break;
     default:return L"The next ledger comes up with the morning bread.";
     }
+    if(!board && (e.layer==Delve || e.layer==Remedy))
+        phrase+=L" Look in "+noticeWhere(e)+L".";
     if(board || (outlying && !offered))return phrase;
     if(offered)phrase+=L" It pays "+pay+L".";
     else if(e.layer==Rescue)phrase+=L" Drive off the pursuers and speak to the crew.";
@@ -382,7 +385,13 @@ std::wstring noticeTitle(const ServerUpdates::ScarPassage &e) {
 }
 std::wstring noticeWhere(const ServerUpdates::ScarPassage &e) {
     if(e.layer==ScenarioLayer)return scenarioWhere(e);
-    if(noticeGathered(e))return L""; // patch 750: where a wanted thing grows or lives is for the traveler to find
+    if(e.layer==Delve || e.layer==Remedy) {
+        if(e.archiveDone<0)return L"Inside the town dungeon";
+        const auto level=L"Floor "+std::to_wstring(1LL+e.archiveDone);
+        const auto name=postedFloorName(e,nullptr);
+        return (name.empty()?level:name+L", "+level)+L" by the entrance";
+    }
+    if(noticeGathered(e))return L"";
     const wchar_t *g=galleryName(passageTheme(e));
     const std::wstring below=g?postedFloorName(e,g)+L", level "+std::to_wstring(1LL+e.archiveDone)+L" below the town tower":
                                std::wstring(L"The passages below the town tower");

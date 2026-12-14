@@ -130,7 +130,7 @@ VoxelWidget::VoxelWidget(plasma::Engine *engine, plasma::Node *node, GameControl
 void VoxelWidget::open(int benchTag)
 {
     m_benchTag = benchTag;
-    m_tab = TabInfuse;
+    m_tab = TabCubes;
     clearPiece();
     m_notice.clear();
     m_turning = false;
@@ -176,7 +176,7 @@ bool VoxelWidget::offer(int tab, int index, Item *equipped)
         item = &tabs[tab][index].item;
     }
     const wchar_t *why = 0;
-    if(m_tab==TabInfuse) {
+    if(m_tab==TabCubes) {
         if(!smithy::workable(*item))why=L"Choose a weapon, armour, jewellery or lamp.";
         else if(item->category==ItemCategoryWeapon)why=bench::refusal(*item,m_game->m_world.m_spriteManager.itemSprite(item)!=nullptr);
     } else if (m_tab == TabAdapt)
@@ -424,19 +424,19 @@ bool VoxelWidget::press()
     const bool overPanel = p[0] >= 0.f && p[1] >= 0.f && p[0] < viewWidth() && p[1] < getViewHeight();
     Item *item = resolve();
     if (overPanel) {
-        for (int t = 0; t < 3; ++t) {
+        for (int t = 0; t < 2; ++t) {
             if (!m_tabs[t].in(p) || t == m_tab) continue;
             m_tab = t;
             resetInlay();
-            if (item && (t == TabInfuse ? !smithy::workable(*item) : t == TabAdapt ? !bench::adaptable(*item)
-                                       : bench::refusal(*item, m_game->m_world.m_spriteManager.itemSprite(item) != 0) != 0))
+            if(item && (t==TabAdapt?!bench::adaptable(*item):!smithy::workable(*item)))
                 clearPiece();
             m_steps.clear();
             cancelUpgrade();
             return true;
         }
     }
-    if(m_tab==TabInfuse)return overPanel && pressInfuse(p);
+    if(m_tab==TabCubes && overPanel && (m_laying || m_apply.in(p) || m_back.in(p) || m_forward.in(p)))
+        return pressInfuse(p);
     if (m_tab == TabAdapt) {
         if (overPanel && m_adaptButton.in(p)) adapt();
         return overPanel;
@@ -478,7 +478,7 @@ bool VoxelWidget::press()
         return true;
     }
     if (overPanel && m_view.in(p) && item) {
-        if (m_pointerOnVoxel) {
+        if (m_pointerOnVoxel && item->category==ItemCategoryWeapon) {
             placeUpgrade(0, 0);
         } else if (m_holdingPlacedUpgrade) {
             m_holdingPlacedUpgrade = false; // back where it was
@@ -524,7 +524,7 @@ bool VoxelWidget::wheel(int delta)
 bool VoxelWidget::key(unsigned char key)
 {
     if (m_tab == TabAdapt) return false;
-    if(m_tab==TabInfuse && key==VK_BACK) {if(m_laying && m_draft.spiritCount>m_order.original.spiritCount)--m_draft.spiritCount;return true;}
+    if(m_laying && key==VK_BACK) {if(m_laying && m_draft.spiritCount>m_order.original.spiritCount)--m_draft.spiritCount;return true;}
     switch (key) {
     case VK_PRIOR: return turnTray(-1);
     case VK_NEXT: return turnTray(1);
@@ -649,7 +649,7 @@ void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vect
             if (!(item->spirits[i].position != plasma::Vector<3, signed char>(voxel[0], voxel[1], voxel[2]))) {
                 m_pointerOnVoxel = true;
                 onSpirit = true;
-                if (!placing && m_tab==TabCubes) {
+                if (!placing && m_tab==TabCubes && !m_laying) {
                     m_selectedUpgradeItem.category = ItemCategoryMaterial;
                     m_selectedUpgradeItem.id = item->spirits[i].material >= ItemMaterialFireSpirit ? MaterialItemSpirit : MaterialItemCube;
                     m_selectedUpgradeItem.material = item->spirits[i].material;
@@ -759,236 +759,6 @@ void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vect
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, blend);
 }
 
-// The Cubes tab. Left: the view (the model turning in a dark well, a line of controls under it);
-// right: the piece (name, power, cubes set of the most it takes with a bar, its headline stat and
-// what the selected cube would make it, the set elements). Under them CUBES: a cell for every cube
-// the traveler owns for it (cubes of its own metal first, then spirits by power; a spirit too
-// strong for the piece dimmed with a lock), the owned count under each. Then a line on the hovered
-// or selected cube (or the bench's last notice), and the buttons: Undo, Take off, Grid, Reset view.
-void VoxelWidget::drawCubes(float k, const plasma::Vector<2, float> &origin, const plasma::Vector<2, float> &pointer)
-{
-    Creature *player = m_game->m_player;
-    Item *item = m_item;
-    const float W = viewWidth(), H = getViewHeight();
-    Sprite *sprite = item ? m_game->m_world.m_spriteManager.itemSprite(item) : 0;
-
-    Item selected;
-    if(m_selectedUpgradeIndex>=0 && m_selectedUpgradeIndex<int(m_availableCustomizations.size()))
-        selected=m_availableCustomizations[m_selectedUpgradeIndex].item;
-    m_availableCustomizations=bench::tray(player->m_inventory,item);
-    m_fits.clear();
-    for(const auto &s:m_availableCustomizations)m_fits.push_back(item && (bench::cube(s.item) || bench::spiritFits(*item,s.item)));
-    m_selectedUpgradeIndex=selected.category?bench::chosenCell(m_availableCustomizations,selected):-1;
-    if(m_selectedUpgradeIndex>=0 && !m_fits[m_selectedUpgradeIndex])m_selectedUpgradeIndex=-1;
-
-    // Layout.
-    m_view = Rect{10.f * k, (Header + 8.f) * k, ViewSide * k, ViewSide * k};
-    const skin::Rect info{m_view.x + m_view.w + 8.f * k, m_view.y, W - m_view.x - m_view.w - 18.f * k, m_view.h};
-    const float paletteTop = m_view.y + m_view.h + 24.f * k;
-    const int rows = (std::max)(1, ((int)m_availableCustomizations.size() + CellsPerRow - 1) / CellsPerRow);
-    const int pages=bench::lastPage(int(m_availableCustomizations.size()))+1;
-    m_trayPage=(std::clamp)(m_trayPage,0,pages-1);
-    const int first=m_trayPage*bench::TrayPage;
-    const int shownRows = (std::min)(rows, 2);
-    m_tray={10.f*k,paletteTop-22.f*k,W-20.f*k,shownRows*CellPitch*k+22.f*k};
-    m_pageTurn[0]=m_pageTurn[1]={};
-    if(pages>1) {
-        m_pageTurn[0]={W-102.f*k,paletteTop-22.f*k,22.f*k,19.f*k};
-        m_pageTurn[1]={W-32.f*k,paletteTop-22.f*k,22.f*k,19.f*k};
-    }
-    const float lineY = paletteTop + shownRows * CellPitch * k + 12.f * k;
-    const float buttonY = H - 34.f * k, buttonW = (W - 20.f * k - 3.f * 6.f * k) / 4.f;
-    for (int b = 0; b < 4; ++b) m_buttons[b] = Rect{10.f * k + b * (buttonW + 6.f * k), buttonY, buttonW, 24.f * k};
-    m_cells.clear();
-    m_hoveredUpgradeIndex = -1;
-    for (int i = first; i < (int)m_availableCustomizations.size() && i < first+bench::TrayPage; ++i) {
-        Rect cell{10.f * k + (i % CellsPerRow) * CellPitch * k, paletteTop + ((i-first) / CellsPerRow) * CellPitch * k, CellSide * k, CellSide * k};
-        if (cell.in(pointer)) {
-            m_hoveredUpgradeIndex = i;
-            m_previewUpgradeItem = m_availableCustomizations[i].item;
-        }
-        m_cells.push_back(cell);
-    }
-
-    // What a click would set (for the pointer's caption), unless a set cube is under the pointer.
-    m_selectedUpgradeItem = Item();
-    if (m_holdingPlacedUpgrade) {
-        m_selectedUpgradeItem.category = ItemCategoryMaterial;
-        m_selectedUpgradeItem.id = m_upgradePickupMaterial >= ItemMaterialFireSpirit ? MaterialItemSpirit : MaterialItemCube;
-        m_selectedUpgradeItem.level = (short)m_upgradePickupLevel;
-        m_selectedUpgradeItem.material = (unsigned char)m_upgradePickupMaterial;
-    } else if (m_selectedUpgradeIndex >= 0) {
-        m_selectedUpgradeItem = m_availableCustomizations[m_selectedUpgradeIndex].item;
-    }
-
-    // Quads: the view's well, the info card, the cells, the buttons.
-    const skin::Rect view{m_view.x, m_view.y, m_view.w, m_view.h};
-    skin::rounded(view, skin::kr(4), skin::rgba(.030f, .036f, .052f, .92f), skin::rgba(.060f, .070f, .095f, .92f));
-    skin::outline(view, skin::kr(4), skin::rgba(.50f, .58f, .70f, .55f));
-    skin::card(info, 0, 3);
-    for (int i = first; i < first+(int)m_cells.size(); ++i) {
-        const Rect &c = m_cells[i-first];
-        const skin::Rect q{c.x, c.y, c.w, c.h};
-        skin::well(q, i == m_hoveredUpgradeIndex, m_fits[i] ? (int)m_availableCustomizations[i].item.rarity : -1, false);
-        if (i == m_selectedUpgradeIndex) skin::outline(skin::grow(q, 2.f * k), skin::kr(5), skin::pal::accent);
-        if (!m_fits[i]) skin::rounded(skin::inset(q, 2.f * k), skin::kr(3), skin::rgba(.02f, .03f, .05f, .55f));
-    }
-    if (m_cells.empty()) {
-        const skin::Rect empty{10.f * k, paletteTop, W - 20.f * k, CellSide * k};
-        skin::rounded(empty, skin::kr(3), skin::rgba(.05f, .06f, .085f, .65f));
-    }
-    const std::wstring labels[4] = {m_steps.empty() ? std::wstring(L"Undo") : L"Undo (" + std::to_wstring(m_steps.size()) + L")",
-                                    L"Take off", m_grid ? L"Grid: on" : L"Grid: off", L"Reset view"};
-    for (int b = 0; b < 4; ++b) {
-        const skin::Rect q{m_buttons[b].x, m_buttons[b].y, m_buttons[b].w, m_buttons[b].h};
-        const bool lit = b == 1 ? m_holdingPlacedUpgrade : b == 2 ? m_grid : false;
-        skin::button(q, m_buttons[b].in(pointer), false, lit);
-    }
-    skin::flush(false);
-
-    // The model.
-    drawModel(sprite, m_view, origin);
-
-    // The cells' cubes.
-    m_game->m_device->SetRenderState(D3DRS_ZENABLE, TRUE);
-    m_game->m_shader->apply();
-    for (int i = first; i < first+(int)m_cells.size(); ++i) {
-        Item shown(m_availableCustomizations[i].item);
-        const Rect &c = m_cells[i-first];
-        float scale = (i == m_hoveredUpgradeIndex || i == m_selectedUpgradeIndex ? 0.026f : 0.021f) * k;
-        m_game->m_shader->setMaterialColor(m_fits[i] ? plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f)
-                                                     : plasma::Vector<4, float>(.45f, .45f, .50f, 1.0f));
-        m_game->drawItem(origin[0] + c.x + c.w * .5f, origin[1] + c.y + c.h * .5f, m_game->m_previewRotation, scale, &shown, 0.0f);
-    }
-    m_game->m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
-    m_game->m_device->SetRenderState(D3DRS_ZENABLE, FALSE);
-
-    // Texts.
-    for (int i = first; i < first+(int)m_cells.size(); ++i) {
-        const Rect &c = m_cells[i-first];
-        skin::text(std::to_wstring(m_availableCustomizations[i].quantity), c.x + c.w - 3.f * k, c.y + c.h - 3.f * k, 9.f,
-                   i == m_selectedUpgradeIndex ? skin::pal::accent : skin::pal::ink, 2, false, 2.f);
-        if (!m_fits[i]) skin::text(L"x", c.x + 5.f * k, c.y + 11.f * k, 9.f, skin::pal::bad, 0, false, 2.f);
-    }
-    skin::section(L"CUBES", 10.f * k, paletteTop - 7.f * k, W - 20.f * k, false);
-    if (m_cells.empty())
-        fitted(item ? L"No cubes for this piece in the bag." : L"No spirit cubes in the bag.", W * .5f,
-               paletteTop + CellSide * k * .5f + 4.f * k, 9.f, skin::pal::muted, W - 36.f * k, 1);
-    else if(pages>1) {
-        for(int side=0;side<2;++side) {
-            const auto &button=m_pageTurn[side];
-            skin::text(side?L">":L"<",button.x+button.w*.5f,paletteTop-7.f*k,12.f,
-                (side?m_trayPage+1<pages:m_trayPage>0)?skin::pal::accent:skin::pal::muted,1,false,2.f);
-        }
-        skin::text(std::to_wstring(m_trayPage+1)+L"/"+std::to_wstring(pages),W-56.f*k,paletteTop-7.f*k,9.f,skin::pal::ink,1,false,2.f);
-    }
-
-    if (!item) {
-        fitted(L"The bench is empty.", view.cx(), view.cy() - 6.f * k, 12.f, skin::pal::ink, view.w - 20.f * k, 1);
-        wrapped(L"A weapon from the bag goes here.", view.cx(), view.cy() + 12.f * k, 9.f, skin::pal::muted, view.w - 20.f * k, 2, 1);
-    } else {
-        // The controls, cut to the view's width and set on its floor.
-        const auto rows = lines(gamepad::hint(L"Drag to turn   Wheel to zoom   Right click lets go",
-                                              L"Hold A and move to turn   LT / RT to zoom   X lets go"),
-                                8.f, view.w - 16.f * k, 2);
-        float at = view.b() - 8.f * k - float(rows.size() > 0 ? rows.size() - 1 : 0) * lineStep(8.f);
-        for (const auto &row : rows) {
-            skin::text(row, view.cx(), at, 8.f, skin::alpha(skin::pal::muted, .8f), 1, false, 2.f);
-            at += lineStep(8.f);
-        }
-    }
-
-    // The piece.
-    // Patch 759: the first line's baseline sits a line's height inside the card, and what follows the name
-    // flows after however many lines it took.
-    float y = info.y + 20.f * k;
-    const float left = info.x + 8.f * k, colWidth = info.w - 16.f * k;
-    if (item) {
-        const plasma::Vector<4, float> c = item->textColor();
-        y = wrapped(m_game->m_world.createItemName(*item), left, y, 10.f, skin::rgba(c[0], c[1], c[2]), colWidth, 3);
-        y += 6.f * k;
-        fitted(L"Level " + std::to_wstring(int(item->level)), left, y, 9.f, skin::pal::muted, colWidth);
-        y += 18.f * k;
-        skin::section(L"CUBES SET", left, y, colWidth, false);
-        y += 15.f * k;
-        const int max = item->maxSpiritCount();
-        fitted(std::to_wstring(item->spiritCount) + L" / " + std::to_wstring(max), left, y, 10.f, skin::pal::ink, colWidth);
-        const skin::Rect bar{left, y + 5.f * k, colWidth, 5.f * k};
-        skin::rounded(bar, skin::kr(2), skin::rgba(.03f, .04f, .06f, .85f));
-        const float filled = max > 0 ? colWidth * (std::min)(1.f, (float)item->spiritCount / (float)max) : 0.f;
-        if (filled > 0.f) skin::rounded(skin::Rect{left, y + 5.f * k, filled, 5.f * k}, skin::kr(2), skin::pal::accent);
-        y += 26.f * k;
-        // The headline stat, and what one more cube would make it.
-        fitted(std::wstring(headlineName(*item)) + L" " + oneDecimal(headline(*item)), left, y, 9.f, skin::pal::ink, colWidth);
-        if (m_selectedUpgradeIndex >= 0 && item->spiritCount < max) {
-            Item preview = *item;
-            preview.spiritCount = (std::min)(max, item->spiritCount + 1);
-            y += 14.f * k;
-            fitted(L"with 1 more: " + oneDecimal(headline(preview)), left, y, 9.f, skin::pal::good, colWidth);
-        }
-        y += 20.f * k;
-        // The set elements.
-        int elements[bench::ElementCount] = {0, 0, 0, 0}, plain = 0;
-        for (int i = 0; i < item->spiritCount && i < Item::SpiritCapacity; ++i) {
-            const int e = bench::element(item->spirits[i].material);
-            if (e >= 0) ++elements[e];
-            else ++plain;
-        }
-        skin::section(L"ELEMENTS", left, y, colWidth, false);
-        y += 15.f * k;
-        bool any = false;
-        for (int e = 0; e < bench::ElementCount; ++e) {
-            if (!elements[e]) continue;
-            any = true;
-            fitted(std::wstring(bench::elementName(e)) + L" x" + std::to_wstring(elements[e]), left, y, 9.f,
-                   elementInk(ItemMaterialFireSpirit + e), colWidth);
-            y += 13.f * k;
-        }
-        if (plain) {
-            fitted(L"Metal x" + std::to_wstring(plain), left, y, 9.f, skin::pal::muted, colWidth);
-            y += 13.f * k;
-            any = true;
-        }
-        if (!any) fitted(L"None yet.", left, y, 9.f, skin::alpha(skin::pal::muted, .8f), colWidth);
-    } else {
-        wrapped(L"Cubes of a weapon's own metal and spirit cubes set onto its faces. Each makes the piece a little stronger; a spirit lends its element to combo strikes.",
-                left, y, 9.f, skin::pal::muted, colWidth, room(y, info.b(), 9.f));
-    }
-
-    // The line under the palette: the bench's notice, else the hovered or selected cube.
-    std::wstring line;
-    skin::Color ink = skin::pal::muted;
-    if (!m_notice.empty() && GetTickCount64() < m_noticeUntil) {
-        line = m_notice;
-        ink = m_noticeWarn ? skin::pal::ember : skin::pal::good;
-    } else {
-        const int at = m_hoveredUpgradeIndex >= 0 ? m_hoveredUpgradeIndex : m_selectedUpgradeIndex;
-        if (at >= 0 && at < (int)m_availableCustomizations.size()) {
-            const Item &c = m_availableCustomizations[at].item;
-            const int e = bench::element(c.material);
-            if (e >= 0) {
-                line = std::wstring(bench::elementName(e)) + L" spirit, level " + std::to_wstring(c.level) + L". " + bench::elementEffect(e);
-                if (!m_fits[at] && item)
-                    line = L"Level " + std::to_wstring(c.level) + L" is outside the range for this piece (" +
-                           std::to_wstring(bench::lowestSpiritLevel(*item)) + L" to " + std::to_wstring((std::max)(1, int(item->level))) + L").";
-                ink = m_fits[at] ? elementInk(c.material) : skin::pal::bad;
-            } else {
-                line = m_game->m_world.createItemName(c) + L": the piece's own metal. Adds strength, no element.";
-            }
-        } else if (item && m_holdingPlacedUpgrade) {
-            line = gamepad::hint(L"Holding a set cube: click the piece to move it, or Take off to put it back in the bag.",
-                                 L"Holding a set cube: A on the piece moves it, or Take off puts it back in the bag.");
-        } else if (item && m_selectedUpgradeItem.category == ItemCategoryNone) {
-            line = L"Each set cube adds a tenth of a level to every stat.";
-        }
-    }
-    // Two lines at most between the tray and the buttons.
-    if (!line.empty()) wrapped(line, 12.f * k, lineY + 2.f * k, 9.f, ink, W - 24.f * k, 2);
-    for (int b = 0; b < 4; ++b)
-        fitted(labels[b], m_buttons[b].x + m_buttons[b].w * .5f, m_buttons[b].y + m_buttons[b].h * .5f + 4.f * k, 9.f,
-               m_buttons[b].in(pointer) ? skin::rgba(.85f, .96f, 1.f) : skin::pal::ink, m_buttons[b].w - 8.f * k, 1);
-}
-
 // The Adapt tab (a market town's bench): the piece on the bench, its power now and at its owner's
 // level, its headline stat now and adapted, the platinum it costs and the purse's, and the Adapt
 // button (teal, lit under the pointer, dimmed when it cannot be done, with the reason).
@@ -1077,19 +847,18 @@ void VoxelWidget::draw()
     if (m_tab == TabAdapt && !bench::adapts(m_benchTag)) m_tab = TabCubes;
 
     // The header's tabs (a market town's bench): Cubes and Adapt.
-    const wchar_t *names[]={L"Cubes",L"Adapt",L"Upgrade"};
+    const wchar_t *names[]={L"Cubes",L"Adapt"};
     float edge=viewWidth()-7.f*k;
-    for(int t:{TabAdapt,TabCubes,TabInfuse}) {
+    for(int t:{TabAdapt,TabCubes}) {
         m_tabs[t]={};
         if(t==TabAdapt && !bench::adapts(m_benchTag))continue;
-        const float w=(t==TabInfuse?76.f:58.f)*k;
+        const float w=58.f*k;
         edge-=w;
         m_tabs[t]={edge,5.f*k,w,20.f*k};
         skin::textTab({edge,5.f*k,w,20.f*k},names[t],t==m_tab,m_tabs[t].in(pointer),false);
         edge-=4.f*k;
     }
-    if(m_tab==TabInfuse) drawInfuse(k,origin,pointer);
-    else if (m_tab == TabAdapt) drawAdapt(k, origin, pointer);
+    if (m_tab == TabAdapt) drawAdapt(k, origin, pointer);
     else drawCubes(k, origin, pointer);
     skin::flush(false);
 }

@@ -164,7 +164,9 @@ void serveReply(GameController &g,const ServerUpdates::ScarPassage &e) {
         // calls the order when it leaves the fire, and brings it over held out in both hands.
         if(e.move==Waiting && before!=Waiting && heard)
             g.speakNearby(cook->m_id,std::wstring(L"Your ")+dish->to+L" is ready.",true);
-        b.notices[it->serial]=e.move;return;
+        b.notices[it->serial]=e.move;
+        if(e.move!=before){b.heldNext=0;refreshHeld(g);}
+        return;
     }
     // Served: the dish goes from the cook's hands into the bag. Returned: the cook could not take the order,
     // and the coin (or, for an order from before patch 733, the ingredient) comes back.
@@ -176,7 +178,7 @@ void serveReply(GameController &g,const ServerUpdates::ScarPassage &e) {
     auto &bag=g.m_player->m_inventory;const Inventory before=bag;
     if(refund)bag.m_copperBalance+=priceOf(g,dish->special);else bag.add(portion);
     if(!commitCounter(g,next)){bag=before;return;}
-    b.notices.erase(serial);b.heldNext=0;
+    b.notices.erase(serial);b.heldNext=0;refreshHeld(g);
     if(e.move==Served) {
         g.playSound(SoundDrop,g.m_player->m_entityData.position,.5f,1.f);
         if(heard)g.speakNearby(cook->m_id,L"Enjoy it while it's hot.",true);

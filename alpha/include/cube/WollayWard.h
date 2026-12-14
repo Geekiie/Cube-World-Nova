@@ -257,15 +257,8 @@ inline YardLane backOfHouse(const TownPlan &p,const WardHouse &h) {
     return lane;
 }
 
-// Revision 6 wards differ by tier: a hamlet has no forge (its plot is a fenced garden and the
-// smith does not live there). The tier test (settlement::tierOf) is inlined here to keep this
-// header free of SettlementTier.h.
-inline bool hamletWard(const TownPlan &t) {
-    return t.compact && t.revision>=6 && t.size==Village && (t.key>>9)%5<2;
-}
-inline bool wardStands(const TownPlan &t,const WardHouse &h) {
-    return !(h.kind==WardBuilding::Forge && hamletWard(t));
-}
+// The five public buildings are present even in the smallest market settlement.
+inline bool wardStands(const TownPlan &,const WardHouse &) { return true; }
 inline bool inForgePlot(WardPoint p) {
     return magnitude(p.u-76)<=10 && magnitude(p.v-47)<=11;
 }
@@ -496,19 +489,12 @@ inline WardMaterial wardVoxel(const TownPlan &town,WardPoint p,int z)
     // The keeper can stand beside the pot, and both boots clear the public doorway.
     if (z==1 && p.u==35 && p.v==44) return M::DarkWood;
     if (z==1 && p.u==35 && p.v==49) return M::Ash;
-    const bool noForge=hamletWard(town);
-    if ((p.u==49 || (p.u==81 && !noForge)) && p.v==36 && z==6) return M::DarkWood; // wall bracket for hanging trade sign
+    if ((p.u==49 || p.u==81) && p.v==36 && z==6) return M::DarkWood; // wall bracket for hanging trade sign
 
     if (p.v==38 && p.u>=89 && p.u<=94 && (z==2 || (z==1 && p.u%3==0))) return M::Wood;
     for (const auto &h:wardBuildings(town)) {
         if (magnitude(p.u-h.u)<=h.halfU+1 && magnitude(p.v-h.v)<=h.halfV+1) {
-            if (wardStands(town,h)) return wardHouseVoxel(h,p,z);
-            // The hamlet's garden: a split-rail fence with a gate toward the lane, dug rows.
-            const int ax=magnitude(p.u-h.u),ay=magnitude(p.v-h.v);
-            const bool rail=ax==h.halfU+1 || ay==h.halfV+1, gate=p.v<h.v && ax<=2;
-            if (z==0) return rail || (p.u-h.u)%3 ? M::Soil : M::Ash;
-            if (rail && !gate && (z==1 || (z==2 && (p.u+p.v)%3==0))) return M::Wood;
-            return M::Air;
+            return wardHouseVoxel(h,p,z);
         }
     }
     if (wardBetween(p.u,62,86) && wardBetween(p.v,8,21)) {

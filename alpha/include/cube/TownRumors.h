@@ -156,8 +156,7 @@ bool talkOpen();
 long long talkSpeaker();
 void drawTalk(GameController &);
 bool talkKey(GameController &, unsigned char key);
-// The lead at x, y as this teller tells it: true when it is a story or a whisper, offered as a lead to look
-// into (title and where fill the offer card); false when it is told plainly.
+// Fill the offer card for any remaining lead from this teller.
 bool offerOf(GameController &, const Creature &, int x, int y, std::wstring &title, std::wstring &where);
 // The traveler took it: into the journal with its marker, and InteractionRumor to the host (asked).
 const wchar_t *lookInto(GameController &, const Creature &, int x, int y, const std::wstring &told);

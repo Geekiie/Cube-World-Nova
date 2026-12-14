@@ -72,6 +72,53 @@ template<class F> void siteObjects(World &w,const Zone &z,int f,int site,F fn) {
     });
 }
 // The site's doors, opened for good in the zone `s` (each zone opens what it holds; the edits are recorded).
+// Save the solved bit first, then retract the live geometry a layer at
+// a time. Only world coordinates survive a tick, never streamed Zone pointers.
+void lower(World &w,const Zone &z,int f,int site,ServerUpdates &out) {
+    const auto &G=L::grid(relief(z,f),false);
+    const unsigned now=unsigned(w.getClock());
+    run::Door gate{z.m_depthTownX,z.m_depthTownY,f,site,now};
+    for(const auto &q:G.poiVoxels) {
+        if(!(q.type&P::DoorBit) || q.site!=site)continue;
+        gate.blocks.push_back({ax(z,f,G.x0+q.cell%G.w),z.m_depthTownY+G.y0+q.cell/G.w,base(z,f)+q.h});
+    }
+    if(gate.blocks.empty())return;
+    gate.prepare();
+    const auto &first=gate.blocks.front();
+    ServerUpdates::SoundPacket sound;
+    sound.position={float(first[0]),float(first[1]),float(first[2])};
+    sound.sound=SoundGate;sound.volume=.75f;sound.pitch=.85f;
+    out.sounds.push_back(sound);
+    run::state(w,w.m_name,w.m_generationSeed,now).doors.push_back(std::move(gate));
+}
+void motion(World &w,run::State &state,unsigned now,ServerUpdates &out) {
+    auto &doors=state.doors;
+    for(auto i=doors.begin();i!=doors.end();) {
+        auto &d=*i;
+        const int phase=d.position(now);
+        if(phase>d.phase) {
+            int dust=0;
+            for(const auto &b:d.blocks) {
+                const int layer=1+d.high-b[d.axis];
+                if(layer<=d.phase || layer>phase)continue;
+                Zone *s=w.zone(b[0]/256,b[1]/256);
+                if(!s || s->m_depthTownX!=d.x || s->m_depthTownY!=d.y || s->m_depthTrimmed)continue;
+                edit(*s,b[0],b[1],b[2],air(),&out);
+                if(++dust<=3) {
+                    ServerUpdates::ParticlePacket bits;
+                    bits.position={Fixed(b[0])+.5f,Fixed(b[1])+.5f,Fixed(b[2])+.25f};
+                    bits.color={.65f,.57f,.45f,.68f};bits.type=ParticleLitCube;
+                    bits.count=4;bits.size=.10f;bits.spread=.45f;bits.acceleration={0.f,0.f,-2.f};
+                    out.particles.push_back(bits);
+                }
+            }
+            d.phase=phase;
+        }
+        if(d.phase==d.steps())i=doors.erase(i);
+        else ++i;
+    }
+}
+
 void openDoors(Zone &s,int f,int site,ServerUpdates *out) {
     if(!s.m_cavernLandscape || f<0 || f>=s.m_depthPlan.count)return;
     const auto p=relief(s,f);
@@ -98,6 +145,10 @@ void furnishPois(World &w,Zone &z) {
         for(std::size_t k=0;k<G.poiFixtures.size() && k<256;++k) {
             const auto &q=G.poiFixtures[k];
             if(q.site>=G.pois.size() || q.site>31)continue;
+            // Leave fixture indices intact for already solved sites and their chest seeds.
+            if(q.kind==L::poi::FixRead && q.object==StaticObjectRuneStone)continue;
+            if(q.kind==L::poi::FixScenery && ((q.object>=StaticObjectVase1 && q.object<=StaticObjectVase9) ||
+                (q.object>=StaticObjectFlowerBox1 && q.object<=StaticObjectFlowerBox3)))continue;
             const int wx=ax(z,f,q.x),wy=z.m_depthTownY+q.y;
             if(!owns(z,wx,wy))continue;
             const auto &site=G.pois[q.site];
@@ -188,7 +239,7 @@ bool operatePoi(World &w,Zone &z,Creature &player,int index,ServerUpdates &out) 
         if(!dungeon_poi::saveState(w,z,f,state))return false;
         dungeon_poi::siteObjects(w,z,f,siteIndex,[&](Zone &s,int i){
             if(dungeon_poi::partKind((s.m_objects[i].unused180>>8)&255) && s.m_objects[i].active!=StaticObjectActive)setPart(s,i,true);});
-        sections(w,z.m_depthTownX,z.m_depthTownY,[&](Zone &s){dungeon_poi::openDoors(s,f,siteIndex,&out);});
+        dungeon_poi::lower(w,z,f,siteIndex,out);
         burst(out,o.position,shine,14,SoundMagic02,1.25f,1.4f);
         if(puzzle.solved)say(PoiSolved);
         return true;
@@ -230,6 +281,7 @@ bool operatePoi(World &w,Zone &z,Creature &player,int index,ServerUpdates &out) 
             }
             state.solved|=1u<<siteIndex;
             if(!dungeon_poi::saveState(w,z,f,state))return true;
+            dungeon_poi::lower(w,z,f,siteIndex,out);
             burst(out,o.position,shine,10,SoundMagic02,1.1f,1.2f);
             return false;
         }
@@ -238,7 +290,11 @@ bool operatePoi(World &w,Zone &z,Creature &player,int index,ServerUpdates &out) 
         const bool solved=(state.solved>>siteIndex)&1;
         const bool puzzleLock=(q.slot&P::Locked)!=0,keyLock=(q.slot&P::KeyLocked)!=0;
         const bool open=(!puzzleLock || solved) && (!keyLock || keyHeld || solved);
-        if(open)return false;   // the native loot transaction
+        if(open) {
+            for(const auto &door:run::state(w,w.m_name,w.m_generationSeed,unsigned(w.getClock())).doors)
+                if(door.x==z.m_depthTownX && door.y==z.m_depthTownY && door.f==f && door.site==siteIndex)return true;
+            return false; // the native loot transaction
+        }
         say(keyLock && !puzzleLock?PoiNeedsKey:puzzle.clue?PoiClue:PoiLocked);
         burst(out,o.position,Color(180,90,60),3,SoundLever,.6f,.4f);
         return true;

@@ -15,6 +15,7 @@
 #include "cube/TravelRemedies.h"
 #include "cube/Elixirs.h" // patch 748: a potion's buff is the host's to give
 #include "cube/PartyDowned.h"
+#include "cube/SmokeCover.h"
 #include "cube/BuffPacket.h"
 #include "cube/BulletPacket.h"
 #include "cube/DefaultBlocks.h"
@@ -593,7 +594,10 @@ void Server::start()
                             continue;
                         }
                         world->enterRegions();
-                        if (buff.buff.type!=legacy::Signal && buff.buff.type!=fieldcraft::PoseSignal && buff.buff.type!=remedies::Status && buff.buff.type!=cooking::MealBuff && elixir::buffKind(buff.buff.type)<0 &&
+                        if (buff.buff.type == smoke_cover::Cast) {
+                        if (buff.sourceId == creatureId && buff.targetId == creatureId && buff.buff.sourceId == creatureId)
+                            buffs.push_back(buff);
+                    } else if (buff.buff.type != smoke_cover::Veil && buff.buff.type!=legacy::Signal && buff.buff.type!=fieldcraft::PoseSignal && buff.buff.type!=remedies::Status && buff.buff.type!=cooking::MealBuff && elixir::buffKind(buff.buff.type)<0 &&
                             buff.buff.type!=downed::Signal) buffs.push_back(buff);
                         world->leaveRegions();
                         break;

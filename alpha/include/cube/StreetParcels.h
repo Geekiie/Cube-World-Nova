@@ -61,7 +61,7 @@ template<class Visit> void frontageSeats(const TownPlan &town,WardPoint low,int 
                         civicHallPlot(town,pt.u,pt.v) || (startingCapital(town) && magnitude(x-homeX(town))<35 && magnitude(y-homeY(town))<29);
                 }
                 if(occupied)continue;
-                const auto kind=(seed>>10)%7==0?WardBuilding::Bakery:(seed>>12)%9==0?WardBuilding::Stable:WardBuilding::Cottage;
+                const auto kind=WardBuilding::Cottage;
                 visit(FrontageSeat{{kind,u,v,hw,hd,6+int((seed>>15)%3),-side},seed,street,row,side,lot});
             }
         }
@@ -154,7 +154,7 @@ inline bool homeTradeLot(const TownPlan &town,int u,int v) {
         lastId=id;lastKnown=all.known;picks.clear();
         // 2.2.9: one trading bakery and one stable in every town (a second sold the same shelf).
         const int slots=1;
-        for(int kind:{int(WardBuilding::Bakery),int(WardBuilding::Stable)}) {
+        for(int kind:{int(WardBuilding::Stable)}) {
             const int want=kind==int(WardBuilding::Bakery)?organic::Market:organic::Residential;
             int used[2]={-1,-1};
             for(int n=0;n<slots;++n) {

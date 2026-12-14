@@ -15,6 +15,7 @@
 #include "cube/Fieldcraft.h"
 #include "cube/Mycology.h"
 #include "cube/TownDepths.h"
+#include "DepthRun.h"
 #include "cube/CavernRefrain.h"
 #include "cube/Lifeways.h"
 #include "cube/GalleryFossils.h"
@@ -1316,7 +1317,7 @@ void addPopulation(World &w, Zone &z,int level) {
             for (int offset:shifts) {
                 int x=v[0]+offset,y=v[1];
                 // Patch 712: a linked lower floor has no cup about the tower; its gathering lies just past its Landing.
-                if(f && linked(z))y=stairRow(z,f,caverns::grand_stair::Foot+caverns::grand_stair::Reach+8+(v[1]+22));
+                if(linked(z))y=stairRow(z,f,caverns::grand_stair::Foot+caverns::grand_stair::Reach+8+(v[1]+22));
                 const int wx=ax(z,f,x),wy=z.m_depthTownY+y;
                 if(!owns(z,wx,wy)) continue;
                 int ground=base(z,f)+surface(z,f,x,y);
@@ -1343,7 +1344,7 @@ void addPopulation(World &w, Zone &z,int level) {
             if(lush || fungi) for(int i=0;i<5;++i) {
                 const auto &site=forage[i];
                 const int x=site[0]+(i%2?5:-5);
-                const int y=f && linked(z)?stairRow(z,f,caverns::grand_stair::Foot+caverns::grand_stair::Reach+8+site[1]+22):site[1];
+                const int y=linked(z)?stairRow(z,f,caverns::grand_stair::Foot+caverns::grand_stair::Reach+8+site[1]+22):site[1];
                 const int wx=ax(z,f,x),wy=z.m_depthTownY+y;
                 if(!owns(z,wx,wy))continue;
                 const int foot=base(z,f)+surface(z,f,x,y)+1;
@@ -3158,7 +3159,7 @@ void keeperFallen(World &w,const Creature &keeper,const Creature *killer,ServerU
     auto *changes=changed?changed:&local;
     Point spot=keeper.m_entityData.position;spot[2]+=Fixed(1);
     for(const Item &prize:{spirit,piece}) {
-        w.dropReservedItem(prize,spot,0.f,1.f,changes,winner,false);
+        w.dropReservedItem(prize,spot,0.f,1.f,changes,winner,true);
         spot[0]+=Fixed(.75f);
     }
     if(!changed)for(const auto *section:local)out.items.emplace_back(*section);
@@ -3178,7 +3179,8 @@ bool allowed(const Zone &z,const Spawn &s,const Point &viewer) {
     // people and beasts no longer wait on that floor's ledger.
     if (f>=z.m_depthPlan.count || !z.m_depthLedgerReady || elevationFloor(z,viewer)!=f || (f && !linked(z) && !(z.m_depthCleared&(1<<(f-1))))) return false;
     if(roleOf(tag)!=Sentinel)return true;
-    if((z.m_depthCleared|z.m_depthPending)&(1<<f))return false;
+    // Progress keeps the door open. A return trip can fight the keeper again.
+    if((z.m_depthPending&(1<<f)) || ((z.m_depthCleared&(1<<f)) && !z.m_cavernLandscape))return false;
     if(z.m_cavernLandscape && int(z.m_journeyStage[f])<10) {
         const auto &g=caverns::landscape::grid(relief(z,f),false);
         if(int(z.m_journeyStage[f])<int(g.journey.size()))return false;
@@ -3671,6 +3673,30 @@ void step(World &w,Creature &c,int elapsed,ServerUpdates &out,std::set<Zone*> &c
     int cx,cy,f;
     if(!locate(w,pos,cx,cy,f)) return;
     auto *z=w.zone(int(pos[0])/256,int(pos[1])/256);
+    // An older save can put someone in the former room behind the stairs.
+    // Only relocate a completely buried character, never a stair traveller.
+    if(z && linked(*z) && !z->m_depthTrimmed && std::abs(int(pos[2])-base(*z,f))<=15) {
+        namespace S=caverns::grand_stair;
+        const int px=toBlock(pos[0]),py=toBlock(pos[1]),pz=toBlock(pos[2]);
+        const int v=S::along(northOf(*z,f),py-cy-originOf(*z,f));
+        const int side=std::abs(px-cx);
+        if(v>=-49 && v<=S::Foot+8 && side<=68 && !S::landing(side,v) &&
+           w.getBlock(px,py,pz,z).isSolid() && w.getBlock(px,py,pz+1,z).isSolid()) {
+            const int y=cy+stairRow(*z,f,S::Foot+4),h=base(*z,f)+1;
+            auto *land=w.zone(cx/256,y/256);
+            if(land && !land->m_depthTrimmed && w.getBlock(cx,y,h-1,land).isSolid() &&
+               !w.getBlock(cx,y,h,land).isSolid() && !w.getBlock(cx,y,h+1,land).isSolid()) {
+                auto &e=c.m_entityData;
+                e.position={Fixed(cx)+.5f,Fixed(y)+.5f,Fixed(h)};
+                e.velocity={0.f,0.f,0.f};e.acceleration={0.f,0.f,0.f};
+                c.m_fallStartHeight=float(h);
+                ServerUpdates::ScarPassage cue{};
+                cue.worldSeed=w.getSeed();cue.player=c.m_id;cue.reply=WaystoneArrive;
+                cue.position=e.position;cue.layer=f+1;out.scarPassages.push_back(cue);
+                return;
+            }
+        }
+    }
     if(z && z->m_cavernLandscape)treadPlates(w,*z,c,f,out);   // patch 712
     unsigned t=unsigned(w.getClock()),period=4700u-unsigned(f)*150u;
     const int theme=z->m_depthPlan.themes[f];
@@ -4447,4 +4473,5 @@ bool foeTint(World &w,const plasma::Vector<3,int> &home,int race,float &r,float 
 #include "CavernWorksites.inl"
 #include "CaveFoliage.inl"     // 2.2.226: each dungeon look's own ground growth
 #include "DepthResidency.inl"
+#include "DepthRun.inl"
 }} // namespace cube::town_depths

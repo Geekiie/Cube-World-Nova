@@ -19,16 +19,15 @@ inline int width(int screen) {
     return (std::min)((std::max)(180, screen - 504), (std::clamp)(screen * 27 / 100, 284, 760)) & ~1;
 }
 struct Position { int x, y; };
-// Portrait and health bar use one placement. Keep the middle of row one clear.
-// Rows below the compass can use the rest of the space left of the minimap.
-inline Position party(int screen, int member, int columns, bool vanilla) {
-    const int space = (screen - width(screen)) / 2;
-    const int first = vanilla ? columns : (std::clamp)((space - 244) / 220, 0, columns);
-    if (member < first) return {270 + member * 220, 45};
-    const int rowWidth = vanilla ? columns : (std::max)(1, (screen - 640) / 220);
-    const int next = member - first;
-    const int below = vanilla ? 125 : screen < 684 ? 248 : 39 + (std::clamp)(screen / 15, 111, 185);
-    return {270 + next % rowWidth * 220, below + next / rowWidth * 80};
+// A single left-hand column. Reserve the top for the owner, XP and riding pips.
+inline Position petSeat(int screen) {
+    return {264,(screen-width(screen))/2>=448?47:104};
+}
+struct Row {int x,y;float scale;};
+inline Row party(int height,int index,int total,bool pet,int first) {
+    const int step=std::clamp((height-first-36)/std::max(1,total-1),26,86);
+    const float s=std::min(1.f,float(step)/76.f);
+    return {int(12+(pet?252:38)*s),first+step*index,s};
 }
 
 constexpr int layerCount=5;

@@ -22,6 +22,7 @@
 #include "cube/Behavior.h"
 #include "cube/CreatureIds.h"
 #include "cube/StatCurves.h"
+#include "cube/SmokeCover.h"
 #include "cube/SkillTree.h"
 #include "cube/ElementArts.h"
 #include "cube/RaceIds.h"
@@ -2983,6 +2984,9 @@ bool Creature::isBoss()
 
 bool Creature::isCaster()
 {
+    const auto &gear = m_entityData.equipment;
+    if ((gear.weaponRight.category == ItemCategoryWeapon && gear.weaponRight.id == WeaponIronPickaxe) ||
+        (gear.weaponLeft.category == ItemCategoryWeapon && gear.weaponLeft.id == WeaponIronPickaxe)) return false;
     if (m_entityData.classType == ClassMage || m_entityData.race == RaceLich || m_entityData.race == RaceSpitter)
         return true;
     if (m_entityData.equipment.weaponRight.category == ItemCategoryWeapon &&
@@ -3280,7 +3284,10 @@ float Creature::maxHP()
         const float level=float((std::max)(1,m_entityData.level));
         const float budget=(340.f+58.f*level+1.35f*level*level);
         const bool boss=isBoss() || (m_entityData.appearance.appearanceFlags & (1<<AppearanceFlagTinted));
-        if(boss || hp>budget) hp=(std::min)(hp*(boss?.70f:1.f),budget);
+        hp=(std::min)(hp*(boss?.70f:1.f),budget);
+        // A little more time to see early boss phases, tapering back to the
+        // ordinary budget at level 20. Apply once, before the party multiplier.
+        if(boss)hp*=1.f+.20f*std::clamp((20.f-level)/14.f,0.f,1.f);
         hp *= (1.f+.14f*float((std::clamp)(m_entityData.extraAttackers,0,4)))*difficulty::enemyHp();
     }
     return hp;
@@ -3644,6 +3651,21 @@ float ridingSpeed(int points)
 // Replaces the first buff of these types; other types may stack.
 void Creature::setBuff(const Buff &input)
 {
+    if (input.type == smoke_cover::Veil) {
+        auto i = m_buffs.begin();
+        while (i != m_buffs.end() && i->type != input.type) ++i;
+        if (input.timeRemaining <= 0) {
+            if (i != m_buffs.end()) {
+                m_stealth = findBuff(BuffCamouflage) ? 1.f : 0.f;
+                m_buffs.erase(i);
+            }
+        } else {
+            if (i == m_buffs.end()) m_buffs.push_back(input);
+            else *i = input;
+            m_stealth = 1.f;
+        }
+        return;
+    }
     if(input.type==remedies::Status) {
         if(input.sourceId!=m_id || !(input.strength>=0 && input.strength<remedies::Count))return;
         const int k=int(input.strength);

@@ -82,9 +82,27 @@ inline float relief(const Country &c,int x,int y,float before) {
     plateau+=(94.f+float(c.key%7)-plateau)*bench;
     return before+c.mix*(plateau-before);
 }
-inline bool dusk(int t){return t>=18*3600000 && t<20*3600000;}
-inline bool night(int t){return t>=18*3600000 || t<5*3600000;}
-inline bool dawn(int t){return t>=5*3600000 && t<9*3600000;}
+constexpr int Sunrise = 8, Sunset = 16, Hour = 3600000;
+inline bool dusk(int t){return t>=Sunset*Hour && t<(Sunset+2)*Hour;}
+inline bool night(int t){return t>=Sunset*Hour || t<Sunrise*Hour;}
+inline bool dawn(int t){return t>=Sunrise*Hour && t<(Sunrise+3)*Hour;}
+
+// Keep a single civil clock for calendars, weather and multiplayer. Bend the
+// solar angle through the terrain blend so crossing the treeline is gradual.
+struct Sun { float hour, light; };
+inline Sun sunlight(int ms, float mix) {
+    const float h = std::clamp(ms / float(Hour), 0.f, 24.f);
+    const float rise = 4.f + (Sunrise - 4.f) * std::clamp(mix,0.f,1.f);
+    const float fromMidnight = 12.f - std::abs(h - 12.f);
+    const float a = fromMidnight < rise ? fromMidnight * 6.f / rise
+                  : 6.f + (fromMidnight - rise) * 6.f / (12.f - rise);
+    // Twilight straddles the horizon. Match the two halves exactly at noon.
+    const float light = .5f * ease((a - 4.f) * .5f) + .5f * ease((a - 6.f) / 3.75f);
+    return {h <= 12.f ? a : 24.f - a, light};
+}
+inline Sun localSun(int ms, bool living, int seed, int x, int y) {
+    return sunlight(ms, living ? at(seed,x,y).mix : 0.f);
+}
 // Distinct in-world finishes for repairable pieces. A repair can only
 // replace its own original block, never a player build on the same tile.
 enum Finish {wickGlass=0x393e57, emptyYoke=0x724a29, shutter=0x835032,

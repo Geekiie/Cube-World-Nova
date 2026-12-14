@@ -106,7 +106,7 @@ static void impressions(GameController &g,const plasma::Matrix<float> &view,floa
         auto &s=t.prints[i];float age=float(now-s.when);
         float shine=night(w.m_time)?ease(1.f-age/(rain>.1f?5600.f:24000.f)):0.f;
         if(dusk(w.m_time)) {
-            float wave=(w.m_time-18*3600000)/3600000.f-float(i)/float(t.prints.size());
+            float wave=(w.m_time-Sunset*Hour)/3600000.f-float(i)/float(t.prints.size());
             shine=std::max(shine,ease(wave*16)*ease((1-wave)*2));
         }
         draw(s.p,s.mark,s.mark==5?.064f:.083f,s.yaw,shine);

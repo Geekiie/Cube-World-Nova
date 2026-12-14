@@ -62,7 +62,7 @@ template<class Record> std::vector<Town> towns(int x,int y,Record record,int rea
     }
     return result;
 }
-inline bool linked(const Town &a,const Town &b,const std::vector<Town> &towns) {
+inline bool direct(const Town &a,const Town &b,const std::vector<Town> &towns) {
     const int dx=a.rx-b.rx,dy=a.ry-b.ry;
     if(dx*dx+dy*dy>5) return false;
     // Join neighboring town sites when the circle with the two sites as its
@@ -74,6 +74,23 @@ inline bool linked(const Town &a,const Town &b,const std::vector<Town> &towns) {
     }
     // 2.2.12: towns across open sea have no road between them (SeaCountry.h; revision 7 only).
     return !sea::crossesSea(a.plan.cx,a.plan.cy,b.plan.cx,b.plan.cy);
+}
+// Remove the longest side of a skinny triangle only if the two shorter
+// roads really exist. Strictly decreasing lengths preserve connectivity even
+// when another triangle simplifies one of those links. Gates, traffic and
+// paving all use this same decision.
+inline bool linked(const Town &a,const Town &b,const std::vector<Town> &towns) {
+    if(!direct(a,b,towns))return false;
+    const auto distance=[](const Town &u,const Town &v){
+        return std::hypot(double(u.plan.cx-v.plan.cx),double(u.plan.cy-v.plan.cy));
+    };
+    const double span=distance(a,b);
+    for(const auto &via:towns) {
+        const double left=distance(a,via),right=distance(via,b);
+        if(left==0 || right==0 || (std::max)(left,right)>=span || left+right>span*1.56)continue;
+        if(direct(a,via,towns) && direct(via,b,towns))return false;
+    }
+    return true;
 }
 template<class Record,class Height> Route survey(int seed,const Town &a,const Town &b,Record record,Height height) {
     const Point p=end(a,b,24),q=end(b,a,24);
@@ -400,7 +417,7 @@ inline bool sameTown(const Town &a,const Town &b) { return a.plan.cx==b.plan.cx 
 // one gate (and two bridges over the same river). Now the smaller road takes the bigger road's own line out of
 // that gate, bridges and all, for as long as it stays within TrunkReach of it, and parts from it in an easy curve
 // over TrunkBlend blocks: one road out of the gate, forking where the ways really part.
-constexpr double TrunkReach=64.,TrunkBlend=160.;
+constexpr double TrunkReach=104.,TrunkBlend=224.;
 // The points in the other order; a span flag stays on the segment it marks (point k flags k to k+1).
 inline std::vector<Point> reversed(const std::vector<Point> &p) {
     std::vector<Point> r(p.rbegin(),p.rend());
@@ -539,7 +556,18 @@ inline void follow(Route &road,const Route &main,std::vector<char> &moved) {
         if(moved[k] || p.span || road.points[k-1].span) continue;
         Point at;double d=0;
         if(!nearestOn(main,p.x,p.y,at,d) || d>ShareReach) continue;
-        p.x=at.x;p.y=at.y;p.z=at.z;p.w=at.w;moved[k]=1;
+        // A crossing needs one shared grade, not a string of points
+        // snapped sideways. Join near-parallel lanes over a wider approach.
+        const auto &a=road.points[k-1],&b=road.points[k+1];
+        const double dx=b.x-a.x,dy=b.y-a.y;
+        const double along=std::abs(dx*(p.x-at.x)+dy*(p.y-at.y));
+        if(along<.46*length(a,b)*d) {
+            const double mix=ease((ShareReach-d)/9.);
+            p.x+=(at.x-p.x)*mix;p.y+=(at.y-p.y)*mix;
+            if(mix>=.99)p.w=at.w;
+        }
+        p.z+=(at.z-p.z)*ease((ShareReach-d)/10.);
+        moved[k]=1;
     }
 }
 // Which of two roads gives way: the narrower, then the later by its ends.

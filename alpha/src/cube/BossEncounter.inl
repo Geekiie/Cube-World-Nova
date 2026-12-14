@@ -4,11 +4,13 @@ bool encounter(Creature &c) {
     const auto &e=c.m_entityData;
     if(e.hostilityType!=HostilityEnemy)return false;
     const int tag=e.questZone[2];
+    if (e.appearance.appearanceFlags & (1<<AppearanceFlagSummoned)) return false;
+    // Rarity and tint also mark veteran packs. Only encounter roles and boss species own this HUD.
     return c.m_dungeonMissionTarget || (e.appearance.appearanceFlags & (1<<AppearanceFlagMissionResident)) ||
         tag==reef::Tag+reef::Sovereign || town_depths::confinedGuardian(e.questZone) ||
-        tag==endless_tower::KeeperTag || legends::kind(c)>=0 || tell::bossLike(c) ||
-        (quests::actor(tag) && quests::roleOf(tag)==quests::Boss) ||
-        ((e.appearance.appearanceFlags & (1<<AppearanceFlagTinted)) && !(e.appearance.appearanceFlags & (1<<AppearanceFlagSummoned)));
+        tag==endless_tower::KeeperTag || legends::kind(c)>=0 || c.isBoss() ||
+        town_depths::townSentinel(tag) || elites::legend(tag) || tag==wollay::ScarGuardian ||
+        tag==wollay::ScarBoss || tag==hill::BossTag || (quests::actor(tag) && quests::roleOf(tag)==quests::Boss);
 }
 
 std::wstring name(World &w,Creature &c,bool personal) {

@@ -162,41 +162,6 @@ inline void cottage(const Put &put) {
     put.lamp(c(0,1),6.f);
 }
 
-inline void garden(const Put &put) {
-    // The forge plot (76,47), 9 x 10, fenced at 10 / 11 with its gate toward the lane (-v).
-    // Ash furrows every third column (wardVoxel); the crops stand in the soil rows between them.
-    static const int crops[]={PlantPumpkinLeaves,PlantWheat,PlantCorn,PlantBeanTendril,PlantPineappleLeaves};
-    const unsigned key=put.town.key;
-    const int first=crops[(key>>13)%5u],second=crops[((key>>13)%5u+2u)%5u];
-    auto scale=[](int crop){ return crop==PlantPumpkinLeaves?.1f:crop==PlantPineappleLeaves?.15f:.2f; };
-    auto sway=[](int crop){ return crop==PlantWheat || crop==PlantCorn ? (1u<<PlantFlagSway) : 0u; };
-    for(int du=-9;du<=9;++du) for(int dv=-9;dv<=9;++dv) {
-        if(du%3==0) continue;                          // the furrow
-        if(magnitude(du)<=1 && magnitude(dv)<=1) continue; // the scarecrow's ground
-        if((dv&1)==0) continue;                        // one plant every other block along the row
-        const bool gateWalk=dv<=-7 && magnitude(du)<=2;
-        if(gateWalk) continue;
-        // The garden hand's four work stops (villagers.md: {71,42},{81,44},{72,52},{80,52}) stay clear.
-        bool stop=false;
-        for(const WardPoint s:{WardPoint{71,42},WardPoint{81,44},WardPoint{72,52},WardPoint{80,52}})
-            stop|=76+du==s.u && magnitude(47+dv-s.v)<=1;
-        if(stop) continue;
-        const int crop=farm::designated(put.town)?((du+dv)&2?PlantCornflower:PlantTulipsColorful):dv<0?first:second;
-        const unsigned spin=landHash(key,du,dv);
-        put.plant(crop,{76+du,47+dv},1,scale(crop),(1u<<PlantFlagNeedsSupport)|sway(crop),float(spin%360u));
-    }
-    // Alpha's scarecrow (its creature model, drawn as a fitting: ShopSignModel.inl) in the middle.
-    if(!farm::designated(put.town) && put.owns({76,47})) {
-        Zone::ObjectState d;
-        d.type=StaticObjectTable;d.unused38=signs::Scarecrow;
-        d.position=put.at({76,47},1);d.rotation=put.turn(0);d.size={2.8f,0.f,0.f};
-        put.zone.m_guildDisplays.push_back(d);
-    }
-    // A sack of seed and a water barrel inside the gate.
-    put.object(StaticObjectSack,{72,39},1,1.4f,1.2f,1.2f,0);
-    put.object(StaticObjectBarrel,{80,39},1,1.4f,1.4f,1.7f,0);
-}
-
 // Patch 733 (the player: "for being a market, there's literally only 1 table, and there's only ever like 1 crop
 // on it. Fix that"). The ward market was a roofed slab with the grill, one counter and one crate. It now
 // holds nine produce stalls, each laid full with three of one kind of crop that can be bought where it
@@ -242,7 +207,6 @@ void furnishWardRefit(Zone &zone,const TownPlan &town,int base) {
     const ward_refit::Put put{zone,town,base};
     ward_refit::inn(put);
     ward_refit::bakery(put);
-    if(hamletWard(town)) ward_refit::garden(put);
     ward_refit::cottage(put);   // patch 725: last, after every earlier piece
     // Patch 725: two lanterns over the ward stable's aisle (98,47), so its boxes and horses can be seen
     // from the door at noon (plants, so no object's place changes).

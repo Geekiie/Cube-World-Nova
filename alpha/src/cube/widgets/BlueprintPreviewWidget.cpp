@@ -112,7 +112,10 @@ void BlueprintPreviewWidget::draw()
             m_craftBar->setVisible(false); // patch 712: the bar is drawn below, never by the old nodes
         return;
     }
-    const bool known = m_game->m_player->knowsFormula(m_formula.result);
+    // The book has already selected a discovered recipe. Its output can have been
+    // scaled to the crafter's level, so it need not equal the stored base pattern.
+    const bool known = !m_formula.ingredients.empty() && m_formula.result.category != ItemCategoryNone &&
+                       m_formula.result.level <= m_game->m_player->m_entityData.level;
     Sprite *sprite = m_game->m_world.m_spriteManager.itemSprite(&m_formula.result);
     if (!known)
         sprite = m_game->m_world.m_spriteManager.sprite(SpriteUnknown);

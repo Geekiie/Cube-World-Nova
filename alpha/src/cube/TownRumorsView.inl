@@ -195,9 +195,7 @@ const wchar_t *mystery(const Lead &l, unsigned h)
     default: return deep[h % 6u];
     }
 }
-// How this teller tells this lead: 2 plainly (it goes on the map at once), 1 as a story, 0 as a whisper
-// (both of those are offered as a lead to look into). Fixed per teller and place; scouts and wayfarers have
-// seen more with their own eyes. A port is a town: always told plainly.
+// Detail varies by teller. Even precise directions need a decision.
 int tierOf(GameController &g, const Creature &speaker, const Lead &l)
 {
     if (l.kind == Port) return 2;
@@ -403,7 +401,7 @@ int marker(GameController &g, const Creature &c)
     const ULONGLONG now = GetTickCount64();
     if (!h->checked || now - h->checked > 1000) {
         h->checked = now;
-        h->state = firstNew(g, *h) ? (h->today ? 2 : 1) : 0;
+        h->state = !h->today && firstNew(g, *h) ? 1 : 0;
     }
     return h->state;
 }
@@ -441,8 +439,7 @@ bool asked(GameController &g, const Creature &c, int x, int y)
     return true;
 }
 
-// 2.2.16: the lead at x, y as this teller tells it. offer is true for a story or a whisper (a lead to look
-// into); title and where fill the offer card.
+// Every kind of lead, including exact directions, waits for the player to accept.
 bool offerOf(GameController &g, const Creature &c, int x, int y, std::wstring &title, std::wstring &where)
 {
     Heard *h = current(c.m_id);
@@ -450,10 +447,9 @@ bool offerOf(GameController &g, const Creature &c, int x, int y, std::wstring &t
     for (const auto &l : h->leads) {
         if (l.x != x || l.y != y) continue;
         const int tier = tierOf(g, c, l);
-        if (tier >= 2) return false;
         const auto &at = c.m_entityData.position;
         const float dx = float(l.x) - float(at[0]), dy = float(l.y) - float(at[1]);
-        title = tier == 0 ? L"Something to the " + std::wstring(bearing(dx, dy)) : hintNoun(l, true);
+        title = tier >= 2 ? plainNoun(l) : tier == 0 ? L"Something to the " + std::wstring(bearing(dx, dy)) : hintNoun(l, true);
         where = tier == 0 ? L"Somewhere " + std::wstring(bearing(dx, dy)) + L" of here, a long walk"
                           : L"About " + steps(std::sqrt(dx * dx + dy * dy)) + L" steps " + bearing(dx, dy) + L" of here";
         return true;

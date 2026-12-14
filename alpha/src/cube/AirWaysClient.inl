@@ -196,8 +196,8 @@ inline void frame(GameController &g,int ms) {
     s.lastFeet=feet;
 }
 
-// The reticle's words for the old ways and the cliff hook ("" when there is nothing to say).
-inline std::wstring prompt(GameController &g,const Vec3 &aim,int ms) {
+// The reticle's words for fixed travel routes ("" when there is nothing to say).
+inline std::wstring prompt(GameController &g) {
     if(!g.m_player || !active(g.m_world)) return L"";
     auto &s=clientAir();
     auto &w=g.m_world;
@@ -228,15 +228,6 @@ inline std::wstring prompt(GameController &g,const Vec3 &aim,int ms) {
         }
     }
     // The cliff hook: its actual target under the reticle.
-    const Item &tool=e.equipment.special;
-    if(tool.category!=ItemCategorySpecial || tool.id!=journey::Hook || me.m_journey.hookViewMs>0 ||
-       me.m_journey.hookRest>0 || e.hp<=0 || e.stunTime>0 || e.actionLockTime>0) {
-        s.hookWords.clear();s.promptMs=0;return L"";
-    }
-    s.promptMs-=ms;if(s.promptMs>0)return s.hookWords;
-    s.promptMs=150;cliff_hook::Seat seat{};
-    // Only a ledge to haul up onto earns the words; any rock face would keep them up all over hill country.
-    s.hookWords=cliff_hook::find(w,me,me.sightPosition(),cliff_hook::sightAim(w,me,g.m_cameraPosition,aim),seat)?controls::interactionPrompt("tool",L"Hook"):L"";
-    return s.hookWords;
+    return L"";
 }
 }

@@ -136,6 +136,39 @@ inline long long struckAt(World &w, Creature &owner, const Pos &at, float r, int
     }
     return 0;
 }
+// Test each projectile substep on the host. Mark only, tickProps owns despawn and replication.
+void eggShot(World &w, Creature &shooter, const BulletPacket &shot)
+{
+    if (shooter.m_entityData.hostilityType != HostilityPlayer) return;
+    for (auto &p : props()) {
+        if (p.kind != tell::PropEgg || p.ms < 0 || (p.flags & Doomed)) continue;
+        Vec d(shot.position - p.at);
+        d[2] -= p.size * .75f;
+        const float reach = p.size + std::clamp(shot.sizeInBlocks, .15f, .65f);
+        if (d.squaredLength() > reach * reach) continue;
+        auto *mother = w.creatureByID(p.owner);
+        if (mother && w.isHostile(&shooter, mother)) p.flags |= Doomed;
+    }
+}
+
+inline bool eggSwing(World &w, Creature &owner, const PropRec &p, int ms)
+{
+    for (Creature *o : victims(w)) {
+        const auto &v = o->m_entityData;
+        if (v.hostilityType != HostilityPlayer || (!meleeSwing(v.currentAbility) && v.currentAbility != 230)) continue;
+        const int since = v.timeSinceAbility - o->anticipationTime(v.currentAbility);
+        if (since < 0 || since > p.ms + ms || since > std::clamp(o->strikeTime(v.currentAbility) + ms, 140, 350)) continue;
+        const float x = float(p.at[0] - v.position[0]), y = float(p.at[1] - v.position[1]);
+        const float d = std::sqrt(x*x + y*y), yaw = v.rotation[2] * .017453293f;
+        if (d > p.size + 2.6f + v.appearance.size[0] * .5f || std::fabs(float(p.at[2] - v.position[2])) > 3.f) continue;
+        if (d > p.size && -x * std::sin(yaw) + y * std::cos(yaw) < .1f * d) continue;
+        Pos center = p.at;
+        center[2] += Fixed(.75f * p.size);
+        if (w.isHostile(o, &owner) && w.interactionLine(o->sightPosition(), center, 6.f)) return true;
+    }
+    return false;
+}
+
 inline bool solidAt(World &w, const Pos &p) { return w.getBlock(int(std::floor(double(p[0]))), int(std::floor(double(p[1]))), int(std::floor(double(p[2]))), nullptr).isSolid(); }
 // A free spot for a body there (its feet at p: two blocks of air, ground within three blocks under).
 inline bool openSpot(World &w, Pos p)
@@ -966,6 +999,22 @@ void putProps(World &w, Creature &c, Creature &t, Mind &m, const Def &d, int art
             p[1] += Fixed(float(you[1] - at[1]) * k);
             p = around(p, d.width * unit(m), unit(m) * 6.2831853f);
             p[2] = you[2];
+            // Height at the victim is only a starting point. The pod lands
+            // on its own column, including across steps or below a flying moth.
+            const int level = int(std::floor(double(p[2])));
+            auto blocked = [&](int z) {
+                Pos q = p;
+                q[2] = Fixed(z);
+                return solidAt(w, q);
+            };
+            int ground = level;
+            if (blocked(ground)) {
+                while (ground < level + 3 && blocked(ground + 1)) ++ground;
+            } else {
+                while (ground > level - 24 && !blocked(ground)) --ground;
+            }
+            if (!blocked(ground) || blocked(ground + 1) || blocked(ground + 2)) continue;
+            p[2] = Fixed(ground + 1) + Fixed(.01f);
             if (PropRec *r = addProp(c, art, tell::PropMine, p, .7f, d.lingerMs)) {
                 r->index = i;
                 r->fuse = -1;
@@ -985,7 +1034,7 @@ void putProps(World &w, Creature &c, Creature &t, Mind &m, const Def &d, int art
             const float side = i % 2 ? 1.f : -1.f;
             Pos p = around(at, 1.6f + e.appearance.size[0] * .4f, heading + side * 1.9f);
             if (PropRec *r = addProp(c, art, tell::PropEgg, p, .8f, d.lingerMs))
-                r->hp = 2;
+                r->hp = 1;
         }
         cue(out, e.position, SoundSlimeGroan, 1.3f, .8f);
         break;
@@ -1592,6 +1641,7 @@ void hatch(World &w, Creature &owner, const Pos &at, ServerUpdates *out)
         if (dungeon_bosses::bodyOf(owner)) {
             b.questZone = plasma::Vector<3, int>(e.questZone[0], e.questZone[1], dungeon_bosses::SummonTag);
             std::memcpy(b.name, e.name, sizeof(b.name));
+            dressPuffling(owner, b);
         }
         b.position = at;
         b.position[0] += Fixed(i ? .6f : -.6f);
@@ -1813,14 +1863,11 @@ void tickProps(World &w, Creature &c, int ms, ServerUpdates *out)
         }
         case tell::PropEgg: {
             fill = float(p.ms) / float((std::max)(1, p.life));
-            if (struckAt(w, c, p.at, p.size, ms) && p.ms - p.hitMs > 350) {
-                p.hitMs = p.ms;
+            if ((p.flags & Doomed) || eggSwing(w, c, p, ms)) {
                 cue(out, p.at, SoundSmashHit2, 1.5f, .7f);
-                if (--p.hp <= 0) {
-                    motes(out, p.at, .85f, .85f, .7f, 14, .14f, .6f, .6f);
-                    gone = true;
-                    break;
-                }
+                motes(out, p.at, .85f, .85f, .7f, 14, .14f, .6f, .6f);
+                gone = true;
+                break;
             }
             if (p.ms >= p.life) {
                 hatch(w, c, p.at, out);
@@ -1978,22 +2025,46 @@ void tickProps(World &w, Creature &c, int ms, ServerUpdates *out)
             break;
         }
         case tell::PropBomb: {
-            if (p.fuse > 0 && !(p.flags & Landed)) {
-                // in the air: a lob from the thrower's hand (or the kicker's foot) to its spot
-                const float total = (p.flags & Kicked) ? 600.f : 700.f;
-                const float f = std::clamp(1.f - float(p.fuse) / total, 0.f, 1.f);
-                p.at = p.from;
-                p.at[0] += Fixed(float(p.to[0] - p.from[0]) * f);
-                p.at[1] += Fixed(float(p.to[1] - p.from[1]) * f);
-                p.at[2] += Fixed(float(p.to[2] - p.from[2]) * f + std::sin(f * 3.14159f) * 3.f);
-                p.fuse -= ms;
-                if (p.fuse <= 0) {
-                    p.flags |= Landed;
-                    p.at = p.to;
-                    p.fuse = (p.flags & Kicked) ? 700 : d.lingerMs;
-                    cue(out, p.at, SoundDrop, .8f, .8f);
+            // Follow the arc up to first contact, including low ceilings and rising ground.
+            // underOf predicts a moving target's feet, which can be several blocks above a ledge.
+            if (!(p.flags & Landed)) {
+                const int flight = (p.flags & Kicked) ? 600 : 700;
+                const int remaining = (std::max)(0, p.fuse - ms);
+                const float f = 1.f - float(remaining) / float(flight);
+                Pos next = p.from + Pos(Vec(p.to - p.from) * f);
+                next[2] += Fixed(std::sin(f * 3.14159265f) * 3.f);
+                const Vec travel(next - p.at);
+                const int samples = std::clamp(int(travel.length()*4.f)+1, 1, 96);
+                const Pos start = p.at;
+                bool blocked = false;
+                for (int j=1; j<=samples; ++j) {
+                    Pos test = start + Pos(travel * (float(j)/samples));
+                    if (solidAt(w, test)) { blocked = true; break; }
+                    p.at = test;
                 }
-                break;
+                p.fuse = remaining;
+                if (!blocked && remaining) break;
+                p.flags |= Landed;
+                p.fuse = (p.flags & Kicked) ? 700 : d.lingerMs;
+                p.life = p.ms + p.fuse;
+                p.vel[2] = 0.f;
+                gone = false;
+                cue(out, p.at, SoundDrop, .8f, .8f);
+            }
+            // A missed throw or a broken floor keeps falling while the timer runs.
+            p.vel[2] = (std::max)(-24.f, p.vel[2] - .032f*ms);
+            float fall = -p.vel[2] * ms * .001f;
+            while (fall > 0.f) {
+                const float step = (std::min)(fall, .2f);
+                Pos below = p.at;
+                below[2] -= Fixed(step);
+                if (solidAt(w, below)) {
+                    p.at[2] = Fixed(std::floor(double(below[2])) + 1.02);
+                    p.vel[2] = 0.f;
+                    break;
+                }
+                p.at = below;
+                fall -= step;
             }
             fill = float(p.ms) * .001f;
             p.fuse -= ms;
@@ -2011,6 +2082,8 @@ void tickProps(World &w, Creature &c, int ms, ServerUpdates *out)
                     p.from = p.at;
                     p.to = feet(c);
                     p.fuse = 600;
+                    p.life = p.ms + 1300;
+                    gone = false;
                     cue(out, p.at, SoundPunch1, 1.2f, .9f);
                     break;
                 }
@@ -2046,7 +2119,7 @@ void tickProps(World &w, Creature &c, int ms, ServerUpdates *out)
 
                 tell::impact(out, p.at, r, .55f);
                 cue(out, p.at, SoundFireHit, .6f, 1.f);
-                motes(out, p.at, 1.f, .55f, .2f, 18, .2f, 1.2f, 2.f);
+                bomb_burst::emit(out, p.at, r);
                 gone = true;
             }
             break;

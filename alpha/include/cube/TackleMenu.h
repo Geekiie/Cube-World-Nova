@@ -14,5 +14,5 @@ bool accepts(int revision,bool active,bool net);
 bool anchor(World &,Creature &,bool lower);
 // 2.2.223: R does the one fishing action that fits where the traveler is (SpecialItemUse.inl).
 std::wstring verb(GameController &);
-bool act(GameController &,const plasma::Vector<3,float> &ray,bool shift);
+bool act(GameController &,const plasma::Vector<3,float> &ray,bool shift,bool relax=false);
 } }

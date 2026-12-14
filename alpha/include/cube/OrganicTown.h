@@ -630,8 +630,7 @@ inline Lots buildLots(const TownPlan &p,const Net &net) {
                     Lot lot;
                     lot.house={WardBuilding::Cottage,cu,cv,hw,hd,6+int((seed>>15)%3),across?dirU:dirV};
                     lot.house.across=across;
-                    if((seed>>10)%7==0) lot.house.kind=WardBuilding::Bakery;
-                    else if((seed>>12)%9==0) lot.house.kind=WardBuilding::Stable;
+                    if((seed>>12)%9==0 && (seed>>10)%7!=0) lot.house.kind=WardBuilding::Stable;
                     const int eu=across?hd+1:hw+1, ev=across?hw+1:hd+1;
                     lot.lo[0]=cu-eu;lot.hi[0]=cu+eu;lot.lo[1]=cv-ev;lot.hi[1]=cv+ev;
                     bool clear=!overlaps(lot.lo[0],lot.lo[1],lot.hi[0],lot.hi[1]);

@@ -22,7 +22,13 @@ inline int &pendingStagger()
 
 enum Flag : unsigned char { Enraged = 1, Fled = 2, Engaged = 4, Airborne = 8, Called = 16, Struck = 32 };
 // 2.2.16 (Mind::flags2): a style's once-a-fight and next-step marks.
-enum Flag2 : unsigned char { Howled = 1, WithdrawNext = 2, SplitDone = 4, Lunged = 8, DashedIn = 16 };
+enum Flag2 : unsigned char { Howled = 1, WithdrawNext = 2, SplitDone = 4, Lunged = 8, DashedIn = 16, Disengaged = 128 };
+
+// Host-only encounter memory. Fleeing ends the fight even if the same traveler
+// is still in sight. Only a new damaging hit can provoke this creature again.
+inline bool disengaged(const Creature &c) {
+    return c.m_entityData.hostilityType == HostilityEnemy && (c.m_foe.flags2 & Disengaged);
+}
 
 // False for a creature enemies must not pick or keep as a target: the dead and the downed (PartyDowned.h:
 // m_downState is downed::None, 0, while a creature is up).
@@ -57,6 +63,7 @@ inline void noteHit(Creature &target, Creature *attacker, float damage)
     if (!attacker || attacker == &target || damage <= 0.f || target.m_entityData.hostilityType != HostilityEnemy)
         return;
     Mind &m = target.m_foe;
+    m.flags2 &= (unsigned char)~Disengaged;
     const float full = (std::max)(1.f, target.maxHP());
     const float share = damage / full;
     m.hurt += share;

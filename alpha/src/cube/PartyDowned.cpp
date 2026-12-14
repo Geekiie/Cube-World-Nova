@@ -18,6 +18,8 @@
 #include "cube/GameController.h"
 #include "cube/WollayControls.h"
 #include "cube/NovaDialogMenu.h"
+#include "cube/NovaSkin.h"
+#include "ReviveBadge.h"
 #include "cube/CubeShader.h"
 #include "cube/Sprite.h"
 #endif
@@ -478,7 +480,40 @@ bool decisionKey(GameController &g,unsigned char key) {
     answer(g,dialog_menu::key(choice.sheet,key,controls::binding("interact")));return true;
 }
 void decisionClick(GameController &g){if(decisionOpen() && !choice.sheet.rows.empty())answer(g,dialog_menu::click(g,choice.sheet));}
+// Collect anchors during the world pass, then paint one screen-space badge per patient.
+struct Badge { long long actor; int clock; float x,y,progress; };
+static std::vector<Badge> badges;
+static void drawBadges(GameController &g) {
+    if (badges.empty()) return;
+    if (g.m_mapOpen || !g.m_player || decisionOpen()) { badges.clear(); return; }
+    const skin::Color palette[] = {{},skin::rgba(.02f,.035f,.06f),skin::rgba(.27f,.32f,.39f),
+        skin::rgba(.32f,1.f,.74f),skin::rgba(.065f,.09f,.14f),skin::rgba(.95f,.99f,1.f)};
+    const float oldAlpha=skin::state().alpha, oldK=skin::state().k;
+    g.m_engine->beginWindowDrawing();
+    skin::useEngine(g.m_engine);
+    const float scale=std::clamp(std::round(g.m_windowHeight/900.f),1.f,3.f);
+    for (const auto &badge : badges) {
+        if (badge.clock != g.m_world.getClock()) continue;
+        for (int y=-15; y<=15; ++y) {
+            int start=-15;
+            auto ink=revive_badge::pixel(start,y,badge.progress);
+            for (int x=-14; x<=16; ++x) {
+                auto next=revive_badge::pixel(x,y,badge.progress);
+                if (ink==next) continue;
+                if (ink!=revive_badge::Clear)
+                    skin::fill(badge.x+start*scale,badge.y+y*scale,(x-start)*scale,scale,palette[ink]);
+                ink=next;
+                start=x;
+            }
+        }
+    }
+    badges.clear();
+    skin::flush(true);
+    skin::state().alpha=oldAlpha;skin::state().k=oldK;
+    g.m_engine->endWindowDrawing();
+}
 void drawDecision(GameController &g) {
+    drawBadges(g);
     const auto *p=g.m_player;
     if(!p || !isDowned(*p) || g.m_mapOpen){
         closeDecision();
@@ -585,51 +620,19 @@ bool blocksRespawn(GameController &g) {
 }
 
 void draw(GameController &g,Creature &c,const plasma::Matrix<float> &view) {
-    if(c.m_downState!=Down || !g.m_cubeSprite || !g.m_shader)return;
-    const auto &e=c.m_entityData;
-    // A ring of small cubes over the body, turned to the camera, filling clockwise from the top.
-    const float lift=(std::max)(e.appearance.size[1],e.appearance.size[0])*.5f+1.15f;
-    const Pos center=c.m_drawnPosition+Pos(Dir(0,0,lift));
-    Dir look(center-g.m_cameraPosition);
-    if(look.squaredLength()<.0001f)return;
-    look.normalize();
-    Dir right=look.cross(Dir(0,0,1));
-    if(right.squaredLength()<.0001f)right=Dir(1,0,0);
-    right.normalize();
-    Dir up=right.cross(look);
-    up.normalize();
-    // Clockwise as the viewer sees it, whatever the handedness of the drawing.
-    {
-        const Pos origin(g.m_drawOriginX,g.m_drawOriginY,Fixed(0));
-        Dir a=g.m_viewMatrix*Dir(center+origin),b=g.m_viewMatrix*Dir(center+Pos(right)+origin);
-        if(a[2]>0.f && b[2]>0.f) {
-            g.m_projectionMatrix.transform(a);g.m_projectionMatrix.transform(b);
-            if(b[0]<a[0])right=right*-1.f;
-        }
-    }
-    const float radius=(std::max)(.55f,e.appearance.size[0]*.42f);
-    const float fill=std::clamp(c.m_downShown,0.f,1.f);
-    constexpr int Count=64;
-    auto *sprite=g.m_cubeSprite;
-    for(int i=0;i<Count;++i) {
-        const float a=(float(i)+.5f)/Count*6.2831853f;
-        const Dir offset=right*(std::sin(a)*radius)+up*(std::cos(a)*radius);
-        const float start=float(i)/Count,end=float(i+1)/Count;
-        const float lit=std::clamp((fill-start)/(end-start),0.f,1.f);
-        const plasma::Vector<4,float> track(.08f,.10f,.14f,.88f), full(.44f,1.f,.78f,1.f);
-        const auto color=track*(1.f-lit)+full*lit;
-        const float size=.071f;
-        g.m_shader->setMaterialColor(color);
-        // Each cube tumbles about the ring as it turns; the filled ones spin faster.
-        plasma::Matrix<float> model;
-        model.identity();
-        model.translate(Dir(center+Pos(offset)));
-        model.translate(float(g.m_drawOriginX),float(g.m_drawOriginY),0.f);
-        model.scale(size,size,size);
-        model.translate(float(sprite->sizeX())*-.5f,float(sprite->sizeY())*-.5f,float(sprite->sizeZ())*-.5f);
-        g.m_shader->setMatrices(model,view,g.m_projectionMatrix);
-        sprite->draw();
-    }
+    if (c.m_downState!=Down || g.m_mapOpen) return;
+    const auto &body=c.m_entityData.appearance;
+    const float lift=(std::max)(body.size[1],body.size[0])*.5f+1.15f;
+    Dir at=view*Dir(c.m_drawnPosition+Pos(g.m_drawOriginX,g.m_drawOriginY,Fixed(lift)));
+    if (at[2]<=.05f) return;
+    g.m_projectionMatrix.transform(at);
+    if (!(std::abs(at[0])<=1.f && std::abs(at[1])<=1.f)) return;
+    const int tick=g.m_world.getClock();
+    if (!badges.empty() && badges.front().clock!=tick)badges.clear();
+    const Badge current{c.m_id,tick,std::round((1.f+at[0])*.5f*g.m_windowWidth),
+        std::round((1.f-at[1])*.5f*g.m_windowHeight),std::clamp(c.m_downShown,0.f,1.f)};
+    for (auto &prev:badges) if (prev.actor==c.m_id) {prev=current;return;}
+    badges.push_back(current);
 }
 #endif
 } }

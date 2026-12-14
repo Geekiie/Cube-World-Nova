@@ -441,6 +441,7 @@ void raiseHerd(World &w,int lx,int ly,const Passage &p) {
     const auto home=wollay::landAt(w.m_generationSeed,lx*Land+Land/2,ly*Land+Land/2,w.m_compactSettlements,w.m_livingGeography);
     const bool deer=home.biome==wollay::Swamp || home.biome==wollay::Mushroom ||
         (home.biome==wollay::Native && (p.key&3u)!=0);
+    if(!deer)return; // Only deer use the custom herds. Horses are native wildlife.
     const auto shape=herdShape(p.key,deer);
     const long long first=herdIds(lx,ly,p.day);
     const int level=(std::max)(1,wollay::encounterLevel(w.m_generationSeed,x,y,p.key>>7,w.m_compactSettlements,w.m_livingGeography)-1);
@@ -454,15 +455,14 @@ void raiseHerd(World &w,int lx,int ly,const Passage &p) {
         if(foot==ambush::NoGround) continue;
         const bool calf=i>=3 && ((wollay::landHash(p.key,i,0x63616c66u)%3u)==0);
         const bool hart=shape.deer && i==0;
-        const char *name=shape.deer?(hart?"Red Hart":calf?"Fawn":"Red Hind"):(calf?"Foal":"Wild Horse");
+        const char *name=hart?"Red Hart":calf?"Fawn":"Red Hind";
         auto *c=rise(w,first+i,RaceHorse,calf?(std::max)(1,level-2):level,SPos(Fixed(mx)+.5f,Fixed(my)+.5f,Fixed(foot)),
                      tag(Herd,calf?Calf:Grazer,Calm,i),HostilityEnemy,name,1.f);
         auto &body=c->m_entityData.appearance;
         const auto sole=c->m_entityData.position[2]-Fixed(body.size[2]*.5f);
-        if(shape.deer) ecology::meadowBody(body,true,hart);
-        else ecology::meadowBody(body,false,true);
-        if(shape.deer && !hart && !calf) body.size*=1.22f;
-        if(calf) body.size*=shape.deer?.8f:.66f;
+        ecology::meadowBody(body,hart);
+        if(!hart && !calf) body.size*=1.22f;
+        if(calf) body.size*=.8f;
         c->m_entityData.position[2]=sole+Fixed(body.size[2]*.5f);
         c->m_entityData.rotation[2]=p.yaw;
         c->m_despawnDistance=170.f;

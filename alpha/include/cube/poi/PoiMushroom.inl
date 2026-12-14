@@ -550,7 +550,7 @@ inline void geysers(Build &b) {
         puffball(b,pu[k],pv[k],g,2.6f,puffC(),false);
         b.glow(pu[k],pv[k],g+4,gillPink());b.glow(pu[k],pv[k],g+3,gillPink());   // its open pore, at the crown
         const int du=k==1?0:(pu[k]<0?1:-1),dv=k==1?-3:2;
-        b.part(pu[k]+du*3,pv[k]+dv,k,58,k);
+        b.plate(pu[k]+du*3,pv[k]+dv,k);
     }
     // spore drifts
     for(int k=0;k<20;++k){const int u=int(b.hash(k,0,0x55)%17u)-8,v=int(b.hash(k,1,0x55)%17u)-8;inlay(b,u,v,mix(myc(),b.shine(),4));}
@@ -745,7 +745,7 @@ constexpr Def mushroomSet[]={
      Medium,FitFloor,8,8,9,0,&mushroom::camp,{},mushroom::campTexts},
     {"mushroom.geysers",L"The Spore Geysers","Breathing puffballs guard a great hollow puffball sealed along its seam.",
      Medium,FitFloor,8,10,7,0,&mushroom::geysers,
-     {PuzzleTimed,3,nullptr,10,L"The puffballs sigh and slowly fill again.",L"The great puffball coughs and splits open along its seam."},mushroom::geyserTexts},
+     {PuzzleTimed,3,nullptr,10,L"Step on all three plates within ten seconds to open the puffball.",L"The great puffball coughs and splits open along its seam."},mushroom::geyserTexts},
     // ---- small: little finds ----
     {"mushroom.shrine",L"The Capling Shrine","A little stone capling sits in a wall niche with tiny caps laid before it.",
      Small,FitWall,4,9,10,0,&mushroom::shrine,{},nullptr},

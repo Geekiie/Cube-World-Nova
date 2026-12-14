@@ -1025,9 +1025,16 @@ inline void build(Grid &G,const Plan &p,bool scar) {
             }
             const bool stairRock=linkedLower?(K::rock(a,v) || (std::abs(a)<=K::LegOut+3 && v<K::TurnFar)):
                                              (S::band(a,v) || S::underTower(a,v));
-            if(stairRock) {
+            // Keep the former town bowl solid behind a linked landing.
+            // The real treads and switchbacks are cut back in by lay().
+            // Stop at the reserved core so lateral regions still connect.
+            const int flank=std::abs(a);
+            const int lip=S::Foot+std::clamp((flank-10)/3,0,8);
+            const bool backfill=G.linked && flank<=68 && v>=-49 && v<=lip
+                && !S::landing(a,v) && !lair[i];
+            if(stairRock || backfill) {
                 // The stair's rock: its walls and the tower's foot (the lane is laid in afterward).
-                kind[i]=4;solid[i]=1;water[i]=-128;flag[i]=0;more[i]=0;
+                kind[i]=4;solid[i]=1;water[i]=-128;flag[i]=0;more[i]=backfill?Haven:0;
                 continue;
             }
             if(!S::landing(a,v) || a<=G.x0+1 || a>=G.x0+W-2)continue;
@@ -1849,7 +1856,12 @@ inline void build(Grid &G,const Plan &p,bool scar) {
     for(int i=0;i<N;++i) {
         auto &c=G.cells[std::size_t(i)];
         if(!deco.empty())c.deco=deco[std::size_t(i)];
-        if(solid[i])continue;
+        if(solid[i]){
+            // The later underland pass can re-open solid cells. Preserve
+            // the stair backing as reserved rock, just like the landing.
+            if(kind[i]==4 && (more[i]&Haven))c.more=Haven;
+            continue;
+        }
         // 2.2.8 the haven: floor 0's whole cup (its wanderers keep to the far country) and a
         // deeper floor's stair camp and landing.
         if(!scar && wideLand && ((p.top && cupCell[i]) || (!p.top && !G.linked && refuge(X(i),Y(i)))))more[i]|=Haven;

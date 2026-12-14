@@ -37,6 +37,24 @@
 
 namespace cube { namespace ore_mining {
 constexpr long long Target = LLONG_MIN + 0x4f5245;
+constexpr int WearPacket=0x4f5245;
+
+// Guests mirror the host's confirmed wear. No prediction from button presses.
+inline void mirror(World &w,const ServerUpdates::ParticlePacket &p) {
+    if(!w.m_client || p.count!=1 || !(p.size>0.f && p.size<1.f))return;
+    const int x=toBlock(p.position[0]),y=toBlock(p.position[1]),z=toBlock(p.position[2]);
+    auto *zone=x>=0 && y>=0?w.zone(x/BlocksPerZone,y/BlocksPerZone):nullptr;
+    if(!zone || !zone->m_fields)return;
+    const int kind=ore_blocks::kind(w.getBlock(x,y,z,zone));
+    if(kind<0)return;
+    auto &wear=zone->m_oreWear;
+    const unsigned now=unsigned(w.getClock());
+    wear.erase(std::remove_if(wear.begin(),wear.end(),[&](const auto &e){
+        return (e.x==x && e.y==y && e.z==z) || now-e.when>20000u;
+    }),wear.end());
+    if(wear.size()>=256)wear.erase(wear.begin());
+    wear.push_back({x,y,z,kind,p.size,now});
+}
 inline bool active(const World &w) { return w.m_livingGeography && w.m_marketTerritories >= 7; }
 inline unsigned keyOf(int x, int y, int z)
 {
@@ -212,7 +230,13 @@ inline void strike(World &w, const HitPacket &hit, ServerUpdates &out)
     mining::feedback(out, plasma::Vector<3, Fixed>(Fixed(x) + Fixed(.5f), Fixed(y) + Fixed(.5f), Fixed(z) - Fixed(.4f)),
                      race, s, left);
     skill_tree::practice(*miner, skill_tree::PracticeCraft, skill_tree::pace::Strike); // 2.2.19: mining is Crafting & Gathering practice (2.2.20: pace)
-    if (left > 0.f) return;
+    if(left>0.f) {
+        ServerUpdates::ParticlePacket wear;
+        wear.position=hit.position;wear.type=WearPacket;wear.size=it->done;wear.count=1;
+        wear.spread=0.f;wear.acceleration={0.f,0.f,0.f};wear.color={1.f,1.f,1.f,1.f};
+        out.particles.push_back(wear);
+        return;
+    }
     if(!breakOut(w,x,y,z,kind,*miner,out)) {it->done=.99f;return;}
     held.erase(it);
     skill_tree::practice(*miner, skill_tree::PracticeCraft, skill_tree::pace::Ore);
@@ -326,7 +350,7 @@ inline void scanBand(World &w,Survey &s) {
     }
     if(++s.band==9){s.band=0;s.seen.swap(s.next);s.next.clear();}
 }
-template<class Emit> void glints(World &w,Survey &s,const plasma::Vector<3,Fixed> &eye,int clock,Emit emit) {
+inline void surveyFaces(World &w,Survey &s,const plasma::Vector<3,Fixed> &eye,int clock) {
     if(!active(w))return;
     const int tick=clock/120,px=toBlock(eye[0]),py=toBlock(eye[1]),pz=toBlock(eye[2]);
     if(s.lastTick<0 || tick<s.lastTick || tick-s.lastTick>12 ||
@@ -335,19 +359,6 @@ template<class Emit> void glints(World &w,Survey &s,const plasma::Vector<3,Fixed
     }
     if(tick==s.lastTick)return;
     s.lastTick=tick;if(!s.band){s.x=px;s.y=py;s.z=pz;}
-    scanBand(w,s);if(s.seen.empty())return;
-    s.dice=s.dice*1664525u+1013904223u;if((s.dice>>24)%3u)return;
-    const auto &o=s.seen[(s.dice>>8)%s.seen.size()];
-    if(ore_blocks::kind(w.getBlock(o.x,o.y,o.z,nullptr))!=o.kind)return;
-    const int d[6][3]={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
-    for(int t=0;t<6;++t) {
-        const auto &f=d[(t+int(s.dice>>4))%6];
-        if(w.getBlock(o.x+f[0],o.y+f[1],o.z+f[2],nullptr).isSolid())continue;
-        const float u=((s.dice>>12)&255u)/255.f-.5f,v=((s.dice>>20)&255u)/255.f-.5f;
-        float x=o.x+.5f+f[0]*.52f,y=o.y+.5f+f[1]*.52f,z=o.z+.5f+f[2]*.52f;
-        if(f[0]){y+=u*.8f;z+=v*.8f;}else if(f[1]){x+=u*.8f;z+=v*.8f;}else{x+=u*.8f;y+=v*.8f;}
-        if(!w.interactionLine(eye,{Fixed(x),Fixed(y),Fixed(z)},32.f))continue;
-        const auto &c=ore_blocks::palette[o.kind][2];emit(x,y,z,c[0]/255.f,c[1]/255.f,c[2]/255.f);return;
-    }
+    scanBand(w,s);
 }
 }} // namespace cube::ore_mining

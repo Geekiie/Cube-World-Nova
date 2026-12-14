@@ -27,6 +27,7 @@
 #include "cube/Fieldcraft.h"
 #include "cube/Mycology.h"
 #include "MoonGoods.h"
+#include "SneakMeter.h"
 #include "MoonFerry.h"
 #include "cube/WollaySky.h"
 #include "cube/QuestScenarios.h"
@@ -62,6 +63,7 @@
 #include "cube/WollayWard.h"
 #include "cube/WollayLandGeneration.h"
 #include "cube/TownDepths.h"
+#include "DepthRun.h"
 #include "cube/WollayScar.h"
 #include "cube/Abyss.h" // 2.2.39 the Abyss
 #include "cube/EndlessTower.h" // 2.2.40 the Endless Tower
@@ -86,6 +88,9 @@
 #include "cube/Animation.h"
 #include "cube/Noise.h"
 #include "cube/BuffPacket.h"
+#include "cube/SmokeCover.h"
+#include "BombBurst.h"
+#include "BroodEgg.h"
 #include "cube/BytesIO.h"
 #include "cube/CampTents.h"
 #include "cube/FurnitureModels.h"
@@ -157,6 +162,7 @@
 #include "SeaShips.inl"
 
 namespace cube {
+#include "SmokeCover.inl"
 plasma::Vector<2,float> World::riverCurrent(const plasma::Vector<3,Fixed> &position) {
     const int wx=int(position[0]),wy=int(position[1]);
     auto *waterZone=zone(wx/256,wy/256);
@@ -1065,9 +1071,6 @@ enum {
     DismissedPetDeathAgeMs = 5000
 };
 enum {
-    BombSmokeParticleCount = 20
-};
-enum {
     BlockDebrisParticleCount = 3
 };
 enum {
@@ -1369,6 +1372,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
     // The clients' hits and buffs. While the world saves nothing (a client's copy) the outgoing lists
     // are cleared first and last.
     std::set<Zone *> changedZones;
+    if(!m_client && m_livingGeography && !m_name.empty())
+        town_depths::updateRuns(*this,players,*outgoing,changedZones);
     if (!m_client && m_clock/5000 != (m_clock-milliseconds)/5000) {
         for (auto *zone : playerZones)
             if (zone->m_homeRestorePending) wollay::restoreHome(*this, *zone, outgoing);
@@ -1506,6 +1511,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
     // 2.2.9: the host's ore strikes (OreMining.h): a guest's queued by the local server among
     // this frame's hits, or a dedicated server's received ones, are resolved and taken out.
     if (!m_client) {
+        smoke_cover::step(*this, milliseconds, *outgoing, incoming);
         ore_mining::take(*this, outgoing->hits, *outgoing);
         if (incoming) ore_mining::take(*this, incoming->hits, *outgoing);
         // Patch 754: and the blows on cracked walls (CrackedWalls.h).
@@ -1964,16 +1970,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             if (dead->m_entityData.timeSinceAbility == 0 && dead->m_entityData.race == RaceBomb) {
                 mycology::burstBomb(*this,*dead,*outgoing,changedZones); // a spore bomb's cloud (Mycology.h)
                 plasma::Vector<3, Fixed> &center = dead->m_entityData.position;
-                ServerUpdates::ParticlePacket smoke;
-                smoke.position = center;
-                smoke.count = BombSmokeParticleCount;
-                smoke.size = 0.25f;
-                // Particle RGBA palette for this effect; channels and alpha stay together.
-                smoke.type = ParticleFire;
-                smoke.color = plasma::Vector<4, float>(1.0f, 0.2f, 0.5f);
-                smoke.acceleration = plasma::Vector<3, float>(0.0f, 0.0f, 20.0f);
-                outgoing->particles.push_back(smoke);
-                // Every destructible block within eight blocks is blown away in a burst of its colour.
+                bomb_burst::emit(outgoing, center, 8.f);
                 bool exploded = false;
                 std::vector<ore_mining::Blasted> blastedOre; // 2.2.9: ore blocks it takes out (OreMining.h)
                 std::vector<ore_mining::Blasted> heldOre;    // 2.2.222: ore too hard for this bomb (MiningStrike.h)
@@ -2027,7 +2024,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 if (exploded) {
                     ServerUpdates::SoundPacket sound;
                     sound.position = center;
-                    sound.sound = SoundBlade1; // id 1
+                    sound.sound = SoundExplosion;
                     sound.pitch = (float)rand() * 0.4f / float(RAND_MAX) + 0.5f;
                     outgoing->sounds.push_back(sound);
                     if (!m_localPlayer) {
@@ -2856,7 +2853,13 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     // 2.2.17: field and wild produce ripens again a third of a day later (FarmPlots.h).
                     if(m_livingGeography && wollay::farm::growingCrop(dropped)) {
                         wollay::farm::harvest(zone->m_items[index],*this);zone->m_modified=true;
-                    } else if(guild::renewable(dropped)) zone->m_items[index].hiddenTimeRemaining=wollay::farm::produce(dropped)?wollay::farm::RegrowMs:300000;
+                    } else if(guild::renewable(dropped) ||
+                          (zone->m_cavernLandscape && zone->m_depthTownX>=0 &&
+                           dropped.flags==(1<<ZoneItemFlagGeneratedMaterial) &&
+                           dropped.position[2]<Fixed(zone->m_depthGrade-8) &&
+                           dropped.item.category==ItemCategoryMaterial &&
+                           (dropped.item.id==MaterialItemHeartflower || dropped.item.id==MaterialItemMushroom)))
+                    zone->m_items[index].hiddenTimeRemaining=wollay::farm::produce(dropped)?wollay::farm::RegrowMs:300000;
                     else zone->m_items.erase(zone->m_items.begin() + index);
                 }
                 glade::found(*this,*creature,dropped,*outgoing,changedZones);
@@ -5208,6 +5211,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             Creature::Buff &buff = *it2;
             buff.timeRemaining -= milliseconds;
             if (buff.timeRemaining <= 0) {
+                if (buff.type == smoke_cover::Veil) creature->m_stealth = 0.f;
                 expired.push_back(it2);
                 continue;
             }
@@ -5674,10 +5678,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             const bool crawl = combat_moves::crawling(*creature);
             speed *= crawl ? sneakBonus * 0.14f + 0.42f : sneakBonus * 0.4f + 0.5f;
             speed *= 1.f + (std::max)(0.f, skill_tree::fx(*creature,skill_tree::FxSneakSpeed)); // 2.2.18: Silent Step
-            float daytime = powf((float)getTime() * 2.0f / float(24 * World::MillisecondsPerHour) - 1.0f, 2.0f);
-            float darkness = powf(1.0f - daytime, 2.0f);
-            plasma::Vector<3, Fixed> &position = creature->m_entityData.position;
-            float light = lightLevel(position) * darkness;
+            const auto &position = creature->m_entityData.position;
+            const float sun = glade::localSun(getTime(), m_livingGeography, m_generationSeed,
+                                              int(position[0]), int(position[1])).light;
+            float light = lightLevel(position) * sun;
             for (std::set<Zone *>::iterator it2 = playerZones.begin(); it2 != playerZones.end(); it2++) {
                 Zone *const &zone = *it2;
                 for (std::list<Zone::Plant>::iterator source = zone->m_plants.begin(); source != zone->m_plants.end();
@@ -5718,15 +5722,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 if (100.0f > distance)
                     light += (1.0f - distance / 100.0f) * (1.0f - distance / 100.0f);
             }
-            float exposure = 1.0f - (0.9f - sneakBonus * 0.5f) * light * (crawl ? 0.8f : 1.0f);
-            // A crawl drains the stealth bar far less while moving (the player: "even more sneaky where it
-            // doesnt make your bar go down as fast").
-            float moving = (0.5f - sneakBonus * 0.5f) * (crawl ? 0.35f : 1.0f);
-            stealth += (exposure - moving * creature->m_entityData.velocity.length()) * (elapsed * 0.0005f);
-            if (0.0f > stealth)
-                stealth = 0.0f;
-            if (stealth > 1.0f)
-                stealth = 1.0f;
+            const auto &motion = creature->m_entityData.velocity;
+            stealth = sneak_meter::advance(stealth, sneakBonus, crawl, light, motion[0], motion[1], elapsed);
         } else if (creature->m_entityData.binaryToggles.sneaking) {
             stealth += (creature->abilitySkillBonus(AbilityAim, -1) * 0.0005f + 1e-05f) * elapsed;
             if (stealth > 1.0f)
@@ -5737,7 +5734,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 stealth = 0.0f;
         }
         // Buff 3 keeps it full; mana grows with it.
-        if (creature->findBuff(BuffCamouflage))
+        if (creature->findBuff(BuffCamouflage) || smoke_cover::hidden(*creature))
             stealth = 1.0f;
         creature->m_entityData.mp += elapsed * 0.00025f * stealth;
         if (creature->m_entityData.mp > 1.0f)
@@ -7517,6 +7514,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             bool hit = false;
             // A recalled weapon can cross the obstruction that turned it. It strikes only in open air.
             const bool insideReturn=returning && getBlock(projectile.position[0],projectile.position[1],projectile.position[2],nullptr).isSolid();
+            if (!m_client && !waiting && !insideReturn && attacker && projectile.projectileType != ProjectileCloud)
+                foe::arts::eggShot(*this, *attacker, projectile);
             for (std::map<long long, Creature *>::iterator other = m_creatures.begin(); !waiting && !insideReturn && other != m_creatures.end();
                  other++) {
                 Creature *target = other->second;

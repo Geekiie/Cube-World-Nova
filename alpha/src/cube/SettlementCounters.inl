@@ -156,9 +156,9 @@ void stockTrade(World &w,Spawn &s,int trade,int tierValue,int landValue,bool col
             shelf.goods(M,MaterialItemFiber,ItemMaterialPlant,shelf.pile(2));
             shelf.goods(M,MaterialItemLog,ItemMaterialWood,shelf.pile(1));
         }
+        shelf.goods(ItemCategorySpecial,SpecialItemHangGlider,ItemMaterialWood,1);
+        shelf.goods(ItemCategorySpecial,SpecialItemBoat,ItemMaterialWood,1);
         if(tier>=TownTier) {
-            shelf.goods(ItemCategorySpecial,SpecialItemHangGlider,ItemMaterialWood,1);
-            shelf.goods(ItemCategorySpecial,SpecialItemBoat,ItemMaterialWood,1);
             shelf.goods(C,ConsumableBomb,0,shelf.pile(1),shelf.level);
         }
         // 2.2.39: the angler's split-cane rod and glowcap bait (WollayAngling.h) beside the camp
@@ -303,30 +303,10 @@ void stockTrade(World &w,Spawn &s,int trade,int tierValue,int landValue,bool col
     }
 }
 
-// 2.2.40 (TravelWays.h): a river runs past the town: its channel (riverDistance under .02, where the
-// generator digs) within a few hundred blocks of the walls.
-bool riverTown(World &w,const TownPlan &town)
-{
-    for(int ring=0;ring<3;++ring) for(int i=0;i<16;++i) {
-        const float a=float(i)*.3927f,r=float(town.extent)+60.f+80.f*float(ring);
-        const int x=town.cx+int(std::lround(std::cos(a)*r)),y=town.cy+int(std::lround(std::sin(a)*r));
-        if(x>=0 && y>=0 && w.riverDistance(x,y,nullptr)<.02f)return true;
-    }
-    return false;
-}
-
 void stockCounter(World &w,Spawn &s,int trade,const TownPlan &town,Biome land,int level,unsigned key)
 {
     stockTrade(w,s,trade,int(settlement::tierOf(town)),int(land),w.blendedTemperature(town.cx,town.cy)<.3f,level,key);
-    // 2.2.40: a river hamlet's or village's general store keeps a boat on the back wall, as a town's
-    // does (appended after every other item, no draw, so the rest of the stock is unchanged).
-    if(trade==settlement::Grocer && settlement::tierOf(town)<settlement::TownTier &&
-       w.m_livingGeography && w.m_marketTerritories>=7 && riverTown(w,town)) {
-        Item boat;
-        boat.category=ItemCategorySpecial;boat.id=SpecialItemBoat;boat.material=ItemMaterialWood;boat.level=1;
-        boat.rarity=ItemRarityWhite;boat.modifier=0;boat.flags=0;
-        s.inventory.add(boat,0);
-    }
+
 }
 
 // The bakery and stable seats of a tiered town: prepared food at the bakery, pet food at the

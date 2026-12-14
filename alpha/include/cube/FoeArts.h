@@ -218,7 +218,7 @@ inline const Def &def(int art)
          "its abdomen lifts and a pale lane runs out toward you", "step off the lane; jump the web strips it leaves"},
         {"Egg Sacs", "egg_hatch", KProps, 0, PropEgg, 2, 900, 22000, 0.f, 16.f, 1.f, 2.5f, 0.f, 0, 0, 5000, 0.f, 0.f,
          .92f, .9f, .75f, SoundSlimeGroan, 1.2f, false, false,
-         "it squats and lays pale sacs that swell", "smash the sacs (two blows) before they hatch"},
+         "it squats and lays pale sacs that swell", "strike or shoot each sac before it hatches"},
         {"Dung Boulder", "gear_saws", KRoll, 0, PropBoulder, 1, 900, 14000, 4.f, 16.f, 16.f, 1.3f, 1.4f, 900, 0, 0, 14.f, 7.f,
          .5f, .4f, .26f, SoundSmashJump, .7f, false, false,
          "it turns its back and scrapes; a lane marks the roll", "step out of the lane"},

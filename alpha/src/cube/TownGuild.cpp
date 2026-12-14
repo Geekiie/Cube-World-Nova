@@ -1,3 +1,4 @@
+#include "CampGround.h"
 #include "cube/Fieldcraft.h"
 #include "cube/KeeperNames.h"
 #include "cube/SkillTreeFx.h"
@@ -12,6 +13,7 @@
 #include "cube/TownGuildGoods.h"
 #include "cube/WollayDungeonState.h"
 #include "cube/TownDepths.h"
+#include "DepthRun.h"
 #include "cube/TravelerIdentity.h"
 #include "cube/WorldBlocks.h"
 #include "cube/Creature.h"
@@ -40,6 +42,8 @@
 #include <limits>
 
 #include "MoonGoods.h"
+#include "GuildParty.h"
+#include <functional>
 namespace cube { namespace guild {
 namespace {
 std::string bookKey(const Creature &p){return traveler::key("nova/guild/v1/",p.m_legacySeal.data());}
@@ -218,8 +222,9 @@ void coinPassage(World &w,Creature &p,int words,int copper,ServerUpdates &out,in
     e.anchor=copper;e.layer=note;
     out.scarPassages.push_back(e);
 }
-static int settle(World &w,Creature &p,Book &b,const Job &j,ServerUpdates &out) {
-    if (!w.m_livingGeography) return write(w,p,b)?Paid:0;
+static int settle(World &w,Creature &p,Book &b,const Job &j,ServerUpdates &out,const std::function<bool()> &close) {
+    if (!w.m_livingGeography)
+        return w.m_database.writeAtomically([&]{return close() && write(w,p,b);})?Paid:0;
     if (j.kind<Cull || j.kind>Remedy) return 0;
     CivicRoll roll;
     if (!readRoll(w,j.x,j.y,roll)) return 0;
@@ -231,7 +236,7 @@ static int settle(World &w,Creature &p,Book &b,const Job &j,ServerUpdates &out) 
     BytesIO personal,shared;
     personal.write(&b,sizeof b); shared.write(&roll,sizeof roll);
     if(!w.m_database.writeAtomically([&] {
-        if(!w.m_database.write(bookKey(p),personal) || !w.m_database.write(civicKey(j.x,j.y),shared))return false;
+        if(!close() || !w.m_database.write(bookKey(p),personal) || !w.m_database.write(civicKey(j.x,j.y),shared))return false;
         if(!appendReturn(w,p,j))return false;
         if(j.kind==Rescue) {
             // The scouts come home and spend the next evenings at the town's inn (GuildHomes.inl).
@@ -274,8 +279,8 @@ static int settle(World &w,Creature &p,Book &b,const Job &j,ServerUpdates &out) 
     return j.kind==Remedy?FamilyThanks:Paid;
 }
 // The finished job is struck from the book and the hall's rolls, and its reward goes into the traveler's purse.
-int pay(World &w,Creature &p,Book &b,const Job &j,ServerUpdates &out) {
-    const int result=settle(w,p,b,j,out);
+int pay(World &w,Creature &p,Book &b,const Job &j,ServerUpdates &out,const std::function<bool()> &close) {
+    const int result=settle(w,p,b,j,out,close);
     if(result)coinPassage(w,p,CoinPaid,coin(j.reward),out);
     return result;
 }
@@ -352,13 +357,16 @@ Job offerAt(World &w,int townX,int townY,int role,bool *hardOut=nullptr){
     unsigned h=wollay::landHash(day,role,0x53);bool hard=(h%13)==0;
     struct Report { bool &hard; bool *out; ~Report(){ if(out)*out=hard; } } report{hard,hardOut};
     if(role==Messenger && day%4==0)return j;
-    if(w.m_livingGeography && (h>>3)%3u && settled(w,j.x,j.y))return j;
+    // Reserve the herbalist's paper for an entry-level delve, even in a settled hall.
+    // The survey desk also needs a real fallback when no outdoor expedition fits.
+    if(role==Herbalist)hard=false;
+    if(role!=Herbalist && role!=Cartographer && w.m_livingGeography && (h>>3)%3u && settled(w,j.x,j.y))return j;
     int theme=-1;
     const bool commission = w.m_livingGeography && hard && role == Factor;
     if(role==Herbalist || role==Cartographer || role==Messenger || commission){
         const int count=town_depths::reachableFloors(w,j.x,j.y);
         if(count<1)return j;
-        j.floor=commission ? count-1 : int((h>>8)%unsigned(count));
+        j.floor=role==Herbalist ? 0 : commission ? count-1 : int((h>>8)%unsigned(count));
         theme=town_depths::floorTheme(w,j.x,j.y,j.floor);
         if(theme<0 || theme>=GalleryThemeCount)return j;
         j.flags=(theme+1)<<ThemeShift;
@@ -894,7 +902,14 @@ static bool partyPeer(World &w,Creature &leader,Creature *peer) {
         peer->m_legacySeal!=traveler::Seal{} && peer->m_legacySeal!=leader.m_legacySeal &&
         !w.isHostile(&leader,peer);
 }
+#include "GuildParty.inl"
+static void gatherOrder(World &w,const Job &j,ServerUpdates &out,bool fresh) {
+    if((j.kind==Delve || j.kind==Remedy) && j.progress<j.needed)
+        town_depths::supplyOrder(w,j.x,j.y,j.floor,j.subject,j.needed-j.progress,out,fresh);
+}
 static void shareOrder(World &w,Creature &leader,int n,const Job &today,ServerUpdates &out) {
+    leader.m_guildActive=1;
+    gatherOrder(w,today,out,true);
     for(auto &entry:w.m_creatures) {
         auto *peer=entry.second;
         if(!partyPeer(w,leader,peer))continue;
@@ -903,7 +918,7 @@ static void shareOrder(World &w,Creature &leader,int n,const Job &today,ServerUp
         auto receipt=receiptKey(*peer,today,n);
         if(reserved(w,receipt))continue;
         b.jobs[n]=today;
-        if(!record(w,*peer,b,receipt))continue;
+        if(!acceptTogether(w,jobParty(today,n),leader,*peer,[&]{return record(w,*peer,b,receipt);}))continue;
         peer->m_guildActive=1;
         say(w,*peer,0,Taken,today,out);
         sendJournal(w,*peer,out);
@@ -932,7 +947,7 @@ static void acceptNotice(World &w,Creature &p,int x,int y,int n,const plasma::Ve
         }
         const std::string receipt=receiptKey(p,today,n);
         j=today;
-        if(!record(w,p,b,receipt))return;
+        if(!acceptTogether(w,jobParty(today,n),p,p,[&]{return record(w,p,b,receipt);}))return;
         shareOrder(w,p,n,j,out);
         p.m_guildActive=1;
         if(j.kind==Survey)town_depths::openSurvey(w,j.x,j.y,j.floor,out);
@@ -973,7 +988,7 @@ void clerkTalk(World &w,Creature &p,Creature &npc,ServerUpdates &out) {
         Job &j=b.jobs[n];
         if(!j.kind || j.x!=x || j.y!=y || j.progress<j.needed)continue;
         Job done=j;j=Job{};
-        const int result=pay(w,p,b,done,out);
+        const int result=payOrder(w,p,b,n,done,out);
         if(!result)return;
         say(w,p,npc.m_id,result,done,out);
         const int before=guildRank(m.done);
@@ -1002,6 +1017,8 @@ void say(World &w,Creature &p,long long who,int words,const Job &j,ServerUpdates
     // Patch 712 (the player: "The quest said to get the flower in the root commons, but the level 1 floor is the mudroot
     // burrows"): the floor's own look rides in the second byte, and the words name the floor by it.
     if(contractTheme(j)>=0) {
+        // A carried order can predate a new floor deal. Report the floor
+        // actually provisioned for it, even if its old crop family changed.
         const int look=town_depths::floorLook(w,j.x,j.y,j.floor);
         if(look>=0 && look<255)e.move|=(look+1)<<8;
     }
@@ -1285,7 +1302,7 @@ void talk(World &w,Creature &p,Creature &npc,ServerUpdates &out){
         if(j.x!=today.x || j.y!=today.y){say(w,p,npc.m_id,Elsewhere,j,out);return;}
         if(j.progress<j.needed){say(w,p,npc.m_id,Working,j,out);return;}
         Job done=j;j=Job{};
-        int result=pay(w,p,b,done,out);
+        int result=payOrder(w,p,b,n,done,out);
         if(result) {
             say(w,p,npc.m_id,result,done,out);
             if(roll && signed_) {
@@ -1309,7 +1326,7 @@ void talk(World &w,Creature &p,Creature &npc,ServerUpdates &out){
         if(!w.m_database.write(familyKey(today.x,today.y),&waiting,1))return;
     }
     if(!confirm(w,p,npc.m_id)){say(w,p,npc.m_id,Offer,today,out);return;}
-    j=today;if(!record(w,p,b,receipt))return;
+    j=today;if(!acceptTogether(w,jobParty(today,n),p,p,[&]{return record(w,p,b,receipt);}))return;
     shareOrder(w,p,n,j,out);
     if(j.kind==Survey)town_depths::openSurvey(w,j.x,j.y,j.floor,out);
     say(w,p,npc.m_id,Taken,today,out);
@@ -1556,7 +1573,7 @@ void handIn(World &w,Creature &p,Creature &npc,int x,int y,ServerUpdates &out) {
         Job &j=b.jobs[n];
         if(!j.kind || j.x!=x || j.y!=y || j.progress<j.needed)continue;
         Job done=j;j=Job{};
-        const int result=pay(w,p,b,done,out);
+        const int result=payOrder(w,p,b,n,done,out);
         if(!result)return;
         say(w,p,npc.m_id,result,done,out);
         paid=true;
@@ -1707,6 +1724,7 @@ void tick(World &w,Creature &p,int ms,ServerUpdates &out){
     for(auto &j:b.jobs){
         if(!j.kind)continue;active=true;
         if(j.progress>=j.needed)continue;
+        gatherOrder(w,j,out,false);
         if(j.kind==Survey || j.kind==Rescue){
             int x,y,f;if(!town_depths::locate(w,p.m_entityData.position,x,y,f)||x!=j.x||y!=j.y||f!=j.floor)continue;
             if(j.kind==Rescue){rescue(w,p,b,j,out);continue;}

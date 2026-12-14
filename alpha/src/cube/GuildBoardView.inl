@@ -121,10 +121,9 @@ bool belowGround(const ServerUpdates::ScarPassage &e) {
     }
 }
 // 2.2.224 (the player: "the poster board is for like overworld quests"): the board shows the work out in the country;
-// a paper for the depths or a dungeon is listed by the job desks inside (GuildMenuView.inl), unless it is already
-// the traveler's own (it stays on the board, with its seal, until it is handed in).
+// The board and clerk show the same papers, including the hall's underground work.
 bool onBoard(const Paper *p) {
-    return p && p->e.layer && (!belowGround(p->e) || (state(p->e) & guild::NoticeYours));
+    return p && p->valid && p->e.layer;
 }
 // Patch 712 (the player, 2026-12-07: "she told me the thing where I need to drop it beside her. I told you to fix this.
 // It should be me talking to them and they have a slot for me to hand them the item for the quest, or just like a
@@ -406,7 +405,7 @@ bool drawFixture(GameController &g,const Zone::ObjectState &o,float distanceSqua
     if(!fixture(o.unused38))return false;
     if(!guild::notice(o.unused38))return true; // a fingerpost is its blocks
     const auto *p=paperFor(o.occupantId,o.unused38-guild::NoticeTag);
-    if(!onBoard(p) || distanceSquared>48.f*48.f)return true; // 2.2.224: the depths' papers are at the desks
+    if(!onBoard(p) || distanceSquared>48.f*48.f)return true;
     const unsigned s=state(p->e);
     const int light=(std::max)(70,g.m_world.cubeLight(int(o.position[0]),int(o.position[1]),int(o.position[2])+1,nullptr,0));
     const float alpha=distanceSquared>fadeStart*fadeStart?1.f-(std::sqrt(distanceSquared)-fadeStart)/(fadeEnd-fadeStart):1.f;
@@ -593,6 +592,10 @@ void drawCard(GameController &g) {
     const auto request=dialog_menu::wrapText(guild::line(words),10.f,W-2*pad-2*paperIn,7);
     std::wstring sign=card.offer?std::wstring(L"Asked of you face to face"):std::wstring(L"Posted by the Adventurers' Guild");
     if(!town.empty())sign+=L", "+town;
+    if(guild::noticeGathered(e)) {
+        const auto source=guild::noticeWhere(e);
+        if(!source.empty())sign=L"Gather in "+source;
+    }
     const float paperTop=headerH+12.f*k;
     const float paperH=paperIn+lineStep*float(request.size())+20.f*k;
     // The details on a grid: the label column as wide as its widest label, each value wrapping under itself.

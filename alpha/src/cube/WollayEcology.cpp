@@ -1,3 +1,4 @@
+#include "CampGround.h"
 #include "cube/CaravanEscort.h"
 #include "cube/RaidPost.h"
 #include "cube/WollayEcology.h"
@@ -245,38 +246,22 @@ void guise(Creature::Appearance &a,Role r) {
     a.tailModel=-1; // The cold eyes are stitched or carved directly into the disguise.
 }
 // Keep the Alpha four-legged gait. Both front and rear hoof sockets use the same leg.
-void meadowBody(Creature::Appearance &a,bool deer,bool grown) {
-    const std::string prefix=deer?"meadow-fawn-":"meadow-horse-";
+void meadowBody(Creature::Appearance &a,bool grown) {
+    const std::string prefix="meadow-fawn-";
     auto part=[&](const char *name,int fallback) {
         return nova::modelSlot("zz-nova-fieldcraft",prefix+name+".cub",fallback);
     };
     a.chestModel=part("body",a.chestModel);
-    a.headModel=part(deer && grown?"hart-head":"head",a.headModel);
+    a.headModel=part(grown?"hart-head":"head",a.headModel);
     a.handsModel=a.feetModel=part("hoof",a.feetModel);
     a.tailModel=part("tail",a.tailModel);
-    // Patch 725 (the player: "Can you shrink the horses a bit and remake the 3d model. They look wonky"): the wild
-    // horse is a new sculpt (.nova-work/races/horse725.py: a barrel with withers and a rump, a neck and head
-    // with mane, forelock, ears and a blaze, legs with knee, sock and hoof, a hanging tail) drawn at one scale,
-    // and stands a seventh smaller: its back is about a traveler's height, where it was a third taller.
-    // The places are that script's, in model units. The deer keeps its parts and places.
-    if(!deer) {
-        const float width=1.55f;
-        a.size={width,width*1.42f,width*1.74f};
-        a.chestPosition={0,0,2.24f};
-        a.headPosition={0,9.6f,8.64f};
-        a.handsPosition={2.f,2.3f,-5.36f}; // the walk draws the fore legs 2.1 further forward
-        a.feetPosition={2.f,-4.4f,-5.36f};
-        a.tailPosition={0,-8.4f,.24f};
-        a.chestScale=a.headScale=a.handsScale=a.feetScale=a.tailScale=.8f;
-        return;
-    }
-    const float width=deer?(grown?1.58f:1.16f):1.80f;
+    const float width=grown?1.58f:1.16f;
     a.size={width,width*1.42f,width*1.74f};
     a.chestPosition={0,0,2.35f};
-    a.headPosition={0,7.5f,deer && grown?8.35f:6.8f};
+    a.headPosition={0,7.5f,grown?8.35f:6.8f};
     a.handsPosition={3.35f,5.1f,-4.6f};
     a.feetPosition={3.35f,-5.7f,-4.6f};
-    a.tailPosition={0,-8.f,deer?2.8f:.5f};
+    a.tailPosition={0,-8.f,2.8f};
     a.chestScale=.95f;a.headScale=.86f;a.handsScale=a.feetScale=.85f;a.tailScale=.90f;
 }
 void change(Creature &c,Role r,State s) {
@@ -322,7 +307,7 @@ void change(Creature &c,Role r,State s) {
     }
     if (r==Fawn && s==Grown) {
         const auto sole=e.position[2]-Fixed(e.appearance.size[2]*.5f);
-        meadowBody(e.appearance,true,true);
+        meadowBody(e.appearance,true);
         e.position[2]=sole+Fixed(e.appearance.size[2]*.5f);
         strcpy_s(e.name,sizeof e.name,"Grove Hart");
     }
@@ -391,12 +376,8 @@ void dress(Spawn &s,bool living) {
     Role r=role(s.questZone[2]);
     if (mimic(r)) guise(s.appearance,r);
     if (roostSpirit(r)) dressVisitor(s,r);
-    if (r==Fawn) meadowBody(s.appearance,true,false);
-    if (living && s.race==RaceHorse && s.questZone[2]==0 && !s.missionResident && !s.name[0] && s.classType==ClassNone &&
-        (s.hostilityType==HostilityEnemy || (s.hostilityType==HostilityFriendlyNpc && !s.m_behavior))) {
-        s.hostilityType=HostilityEnemy; // Alpha's peaceful, targetable wild animal faction
-        meadowBody(s.appearance,false,true);
-    }
+    if (r==Fawn) meadowBody(s.appearance,false);
+    // Leave ordinary horses exactly as fillAppearance created them.
 }
 bool present(World &w,Zone &z,int t) {
     auto r=role(t);

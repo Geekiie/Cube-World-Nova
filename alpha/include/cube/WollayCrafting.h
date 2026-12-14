@@ -20,7 +20,32 @@ inline bool validIngredient(const Ingredient &line) {
     return line.quantity>0 && line.item.category!=ItemCategoryNone &&
            line.item.spiritCount>=0 && line.item.spiritCount<=Item::SpiritCapacity;
 }
+inline bool poultice(const Item &i) {
+    // Preserve the original saved item and remedy ID, only change its recipe and shelf.
+    return i.category==ItemCategoryConsumable && i.id==ConsumableLifePotion && i.modifier==0x17610003;
+}
+inline bool bottled(const Item &i) {
+    return i.category==ItemCategoryConsumable && !poultice(i) &&
+        (i.id==ConsumableLifePotion || i.id==ConsumableCactusPotion || i.id==ConsumableManaPotion ||
+         i.id==ConsumableFocusDraught || i.id==ConsumableVigorTonic);
+}
 inline Formula recipeForBook(Formula formula) {
+    if(poultice(formula.result)) formula.workstationRequired=WorkstationNone;
+    if(bottled(formula.result) && !formula.ingredients.empty()) {
+        const bool flask=std::any_of(formula.ingredients.begin(),formula.ingredients.end(),[](const Ingredient &line){
+            return line.item.category==ItemCategoryMaterial &&
+                (line.item.id==MaterialItemFlask || line.item.id==MaterialItemWaterFlask);
+        });
+        if(!flask) {
+            Ingredient water;
+            water.item.category=ItemCategoryMaterial;
+            water.item.id=MaterialItemWaterFlask;
+            water.item.level=1;
+            water.quantity=1;
+            formula.ingredients.push_back(water);
+        }
+        if(formula.workstationRequired==WorkstationWater)formula.workstationRequired=WorkstationNone;
+    }
     std::vector<Ingredient> combined;
     for(const auto &line:formula.ingredients) {
         if(!validIngredient(line)) { formula.ingredients.clear();return formula; }
@@ -71,7 +96,9 @@ inline CraftResult completeRecipe(World &world,Creature &player,const Formula &f
 {
     result=formula.result;
     extra=false;
-    if(formula.ingredients.empty() || result.category==ItemCategoryNone)return MissingIngredients;
+    if(formula.ingredients.empty() || result.category==ItemCategoryNone ||
+       result.level>player.m_entityData.level || (bottled(result) && !sameRecipe(formula,recipeForBook(formula))))
+        return MissingIngredients;
     auto available=player.m_inventory.m_inventoryTabs;
     for(const auto &ingredient:formula.ingredients) {
         if(!validIngredient(ingredient))return MissingIngredients;

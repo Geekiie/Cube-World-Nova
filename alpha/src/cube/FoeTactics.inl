@@ -819,6 +819,7 @@ inline int company(World &w, Creature &c, float reach, bool kin)
         if (b.hp <= 0.f || b.hostilityType != HostilityEnemy || (kin && b.race != e.race) ||
             Vec(b.position - e.position).squaredLength() > reach * reach)
             continue;
+        if (disengaged(*o)) continue;
         if (!kin && (o->isPeaceful() != gentle || ((o->m_foe.flags & Engaged) && o->m_foe.phase == Flee)))
             continue;
         if (++n >= 3)
@@ -1258,8 +1259,19 @@ void calm(Creature &c)
     m.special = m.primary; // a boss's borrowed roar or a style's second special goes back to the first
     m.artNow = 0;          // 2.2.19: an art stops with the fight (its props fade on their own)
     m.hasteMs = 0;
+    const bool left = m.phase == Flee && !bossTier(c);
     m.flags = 0;
-    m.flags2 = 0;
+    m.flags2 = left ? Disengaged : 0;
+    if (left) {
+        c.m_aggro.clear();
+        c.m_hitCounts.clear();
+        c.m_playerPursuit.travelers.clear();
+        c.m_opponentId = 0;
+        c.clearPath();
+        e.binaryToggles.fastMovement = false;
+        e.binaryToggles.faceAim = false;
+        halt(e);
+    }
     m.reactCd = 0;
     m.phase = Idle;
     m.focus = 0;
@@ -1314,7 +1326,7 @@ void rally(World &w, Creature &c, Creature &target)
             continue;
         if (Vec(o->m_entityData.position - c.m_entityData.position).squaredLength() > 24.f * 24.f)
             continue;
-        if (!w.isHostile(o, &target))
+        if (disengaged(*o) || !w.isHostile(o, &target))
             continue;
         float &a = o->m_aggro[target.m_id];
         a = (std::max)(a, 1.f);
@@ -1335,7 +1347,7 @@ bool findAlly(World &w, Creature &c, Pos &at)
     for (auto &entry : w.m_creatures) {
         Creature *o = entry.second;
         if (!o || o == &c || o->m_entityData.hostilityType != HostilityEnemy || o->m_entityData.hp <= 0.f ||
-            o->isPeaceful() || o->m_foe.phase == Flee)
+            disengaged(*o) || o->isPeaceful() || o->m_foe.phase == Flee)
             continue;
         const float d2 = Vec(o->m_entityData.position - c.m_entityData.position).squaredLength();
         if (d2 < 10.f * 10.f) {
@@ -2250,6 +2262,17 @@ Profile tuned(Creature &c, const Mind &m)
 // Slimes split when a big one is badly hurt (the player's brief: "slimes bounce and split"): two small ones hop
 // off it, already angry at whoever hit it. They are summoned bodies (AppearanceFlagSummoned: no loot, no
 // further split, gone once nobody is within 80 blocks), and the world holds at most 24 of them.
+inline void dressPuffling(const Creature &owner, Creature::EntityData &b)
+{
+    if (std::strncmp(owner.m_entityData.name, "Old Puffmother", 15) != 0) return;
+    if (const auto *body = dungeon_bosses::bodyNamed("Puffball Roller")) {
+        dungeon_bosses::shape(*body, b.appearance, &b.equipment);
+        b.appearance.appearanceFlags |= 1 << AppearanceFlagSummoned;
+        std::memset(b.name, 0, sizeof(b.name));
+        std::strncpy(b.name, body->foe.name, sizeof(b.name)-1);
+    }
+}
+
 void split(World &w, Creature &c, Creature &t, ServerUpdates *out)
 {
     auto &e = c.m_entityData;
@@ -2291,6 +2314,7 @@ void split(World &w, Creature &c, Creature &t, ServerUpdates *out)
         if (dungeon_bosses::bodyOf(c)) {
             b.questZone = plasma::Vector<3, int>(e.questZone[0], e.questZone[1], dungeon_bosses::SummonTag);
             std::memcpy(b.name, e.name, sizeof(b.name));
+            dressPuffling(c, b);
         }
         const float side = i ? 1.f : -1.f;
         b.position = e.position;
@@ -2355,6 +2379,7 @@ bool struck(World &w, Creature &c, Creature &t, Mind &m, ServerUpdates *out)
                 it = it->second - now <= 0 ? until.erase(it) : std::next(it);
         for (int i = 0; i < roused; ++i) {
             Creature &o = *birds[i];
+        if (disengaged(o)) continue;
             const bool fresh = !until.count(o.m_id);
             until[o.m_id] = now + FrenzyMs;
             float &a = o.m_aggro[t.m_id];
@@ -2598,6 +2623,14 @@ Verdict drive(World &w, Creature &c, Creature &t, int elapsed, ServerUpdates *ou
     m.hurt *= decay;
     const float struck = m.hurt - m.lastHurt * decay; // a blow since the last tick (noteHit adds to hurt)
     m.lastHurt = m.hurt;
+    // A real blow during flight can turn a fighter around. Skittish prey
+    // keep running. Proximity, a whiff and a pack call add no hurt.
+    if (m.phase == Flee && struck > 0.f && !boss && st.move != MoveTimid) {
+        m.flags |= Fled;
+        m.reactCd = 700;
+        e.binaryToggles.fastMovement = false;
+        enter(m, Stalk, 350);
+    }
     hazardTick(w, c, t, m, elapsed, out);
     // Patch 714: a roused flock calms when its time is up; a blow on a farm animal is weighed (flock::struck).
     if (!boss && flock::frenzied(c) && flock::over(w, c, t))
@@ -2649,7 +2682,7 @@ Verdict drive(World &w, Creature &c, Creature &t, int elapsed, ServerUpdates *ou
             beginSkill(w, c, t, m, s, out);
             return Hold;
         }
-    } else if (!boss && !(m.flags & Enraged) && m.phase != Special &&
+    } else if (!boss && !(m.flags & Enraged) && m.phase != Special && m.phase != Flee &&
                (st.enrage < 0.f ? enrages(c, m.family) && health < .3f : health < st.enrage)) {
         // 2.2.16: a style's own threshold (orcs, gnolls and werewolves at half health; golems never).
         enrage(c, m, out);
@@ -2671,8 +2704,7 @@ Verdict drive(World &w, Creature &c, Creature &t, int elapsed, ServerUpdates *ou
         if (m.phase != Flee)
             enter(m, Flee, between(m, 2500, 4000));
         if (s.d > 28.f || m.sinceEngage > 30000) {
-            halt(e);
-            c.m_aggro.erase(t.m_id);
+            calm(c);
             return Hold;
         }
         if (m.phaseMs >= m.phaseLen)
@@ -2707,17 +2739,12 @@ Verdict drive(World &w, Creature &c, Creature &t, int elapsed, ServerUpdates *ou
             const float tx=-y*side,ty=x*side;
             if(clear(tx,ty)){x=tx;y=ty;}
             else if(clear(-tx,-ty)){x=-tx;y=-ty;}
-            else {x=s.ux;y=s.uy;m.phaseLen=m.phaseMs;}
+            else {calm(c);return Hold;}
         }
         steer(e, x, y, 80.f);
         if (m.phaseMs >= m.phaseLen) {
-            Pos ally;
-            if (packs(m.family) && findAlly(w, c, ally)) {
-                m.mark = ally;
-                enter(m, Regroup, 3000);
-            } else {
-                enter(m, Stalk, 600);
-            }
+            if (boss) enter(m, Stalk, 600);
+            else calm(c);
         }
         return Hold;
     }

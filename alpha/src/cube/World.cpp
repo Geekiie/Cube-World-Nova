@@ -82,6 +82,7 @@
 #include "cube/Sprite.h"
 #include "cube/StatCurves.h"
 #include "cube/SmithTempers.h"
+#include "ForgeArts.h"
 #include "cube/MiningStrike.h"
 #include "cube/SeaCountry.h"
 #include "cube/CombatMoves.h"
@@ -974,7 +975,7 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
         town_depths::provoke(*this,*target,*attacker);
         country::sharedFoe(*this,*attacker,*target);
     }
-    if (hit.damage > 0.0f) {
+    if (hit.damage > 0.0f && !smoke_cover::hidden(*target)) {
         target->m_stealth -= hit.damage * 0.25f /
                              (float)pow(2.0, (target->m_entityData.level - 1 + target->m_entityData.rarity) * 0.25f);
         if (target->m_stealth < 0.0f)
@@ -1476,6 +1477,8 @@ const int StunRecoveryCooldownMs = 3000;
 // spirits, the hit flash and the hit's sound, the push, bulwark buffs, an ambush's poison, a groan
 // on a critical hit and the stun chance. Every outcome is queued as a hit and, on the server,
 // applied at once.
+#include "ForgeArtHits.inl"
+
 bool World::attackCreature(Creature *target, Creature *attacker, float damage, bool critical, bool powered,
                            float stunChance, const plasma::Vector<3, Fixed> &position,
                            const plasma::Vector<3, float> &direction, ServerUpdates *updates,
@@ -2090,6 +2093,8 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
         hit.stunTime=(std::max)(hit.stunTime,foe::pendingStagger());
     // 2.2.18: the book's owner takes shorter stuns and Last Stand holds a killing blow; the owner's own
     // blow heals, restores mana or sets burning (SkillTreeWorld.h).
+    if (!m_client && attacker && updates)
+        forge_art::strike(*this,*attacker,*target,hit,*updates,changedZones);
     if (skill_tree::owns(*this, target)) {
         hit.stunTime = skill_tree::stunFor(*target, hit.stunTime);
         hit.damage = skill_tree::lastStand(*this, *target, hit.damage, updates);
@@ -2236,6 +2241,8 @@ std::wstring World::createItemName(const Item &item)
     }
     if(const int temper=smithy::temper(item);temper>=0) {
         Item plain=item;plain.formulaCategory=0;
+        const int art=forge_art::read(item);
+        if(art>=0)return std::wstring(forge_art::designs[art].name)+L" "+createItemName(plain);
         return smithy::prefix(temper)+createItemName(plain);
     }
     if (auto* name=nova::itemName(item)) return *name;
@@ -3865,8 +3872,8 @@ void World::lighting(const plasma::Vector<3, Fixed> &position, plasma::Vector<4,
                      plasma::Vector<4, float> &frontLight, plasma::Vector<4, float> &backLight,
                      plasma::Vector<4, float> &fogColor)
 {
-    float normalizedDistanceFromNoon = fabs(m_time * 2.0f / float(24 * World::MillisecondsPerHour) - 1.0f);
-    float daylight = (float)pow(1.0f - (float)pow(normalizedDistanceFromNoon, 3.0), 4.0);
+    const float daylight = glade::localSun(m_time, m_livingGeography, m_generationSeed,
+                                            int(position[0]), int(position[1])).light;
     bool underwater = (getBlock(position[0], position[1], position[2], 0).type & BlockTypeMask) == BlockWater;
     fogColor = plasma::Vector<4, float>(0.4f, 0.4f, 0.4f, 1.0f);
 
@@ -4389,6 +4396,11 @@ Zone::Object *World::object(const plasma::Vector<3, int> &id)
 // 's onAttack.
 void World::onAttack(Creature *attacker, Creature *target, ServerUpdates *updates)
 {
+    if (target->m_entityData.hostilityType == HostilityEnemy && smoke_cover::hidden(*attacker)) {
+        target->m_aggro.erase(attacker->m_id);
+        if (target->m_opponentId == attacker->m_id) target->m_opponentId = 0;
+        return;
+    }
     AggroPacket packet;
     packet.targetId = attacker->m_id;
     packet.creatureId = target->m_id;
@@ -4398,6 +4410,12 @@ void World::onAttack(Creature *attacker, Creature *target, ServerUpdates *update
         Creature *&creature = it->second;
         if (creature && creature != attacker && creature != target && areEnemies(creature, attacker)) {
             const auto &neighbor=creature->m_entityData,&victim=target->m_entityData;
+            // A nearby enemy merely noticing a player also calls onAttack.
+            // Never enlist a green wild mole in that alert. A direct hit still
+            // gives the actual victim threat, and red encounter moles keep it.
+            if(foe::disengaged(*creature))continue;
+            if(neighbor.race==RaceMole && neighbor.hostilityType==HostilityEnemy &&
+               !neighbor.ownerId && creature->isPeaceful())continue;
             if(neighbor.hostilityType==HostilityEnemy && !neighbor.ownerId && m_livingGeography && m_marketTerritories>=7 && town_depths::wildResident(neighbor.questZone[2])) {
                 // An attacked wolf can call its pack. A moth, bear or other passing animal has its own senses.
                 if(victim.ownerId || victim.hostilityType!=HostilityEnemy || !town_depths::wildResident(victim.questZone[2]) || neighbor.questZone[0]!=victim.questZone[0] ||

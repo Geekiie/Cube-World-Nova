@@ -147,7 +147,12 @@
 #include "cube/GuildSurveyFinds.h"
 #include "cube/DragonFlight.h"
 #include "cube/PartyRoster.h"
-#include "CompassLayout.h"
+#include "CompanyRows.h"
+#include "cube/TravelRemedies.h"
+#include "cube/CookingMeal.h"
+#include "cube/Elixirs.h"
+#include "cube/Fieldcraft.h"
+#include "LinePressure.h"
 #include "cube/InterfaceStyle.h"
 #include "cube/TownGuild.h"
 #include "cube/QuestScenarios.h"
@@ -176,6 +181,7 @@ namespace {
 #include "TravelWaysDraw.inl" // 2.2.40: the carter's wagon, a portaged boat
 #include "WardBarrowView.inl"
 #include "FishingHud.inl"
+#include "BuffHud.inl"
 #include "RoadSignModel.inl"
 #include "ShopSignModel.inl"
 #include "WindowFrames.inl"   // patch 732: the lattice windows of buildings
@@ -325,7 +331,8 @@ template<> void blend(float &value, const float &target, int steps, float rate)
 // A light gathered for the frame.
 static bool burningPlantLamp(const World &world,const Plant &plant) {
     const bool ward=plant.type==PlantLantern02 && plant.color[0]==.68f && plant.color[1]==.48f && plant.color[2]==.28f;
-    return !ward || world.m_time<7*World::MillisecondsPerHour || world.m_time>=18*World::MillisecondsPerHour ||
+    return !ward || glade::localSun(world.m_time,world.m_livingGeography,world.m_generationSeed,
+        int(plant.position[0]),int(plant.position[1])).light<.57f ||
         wollay::wardRaining(world.m_generationSeed,world.m_day,world.m_time,int(plant.position[0]),int(plant.position[1]));
 }
 // 2.2.18: what lies 2..9 blocks over a light (leaves and trunks aside): 0 open sky, 1 a roof of rock or
@@ -730,8 +737,9 @@ void GameController::render()
     std::vector<Chunk *> visibleChunks;
     std::vector<FrameLight> lights;
     // 1 at noon, 0 at midnight.
-    float daylight =
-        pow(1.0f - pow((float)m_world.m_time * 2.0f / float(24 * World::MillisecondsPerHour) - 1.0f, 4.0f), 5.0f);
+    const auto solar = glade::localSun(m_world.m_time, m_world.m_livingGeography, m_world.m_generationSeed,
+                                        int(m_cameraPosition[0]), int(m_cameraPosition[1]));
+    float daylight = solar.light;
 
     // Lamps and chunks are culled before the sky is drawn. Use *this* camera
     // and draw origin, and unit plane normals so a radius is in blocks even
@@ -1054,8 +1062,7 @@ void GameController::render()
                 // under rock (a dungeon's groves carried the surface trees' bird calls into the cave).
                 if (4096.0f > chunk->squaredCameraDistance && !m_fieldSoundscape.underground) {
                     int clock = m_world.m_clock;
-                    if (m_world.m_time > 6 * World::MillisecondsPerHour &&
-                        m_world.m_time < 21 * World::MillisecondsPerHour) {
+                    if (solar.light >= .45f) {
                         if (plant->type == PlantBirdAndOwlEmitter) {
                             if (callPeriod(plant->position, clock, 1000) !=
                                     callPeriod(plant->position, clock + m_frameMilliseconds, 1000) &&
@@ -1288,8 +1295,7 @@ void GameController::render()
     // brightness. Not in the ash country, the fire lands or a red moon; caverns and floors set their own.
     float dayBalance=0.f;
     if(openCountry && !underwater) {
-        const float noon=std::fabs(float(m_world.m_time)*2.f/float(24*World::MillisecondsPerHour)-1.f);
-        const float worldDay=std::pow(1.f-noon*noon*noon,4.f);
+        const float worldDay=solar.light;
         const float clear=std::clamp((worldDay-.66f)/.12f,0.f,1.f);
         const float fire=std::clamp(m_world.blendedFirelands(weatherX,weatherY),0.f,1.f);
         const float redMoon=skyState.weather==sky::Weather::RedMoon?std::clamp(skyState.intensity,0.f,1.f):0.f;
@@ -1317,8 +1323,7 @@ void GameController::render()
     // they go, so twilight reads like an early night. Keyed on World::lighting's own day curve, so day
     // and night themselves are unchanged; the overcast, storms and the floors below still apply after.
     if(openCountry && !underwater) {
-        const float noon=std::fabs(float(m_world.m_time)*2.f/float(24*World::MillisecondsPerHour)-1.f);
-        const float worldDay=std::pow(1.f-noon*noon*noon,4.f);
+        const float worldDay=solar.light;
         const float s=std::clamp((.80f-worldDay)/.68f,0.f,1.f);
         const float rise=std::clamp(s/.18f,0.f,1.f),fall=std::clamp((1.f-s)/.18f,0.f,1.f);
         const float weight=rise*rise*(3.f-2.f*rise)*fall*fall*(3.f-2.f*fall);
@@ -1490,7 +1495,7 @@ void GameController::render()
     }
     NOVA_SPAN_END(SkyGrade);
     // The sun turns about the x axis once a day.
-    float sunAngle = (float)((float)m_world.m_time * 2.0f * 3.141592653589793 / 86400000.0);
+    float sunAngle = solar.hour * (6.2831853f / 24.f);
     plasma::Vector<3, float> lightDirection(0.0f, -sin(sunAngle), -cos(sunAngle));
     {
         // 2.2.17: an unloaded place keeps the last known light direction too (placeKnown above).
@@ -2177,7 +2182,7 @@ void GameController::render()
             continue;
         Creature::EntityData &data = creature->m_entityData;
         if(wollay::pilgrim(data.questZone[2]) && (data.questZone[2]&255)==wollay::WagonHost &&
-           (m_world.m_time<7*World::MillisecondsPerHour || m_world.m_time>=18*World::MillisecondsPerHour)) {
+           solar.light<.57f) {
             FrameLight wick;
             wick.position=creature->m_drawnPosition+plasma::Vector<3,Fixed>(canvas::Frame(data).world(
                 .20f,-1.10f,2.22f-.5f*data.appearance.size[2]));
@@ -2239,7 +2244,7 @@ void GameController::render()
             }
         }
         if(legacy::memorial(*creature)==legacy::Dead && (data.questZone[1]&legacy::FloatingMarker) &&
-            (m_world.m_time<6*World::MillisecondsPerHour || m_world.m_time>=18*World::MillisecondsPerHour)) {
+            solar.light<.5f) {
             FrameLight wick;
             // The wick occupies the brass cage above the starboard timber.
             wick.position=creature->m_drawnPosition+plasma::Vector<3,Fixed>(.08f,.20f,.56f);
@@ -2798,11 +2803,6 @@ void GameController::render()
     if(NOVA_ON(Motes)) {
         NOVA_SCOPE(Motes);
         region_light::spawnMotes(*this,daylight,viewerZone,mineAir?mineFloor:-1,cavernAir,underwater);
-        // 2.2.9: the faint glint on exposed ore blocks (OreMining.h), the only sparkle underground.
-        if(cavernAir && !underwater && m_player && !m_mapOpen)
-            ore_mining::glints(m_world,m_oreSurvey,m_player->sightPosition(),m_world.getClock(),
-                [&](float x,float y,float z,float r,float g,float b){
-                    region_light::emit(*this,x,y,z,{0.f,0.f,.06f},{r,g,b,.9f},.045f,700);});
         // Patch 754: a cracked wall sheds a grain of its own stone now and then (CrackedWalls.h); it falls and is gone.
         if(cavernAir && !underwater && m_player && !m_mapOpen)
             cracked_walls::dust(m_world,m_player->sightPosition(),m_world.getClock(),
@@ -3378,8 +3378,9 @@ void GameController::render()
                     plasma::Vector<3, Fixed> position = item->position;
                     // A dropped item bounces once.
                     if (item->dropTime > 0) {
-                        float bounce = (float)(item->dropTime - 250) / 250.0f;
-                        position[2] += Fixed((1.0f - bounce * bounce) * 5.0f);
+                        const float t = std::clamp(item->dropTime / 500.f, 0.f, 1.f);
+                        // The random part of dropTime staggers the release. Never draw below the floor.
+                        position[2] += Fixed(1.6f * t * (2.f - t));
                     }
                     if (!m_player->canUseFormula(item->item))
                         continue;
@@ -3393,8 +3394,8 @@ void GameController::render()
                                         (float)position[2]);
                     itemModel.scale(item->scale, item->scale, item->scale);
                     if((item->flags&(1<<ZoneItemFlagGeneratedMaterial)) && glade::find(item->item)==glade::Nectar) {
-                        float turn=glade::ease((m_world.m_time/3600000.f-17.4f-.001f*(int(position[0])%256))*1.6f);
-                        if(m_world.m_time<5*3600000)turn=1.f;
+                        float turn=glade::ease((m_world.m_time/3600000.f-(glade::Sunset-.6f)-.001f*(int(position[0])%256))*1.6f);
+                        if(m_world.m_time<glade::Sunrise*glade::Hour)turn=1.f;
                         float r=.76f+.33f*turn;
                         itemModel.scale(r,r,.75f+.4f*turn);
                         itemModel.rotateX(18.f*(1.f-turn)+3.f*std::sin(m_world.m_clock*.003f+int(position[1])%256));
@@ -5058,8 +5059,10 @@ void GameController::render()
     // The particles: each a cube, turned, sized and transformed by its matrix; types 0 and 4 take the
     // light of their block (at least 0.2) and fade, the others are opaque.
     m_device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    #include "OreFaces.inl"
     NOVA_SPAN(ParticleDraw);
     std::vector<const Particle*> fishingRipples;
+    std::vector<std::pair<float,const Particle*>> translucentAir;
     for (std::list<Particle>::iterator particle = m_particles.begin(); particle != m_particles.end(); ++particle) {
         if(journey::fordPart(particle->type)) {
             if(particle->age<0 || !isSphereVisible(particle->position,5.f,effectRange))continue;
@@ -5168,6 +5171,14 @@ void GameController::render()
             continue;
         if (airways_draw::drawParticle(*this, *particle, view, tint)) // 2.2.39: an air dash's streak
             continue;
+        // Water writes its surface depth later. A translucent puff cannot own
+        // that depth or the player will see the lake bed through the smoke.
+        if(particle->type==fx::Smoke || particle->type==fx::Haze || particle->type==fx::Breath ||
+           particle->type==fx::Dust || particle->type==fx::Ember) {
+            if(particle->age>=0)translucentAir.emplace_back(
+                plasma::Vector<3,float>(particle->position-m_cameraPosition).squaredLength(),&*particle);
+            continue;
+        }
         if (fx::draw(*this, *particle, view, tint)) // 2.2.16: Nova's effects (NovaFx.inl)
             continue;
         if (tell::drawDecal(*this, *particle, view, tint)) // 2.2.18: enemy telegraph decals (FoeTelegraphFx.h)
@@ -5887,6 +5898,17 @@ void GameController::render()
     m_shader->apply();
 
     NOVA_SPAN_END(WaterDraw);
+    if(!translucentAir.empty()) {
+        std::stable_sort(translucentAir.begin(),translucentAir.end(),[](const auto &a,const auto &b){return a.first>b.first;});
+        m_device->SetRenderState(D3DRS_ZENABLE,TRUE);
+        m_device->SetRenderState(D3DRS_ZWRITEENABLE,FALSE);
+        m_device->SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE);
+        for(const auto &p:translucentAir)fx::draw(*this,*p.second,view,tint);
+        m_device->SetRenderState(D3DRS_CULLMODE,D3DCULL_CW);
+        m_device->SetRenderState(D3DRS_ZWRITEENABLE,TRUE);
+        m_shader->setAlpha(1.f);
+        m_shader->setMaterialColor(tint);
+    }
     // The plants and objects beyond their fade distance, farthest first.
     NOVA_SPAN(DeferredDraw);
     for (std::vector<DeferredSprite>::iterator it = deferred.begin(); it != deferred.end(); it++) {
@@ -6145,12 +6167,13 @@ void GameController::render()
         // The companion's head (or its body) below it.
         Creature *companion = m_world.creatureByID(m_player->m_companionId);
         if (companion) {
+            const auto pet=compass::petSeat(m_windowWidth);
             m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
             if (companion->m_entityData.appearance.headModel >= 0)
-                drawSpriteModel(50.0f, 210.0f, plasma::Vector<3, float>(-140.0f, 0.0f, 20.0f) + sway, 0.0035f,
+                drawSpriteModel(float(pet.x), float(pet.y), plasma::Vector<3, float>(-140.0f, 0.0f, 20.0f) + sway, 0.0027f,
                                 m_world.m_spriteManager.sprite(companion->m_entityData.appearance.headModel), 0.0f);
             else if (companion->m_entityData.appearance.chestModel >= 0)
-                drawSpriteModel(50.0f, 210.0f, plasma::Vector<3, float>(-140.0f, 0.0f, 20.0f) + sway, 0.0035f,
+                drawSpriteModel(float(pet.x), float(pet.y), plasma::Vector<3, float>(-140.0f, 0.0f, 20.0f) + sway, 0.0027f,
                                 m_world.m_spriteManager.sprite(companion->m_entityData.appearance.chestModel), 0.0f);
         }
         if (ui_style::vanilla()) {
@@ -6161,29 +6184,32 @@ void GameController::render()
                             m_world.m_spriteManager.sprite(SpriteCompass2), 0.0f);
         }
         // The other players' heads along the top, by the party's life bars, each swaying out of step.
+        int buffTop=companion ? (std::max)(135,compass::petSeat(m_windowWidth).y+55) : 135;
         int member = 0;
         int phase = 0;
-        const int columns=party_roster::columns(m_windowWidth);
-        for (auto *creature:party_roster::members(m_world,m_player)) {
-            if (member >= (int)m_partyLifeBars.size())break;
-            const auto seat=compass::party(m_windowWidth,member,columns,ui_style::vanilla());
+        for(auto &entry:party_roster::layout(m_world,m_player,m_windowWidth,m_windowHeight)) {
+            if(member>=int(m_partyLifeBars.size()))break;
+            auto *creature=entry.actor;
+            const auto seat=entry.seat;
+            buffTop=(std::max)(buffTop,seat.y+int(42*seat.scale)+7);
             const int x=seat.x;
             const float y=float(seat.y);
             plasma::Vector<3, float> memberSway(cos((float)(m_engine->getCaretClock() * 0.0005 + phase)) * 20.0f, 0.0f,
                                                 sin((float)(m_engine->getCaretClock() * 0.001 + phase)) * 20.0f);
             m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
             Creature::Appearance &look = creature->m_entityData.appearance;
-            drawSpriteModel((float)x, y, plasma::Vector<3, float>(-120.0f, 0.0f, 20.0f) + memberSway, 0.0025f,
-                            m_world.m_spriteManager.sprite(look.headModel), 0.0f);
+            if(look.headModel>=0 || look.chestModel>=0)drawSpriteModel((float)x, y, plasma::Vector<3, float>(-120.0f, 0.0f, 20.0f) + memberSway, 0.0025f*seat.scale,
+                            m_world.m_spriteManager.sprite(look.headModel>=0?look.headModel:look.chestModel), 0.0f);
             m_shader->setMaterialColor(plasma::Vector<4, float>(look.hairColor[0] / 255.0f, look.hairColor[1] / 255.0f,
                                                                 look.hairColor[2] / 255.0f, 1.0f));
-            drawSpriteModel((float)x, y, plasma::Vector<3, float>(-120.0f, 0.0f, 20.0f) + memberSway, 0.0025f,
+            if(look.hairModel>=0)drawSpriteModel((float)x, y, plasma::Vector<3, float>(-120.0f, 0.0f, 20.0f) + memberSway, 0.0025f*seat.scale,
                             m_world.m_spriteManager.sprite(look.hairModel), 0.0f);
             member++;
             phase += 43;
         }
         m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
         // The previews of the inventory screens turn.
+        if(!m_mapOpen && !m_drawPlayerOnly)buff_hud::draw(*this,buffTop);
         m_previewRotation[0] = 225.0f;
         m_previewRotation[1] = 0.0f;
         m_previewRotation[2] += m_frameMilliseconds * 0.002f * 5.0f * 3.0f;
