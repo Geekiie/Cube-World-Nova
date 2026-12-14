@@ -13,6 +13,9 @@
 // set cube picked up off the piece goes back into the bag (Take off, a click on the tray, or a click off the
 // panel) where it used to break.
 #include "cube/widgets/VoxelWidget.h"
+#include "../BenchWork.h"
+#include "../Inlay.h"
+#include "cube/SmithTempers.h"
 #include "cube/Gamepad.h" // 2.2.224
 #include "cube/DefaultBlocks.h"
 #include "cube/GameController.h"
@@ -127,7 +130,7 @@ VoxelWidget::VoxelWidget(plasma::Engine *engine, plasma::Node *node, GameControl
 void VoxelWidget::open(int benchTag)
 {
     m_benchTag = benchTag;
-    m_tab = TabCubes;
+    m_tab = TabInfuse;
     clearPiece();
     m_notice.clear();
     m_turning = false;
@@ -137,6 +140,7 @@ void VoxelWidget::clearPiece()
 {
     m_item = 0;
     m_piece = {};
+    resetInlay();
     m_trayPage=0;m_hoveredUpgradeIndex=-1;
     m_steps.clear();
     cancelUpgrade();
@@ -172,7 +176,10 @@ bool VoxelWidget::offer(int tab, int index, Item *equipped)
         item = &tabs[tab][index].item;
     }
     const wchar_t *why = 0;
-    if (m_tab == TabAdapt)
+    if(m_tab==TabInfuse) {
+        if(!smithy::workable(*item))why=L"Choose a weapon, armour, jewellery or lamp.";
+        else if(item->category==ItemCategoryWeapon)why=bench::refusal(*item,m_game->m_world.m_spriteManager.itemSprite(item)!=nullptr);
+    } else if (m_tab == TabAdapt)
         why = bench::adaptable(*item) ? 0 : L"Only weapons, armour, amulets and rings are adapted.";
     else
         why = bench::refusal(*item, m_game->m_world.m_spriteManager.itemSprite(item) != 0);
@@ -195,8 +202,9 @@ bool VoxelWidget::spiritAt(const plasma::Vector<3, int> &p, int *index) const
 {
     if (!m_item) return false;
     const plasma::Vector<3, signed char> at((signed char)p[0], (signed char)p[1], (signed char)p[2]);
-    for (int i = 0; i < m_item->spiritCount && i < Item::SpiritCapacity; i++) {
-        if (!(m_item->spirits[i].position != at)) {
+    const Item *piece=m_laying?&m_draft:m_item;
+    for (int i = 0; i < piece->spiritCount && i < Item::SpiritCapacity; i++) {
+        if (!(piece->spirits[i].position != at)) {
             if (index) *index = i;
             return true;
         }
@@ -332,6 +340,11 @@ bool VoxelWidget::takeOff()
         m_holdingPlacedUpgrade = false;
         return false;
     }
+    if(inlay::set(m_upgradePickupMaterial,m_upgradePickupLevel)) {
+        m_holdingPlacedUpgrade=false;
+        notice(L"Inlays stay on the piece. Pick one up to move it.",false);
+        return true;
+    }
     Step step;
     step.kind = StepKnock;
     step.group = m_nextGroup++;
@@ -410,11 +423,12 @@ bool VoxelWidget::press()
     const plasma::Vector<2, float> p = getPointerOffset();
     const bool overPanel = p[0] >= 0.f && p[1] >= 0.f && p[0] < viewWidth() && p[1] < getViewHeight();
     Item *item = resolve();
-    if (overPanel && bench::adapts(m_benchTag)) {
-        for (int t = 0; t < 2; ++t) {
+    if (overPanel) {
+        for (int t = 0; t < 3; ++t) {
             if (!m_tabs[t].in(p) || t == m_tab) continue;
             m_tab = t;
-            if (item && (t == TabAdapt ? !bench::adaptable(*item)
+            resetInlay();
+            if (item && (t == TabInfuse ? !smithy::workable(*item) : t == TabAdapt ? !bench::adaptable(*item)
                                        : bench::refusal(*item, m_game->m_world.m_spriteManager.itemSprite(item) != 0) != 0))
                 clearPiece();
             m_steps.clear();
@@ -422,6 +436,7 @@ bool VoxelWidget::press()
             return true;
         }
     }
+    if(m_tab==TabInfuse)return overPanel && pressInfuse(p);
     if (m_tab == TabAdapt) {
         if (overPanel && m_adaptButton.in(p)) adapt();
         return overPanel;
@@ -500,7 +515,7 @@ bool VoxelWidget::turnTray(int direction)
 bool VoxelWidget::wheel(int delta)
 {
     if(delta && m_tray.in(getPointerOffset()) && turnTray(delta>0?-1:1))return true;
-    if (m_tab != TabCubes || !m_view.in(getPointerOffset()) || delta == 0) return false;
+    if (m_tab == TabAdapt || !m_view.in(getPointerOffset()) || delta == 0) return false;
     m_zoom *= delta > 0 ? 1.12f : 1.f / 1.12f;
     m_zoom = (std::max)(.5f, (std::min)(3.f, m_zoom));
     return true;
@@ -508,7 +523,8 @@ bool VoxelWidget::wheel(int delta)
 
 bool VoxelWidget::key(unsigned char key)
 {
-    if (m_tab != TabCubes) return false;
+    if (m_tab == TabAdapt) return false;
+    if(m_tab==TabInfuse && key==VK_BACK) {if(m_laying && m_draft.spiritCount>m_order.original.spiritCount)--m_draft.spiritCount;return true;}
     switch (key) {
     case VK_PRIOR: return turnTray(-1);
     case VK_NEXT: return turnTray(1);
@@ -540,7 +556,7 @@ void VoxelWidget::selectUpgrade()
 // behind the model, the cube a click would set, and the set cubes, the one under the pointer pulsing.
 void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vector<2, float> &origin)
 {
-    Item *item = m_item;
+    Item *item = m_laying?&m_draft:m_item;
     m_pointerOnVoxel = false;
     if (!sprite || !item) return;
     IDirect3DDevice9 *device = m_game->m_device;
@@ -614,7 +630,8 @@ void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vect
         direction[2] /= length;
     }
 
-    const bool placing = m_holdingPlacedUpgrade ||
+    const int paint=m_laying && item->spiritCount-m_order.original.spiritCount<m_budget?m_paint[item->spiritCount-m_order.original.spiritCount]:0;
+    const bool placing = paint || m_holdingPlacedUpgrade ||
                          (m_selectedUpgradeIndex >= 0 && m_selectedUpgradeIndex < (int)m_availableCustomizations.size());
     plasma::Vector<3, int> voxel(start);
     if (start[0] < 0.0f) voxel[0]--;
@@ -632,7 +649,7 @@ void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vect
             if (!(item->spirits[i].position != plasma::Vector<3, signed char>(voxel[0], voxel[1], voxel[2]))) {
                 m_pointerOnVoxel = true;
                 onSpirit = true;
-                if (!placing) {
+                if (!placing && m_tab==TabCubes) {
                     m_selectedUpgradeItem.category = ItemCategoryMaterial;
                     m_selectedUpgradeItem.id = item->spirits[i].material >= ItemMaterialFireSpirit ? MaterialItemSpirit : MaterialItemCube;
                     m_selectedUpgradeItem.material = item->spirits[i].material;
@@ -689,19 +706,21 @@ void VoxelWidget::drawModel(Sprite *sprite, const Rect &view, const plasma::Vect
             cube.translate(-0.5f, -0.5f, -0.5f);
             tint = tint * (float)(cos(m_engine->getCaretClock() * 0.01f) * 0.2f + 1.0f);
         }
-        m_game->m_shader->setMaterialColor(materialColor(placed.material, tint, 0.0f));
+        m_game->m_shader->setMaterialColor(inlay::set(placed.material,placed.level)?inlay::tint(placed.level,tint):materialColor(placed.material, tint, 0.0f));
         m_game->m_shader->setMatrices(cube, view3, projection);
         m_voxelSprite.draw();
     }
 
     // The cube a click would set, solid at the free cell in front of the face under the pointer.
-    const int pending = m_holdingPlacedUpgrade ? m_upgradePickupMaterial
+    const int pending = paint?ItemMaterialIron:m_holdingPlacedUpgrade ? m_upgradePickupMaterial
                         : placing ? m_availableCustomizations[m_selectedUpgradeIndex].item.material : -1;
     if (placing && m_pointerOnVoxel && !solidAt(sprite, m_voxelPlacementPosition) && !spiritAt(m_voxelPlacementPosition)) {
         plasma::Matrix<float> cube = model;
         cube.translate((float)m_voxelPlacementPosition[0], (float)m_voxelPlacementPosition[1], (float)m_voxelPlacementPosition[2]);
         const float pulse = (float)(cos(m_engine->getCaretClock() * 0.008f) * 0.15f + 1.05f);
-        m_game->m_shader->setMaterialColor(materialColor(pending, plasma::Vector<4, float>(pulse, pulse, pulse, 1.0f), 0.0f));
+        const auto white=plasma::Vector<4,float>(pulse,pulse,pulse,1.f);
+        const int dye=paint?paint:m_holdingPlacedUpgrade?m_upgradePickupLevel:0;
+        m_game->m_shader->setMaterialColor(inlay::set(pending,dye)?inlay::tint(dye,white):materialColor(pending,white,0.f));
         m_game->m_shader->setMatrices(cube, view3, projection);
         m_voxelSprite.draw();
     }
@@ -1045,6 +1064,8 @@ void VoxelWidget::drawAdapt(float k, const plasma::Vector<2, float> &origin, con
            can ? skin::pal::ink : skin::alpha(skin::pal::muted, .55f), m_adaptButton.w - 8.f * k, 1);
 }
 
+#include "BenchInfusion.inl"
+
 void VoxelWidget::draw()
 {
     if (!m_game->m_player) return;
@@ -1056,16 +1077,19 @@ void VoxelWidget::draw()
     if (m_tab == TabAdapt && !bench::adapts(m_benchTag)) m_tab = TabCubes;
 
     // The header's tabs (a market town's bench): Cubes and Adapt.
-    m_tabs[0] = m_tabs[1] = Rect{};
-    if (bench::adapts(m_benchTag)) {
-        const float w = 78.f * k, h = 20.f * k, top = 5.f * k;
-        m_tabs[1] = Rect{viewWidth() - 10.f * k - w, top, w, h};
-        m_tabs[0] = Rect{m_tabs[1].x - 6.f * k - w, top, w, h};
-        const wchar_t *names[2] = {L"Cubes", L"Adapt"};
-        for (int t = 0; t < 2; ++t)
-            skin::textTab(skin::Rect{m_tabs[t].x, m_tabs[t].y, m_tabs[t].w, m_tabs[t].h}, names[t], t == m_tab, m_tabs[t].in(pointer), false);
+    const wchar_t *names[]={L"Cubes",L"Adapt",L"Upgrade"};
+    float edge=viewWidth()-7.f*k;
+    for(int t:{TabAdapt,TabCubes,TabInfuse}) {
+        m_tabs[t]={};
+        if(t==TabAdapt && !bench::adapts(m_benchTag))continue;
+        const float w=(t==TabInfuse?76.f:58.f)*k;
+        edge-=w;
+        m_tabs[t]={edge,5.f*k,w,20.f*k};
+        skin::textTab({edge,5.f*k,w,20.f*k},names[t],t==m_tab,m_tabs[t].in(pointer),false);
+        edge-=4.f*k;
     }
-    if (m_tab == TabAdapt) drawAdapt(k, origin, pointer);
+    if(m_tab==TabInfuse) drawInfuse(k,origin,pointer);
+    else if (m_tab == TabAdapt) drawAdapt(k, origin, pointer);
     else drawCubes(k, origin, pointer);
     skin::flush(false);
 }

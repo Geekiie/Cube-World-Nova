@@ -213,6 +213,8 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/CompanionBite.h"
 #include "cube/RaidPost.h"
 #include "cube/CliffHook.h"
+#include "HookSwing.h"
+#include "Inlay.h"
 #include "cube/CookOrders.h"
 #include "cube/KitchenSlip.h"
 #include "cube/CookGive.h"
@@ -3960,7 +3962,9 @@ void GameController::drawCubes(const Item *item, const plasma::Matrix<float> &mo
         for (int i = 0; i < item->spiritCount; i++) {
             plasma::Matrix<float> matrix = model;
             matrix.translate(plasma::Vector<3, float>(item->spirits[i].position));
-            plasma::Vector<4, float> cubeColor = materialColor(item->spirits[i].material, color, glow);
+            const auto &placed=item->spirits[i];
+            auto cubeColor=inlay::set(placed.material,placed.level)?inlay::tint(placed.level,color):
+                materialColor(placed.material,color,glow);
             m_shader->setMaterialColor(cubeColor);
             m_shader->setMatrices(matrix, view, projection);
             m_cubeSprite->draw();
@@ -4814,6 +4818,14 @@ void GameController::handleButtonDown(int button)
 
     if (button == plasma::MOUSE_BUTTON_LEFT) {
         // The crafting list shows the formula of the selected item.
+        if (m_voxelPanel->isVisible() && m_player && !m_player->m_inventory.m_cursor.item.category) {
+            if(m_voxelWidget->press())return;
+            const auto cell=getHoveredSlot();
+            if(cell[0]>=0 && cell[1]>=0) {
+                m_voxelWidget->offer(cell[0],cell[1],nullptr);
+                return;
+            }
+        }
         if (m_craftingNode->isVisible()) {
             m_craftingWidget->updateSelection(true);
             InventoryWidget *crafting = m_craftingWidget;
@@ -4836,8 +4848,7 @@ void GameController::handleButtonDown(int button)
             }
         }
         // 2.2.15 (VoxelWidget): the bench's tabs, buttons, palette and the piece's model.
-        if (m_voxelPanel->isVisible())
-            m_voxelWidget->press();
+        if (m_voxelPanel->isVisible() && m_player->m_inventory.m_cursor.item.category && m_voxelWidget->press())return;
         // An equipment slot exchanges its item with the carried stack's when the carried item fits the
         // slot (a two-handed weapon empties the other hand; the pet slot feeds a carried stack of pet
         // food).
@@ -11391,7 +11402,31 @@ void GameController::update(int elapsed)
     // The special-item key (SpecialItemUse.inl): rod and boat lines, glider and net, and the
     // cliff hook or votive wing, whose aerial art is the Shift form of the weapon art.
     const gear::UseFrame specialUse=gear::specialItemUse(*this,milliseconds,cursorShown,cursorRay);
-    const bool artWanted=acceptsArt && (controls::journeyHeld() || specialUse.art);
+    auto &ropeState=m_player->m_journey;
+    const bool attached=ropeState.hookViewMs>0;
+    const bool secondPress=attached && specialUse.art && !m_journeyPressed;
+    hook_swing::releasedMs=(std::max)(0,hook_swing::releasedMs-milliseconds);
+    hook_swing::winding=attached && acceptsArt && m_inputs[InputKeyControl];
+    if(!attached)hook_swing::rope={};
+    const auto &rider=m_player->m_entityData;
+    if(attached && (secondPress || rider.hp<=0 || rider.stunTime>0 || rider.rollTime>0 ||
+       rider.equipment.special.category!=ItemCategorySpecial || rider.equipment.special.id!=journey::Hook ||
+       (acceptsArt && (controls::dashHeld() || m_inputs[InputMouseLeft] || m_inputs[InputMouseRight] ||
+        m_inputs[InputMouseMiddle] || m_inputs[InputKeySpace] || m_inputs[InputKey1] ||
+        m_inputs[InputKey2] || m_inputs[InputKey3] || m_inputs[InputKey4] || controls::journeyHeld())))) {
+        Interaction drop;
+        drop.type=InteractionJourneyArt;
+        drop.pickupKey=journey::Cancel|hook_swing::Detach;
+        m_player->m_interactions.push_back(drop);
+        ropeState.hookViewMs=0;
+        if(ropeState.pose==journey::Grapple)ropeState.poseMs=0;
+        hook_swing::rope={};
+        hook_swing::releasedMs=cliff_hook::Rest;
+    }
+    static bool waitForToolUp=false;
+    if(!specialUse.art)waitForToolUp=false;
+    else if(secondPress || (attached && !ropeState.hookViewMs))waitForToolUp=true;
+    const bool artWanted=acceptsArt && (controls::journeyHeld() || (specialUse.art && !waitForToolUp));
     // 2.2.39 (charge attacks, WollayJourneyRules.h costOf): a grounded charge this traveler cannot pay for
     // (stamina; mana too for the bow's comet and the mage's orb) does not begin. A low, quiet swish says so,
     // once for the press; letting go and pressing again tries again.
@@ -13713,7 +13748,7 @@ void GameController::update(int elapsed)
             // ctrl, you should crawl"): Ctrl walks at Alpha's walking pace, aiming and attacking as
             // usual; a crawl always walks.
             const bool walkHeld = m_inputs[InputKeyShift] && controls::binding("dash") != VK_SHIFT;
-            const bool ctrlWalk = m_inputs[InputKeyControl] && !(controls::sneakHeld() && skill_tree::canSneak(*m_player)) &&
+            const bool ctrlWalk = !m_player->m_journey.hookViewMs && m_inputs[InputKeyControl] && !(controls::sneakHeld() && skill_tree::canSneak(*m_player)) &&
                                   !cursorShown && !m_buildingMode;
             const bool slowWalk = walkHeld || ctrlWalk || combat_moves::crawling(*m_player);
             if (!(m_player->m_entityData.binaryToggles.gliding &&
@@ -13756,7 +13791,7 @@ void GameController::update(int elapsed)
                 // learned Sneak sneaks; Crawl is a later rogue node (SkillTreeFx.h). For anyone else the key does nothing.
                 const bool sneakKey = controls::sneakHeld() && !cursorShown && !m_buildingMode && skill_tree::canSneak(*m_player);
                 // Not in build mode (Ctrl lowers the piece) nor with the special item (Ctrl + it cuts a line).
-                const bool ctrl = m_inputs[InputKeyControl] && !cursorShown && !m_buildingMode && !controls::toolHeld();
+                const bool ctrl = !m_player->m_journey.hookViewMs && m_inputs[InputKeyControl] && !cursorShown && !m_buildingMode && !controls::toolHeld();
                 const bool atWall = (me.flags & (1 << CreatureFlagAtWall)) != 0;
                 const bool grounded = (me.flags & (1 << CreatureFlagOnGround)) != 0;
                 const float pushX = me.acceleration[0], pushY = me.acceleration[1];
@@ -13765,7 +13800,7 @@ void GameController::update(int elapsed)
                     pushX * m_player->m_wallNormal[0] + pushY * m_player->m_wallNormal[1] < -0.35f * push;
                 // 2.2.39: a rider on a rope ladder or a zipline keeps the climbing pose (AirWays.h).
                 // Patch 712: a wall just jumped off is out of reach for a moment (WallJump.h).
-                const bool climb = (m_inputs[InputKeyControl] && !sneakKey && atWall && wall_jump::letGo <= 0 &&
+                const bool climb = (!m_player->m_journey.hookViewMs && m_inputs[InputKeyControl] && !sneakKey && atWall && wall_jump::letGo <= 0 &&
                                    (intoWall || !grounded || me.binaryToggles.climbing)) || airways::hanging(*m_player);
                 me.setToggles((1 << CreatureToggleClimbing), climb);
                 const bool moving = m_inputs[InputKeyW] || m_inputs[InputKeyS] || m_inputs[InputKeyA] ||

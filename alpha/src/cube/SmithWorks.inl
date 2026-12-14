@@ -8,6 +8,8 @@
 #include "cube/SmithTempers.h"
 #include "cube/ForgeTicket.h"
 #include "cube/ForgeReview.h"
+#include "BenchWork.h"
+#include "Inlay.h"
 #include "cube/SkillTreeFx.h" // 2.2.18
 #include "cube/GameController.h"
 #include "cube/MerchantBrowse.h"
@@ -343,63 +345,8 @@ void build(GameController &g,Creature &smith) {
         offers.push_back(o);
     }
     // Upgrades of what the traveler is wearing.
+    // Gear work is quoted at customization tables. Commission slips stay here.
     auto &eq=player.m_entityData.equipment;
-    std::vector<Item *> worn={&eq.weaponRight,&eq.chest,&eq.hands,&eq.feet,&eq.shoulder,&eq.neck,
-                              &eq.ringLeft,&eq.ringRight,&eq.lamp};
-    if(separateLeft(eq))worn.insert(worn.begin()+1,&eq.weaponLeft);
-    for(Item *piece:worn) {
-        if(!workable(*piece))continue;
-        const int now=temper(*piece),grade0=grade(*piece);
-        const bool levelled=piece->scalesWithLevel();
-        const int refLevel=levelled?piece->level:level;
-        const float spec=now>=0 && now==home?.8f:1.f;
-        // Temper: add one to a bare piece, or raise the one it carries.
-        if(now<0) {
-            for(int rank=0;rank<TemperCount;++rank) {
-                const int best=(home+rank)%TemperCount;
-                if(!suits(best,*piece))continue;
-                Offer o;o.kind=KindTemper;o.worn=piece;o.preview=*piece;setTemper(o.preview,best,1);
-                if(pickParts(stock,best,3,false,o.takes)) {
-                    o.fee=(std::max)(1,int(reference(refLevel,piece->rarity)*.25f*(best==home?.8f:1.f)));
-                    o.terms=L"Upgrade: work "+std::wstring(effect(best,1))+L" into your worn piece.";
-                    offers.push_back(o);
-                }
-            }
-        } else if(grade0<MaxGrade && (grade0+1<MaxGrade || now==home)) {
-            const int next=grade0+1;
-            Offer o;o.kind=KindTemper;o.worn=piece;o.preview=*piece;setTemper(o.preview,now,next);
-            if(pickParts(stock,now,3*next,next==MaxGrade,o.takes)) {
-                o.fee=(std::max)(1,int(reference(refLevel,piece->rarity)*.25f*next*spec));
-                o.terms=L"Upgrade: raise the temper to "+effect(now,next)+L".";
-                offers.push_back(o);
-            }
-        }
-        // Reforge: bring a found piece nearer the traveler's own level, three times at most.
-        if(levelled && piece->level<level && reforges(*piece)<MaxReforges) {
-            const int gain=(std::min)(level-int(piece->level),(std::max)(2,int(piece->level)/4));
-            const int cubes=3+2*reforges(*piece);
-            Offer o;o.kind=KindReforge;o.worn=piece;o.preview=*piece;o.preview.level=short(piece->level+gain);
-            stamp(o.preview,temper(*piece),grade(*piece),rarityRaised(*piece),reforges(*piece)+1);
-            if(pick(stock.iron,cubes,o.takes)) {
-                o.fee=(std::max)(1,int((o.preview.price()-piece->price())*1.25f+reference(refLevel,piece->rarity)*.1f));
-                o.terms=L"Upgrade: reforge to level "+std::to_wstring(o.preview.level)+L" ("+
-                        std::to_wstring(MaxReforges-reforges(*piece)-1)+L" more reforges after this).";
-                offers.push_back(o);
-            }
-        }
-        // Rarity: set stones once, never past purple.
-        if(piece->rarity<RarityCap && !rarityRaised(*piece)) {
-            const int target=piece->rarity+1;
-            Offer o;o.kind=KindRaise;o.worn=piece;o.preview=*piece;o.preview.rarity=static_cast<unsigned char>(target);
-            stamp(o.preview,temper(*piece),grade(*piece),true,reforges(*piece));
-            if(pick(stock.gems,target,o.takes)) {
-                o.fee=(std::max)(1,int((std::max)(0,o.preview.price()-piece->price())+reference(refLevel,target)*.15f));
-                o.terms=L"Upgrade: set stones to raise the rarity. Once per piece.";
-                offers.push_back(o);
-            }
-        }
-    }
-    // Commissions: one at a time, made at the traveler's level from one habitat's materials.
     if(slipLoaded && !pending) {
         for(int rank=0;rank<TemperCount;++rank) {
             const int t=(home+rank)%TemperCount;
@@ -466,6 +413,96 @@ void refresh(GameController &g) {
 void ring(GameController &g,const Creature &smith,float volume) {
     g.playSound(workshop::Iron,smith.m_entityData.position+plasma::Vector<3,Fixed>(plasma::Vector<3,float>(0,0,1.f)),volume,1.f);
 }
+}
+
+std::vector<Plan> plans(GameController &g,const Item &item) {
+    std::vector<Plan> list;
+    if(!g.m_player || !workable(item) || item.spiritCount<0 || item.spiritCount>Item::SpiritCapacity)return list;
+    auto &player=*g.m_player;
+    const Stock stock=survey(player.m_inventory);
+    const int level=(std::max)(1,int(player.m_entityData.level));
+    const int ref=item.scalesWithLevel()?item.level:level;
+    const int value=reference(ref,item.rarity);
+    const float discount=1.f-std::clamp(skill_tree::fx(player,skill_tree::FxSmithDiscount),0.f,.4f);
+    auto plan=[&](int type,Item next,int count,int fee,std::wstring effect,Item example)->Plan& {
+        list.emplace_back();
+        Plan &p=list.back();
+        p.needed=count;p.example=example;
+        auto &o=p.order;
+        o.original=item;o.preview=next;o.kind=type;o.terms=effect;
+        o.fee=(std::max)(1,int(fee*discount+.5f));
+        return p;
+    };
+    const int current=temper(item), rank=grade(item)+1;
+    if(rank<=MaxGrade)for(int t=0;t<TemperCount;++t) {
+        if(current>=0?current!=t:!suits(t,item))continue;
+        Item next=item;
+        setTemper(next,t,rank);
+        const bool rare=rank==MaxGrade;
+        const bool lacksHeart=rare && stock.hearts[t].empty();
+        Item sample=t==Prospect?guild::goods(guild::FirstTrophy+16):fieldcraft::catalogItem(10*t+(lacksHeart?9:0));
+        auto &p=plan(t,next,3*rank,int(value*.25f*rank),effect(t,rank),sample);
+        p.ready=pickParts(stock,t,p.needed,rare && !lacksHeart,p.order.materials) && !lacksHeart;
+        if(lacksHeart)p.order.terms+=L" (heart required)";
+    }
+    if(item.scalesWithLevel() && item.level<level && reforges(item)<MaxReforges) {
+        Item next=item;
+        next.level=short((std::min)(level,int(item.level)+(std::max)(2,int(item.level)/4)));
+        stamp(next,current,grade(item),rarityRaised(item),reforges(item)+1);
+        Item iron;iron.category=ItemCategoryMaterial;iron.id=MaterialItemCube;iron.material=ItemMaterialIron;
+        auto &p=plan(TemperCount,next,3+2*reforges(item),int((next.price()-item.price())*1.25f+value*.1f),
+                     L"Reforge to level "+std::to_wstring(next.level),iron);
+        p.ready=pick(stock.iron,p.needed,p.order.materials);
+    }
+    if(item.rarity<RarityCap && !rarityRaised(item)) {
+        Item next=item;
+        ++next.rarity;
+        stamp(next,current,grade(item),true,reforges(item));
+        Item stone;stone.category=ItemCategoryMaterial;stone.id=MaterialItemNugget;stone.material=ItemMaterialRuby;
+        auto &p=plan(TemperCount+1,next,next.rarity,int((std::max)(0,next.price()-item.price())+reference(ref,next.rarity)*.15f),
+                     L"Raise rarity one tier with gemstones",stone);
+        p.ready=pick(stock.gems,p.needed,p.order.materials);
+    }
+    return list;
+}
+
+bool applyPlan(GameController &g,Item &piece,const forge_review::Quote &order,const Item &draft) {
+    if(!g.m_player || !forge_review::identical(piece,order.original))return false;
+    // Requote just before payment. The gear may be worn or in a bag, and
+    // inventory order, discounts and ingredient availability may have changed.
+    bool valid=false;
+    for(const Plan &p:plans(g,piece))if(p.ready && forge_review::matches(p.order,order))valid=true;
+    if(!valid)return false;
+    Item expected=order.preview;
+    const int added=draft.spiritCount-piece.spiritCount;
+    if(added<0 || added>6 || (piece.category==ItemCategoryWeapon ? added==0 : added!=0))return false;
+    for(int i=piece.spiritCount;i<draft.spiritCount && i<Item::SpiritCapacity;++i) {
+        const Spirit &s=draft.spirits[i];
+        if(!inlay::set(s.material,s.level))return false;
+        expected.addSpirit(s.position[0],s.position[1],s.position[2],s.material,s.level);
+    }
+    if(!forge_review::identical(expected,draft))return false;
+    auto &player=*g.m_player;
+    auto &bag=player.m_inventory;
+    if(bag.m_copperBalance<order.fee || !has(bag,order.materials))return false;
+    auto &eq=player.m_entityData.equipment;
+    Item *mirror=&piece==&eq.weaponRight && eq.weaponLeft.category && !separateLeft(eq)?&eq.weaponLeft:nullptr;
+    const Item oldMirror=mirror?*mirror:Item();
+    const Inventory before=bag;
+    consume(bag,order.materials);
+    bag.m_copperBalance-=order.fee;
+    piece=expected;
+    if(mirror)*mirror=expected;
+    if(!g.persistCharacter(g.m_selectedCharacter,g.m_player,false)) {
+        piece=order.original;
+        if(mirror)*mirror=oldMirror;
+        bag=before;
+        return false;
+    }
+    g.m_inventoryWidget->updateRows();
+    g.m_inventoryWidget->updateScrollButton();
+    ring(g,player,.75f);
+    return true;
 }
 
 void display(GameController &g,Creature &seller) {
@@ -579,24 +616,7 @@ static bool workOrder(GameController &g,const Offer &chosen) {
         refresh(g);return true;
     }
     // Upgrades change the worn piece at the counter.
-    if(!o.worn || !workable(*o.worn) || !forge_review::identical(*o.worn,o.original)) {refresh(g);return true;}
-    Item &piece=*o.worn;
-    const Item expected=o.preview;
-    const Item old=piece;const Inventory before=bag;
-    consume(bag,o.takes);bag.m_copperBalance-=o.fee;
-    auto &equipment=player.m_entityData.equipment;
-    Item *mirror=o.worn==&equipment.weaponRight && equipment.weaponLeft.category && !separateLeft(equipment)?&equipment.weaponLeft:nullptr;
-    const Item oldMirror=mirror?*mirror:Item();
-    piece=expected;if(mirror)*mirror=expected;
-    if(!g.persistCharacter(g.m_selectedCharacter,g.m_player,false)){piece=old;if(mirror)*mirror=oldMirror;bag=before;return true;}
-    ring(g,*seller,.8f);
-    switch(o.kind) {
-    case KindTemper:say(L"There. The work's in the grain now.");break;
-    case KindReforge:say(L"Rewelded and trued. It'll keep up with you a while longer.");break;
-    case KindRaise:say(L"Stones set. It sings truer now.");break;
-    default:break;
-    }
-    refresh(g);return true;
+    return false;
 }
 void greet(GameController &g,Creature &seller) {
     if(!g.m_player || !servesForge(seller) || g.m_selectedCharacter<0)return;

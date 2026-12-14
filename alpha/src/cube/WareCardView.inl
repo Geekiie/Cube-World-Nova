@@ -134,7 +134,7 @@ std::wstring tenths(int value,bool sign,bool percent) {
     if(percent)out<<L"%";
     return out.str();
 }
-struct Line { std::wstring words;float size=9.f;skin::Color ink=skin::pal::ink;float advance=14.f;std::wstring delta[2];bool gain[2]={false,false}; };
+struct Line { std::wstring words;float size=9.f;skin::Color ink=skin::pal::ink;float advance=14.f;std::wstring delta[2];int gain[2]={}; };
 // A worn piece's lines: what it is, the level it asks, who can use it, then its statistics against what is
 // worn in its place (green gains, red losses), the tooltip's own order and colours.
 std::vector<Line> gearLines(GameController &g,const Item &item,int &columns) {
@@ -163,8 +163,8 @@ std::vector<Line> gearLines(GameController &g,const Item &item,int &columns) {
     columns=int(worn.size());
     const wchar_t *names[]={L"Damage",L"Armor",L"Resistance",L"HP",L"Haste",L"Critical",L"Regen"};
     const auto main=wollay::mainGearStat(item);
-    if(worn.size()==2){Line &h=add(L"",8.f,skin::pal::muted,12.f);h.delta[0]=L"vs. 1";h.delta[1]=L"vs. 2";}
-    else if(worn.size()==1){Line &h=add(L"",8.f,skin::pal::muted,12.f);h.delta[0]=L"vs. worn";}
+    if(worn.size()==2){Line &h=add(L"",8.f,skin::pal::muted,12.f);h.delta[0]=L"Worn 1";h.delta[1]=L"Worn 2";}
+    else if(worn.size()==1){Line &h=add(L"",8.f,skin::pal::muted,12.f);h.delta[0]=L"Worn";}
     for(int i=-1;i<wollay::GearStatCount;++i) {
         const auto stat=i==-1?main:static_cast<wollay::GearStat>(i);
         if(i>=0 && stat==main) continue;
@@ -176,8 +176,8 @@ std::vector<Line> gearLines(GameController &g,const Item &item,int &columns) {
         Line &l=add(std::wstring(names[stat])+L" "+tenths(value,false,percent),lead?12.f:10.f,
                     lead?skin::rgba(.55f,1.f,1.f,1.f):skin::rgba(.88f,.76f,1.f,1.f),lead?19.f:14.f);
         for(size_t n=0;n<worn.size();++n) {
-            const int delta=value-wollay::gearTenths(*worn[n],stat);
-            if(delta){l.delta[n]=tenths(delta,true,percent);l.gain[n]=delta>0;}
+            const int actual=wollay::gearTenths(*worn[n],stat);
+            l.delta[n]=tenths(actual,false,percent);l.gain[n]=actual-value;
         }
     }
     return lines;
@@ -261,7 +261,7 @@ void draw(GameController &g) {
         skin::text(l.words,tx,ty,l.size,l.ink,0,true,2.f);
         for(int n=0;n<2;++n)if(!l.delta[n].empty())
             skin::text(l.delta[n],tx+(150.f+64.f*float(n))*k,ty,l.words.empty()?8.f:9.f,
-                       l.words.empty()?muted:l.gain[n]?skin::pal::good:skin::pal::bad,0,true,2.f);
+                       !l.gain[n]?muted:l.gain[n]>0?skin::pal::good:skin::pal::bad,0,true,2.f);
         ty+=l.advance*k;
     }
     if(!gear) {

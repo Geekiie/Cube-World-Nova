@@ -37,7 +37,7 @@ inline bool clearObjects(World &w,const Point &from,const Point &to,const Vec &h
 inline bool solid(World &w,const plasma::Vector<3,int> &p) {
     if(p[0]<0 || p[1]<0 || !w.zone(p[0]/256,p[1]/256))return false;
     const auto &b=w.getBlock(p[0],p[1],p[2],nullptr);
-    return b.isSolid() && b.blockType()!=BlockLeaves;
+    return b.isSolid();
 }
 inline bool holds(World &w,const Point &point,const Vec &normal) {
     return solid(w,toBlock(point+Point(normal*.145f)));
@@ -58,7 +58,7 @@ inline bool find(World &w,Creature &c,const Point &from,Vec aim,Seat &seat) {
     const Point face=from+Point(aim*(d-.025f));
     if(!solid(w,struck) || !w.interactionLine(from,face,Reach) || !clearObjects(w,from,face,{0,0,0}))return false;
     Seat found{};found.normal=aim;found.point=from+Point(aim*(d-.12f));found.distance=d;
-    if(struck[2]==before[2] && ((struck[0]!=before[0])!=(struck[1]!=before[1]))) {
+    if(w.getBlock(struck[0],struck[1],struck[2],nullptr).blockType()!=BlockLeaves && struck[2]==before[2] && ((struck[0]!=before[0])!=(struck[1]!=before[1]))) {
         const Vec outside(float(before[0]-struck[0]),float(before[1]-struck[1]),0.f);
         for(int up=1;up<=3;++up) {
             const int z=struck[2]+up;

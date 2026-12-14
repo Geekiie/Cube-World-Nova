@@ -12,10 +12,12 @@
 //   (InteractionJourneyArt pickupKey bit 16), and an air-dash cue spends the client's (receive).
 bool aimHook(World &w,Creature &c,const Point &from,const Vec &aim,Vec &push,float &range) {
     auto &s=c.m_journey;cliff_hook::Seat seat{};
-    if((s.hookTime<=0 && s.hookRest>0) || s.hookTime>2350 || !cliff_hook::find(w,c,from,aim,seat))return false;
+    if((s.hookTime<=0 && s.hookRest>0) || s.hookTime>0 || !cliff_hook::find(w,c,from,aim,seat))return false;
     s.hookLedge=seat.rim;s.ledgeOut=seat.out;s.ledgeTop=seat.top;
-    s.hookPoint=seat.point;s.hookNormal=seat.normal;s.hookTime=2600;s.hookBeat=55;
-    Vec direction=aim;direction.normalize();push=direction*12.f;range=seat.distance;return true;
+    s.hookPoint=seat.point;s.hookNormal=seat.normal;s.hookTime=20000;s.hookBeat=100;
+    Vec direction=aim;direction.normalize();push=direction*2.5f;
+    if(onGround(c))push[2]+=7.f;
+    range=seat.distance;return true;
 }
 // Under the lip: one throw up and over onto the top, and the hook comes free.
 bool mantle(World &w,Creature &c,ServerUpdates &out) {

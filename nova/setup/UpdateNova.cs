@@ -259,7 +259,8 @@ internal static class UpdateNova {
             if(step[0]!='-') Transfer(Disk.Join(stage,"new/"+name),home);
         }
     }
-    static void Update() {
+    static bool Update() {
+        bool applied=false;
         Console.WriteLine("Cube World Nova   |   GitHub update\n{0}\n",Home);
         ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
         Recover();
@@ -288,6 +289,7 @@ internal static class UpdateNova {
                 WaitForGame();
                 var installed=Prepare(stage,manifest,info);
                 Apply(stage,installed);
+                applied=true;
                 Console.WriteLine("Update complete. Your saves, worlds and settings are intact.");
             }
             Disk.DeleteFile(pending);
@@ -296,15 +298,38 @@ internal static class UpdateNova {
             throw;
         }
         Disk.RemoveStage(Home,stage);
+        return applied;
     }
-    public static int Main() {
+    internal static bool ShouldOpen(bool applied,string[] args) {
+        return applied || (args.Length==1 && args[0]=="--return-to-game");
+    }
+    public static int Main(string[] args) {
         bool visible=!Console.IsOutputRedirected;
         int result=0;
         try {
             Process.GetCurrentProcess().PriorityClass=ProcessPriorityClass.BelowNormal;
             using(var mutex=new Mutex(false,@"Local\CubeWorldNova_GitHubUpdater")) {
                 try { Check(mutex.WaitOne(0),"An update is already running."); } catch(AbandonedMutexException) {}
-                try { Update(); } finally { mutex.ReleaseMutex(); }
+                try {
+                    bool applied=Update();
+                    if(ShouldOpen(applied,args)) {
+                        WaitForGame();
+                        try {
+                            string game=Inspect(Home,"NovaCube.exe");
+                            Check(Disk.FileExists(game),"NovaCube.exe is missing.");
+                            Process.GetCurrentProcess().PriorityClass=ProcessPriorityClass.Normal;
+                            using(var started=Process.Start(new ProcessStartInfo(game) {
+                                UseShellExecute=false, WorkingDirectory=Home
+                            })) {
+                                Check(started!=null,"Could not open NovaCube.exe.");
+                            }
+                            visible=false;
+                        } catch(Exception startError) {
+                            Console.WriteLine("Nova is up to date. Open NovaCube.exe manually. "+startError.GetBaseException().Message);
+                            result=2;
+                        }
+                    }
+                } finally { mutex.ReleaseMutex(); }
             }
         } catch(Exception e) {
             Console.WriteLine("\nUpdate stopped. "+e.GetBaseException().Message);

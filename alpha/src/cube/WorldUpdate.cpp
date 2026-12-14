@@ -1,4 +1,5 @@
 #include "cube/ChargeTravel.h"
+#include "HookSwing.h"
 #include "cube/NearbyFixtures.h"
 #include "cube/CoinDrop.h"
 #include "cube/WollayGrovePortal.h"
@@ -5971,6 +5972,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
            wollay::foundryMotion(*this,*creature,step,speed,turn))driven=true;
         // The push accelerates; the horizontal speed is capped.
         plasma::Vector<3, float> &motion = creature->m_entityData.velocity;
+        const bool swinging=creature==m_localPlayer && creature->m_journey.hookViewMs>0 &&
+            creature->m_entityData.rollTime<=0 && creature->m_entityData.stunTime<=0;
+        if(swinging) {
+            const float steering=step.length();
+            const float limit=seconds*13.f;
+            if(steering>limit && steering>0.f)step*=limit/steering;
+            speed=(std::max)(speed,32.f);
+        }
         motion += step;
         if (plasma::Vector<2, float>(motion[0], motion[1]).squaredLength() > speed * speed) {
             plasma::Vector<2, float> capped(motion[0], motion[1]);
@@ -6087,6 +6096,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (creature == m_localPlayer)
             travelways::carry(*this, *creature, motion, milliseconds);
         plasma::Vector<3, float> &retreat = creature->m_entityData.retreat;
+        if(swinging)hook_swing::rope.constrain(plasma::Vector<3,float>(creature->m_journey.visibleHook-creature->sightPosition()),
+                                                motion,seconds,hook_swing::winding);
         step = seconds * (motion + retreat);
         if(creature==m_localPlayer)attack_motion::advanceCharge(*creature,milliseconds,step);
         // Patch 766 (StreamPush.h): in a river the water's own flow is added past the swim cap and drag.

@@ -56,6 +56,11 @@ void drawFishingGauge(GameController &g) {
     else { const float t=(std::min)(1.f,(s-.5f)/.27f); r=int(232+t*(220-232)); gr=int(178+t*(62-178)); b=int(52+t*(44-52)); }
     box(x,y,int(width*s+.5f),height,D3DCOLOR_XRGB(r,gr,b));
     box(x,y,int(width*s+.5f),1,D3DCOLOR_XRGB((std::min)(255,r+30),(std::min)(255,gr+30),(std::min)(255,b+30)));
+    // Green brackets span the only range where the fish tires.
+    const int low=x+int(width*(.25f/1.3f)),high=x+int(width*(.93f/1.3f));
+    box(low,y-2,high-low,2,0xff69ec9a);
+    box(low,y-1,2,height+2,0xff69ec9a);
+    box(high,y-1,2,height+2,0xff69ec9a);
     const int notch=x+int(width*(angling::StrainLimit/1.3f));
     box(notch,y-2,1,height+4,0xffe8e0c8);
 }

@@ -248,12 +248,13 @@ inline M smithy(const C &c) {
         return M::Air;
     }
     if(side && y>=0) {
-        // The front half of each side: a low stone wall, open framing above for the heat.
+        // Frame the side opening to the same three-high pane course as the
+        // back windows. Short runs let WindowPanes glaze even a deep workshop.
         if(z>e) return z==e+1 ? M::DarkWood : stone ? M::Stone : M::Board;
-        if(y==0) return pier;
-        if(z>=e-1) return M::DarkWood;
+        if(y==0 || y%4==0) return pier;
+        if(z>=e-1 || z==6) return M::DarkWood;
         if(z<=2) return M::Stone;
-        return M::Air;
+        return z<=5 ? M::Air : rubble(c);
     }
     // The enclosed back: rubble stone, sooted above the hearth and along the top courses.
     if(side && z>e) return z==e+1 ? M::DarkWood : M::Soot;

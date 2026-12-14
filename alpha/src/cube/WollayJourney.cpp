@@ -3,6 +3,7 @@
 #include "cube/SpiritFolio.h"
 #include "cube/WollayJourney.h"
 #include "cube/CliffHook.h"
+#include "HookSwing.h"
 #include "Nova.h"
 #include "cube/TravelCamp.h"
 #include "cube/LivingLegacy.h"
@@ -823,24 +824,16 @@ void pullHook(World &w,Creature &c,int ms,ServerUpdates &out) {
     s.hookTime-=ms; s.hookBeat-=ms;
     if(s.hookTime<=0) {aerialCue(w,c,HookSeatCue,0,out);return;}
     if(s.hookBeat>0) return;
-    s.hookBeat=55;
+    s.hookBeat=100;
     const Point start=c.sightPosition();
     Vec delta(s.hookPoint-start);
     const float length=std::sqrt(delta.squaredLength());
     if(length>cliff_hook::Snap || c.m_entityData.equipment.special.category!=ItemCategorySpecial ||
        c.m_entityData.equipment.special.id!=Hook || !w.interactionLine(start,s.hookPoint,cliff_hook::Snap) ||
        !cliff_hook::holds(w,s.hookPoint,s.hookNormal) || !cliff_hook::clearObjects(w,start,s.hookPoint,{0,0,0})) { s.hookTime=0; aerialCue(w,c,HookSeatCue,0,out);return; }
-    if(s.hookLedge && mantle(w,c,out)) return; // 2.2.39: up and over the lip
+    if(s.hookLedge && length<1.6f && mantle(w,c,out)) return; // 2.2.39: up and over the lip
     if(length<1.35f) {s.hookTime=0;aerialCue(w,c,HookSeatCue,0,out);return;}
-    delta.normalize();
-    const Vec &v=c.m_entityData.velocity;
-    const float speed=v[0]*delta[0]+v[1]*delta[1]+v[2]*delta[2];
-    const float wanted=(std::min)(23.f,4.f+length*3.f);
-    Vec impulse=delta*(wanted-speed)-(v-delta*speed)*.30f;
-    const float magnitude=impulse.length();
-    if(magnitude>8.f)impulse*=8.f/magnitude;
-    if(magnitude>.05f)emit(w,c,Grapple,120,impulse,out);
-    aerialCue(w,c,HookSeatCue,(std::min)(s.hookTime,240),out);
+    aerialCue(w,c,HookSeatCue,(std::min)(s.hookTime,650),out);
 }
 }
 
@@ -918,6 +911,9 @@ void receive(Creature &c,const Cue &cue,bool owner) {
     }
     if(cue.art==HookSeatCue) {
         auto &s=c.m_journey;
+        if(owner && cue.time>0 && hook_swing::releasedMs>0)return;
+        if(owner && (!s.hookViewMs || cue.time<=0))hook_swing::rope={};
+        if(cue.time<=0 && s.pose==Grapple)s.poseMs=0;
         if(s.hookViewMs || cue.time>0)s.hookRest=cliff_hook::Rest;
         s.hookViewMs=std::clamp(cue.time,0,760);
         if(s.hookViewMs) {
@@ -1177,6 +1173,11 @@ void input(World &w,Creature &c,const Interaction &ev,ServerUpdates &out,std::se
     if(w.m_client || !w.m_hasMarketWard || !player(c) || legacy::immobilized(c)) return;
     auto &s=c.m_journey; auto &e=c.m_entityData;
     const int signal=ev.pickupKey&3;
+    if(signal==Cancel && (ev.pickupKey&hook_swing::Detach)) {
+        s.hookTime=0;
+        aerialCue(w,c,HookSeatCue,0,out);
+        return;
+    }
     if(signal==Cancel) { if(s.charging) { s.charging=false; emit(w,c,None,0,Vec(0,0,0),out); } return; }
     // 2.2.39: a charge cut short here lets its 4.2 s windup stance (and its half pace) go at once.
     if(e.stunTime>0 || e.actionLockTime>0) { if(s.charging)breakCharge(w,c,out); s.charging=false; return; }
@@ -1188,14 +1189,9 @@ void input(World &w,Creature &c,const Interaction &ev,ServerUpdates &out,std::se
         Vec impulse(0,0,0);float range=0;
         if(aimHook(w,c,c.sightPosition(),aim,impulse,range)) {
             s.direction=aim;
-            emit(w,c,Grapple,s.hookTime,impulse,out);
+            emit(w,c,Grapple,330,impulse,out);
             hookBite(w,c,out);
-        } else if(!s.hookTime) {
-            // Show the throw even if the ray finds only sky. Never pull toward air.
-            s.direction=aim;
-            emit(w,c,Grapple,270,impulse,out);
-            s.hookPoint=c.sightPosition()+Point(aim*12.f);
-            aerialCue(w,c,HookSeatCue,250,out);
+
         }
         return;
     }
@@ -1435,7 +1431,7 @@ static void finishArt(World &w,Creature &c,Art art,const Vec &aim,Vec push,bool 
         const auto next=rememberBlow(w,c,blade,*victim);
         if(next!=blade.flags)flags=next;
     }
-    if(art!=HolyHammer)emit(w,c,art,art==AirCombo?170:art==GliderDive?2400:art==Grapple?2600:410,push,out,flags);
+    if(art!=HolyHammer)emit(w,c,art,art==AirCombo?170:art==GliderDive?2400:art==Grapple?330:410,push,out,flags);
     else if(flags<256)emit(w,c,HolyHammer,0,push,out,flags);
     if(art==GliderDive) noise(out,from,SoundSwingSlow,.78f);
     else if(art==Grapple)hookBite(w,c,out);

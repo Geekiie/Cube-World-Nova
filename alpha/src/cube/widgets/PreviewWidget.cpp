@@ -155,8 +155,8 @@ float equipmentPanel(GameController &game, plasma::FontEngine &font, const Item 
     const wchar_t *names[] = {L"Damage", L"Armor", L"Resistance", L"HP", L"Haste", L"Critical", L"Regen"};
     const auto main = wollay::mainGearStat(item);
     if (equipped.size() == 2) {
-        label(font, L"vs. 1", x + 145 * S(), y, 8.f, muted);
-        label(font, L"vs. 2", x + 209 * S(), y, 8.f, muted);
+        label(font, L"Worn 1", x + 145 * S(), y, 8.f, muted);
+        label(font, L"Worn 2", x + 209 * S(), y, 8.f, muted);
         y += 12.f * S();
     }
     for (int i = -1; i < wollay::GearStatCount; ++i) {
@@ -173,8 +173,8 @@ float equipmentPanel(GameController &game, plasma::FontEngine &font, const Item 
         label(font, line, x, y, compact ? 8.f : (lead ? 12.f : 10.f), lead ? Color(.55f, 1.f, 1.f, 1.f) : Color(.88f, .76f, 1.f, 1.f));
         float dx = x + 145.f * S();
         for (auto other : equipped) {
-            const int delta = value - wollay::gearTenths(*other, stat);
-            if (delta) label(font, number(delta, true, percent), dx, y, 9.f, delta > 0 ? gain : loss);
+            const int actual = wollay::gearTenths(*other, stat);
+            label(font, number(actual, false, percent), dx, y, 9.f, actual == value ? muted : actual > value ? gain : loss);
             dx += 64.f * S();
         }
         y += (compact ? 11.f : (lead ? 18.f : 14.f)) * S();

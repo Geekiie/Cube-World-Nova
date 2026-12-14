@@ -6,6 +6,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <string_view>
 #pragma comment(lib, "winhttp.lib")
@@ -92,11 +93,27 @@ inline std::filesystem::path folder() {
     path.resize(n);
     return std::filesystem::path(path).parent_path();
 }
+// The original self-updater deliberately skips its own running file. Its
+// manifest still verifies the copy under nova/bin. Adopt it between updates.
+inline void refreshUpdater(const std::filesystem::path &home) {
+    const auto payload=home/L"nova/bin/UpdateNova.payload";
+    const auto target=home/L"Update Nova.exe";
+    std::ifstream newer(payload,std::ios::binary), current(target,std::ios::binary);
+    if(!newer)return;
+    if(current && std::equal(std::istreambuf_iterator<char>(newer),std::istreambuf_iterator<char>(),
+                             std::istreambuf_iterator<char>(current),std::istreambuf_iterator<char>()))return;
+    newer.close(); current.close();
+    const auto tmp=home/(L".nova-updater-"+std::to_wstring(GetCurrentProcessId())+L".tmp");
+    if(CopyFileW(payload.c_str(),tmp.c_str(),TRUE) &&
+       !MoveFileExW(tmp.c_str(),target.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
+        DeleteFileW(tmp.c_str());
+}
 inline std::atomic<bool> available{false};
 inline DWORD WINAPI check(void*) {
     try {
         const auto home=folder();
         if(home.empty())return 0;
+        refreshUpdater(home);
         std::ifstream stamp(home/L"NOVA-VERSION.txt");
         std::string line;
         if(std::getline(stamp,line))available.store(newer(line,publishedHeader()));
@@ -115,7 +132,8 @@ inline bool launch() {
         STARTUPINFOW si{};
         si.cb=sizeof(si);
         PROCESS_INFORMATION child{};
-        if(!CreateProcessW(exe.c_str(),nullptr,nullptr,nullptr,FALSE,CREATE_NEW_CONSOLE,
+        std::wstring command=L"\""+exe.wstring()+L"\" --return-to-game";
+        if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NEW_CONSOLE,
                            nullptr,home.c_str(),&si,&child))return false;
         CloseHandle(child.hThread);
         CloseHandle(child.hProcess);

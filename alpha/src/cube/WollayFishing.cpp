@@ -1,5 +1,6 @@
 #include "cube/WollayFishing.h"
 #include "cube/TackleMenu.h"
+#include "LinePressure.h"
 #include "cube/BoatMooring.h"
 #include "cube/SkillTreeFx.h" // 2.2.18: Angler, Patient Line
 #include "cube/BankAndHearth.h"
@@ -1385,18 +1386,30 @@ static void stockCast(World &w,const Pos &at) {
     const int z=origin[2];
     std::vector<std::pair<int,int>> pool{{origin[0],origin[1]}};
     const int dirs[][2]={{1,0},{0,1},{-1,0},{0,-1}};
-    for(size_t i=0;i<pool.size() && pool.size()<12;++i)for(auto &dir:dirs) {
+    for(size_t i=0;i<pool.size() && pool.size()<220;++i)for(auto &dir:dirs) {
         int x=pool[i].first+dir[0],y=pool[i].second+dir[1];
         auto next=std::make_pair(x,y);
-        if(x<0 || y<0 || !w.zone(x/256,y/256) || std::find(pool.begin(),pool.end(),next)!=pool.end())continue;
+        if(x<0 || y<0 || x/256!=origin[0]/256 || y/256!=origin[1]/256 || !w.zone(x/256,y/256) || std::find(pool.begin(),pool.end(),next)!=pool.end())continue;
         if(w.getBlock(x,y,z,nullptr).blockType()==BlockWater)pool.push_back(next);
     }
     if(pool.size()<12)return;
     for(auto &entry:w.m_creatures) {
         auto *fish=entry.second;
-        if(fish && !fish->m_fishingOwner && fish->m_entityData.hp>0 && species(*fish)==Perch &&
-           distance(fish->m_entityData.position,at)<4.f && wetReach(w,fish->m_entityData.position,at))return;
+        if(!fish || fish->m_entityData.hp<=0 || species(*fish)<0 || species(*fish)==Sky)continue;
+        const auto pos=fish->m_entityData.position;
+        if(distance(pos,at)>21.f)continue;
+        const Pos below(at[0],at[1],pos[2]);
+        if(wetReach(w,pos,at) || (wetReach(w,pos,below) && wetReach(w,below,at)))return;
     }
+    // Only a genuinely empty connected pool gets a late arrival. It
+    // enters from the far bank with a clear swim to the lure.
+    Pos entry=at;float best=1.45f;
+    for(auto &cell:pool){
+        Pos spot(Fixed(cell.first)+.5f,Fixed(cell.second)+.5f,Fixed(z)+.48f);
+        float d=distance(spot,at);
+        if(d>best && d<11.f && wetReach(w,spot,at)){entry=spot;best=d;}
+    }
+    if(best<=1.45f)return;
     auto *zone=w.zone(origin[0]/256,origin[1]/256);
     if(!zone)return;
     // Append after generated slots. Reuse spent local slots, never renumber
@@ -1405,7 +1418,7 @@ static void stockCast(World &w,const Pos &at) {
     Spawn *slot=nullptr;
     for(auto *s:zone->m_spawns)if(s && (static_cast<unsigned long long>(s->creatureId)>>48)==(tag>>48)) {
         if(w.creatureByID(s->creatureId))continue;
-        if(s->respawnTimeRemaining<=0 && distance(s->position,at)<2.f)return;
+        if(s->respawnTimeRemaining<=0 && distance(s->position,at)<18.f && wetReach(w,s->position,at))return;
         if(!slot)slot=s;
     }
     if(!slot) {
@@ -1419,7 +1432,7 @@ static void stockCast(World &w,const Pos &at) {
         zone->m_spawns.push_back(slot);
     }
     slot->respawnTimeRemaining=0;slot->deathDay=-1;
-    slot->position=Pos(Fixed(origin[0])+.5f,Fixed(origin[1])+.5f,Fixed(z)+.48f);
+    slot->position=entry;
 }
 void input(World &w,Creature &player,const Interaction &e,ServerUpdates &out,std::set<Zone*> &changed) {
     if(w.m_client || !w.m_hasMarketWard || player.m_entityData.hostilityType!=HostilityPlayer ||
@@ -1444,7 +1457,7 @@ void input(World &w,Creature &player,const Interaction &e,ServerUpdates &out,std
     if(l.cooldown>0) return;
     l.cooldown=140;
     if(l.active) {
-        l.command=Command(e.pickupKey); l.commandMs=e.homeRevision==tackle_menu::OnLine?550:360; l.rod=aim[2]; l.aim=aim;
+        l.command=Command(e.pickupKey); l.commandMs=e.homeRevision==tackle_menu::OnLine?320:275; l.rod=aim[2]; l.aim=aim;
         if (l.biting && e.pickupKey==Pull && (l.net || l.age>l.biteAt+StrikeAfterMs) && l.age<=l.biteAt+(l.net?1350:StrikeWindowMs+int(skill_tree::fx(player,skill_tree::FxFishWindow)))) {
             auto *fish=w.creatureByID(l.biting);
             const School *school=fish?schoolOf(*fish):nullptr;
@@ -1534,8 +1547,7 @@ void input(World &w,Creature &player,const Interaction &e,ServerUpdates &out,std
         }
         if(ice) player.m_iceOpening={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(openingZ)+.5f};
         l.active=true; l.aim=aim; l.rod=aim[2]; l.ice=ice; l.lure=spot; l.fight.line=float(range)+1.f;
-        if(!ice)stockCast(w,spot);
-        l.luminous=bool(glow.zone);l.braided=bool(braid.zone);l.longRod=longRod;
+            l.luminous=bool(glow.zone);l.braided=bool(braid.zone);l.longRod=longRod;
         broadcastRod(w,player,out);
         observeLine(w,player,"cast");
         ripple(w,out,spot,.95f,true); sound(out,spot,SoundStepWater,.24f);
@@ -1688,11 +1700,7 @@ static void advanceLine(World &w,CastStep &cast,int elapsed,ServerUpdates &out,s
         const float counter=(std::max)(0.f,(std::min)(1.f,.35f+l.rod*.6f-
                               sign*(sideways[0]*l.aim[0]+sideways[1]*l.aim[1])*.65f));
         const float lastStrain=l.fight.strain,priorLine=l.fight.line;
-        l.fight.advance(step,d,counter,surge,pulling,feeding,giant);
-        if(pulling && !giant) {
-            l.fight.stamina=(std::max)(0.f,l.fight.stamina-step*.14f);
-            l.fight.strain=(std::min)(.93f,l.fight.strain);l.fight.overload=0.f;
-        }
+        windLine(l.fight,step,d,counter,surge,pulling,feeding,giant);
         if (l.fight.strain>=.81f && lastStrain<.81f) sound(out,rod,field_sound::Ratchet,.29f);
         if(l.fight.overload>(l.braided?BraidHoldSeconds:LineHoldSeconds) || d>(l.braided?50.f:44.f)) { observeLine(w,p,"line-broke"); ripple(w,out,fish->m_entityData.position,1.15f,true); sound(out,rod,field_sound::BrokenThread,.37f);
             // The fish that parted the line bolts and stays shy for a while.
@@ -1702,7 +1710,8 @@ static void advanceLine(World &w,CastStep &cast,int elapsed,ServerUpdates &out,s
         if((pulling || feeding) && l.age>=l.nextReelSound && std::abs(l.fight.line-priorLine)>.12f) {
             sound(out,hand,field_sound::Ratchet,pulling?.17f:.11f);l.nextReelSound=l.age+530;
         }
-        const float inward=pulling ? 6.6f-2.6f*l.fight.stamina : (std::max)(0.f,d-l.fight.line)*.9f;
+        const float inward=pulling ? (l.fight.strain>=StrainLimit?.4f:4.8f-1.3f*l.fight.stamina) :
+            (std::min)(2.f,(std::max)(0.f,d-l.fight.line)*.65f);
         Vec movement=(toward*(inward-surge*2.f)+sideways*(sign*surge*run.crossing))*step;
         // Species that sound below the angler spend their strongest pull on
         // depth. swim() still sweeps the complete hull across the real cells.
@@ -1731,7 +1740,7 @@ static void advanceLine(World &w,CastStep &cast,int elapsed,ServerUpdates &out,s
             // A spent fish under the angler's own bank is lifted out from the hand, even where
             // the tip stands too high over the water for the tip test above.
             (distance(hand,l.lure)<4.6f && float(hand[2]-l.lure[2])>-1.f);
-        if(pulling && l.fight.stamina<.18f && landingReady && landingPath(w,hand,rod,l.lure,l.ice?&p.m_iceOpening:nullptr)) {
+        if(pulling && l.fight.strain<StrainLimit && l.fight.stamina<.18f && landingReady && landingPath(w,hand,rod,l.lure,l.ice?&p.m_iceOpening:nullptr)) {
             if(l.measureRelease && letFishSwim(w,p,*fish,kind,out))return;
             if(!l.measureRelease && finishedCatch(w,p,*fish,kind,changed,out)) {
                 observeLine(w,p,"landed");

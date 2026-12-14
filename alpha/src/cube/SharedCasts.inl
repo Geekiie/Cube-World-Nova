@@ -65,7 +65,7 @@ static bool baitOffer(World &world,const sky::Sky &day,CastStep &cast,Creature &
     const bool rattling=kind==Abyss && line.commandMs>0 && line.command==Pull;
     if(!line.net && cast.cover<0)cast.cover=lureCover(world,line.lure);
     const int cover=line.net?0:cast.cover;
-    const float reach=(day.season==sky::Season::Spring || dawn?12.f:8.f)+(line.luminous?3.f:0.f)+(rattling?6.f:0.f)+
+    const float reach=(day.season==sky::Season::Spring || dawn?24.f:21.f)+(line.luminous?3.f:0.f)+(rattling?6.f:0.f)+
         2.5f*float((std::min)(cover,2));
     if((gap>reach && !cast.swept) || (line.net && !netFlight(p)))return false;
     const auto &e=p.m_entityData;
@@ -170,7 +170,7 @@ void tick(World &world,const std::list<Creature *> &players,int elapsed,ServerUp
         const float leg=course.length();
         fish.m_shoalLureMs=400;
         if(!o.inMesh && leg>.01f)steer(world,fish,course,(std::min)(leg,step*(o.cast->pulling?4.f:line.luminous?3.2f:2.5f)),int(step*1000));
-        if(!o.inMesh && (line.net || o.path>=1.2f || line.age<=600))continue;
+        if(!o.inMesh && (line.net || o.path>=1.2f || line.age<biteDelay(unsigned(fish.m_id),unsigned(p.m_id),line.luminous)))continue;
         fish.m_fishingOwner=p.m_id;line.biting=fish.m_id;line.biteAt=line.age;line.approaching=0;
         observeLine(world,p,"bite");
         if(o.inMesh)sound(out,fish.m_entityData.position,field_sound::WingNet,.34f);
@@ -181,5 +181,10 @@ void tick(World &world,const std::list<Creature *> &players,int elapsed,ServerUp
         }
         broadcastRod(world,p,out);
     }
-    for(auto &cast:casts)if(!anglers.count(cast.owner->m_id))cast.owner->m_line.approaching=0;
+    for(auto &cast:casts)if(!anglers.count(cast.owner->m_id)){
+        auto &line=cast.owner->m_line;
+        line.approaching=0;
+        if(!line.net && !line.ice && line.age>=5600 && cast.seconds>0 &&
+           (line.age-5600)%7000<int(cast.seconds*1000+.5f))stockCast(world,line.lure);
+    }
 }

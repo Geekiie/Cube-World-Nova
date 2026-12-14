@@ -4,6 +4,7 @@
 #include "plasma/Widget.h"
 #include "cube/CustomizationBench.h"
 #include "cube/BenchPiece.h"
+#include "cube/ForgeReview.h"
 #include "cube/BenchTray.h"
 #include "cube/Inventory.h"
 #include "cube/Sprite.h"
@@ -57,7 +58,7 @@ public:
     Sprite m_voxelSprite;     // one white voxel at construction
 
 private:
-    enum Tab { TabCubes, TabAdapt };
+    enum Tab { TabCubes, TabAdapt, TabInfuse };
     enum StepKind { StepPlace, StepMove, StepKnock };
     // One undoable change (this bench visit, this piece only).
     struct Step {
@@ -70,6 +71,14 @@ private:
     };
     struct Rect { float x = 0, y = 0, w = 0, h = 0; bool in(const plasma::Vector<2, float> &p) const { return p[0] >= x && p[0] < x + w && p[1] >= y && p[1] < y + h; } };
 
+    void drawInfuse(float, const plasma::Vector<2,float> &,const plasma::Vector<2,float> &);
+    bool pressInfuse(const plasma::Vector<2,float> &);
+    void resetInlay();
+    int m_recipe=0, m_budget=0, m_paint[6]{};
+    bool m_laying=false, m_paidUp=false;
+    Item m_draft;
+    forge_review::Quote m_order;
+    Rect m_worn[11]{}, m_back{}, m_forward{}, m_apply{}, m_rewind{}, m_abort{};
     Item *resolve();
     void clearPiece();
     void notice(const std::wstring &text, bool warn);
@@ -103,7 +112,7 @@ private:
     unsigned long long m_noticeUntil;
     plasma::Vector<3, int> m_face; // the hit face's outward normal
     // The layout of the last frame, in the widget's own pixels.
-    Rect m_view, m_tabs[2], m_buttons[4], m_adaptButton;
+    Rect m_view, m_tabs[3], m_buttons[4], m_adaptButton;
     std::vector<Rect> m_cells;
 };
 }
