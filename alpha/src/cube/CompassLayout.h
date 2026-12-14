@@ -30,13 +30,24 @@ inline Row party(int height,int index,int total,bool pet,int first) {
     return {int(12+(pet?252:38)*s),first+step*index,s};
 }
 
-constexpr int layerCount=5;
-struct Health { int left; float fill; };
+// Use the actual pool after world difficulty and party scaling. Only the
+// remaining color and fill depend on damage, never the number of pips.
+constexpr float barThresholds[]={1500.f,3000.f,6000.f,12000.f};
+struct Health { int total, left; float fill; };
 inline Health layers(float hp,float maximum) {
     if(!(hp>0.f) || !(maximum>0.f) || !std::isfinite(hp) || !std::isfinite(maximum))return {};
-    const float units=(std::min)(1.f,hp/maximum)*layerCount;
-    const int left=(std::max)(1,int(std::ceil(units)));
-    return {left,units-(left-1)};
+    int total=1;
+    for(float threshold:barThresholds)if(maximum>=threshold)++total;
+    // Round each cut to the same precision as the creature's stored HP.
+    // At exactly one third, for example, show a full red bar, not a sliver of orange.
+    int left=1;
+    float low=0.f, high=maximum/total;
+    while(left<total && hp>high) {
+        low=high;
+        ++left;
+        high=float(double(maximum)*left/total);
+    }
+    return {total,left,((std::min)(hp,high)-low)/(high-low)};
 }
 
 enum class Kind { Quest, Ready, Player, Ally, Down };

@@ -119,6 +119,7 @@ void gauge(GameController &g,Creature &boss,float top,float scale) {
         rgba(1.f,.145f,.17f),rgba(1.f,.575f,.095f),rgba(.055f,.83f,.72f),
         rgba(.49f,.34f,1.f),rgba(.94f,.17f,.66f)
     };
+    static_assert(std::size(palette)==std::size(barThresholds)+1);
     const int index=hp.left-1;
     const auto ink=palette[index];
     const float cx=skin::snap(g.m_windowWidth*.5f);
@@ -143,7 +144,7 @@ void gauge(GameController &g,Creature &boss,float top,float scale) {
     skin::fill(x,y,amount,2*k,skin::mix(ink,bone,.38f));
     skin::fill(x,y+9*k,amount,k,skin::mix(ink,black,.54f));
     if(index)skin::fill(x,y+11*k,length,2*k,palette[index-1]);
-    for(int i=0;i<layerCount;++i) {
+    for(int i=0;i<hp.total;++i) {
         const float px=x+(4+i*13)*k,py=y+21*k;
         const auto pip=i<=index?ink:steel;
         skin::fill(px-5*k,py-3*k,10*k,6*k,black);
