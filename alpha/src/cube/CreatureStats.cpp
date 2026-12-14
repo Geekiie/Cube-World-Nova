@@ -3023,7 +3023,7 @@ bool Creature::isPeaceful()
         int race = m_entityData.race;
         if (race == RaceOwl || race == RaceDuckbill || race == RaceSheep || race == RaceTurtle || race == RaceCrow ||
             race == RaceHornet || race == RaceMole || race == RaceFrog || race == RacePeacock || race == RacePenguin ||
-            race == RaceCrab || race == RaceSeaCrab || race == RaceBunny || race == RaceParrot || race == RaceSeagull ||
+            race == RaceCrab || (race == RaceSeaCrab && m_entityData.hostilityType != HostilityEnemy) || race == RaceBunny || race == RaceParrot || race == RaceSeagull ||
             race == RaceSeahorse || race == RaceSapphireFish || race == RaceLemonFish || race == RaceAlpaca ||
             race == RaceBrownAlpaca || race == RaceHorse || race == RaceChicken || race == RaceCat ||
             race == RaceBrownCat || race == RaceWhiteCat || race == RaceCollie || race == RaceTerrier ||

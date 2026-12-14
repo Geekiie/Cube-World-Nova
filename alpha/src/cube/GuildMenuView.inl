@@ -978,7 +978,9 @@ void questGoodsTick(GameController &g) {
     const auto now = GetTickCount64();
     if (q.epoch != g.m_travelerEpoch.load()) { // another traveler: their work is asked for afresh
         q.epoch = g.m_travelerEpoch.load(); q.count = 0; q.inHand = 0; q.askedAt = q.checkedAt = 0;
-        journal.clear(); journalKnown = false;
+        journal.clear(); journalIncoming.clear(); journalKnown = false;
+        destinations.clear();
+        g.m_worldMap.setGuildMarkers({});
     }
     Inventory &bag = g.m_player->m_inventory;
     q.bag = &bag;

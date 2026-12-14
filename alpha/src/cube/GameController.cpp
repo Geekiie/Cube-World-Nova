@@ -65,6 +65,8 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/ShrineView.h"
 #include "cube/ShrineOffering.h"
 #include "cube/PartyRoster.h"
+#include "CompassLayout.h"
+#include "cube/InterfaceStyle.h"
 #include "cube/TownGuild.h"
 #include "cube/QuestScenarios.h"
 #include "cube/GuildContracts.h"
@@ -279,7 +281,9 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/ReachableDrops.h" // 2.2.18
 #include "cube/SettlementVoices.h" // the castle court and the works' keepers speak for themselves
 
+#include "PartyThreat.h"
 namespace cube {
+#include "BossEncounter.inl"
 void flushSurveyWrites(WorldMap &); // 2.2.15 (WorldMap.cpp): survey tile writes held back by loadZone
 // GameController's tuning values (anonymous: this file's own). Distances are in blocks, angles in
 // degrees, times in milliseconds, rates per millisecond (for blend and blendFactor, cube/Noise.h).
@@ -11312,7 +11316,8 @@ void GameController::update(int elapsed)
     const int partyColumns=party_roster::columns(m_windowWidth);
     for (auto *member:party_roster::members(m_world,m_player)) {
         if (partyIndex >= (int)m_partyLifeBars.size())break;
-        const int partyBarX=310+220*(partyIndex%partyColumns);
+        const auto seat=compass::party(m_windowWidth,partyIndex,partyColumns,ui_style::vanilla());
+        const int partyBarX=seat.x+40;
         std::wstringstream text;
         text << (int)member->m_entityData.hp << L"/" << (int)member->maxHP();
         m_partyLifeBars[partyIndex]->setVisible(true);
@@ -11342,7 +11347,7 @@ void GameController::update(int elapsed)
         m_partyLifeBars[partyIndex]->setText(L"class", text.str(), true);
         plasma::Transformation *transformation = m_partyLifeBars[partyIndex]->transformation();
         transformation->m_translation =
-            plasma::Vector<2, float>((float)partyBarX, 30.0f+80.f*(partyIndex/partyColumns)) - transformation->m_pivot.value();
+            plasma::Vector<2, float>((float)partyBarX, float(seat.y-15)) - transformation->m_pivot.value();
         m_partyLifeBars[partyIndex]->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         m_partyLifeBarFills[partyIndex]->transformation()->m_deformation.value().identity();
         m_partyLifeBarFills[partyIndex]->transformation()->m_deformation.value().scale(
@@ -11965,6 +11970,7 @@ void GameController::update(int elapsed)
         impact::onHit(m_world,m_player,*it,m_particles,m_screenShake,
             [&](int sound,const plasma::Vector<3,Fixed> &at,float volume,float pitch){playSound(sound,at,volume,pitch);});
         if (m_world.creatureByID(it->attackerId) && it->damage > 0.0f) {
+            boss_hud::hit(*this,it->attackerId,it->targetId);
             float damage = it->damage;
             m_world.creatureByID(it->attackerId)->m_damageDealt += damage;
             m_world.creatureByID(it->attackerId)->m_timeSinceDamageDealt = 0;
@@ -14337,31 +14343,15 @@ void GameController::update(int elapsed)
              country::traveller(tag) || storyActor(tag) || wollay::portResident(tag) ||
              freight::isCrew(tag) || sea_ships::wright(tag) || sea_ships::sailor(tag) || wollay::pilgrim(tag) || serviceAction(*it->creature) ||
              settlement_voices::titled(tag));   // patch 731: the court, the watch and the works' people carry their titles
-        const bool boss=hostile && (it->creature->m_dungeonMissionTarget || tag==reef::Tag+reef::Sovereign || it->creature->isBoss() || town_depths::confinedGuardian(subject.questZone) ||
-            tag==wollay::ScarGuardian || tag==wollay::ScarBoss || tag==hill::BossTag || legends::kind(*it->creature)>=0);
+        const bool boss=boss_hud::encounter(*it->creature);
         // 2.2.11: a revision-7 town floor's beasts carry their theme's names (DeepFloors.h).
         const bool depthBeast=hostile && specimen<0 && town_depths::combatActor(tag) &&
             m_world.m_livingGeography && m_world.m_marketTerritories>=7;
-        std::wstring given;
         const auto fauna=ecology::role(tag);
-        if(subject.name[0] && (reef::kind(tag)>=0 || person || boss || depthBeast || fauna==ecology::Fawn || ecology::roostSpirit(fauna) ||
-                              subject.hostilityType==HostilityPet)) {
-            std::string name(subject.name,strnlen_s(subject.name,sizeof(subject.name)));
-            const auto &slot=subject.spawnSlot;
-            auto *home=slot[2]>=0?m_world.zone(slot[0],slot[1]):nullptr;
-            if(home && size_t(slot[2])<home->m_spawns.size()) {
-                const Spawn *s=home->m_spawns[slot[2]];
-                if(s && !s->fullTitle.empty() && name==s->name)name=s->fullTitle;
-            }
-            given=widenString(name);
-        }
-        if(boss && !it->creature->m_dungeonMissionTarget && tag!=reef::Tag+reef::Sovereign) {
-            const auto &home=subject.spawnSlot;
-            const unsigned key=unsigned(home[0])*31u+unsigned(home[1])*71u+unsigned(home[2])*19u;
-            const auto personal=widenString(keeper_names::name(m_world.getSeed(),key));
-            given=given.empty()?personal:personal+L" "+given;
-        }
-        if(hostile)given=plain_names::show(given);   // 2.2.225: the plain name of what it looks like (PlainNames.h)
+        std::wstring given;
+        if(boss || (subject.name[0] && (reef::kind(tag)>=0 || person || depthBeast || fauna==ecology::Fawn ||
+           ecology::roostSpirit(fauna) || subject.hostilityType==HostilityPet)))
+            given=boss_hud::name(m_world,*it->creature,boss);
         bar->setText(L"rarename",L"",true);
         std::wstringstream text;
         std::list<plasma::Node *> infos;

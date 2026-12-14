@@ -147,6 +147,8 @@
 #include "cube/GuildSurveyFinds.h"
 #include "cube/DragonFlight.h"
 #include "cube/PartyRoster.h"
+#include "CompassLayout.h"
+#include "cube/InterfaceStyle.h"
 #include "cube/TownGuild.h"
 #include "cube/QuestScenarios.h"
 #include "cube/RareElites.h"
@@ -157,6 +159,8 @@
 #include "cube/WindowPane.h"   // patch 732 (out here: it opens namespace cube itself)
 
 namespace cube {
+namespace compass { void draw(GameController &g); }
+namespace boss_hud { Creature *opponent(GameController &); std::wstring name(World &,Creature &,bool); }
 namespace {
 #include "CountryHorizon.inl"
 #include "GrapnelDraw.inl"
@@ -1858,13 +1862,16 @@ void GameController::render()
                            plasma::Vector<4, float>(0.4f, 0.4f, 0.4f, 1.0f));
         m_device->Clear(0, 0, D3DCLEAR_ZBUFFER, 0xff6464ff, 1.0f, 0);
         // The compass in the top right corner.
-        drawSpriteModel((float)(m_windowWidth - 60), 40.0f,
-                        plasma::Vector<3, float>(-120.0f, 0.0f, -m_cameraRotation[2]), 0.003f,
-                        m_world.m_spriteManager.sprite(SpriteCompass2), 0.0f);
+        if (ui_style::vanilla()) {
+            drawSpriteModel((float)(m_windowWidth - 60), 40.0f,
+                            plasma::Vector<3, float>(-120.0f, 0.0f, -m_cameraRotation[2]), 0.003f,
+                            m_world.m_spriteManager.sprite(SpriteCompass2), 0.0f);
+        }
         m_gameScreen->setVisible(false);
         m_mapScreen->setVisible(true);
         skin::mapFrame(*this);
         m_engine->drawWindow();
+        if (!ui_style::vanilla() && m_engine->root()->isVisible()) compass::draw(*this);
         wollay::paintGrave(*this,true);
         nova::hud(this);
         m_device->EndScene();
@@ -6134,19 +6141,22 @@ void GameController::render()
                 drawSpriteModel(50.0f, 210.0f, plasma::Vector<3, float>(-140.0f, 0.0f, 20.0f) + sway, 0.0035f,
                                 m_world.m_spriteManager.sprite(companion->m_entityData.appearance.chestModel), 0.0f);
         }
-        // The compass in the top right corner.
-        m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
-        drawSpriteModel((float)(m_windowWidth - 60), 40.0f,
-                        plasma::Vector<3, float>(-120.0f, 0.0f, -m_cameraRotation[2]), 0.003f,
-                        m_world.m_spriteManager.sprite(SpriteCompass2), 0.0f);
+        if (ui_style::vanilla()) {
+            // The compass in the top right corner.
+            m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
+            drawSpriteModel((float)(m_windowWidth - 60), 40.0f,
+                            plasma::Vector<3, float>(-120.0f, 0.0f, -m_cameraRotation[2]), 0.003f,
+                            m_world.m_spriteManager.sprite(SpriteCompass2), 0.0f);
+        }
         // The other players' heads along the top, by the party's life bars, each swaying out of step.
         int member = 0;
         int phase = 0;
         const int columns=party_roster::columns(m_windowWidth);
         for (auto *creature:party_roster::members(m_world,m_player)) {
             if (member >= (int)m_partyLifeBars.size())break;
-            const int x=270+220*(member%columns);
-            const float y=45.f+80.f*(member/columns);
+            const auto seat=compass::party(m_windowWidth,member,columns,ui_style::vanilla());
+            const int x=seat.x;
+            const float y=float(seat.y);
             plasma::Vector<3, float> memberSway(cos((float)(m_engine->getCaretClock() * 0.0005 + phase)) * 20.0f, 0.0f,
                                                 sin((float)(m_engine->getCaretClock() * 0.001 + phase)) * 20.0f);
             m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
@@ -6169,6 +6179,7 @@ void GameController::render()
 
     if (m_gameScreen->isVisible() && m_engine->root()->isVisible()) {
         if (!caveMap) wollay::paintGrave(*this,false);
+        if (m_mapOpen || !isCursorVisible()) compass::draw(*this);
         guild_board::drawMenus(*this); // 2.2.11: the hall talk menu, the guild journal, the rank emblem
         skill_view::draw(*this); // 2.2.18: the skill book, while open (SkillTreeView.inl)
         guild_board::drawCard(*this); // 2.2.8: the guild notice card, while open
@@ -7338,6 +7349,7 @@ bool GameController::isCameraAtFocus()
 
 #include "GuildBoardView.inl"
 #include "GuildMenuView.inl" // 2.2.11
+#include "CompassBand.inl"
 #include "SkillTreeView.inl" // 2.2.18: the skill book (key X) and its per-frame work
 // What the retired camp card (CampActionMenu.inl) brought in for the views below.
 #include "cube/NovaDialogMenu.h"

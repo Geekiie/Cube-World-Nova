@@ -63,6 +63,8 @@ struct Roll { bool known=false; int rank=-1,done=0,joined=-1,hallX=0,hallY=0; };
 Roll mine;
 std::vector<ServerUpdates::ScarPassage> journal,journalIncoming;
 bool journalKnown=false;
+struct Destination {int x,y;bool ready;std::wstring title;};
+std::vector<Destination> destinations;
 long long townKey(int x,int y){return (static_cast<long long>(x)<<32)|static_cast<long long>(unsigned(y));}
 unsigned state(const ServerUpdates::ScarPassage &e){return unsigned((e.anchor>>32)&255);}
 int reward(const ServerUpdates::ScarPassage &e){return int(e.anchor&0xffffffff);}
@@ -278,6 +280,11 @@ bool receive(GameController &g,const ServerUpdates::ScarPassage &e) {
 void refreshMarkers(GameController &g) {
     {
         std::vector<plasma::Vector<4,int>> markers;
+        destinations.clear();
+        auto add=[&](int x,int y,int z,bool ready,const std::wstring &title){
+            markers.push_back({x,y,z,ready?1:0});
+            destinations.push_back({x,y,ready,title});
+        };
         for(const auto &j:journal) {
             const int mx=int(j.deepest>>32),my=int(j.deepest&0xffffffff);
             const long long zc=(j.depth>>32)&0xffff;
@@ -287,11 +294,13 @@ void refreshMarkers(GameController &g) {
             // Patch 750: goods to be found in the wild have no sign while they are looked for. Once the pack
             // holds them, the sign stands where they are to be brought, green as for finished work.
             if(!ready && guild::noticeGathered(j)){if(carried(g,j)<lacking(j))continue;ready=true;}
-            if(mx>0 && my>0)markers.push_back({mx,my,mz,ready?1:0});
+            if(mx>0 && my>0)add(mx,my,mz,ready,guild::noticeTitle(j));
         }
         // 2.2.16: the leads the traveler is looking into, gold like work under way.
-        for(const auto &m:rumors::leadMarkers())markers.push_back(m);
-        for(const auto &m:supply_view::markers())markers.push_back(m); // patch 733: a cook's crate
+        for(const auto &lead:rumors::investigations())
+            add(lead.x,lead.y,lead.z>0?lead.z:-100000,false,lead.title);
+        for(const auto &m:supply_view::markers())
+            add(m[0],m[1],m[2],m[3]!=0,m[3]?L"Deliver supplies":L"Collect supplies");
         g.m_worldMap.setGuildMarkers(markers);
     }
 }

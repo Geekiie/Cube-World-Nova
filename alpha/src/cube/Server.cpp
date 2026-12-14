@@ -20,6 +20,7 @@
 #include "cube/DefaultBlocks.h"
 #include "cube/World.h"
 #include "cube/Creature.h"
+#include "PartyThreat.h"
 #include "cube/CreatureIds.h"
 #include "cube/RaceIds.h"
 #include "cube/BytesIO.h"
@@ -700,7 +701,7 @@ void Server::start()
                         if(!party && distance>40000.f &&
                            (distance>LandmarkReach*LandmarkReach || !landmark(*actor)) &&
                            (distance>FoeReach*FoeReach || actor->m_entityData.hostilityType!=HostilityEnemy))continue; // 2.2.40, 2.2.222
-                        if(party || sent.count(entry.first))visible[entry.first]=actor->m_entityData;
+                        if(party || sent.count(entry.first))boss_hud::snapshot(*world,*actor,visible[entry.first]);
                         else newcomers.emplace_back(distance,actor);
                     }
                     if(timeGetTime()-DWORD(startTime)>500 && !newcomers.empty()) {
@@ -711,7 +712,7 @@ void Server::start()
                             });
                         for(size_t i=0;i<batch;++i) {
                             auto *actor=newcomers[i].second;
-                            visible[actor->m_id]=actor->m_entityData;
+                            boss_hud::snapshot(*world,*actor,visible[actor->m_id]);
                         }
                     }
                     const Creature *ferryObserver=world->creatureByID(creatureId);
