@@ -180,13 +180,13 @@ Output main(float4 position : POSITION, float4 color : COLOR0)
     float3 directional = lighting;
     float3 pointLight = 0;
     [loop] for (int light = 0; light < 16; ++light) {
-        [branch] if (pointLightPositions[light].w > 0) {
-            float3 distance = worldPosition - pointLightPositions[light].xyz;
-            float attenuation = 1 - min(dot(distance, distance) /
-                (pointLightPositions[light].w * pointLightPositions[light].w), 1);
-            float incidence = min(max(-4 * dot(worldNormal, normalize(distance)), 0.3), 1);
-            pointLight += (attenuation * attenuation) * incidence * pointLightColors[light];
-        }
+        // CubeShader::setPointLights packs active lamps in order.
+        [branch] if (pointLightPositions[light].w <= 0) break;
+        float3 distance = worldPosition - pointLightPositions[light].xyz;
+        float attenuation = 1 - min(dot(distance, distance) /
+            (pointLightPositions[light].w * pointLightPositions[light].w), 1);
+        float incidence = min(max(-4 * dot(worldNormal, normalize(distance)), 0.3), 1);
+        pointLight += (attenuation * attenuation) * incidence * pointLightColors[light];
     }
     lighting += pointLight;
     float cap = 1.2 + lampResponse.y;
@@ -214,26 +214,32 @@ Output main(float4 position : POSITION, float4 color : COLOR0)
     float3 bodyPart = (lighting - withoutBody) * (surface - darknessColor.rgb);
     // At night the material's value also scatters blue light into the eye.
     // Otherwise even sky-exposed green grass has no blue channel to return.
-    float skyAccess = saturate(color.a * materialColor.a * 1.7);
-    // Upper faces see the most sky; trunks and walls keep at least a third of it on
-    // their shaded sides so a tree line reads as wood rather than a black cut-out.
-    float skyView = saturate(0.50 + dot(worldNormal, float3(-0.16, -0.20, 0.56)));
-    float albedo = dot(color.rgb * materialColor.rgb, float3(0.25, 0.56, 0.19));
-    float lamp = saturate(dot(lighting, float3(0.30, 0.55, 0.15)));
-    float diffuseReturn = (0.15 + 0.85 * sqrt(saturate(albedo))) * sqrt(skyAccess);
-    litColor += moonBounce.rgb * moonBounce.w * skyView * diffuseReturn * (1.0 - lamp);
-    float brightest = max(color.r,max(color.g,color.b));
-    float pane = saturate((brightest - lampGlass.y) * 12.0);
-    float layer = saturate(position.z - lampGlass.z + 1.0) * saturate(lampGlass.w - position.z + 1.0);
-    float3 flame = saturate(color.rgb * 1.16 + float3(0.072, 0.040, 0.012));
-    litColor = lerp(litColor, max(litColor,flame),lampGlass.x*pane*layer);
+    [branch] if (moonBounce.w != 0) {
+        float skyAccess = saturate(color.a * materialColor.a * 1.7);
+        // Upper faces see the most sky; trunks and walls keep at least a third of it on
+        // their shaded sides so a tree line reads as wood rather than a black cut-out.
+        float skyView = saturate(0.50 + dot(worldNormal, float3(-0.16, -0.20, 0.56)));
+        float albedo = dot(color.rgb * materialColor.rgb, float3(0.25, 0.56, 0.19));
+        float lamp = saturate(dot(lighting, float3(0.30, 0.55, 0.15)));
+        float diffuseReturn = (0.15 + 0.85 * sqrt(saturate(albedo))) * sqrt(skyAccess);
+        litColor += moonBounce.rgb * moonBounce.w * skyView * diffuseReturn * (1.0 - lamp);
+    }
+    [branch] if (lampGlass.x != 0) {
+        float brightest = max(color.r,max(color.g,color.b));
+        float pane = saturate((brightest - lampGlass.y) * 12.0);
+        float layer = saturate(position.z - lampGlass.z + 1.0) * saturate(lampGlass.w - position.z + 1.0);
+        float3 flame = saturate(color.rgb * 1.16 + float3(0.072, 0.040, 0.012));
+        litColor = lerp(litColor, max(litColor,flame),lampGlass.x*pane*layer);
+    }
     // Open upper faces darken when wet. At a shallow viewing angle those
     // same broad voxel faces return a little sky and light from nearby lamps.
-    float wet = rainFilm.x * saturate((worldNormal.z - .55) * 3) * saturate((color.a - .48) * 2.4);
-    float gaze = saturate(dot(worldNormal, cameraDirection * rsqrt(max(.001,dot(cameraDirection,cameraDirection)))));
-    float reflection = (1 - gaze) * (1 - gaze);
-    float3 skySheen = lerp(float3(.036,.063,.108),float3(.15,.18,.23),rainFilm.y);
-    litColor = litColor * (1 - wet * .22) + wet * reflection * (skySheen + .045 * saturate(lighting));
+    [branch] if (rainFilm.x != 0) {
+        float wet = rainFilm.x * saturate((worldNormal.z - .55) * 3) * saturate((color.a - .48) * 2.4);
+        float gaze = saturate(dot(worldNormal, cameraDirection * rsqrt(max(.001,dot(cameraDirection,cameraDirection)))));
+        float reflection = (1 - gaze) * (1 - gaze);
+        float3 skySheen = lerp(float3(.036,.063,.108),float3(.15,.18,.23),rainFilm.y);
+        litColor = litColor * (1 - wet * .22) + wet * reflection * (skySheen + .045 * saturate(lighting));
+    }
     // 2.2.17 (the player: "hard to see whats going on. Especially fighting green enemies and my character is
     // also green"): a creature's faces seen at a slant take a faint rim of its own colour (enemies warm,
     // the traveler cool), so a body reads against grass of the same green.

@@ -790,7 +790,7 @@ void GameController::render()
             if(chunk.retireFront) {
                 if(!chunk.chunkBuffers.empty())++traceFrame.retired;
                 for(auto *old:chunk.chunkBuffers)delete old;
-                chunk.chunkBuffers.clear(); chunk.plants.clear(); chunk.lampPlants=0; chunk.lightCount=0;
+                chunk.chunkBuffers.clear(); chunk.plants.clear(); chunk.lampPlants=0;
                 chunk.drawPosition={-1,-1};
                 chunk.publishedMesh.store(0,std::memory_order_relaxed);
                 chunk.retireFront=false;
@@ -905,7 +905,7 @@ void GameController::render()
                 continue;
             Chunk *chunk = &m_chunks[(y % m_viewDistance) * m_viewDistance + x % m_viewDistance];
             EnterCriticalSection(&chunk->lock);
-            if (!chunk->retireFront && chunk->position==plasma::Vector<2,int>(x,y) && pending[chunk->remeshTime]==0) {
+            if (!chunk->retireFront && chunk->position==plasma::Vector<2,int>(x,y) && (!chunk->remeshTime || pending.find(chunk->remeshTime)==pending.end())) {
                 bool uploadable = true;
                 if (chunk->newChunkBuffers.size() != 0) {
                     int waiting = 0;
@@ -985,7 +985,7 @@ void GameController::render()
             for (std::list<Plant>::iterator plant = chunk->plants.begin(); plant != chunk->plants.end(); ++plant) {
                 // The lamps light their surroundings, flickering (the radius 15 +- 0.5 blocks, 0.01 radians per
                 // millisecond, each lamp 33 radians on).
-                const bool lit=burningPlantLamp(m_world,*plant) && (plant->flags & (1 << PlantFlagEmissive));
+                const bool lit=(plant->flags & (1 << PlantFlagEmissive)) && burningPlantLamp(m_world,*plant);
                 const bool beam=plant->flags&(1<<PlantFlagNeedsLitBracket);
                 auto wick=plant->position;
                 if(lit && beam) wick[2]+=Fixed(8.5f*plant->scale);
@@ -2906,14 +2906,21 @@ void GameController::render()
     // nearest sixteen light everything else.
     std::sort(lights.begin(), lights.end(),
               [this](const FrameLight &a, const FrameLight &b) { return a.distanceSquared < b.distanceSquared; });
-    for (int i = 0; i < m_viewDistance * m_viewDistance; i++) {
-        Chunk &chunk = m_chunks[i];
-        chunk.lightCount = 0;
-        for (int j = 0; j < 16; j++) {
-            chunk.lightPositions[j] = plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f);
-            chunk.lightColors[j] = plasma::Vector<3, float>(0.0f, 0.0f, 0.0f);
+    // Only the render thread populates these slots. Keep the count across
+    // mesh retirement until the old values have been cleared, including
+    // when the ring reuses the chunk for a different part of the world.
+    const size_t chunks = size_t(m_viewDistance) * size_t(m_viewDistance);
+    static std::vector<size_t> litSlots;
+    for(size_t i:litSlots) {
+        if(i>=chunks) continue;
+        Chunk &chunk=m_chunks[i];
+        for(int j=0;j<chunk.lightCount;++j) {
+            chunk.lightPositions[j]={0.f,0.f,0.f,0.f};
+            chunk.lightColors[j]={0.f,0.f,0.f};
         }
+        chunk.lightCount=0;
     }
+    litSlots.clear();
     // 2.2.17 (the player: "Walking through the town gate made lights at the gate flash breifly"): a chunk kept
     // the sixteen lights nearest the camera that reached it, so where more than sixteen reach one
     // chunk (a gate with its lamps, the windows, the walkers' lamps and eyes) the set changed with
@@ -2921,11 +2928,13 @@ void GameController::render()
     // keeps the sixteen that light it most (brightness by reach over the chunk's nearest point),
     // which does not depend on where the camera is.
     static std::vector<std::array<uint64_t,16>> previousLights, nextLights;
-    const size_t chunks = size_t(m_viewDistance) * size_t(m_viewDistance);
+    static std::vector<unsigned char> previousCounts, nextCounts;
     previousLights.resize(chunks);
-    nextLights.assign(chunks, {});
+    nextLights.resize(chunks);
+    previousCounts.resize(chunks);
+    nextCounts.assign(chunks,0);
     static std::vector<float> slotScore;
-    slotScore.assign(size_t(m_viewDistance) * size_t(m_viewDistance) * 16, 0.0f);
+    slotScore.resize(chunks*16); // Scores are read only after all 16 slots were written.
     // A discarded light must fade out at the nearest edge of the first
     // chunk that cannot hold it, on every side of that edge.
     static std::vector<size_t> slotLight;
@@ -2972,11 +2981,13 @@ void GameController::render()
                 // small flame cycle when sixteen or more lights compete.
                 const float coverage = .75f + .25f * reachSquared / (reachSquared + cx*cx + cy*cy);
                 const auto &oldSlots = previousLights[index];
-                const bool held = lampId && std::find(oldSlots.begin(),oldSlots.end(),lampId)!=oldSlots.end();
+                const auto oldEnd = oldSlots.begin()+previousCounts[index];
+                const bool held = lampId && std::find(oldSlots.begin(),oldEnd,lampId)!=oldEnd;
                 const float score = peak * reach * reach * coverage * (held ? 1.23f : 1.f);
                 float *scores = &slotScore[size_t(index) * 16];
                 int slot;
                 if (chunk->lightCount < 16) {
+                    if(!chunk->lightCount)litSlots.push_back(index);
                     slot = chunk->lightCount++;
                 } else {
                     slot = 0;
@@ -2999,9 +3010,13 @@ void GameController::render()
             }
         }
     }
-    for(size_t k=0;k<chunks;++k)for(int j=0;j<m_chunks[k].lightCount;++j)
-        m_chunks[k].lightPositions[j][3]=lights[slotLight[k*16+j]].radius;
+    for(size_t k:litSlots) {
+        nextCounts[k]=static_cast<unsigned char>(m_chunks[k].lightCount);
+        for(int j=0;j<m_chunks[k].lightCount;++j)
+            m_chunks[k].lightPositions[j][3]=lights[slotLight[k*16+j]].radius;
+    }
     previousLights.swap(nextLights);
+    previousCounts.swap(nextCounts);
     // 2.2.17: the sixteen that light the creatures and objects are those reaching the traveler most
     // (distance over radius from the traveler), not the nearest to the camera, for the same reason.
     std::vector<int> nearest(lights.size());
@@ -3225,7 +3240,7 @@ void GameController::render()
             if(rainFilm>.005f)m_shader->setRainFilm({rainFilm,daylight,0,0});
             for (std::list<ChunkBuffer *>::iterator buffer = chunk->chunkBuffers.begin();
                  buffer != chunk->chunkBuffers.end(); buffer++) {
-                if (!(*buffer)->indexBuffer)
+                if (!(*buffer)->solidCount)
                     continue;
                 // The chunk's origin is its coordinates times BlocksPerChunk (shifted by 5).
                 plasma::Matrix<float> chunkModel;
@@ -3233,11 +3248,7 @@ void GameController::render()
                 chunkModel.translate((float)(Fixed(chunk->drawPosition[0] << 5) + m_drawOriginX),
                                      (float)(Fixed(chunk->drawPosition[1] << 5) + m_drawOriginY), (float)(*buffer)->baseZ);
                 m_shader->setMatrices(chunkModel, view, m_projectionMatrix);
-                m_device->SetStreamSource(0, (*buffer)->vertexBuffer, 0, sizeof(Vertex));
-                m_device->SetIndices((*buffer)->indexBuffer);
-                m_device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 0, (*buffer)->vertexCount, 0,
-                                               (*buffer)->primitiveCount);
-                ::cube::nova_perf::countDraw();
+                (*buffer)->draw(m_device,false,[]{ ::cube::nova_perf::countDraw(); });
             }
             if(rainFilm>.005f)m_shader->setRainFilm({0,0,0,0});
             // The chunk's plants, near enough.
@@ -5865,27 +5876,31 @@ void GameController::render()
     m_device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
     m_device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
     m_shader->setMaterialColor(tint);
-    bool visibleWater=false;
+    bool visibleWater=false, plainWater=false;
     for (std::vector<Chunk *>::reverse_iterator it = visibleChunks.rbegin(); it != visibleChunks.rend(); it++) {
         Chunk *chunk = *it;
         EnterCriticalSection(&chunk->lock);
+        bool boundWaterLights=false;
         for (std::list<ChunkBuffer *>::iterator buffer = chunk->chunkBuffers.begin();
              buffer != chunk->chunkBuffers.end(); buffer++) {
-            if (!(*buffer)->waterIndexBuffer)
+            if ((*buffer)->solidCount==(*buffer)->vertexCount)
                 continue;
             visibleWater=true;
             plasma::Matrix<float> waterModel;
             waterModel.identity();
             waterModel.translate((float)(Fixed(chunk->drawPosition[0] << 5) + m_drawOriginX),
                                  (float)(Fixed(chunk->drawPosition[1] << 5) + m_drawOriginY), (float)(*buffer)->baseZ);
-            shadowCast.matchLights(m_device,chunk->lightPositions);
-            m_shader->setPointLights(chunk->lightPositions, chunk->lightColors);
+            if(!boundWaterLights) {
+                const bool unlit=chunk->lightCount==0;
+                if(!(unlit && plainWater)) {
+                    shadowCast.matchLights(m_device,chunk->lightPositions);
+                    m_shader->setPointLights(chunk->lightPositions, chunk->lightColors);
+                }
+                plainWater=unlit;
+                boundWaterLights=true;
+            }
             m_shader->setMatrices(waterModel, view, m_projectionMatrix);
-            m_device->SetStreamSource(0, (*buffer)->vertexBuffer, 0, sizeof(Vertex));
-            m_device->SetIndices((*buffer)->waterIndexBuffer);
-            m_device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 0, (*buffer)->vertexCount, 0,
-                                           (*buffer)->waterPrimitiveCount);
-            ::cube::nova_perf::countDraw();
+            (*buffer)->draw(m_device,true,[]{ ::cube::nova_perf::countDraw(); });
         }
         LeaveCriticalSection(&chunk->lock);
     }

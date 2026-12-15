@@ -379,7 +379,7 @@ Cast prepare(GameController &g,const Frame &f)
                 const float bx=(float)(Fixed(chunk->drawPosition[0]<<5)+g.m_drawOriginX);
                 const float by=(float)(Fixed(chunk->drawPosition[1]<<5)+g.m_drawOriginY);
                 for(ChunkBuffer *buffer:chunk->chunkBuffers) {
-                    if(!buffer->indexBuffer || !buffer->vertexBuffer) continue;
+                    if(!buffer->solidCount || !buffer->vertexBuffer) continue;
                     // A buffer is a band of 250 rows from baseZ (GameController::updateChunk).
                     if(float(buffer->baseZ)>zHigh || float(buffer->baseZ)+256.f<zLow) continue;
                     const V3 lo(bx,by,float(buffer->baseZ)),hi(bx+BlocksPerChunk+1.f,by+BlocksPerChunk+1.f,float(buffer->baseZ)+256.f);
@@ -395,11 +395,7 @@ Cast prepare(GameController &g,const Frame &f)
                     plasma::Matrix<float> model; model.identity();
                     model.translate(bx,by,(float)buffer->baseZ);
                     g.m_shader->setMatrices(model,clip,identity);
-                    device->SetStreamSource(0,buffer->vertexBuffer,0,sizeof(Vertex));
-                    device->SetIndices(buffer->indexBuffer);
-                    device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,0,buffer->vertexCount,0,buffer->primitiveCount);
-                    ::cube::nova_perf::countDraw();
-                    ++g_drawn;
+                    buffer->draw(device,false,[]{ ::cube::nova_perf::countDraw(); ++g_drawn; });
                 }
             }
             LeaveCriticalSection(&chunk->lock);

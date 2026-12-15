@@ -333,15 +333,20 @@ void CubeShader::applySkyCut(float drawY, bool fixedFunction)
 
 void CubeShader::setPointLights(const Vector<4, float> *positions, const Vector<3, float> *colors)
 {
-    enum {
-        UploadedPointLights = PointLightSourceCount
-    };
-    // 2.2.11: the shader receives all sixteen (Alpha uploaded the first ten).
-    m_device->SetVertexShaderConstantF(m_pointLightPositions, &positions[0][0], UploadedPointLights);
+    // Keep the original accumulation order. A zero radius ends the list,
+    // so a small set following a full set never sees stale constants.
+    Vector<4, float> active[PointLightSourceCount];
     ShaderColor values[PointLightSourceCount];
-    for (int i = 0; i < PointLightSourceCount; ++i)
-        values[i] = ShaderColor(colors[i][0], colors[i][1], colors[i][2], 0);
-    m_device->SetVertexShaderConstantF(m_pointLightColors, values[0], UploadedPointLights);
+    int count=0;
+    for(int i=0;i<PointLightSourceCount;++i) {
+        if(!(positions[i][3]>0.f))continue;
+        active[count]=positions[i];
+        values[count++]=ShaderColor(colors[i][0], colors[i][1], colors[i][2], 0);
+    }
+    const bool terminated=count<PointLightSourceCount;
+    if(terminated)active[count]={0.f,0.f,0.f,0.f};
+    m_device->SetVertexShaderConstantF(m_pointLightPositions,&active[0][0],count+int(terminated));
+    if(count)m_device->SetVertexShaderConstantF(m_pointLightColors,values[0],count);
 }
 
 void CubeShader::setShininess(float shininess)

@@ -241,29 +241,32 @@ static void draw(GameController &g,const plasma::Matrix<float> &view,
             else ++it;
         }
     }
-    using Key=std::pair<int,int>;
-    std::map<Key,unsigned long long> native;
     for(auto *chunk:visible) {
         const int cx=chunk->drawPosition[0],cy=chunk->drawPosition[1];
-        native[{cx/8,cy/8}]|=1ull<<((cx%8)+(cy%8)*8);
+        auto &tile=scene.tiles[{cx/8,cy/8}];
+        if(tile.nativeFrame!=scene.frame) {
+            tile.nativeFrame=scene.frame;
+            tile.nativeMask=0;
+        }
+        tile.nativeMask|=1ull<<((cx%8)+(cy%8)*8);
         const float dx=float(cx*32+16-x),dy=float(cy*32+16-y);
         scene.chartSight=(std::max)(scene.chartSight,std::sqrt(dx*dx+dy*dy)+22.7f);
     }
-    for(const auto &tile:native) {
-        auto &part=scene.tiles[tile.first];part.nativeFrame=scene.frame;part.nativeMask=tile.second;
-    }
     const auto cone=stream_sight::View::camera(g.m_cameraRotation[2],g.m_cameraRotation[0],g.m_cameraRotation[1],
                               float(g.m_windowWidth)/(std::max)(1,g.m_windowHeight),128.f);
-    struct Place {int x,y;float squared;unsigned long long full;};
-    std::vector<Place> places;
+    struct Place {int x,y;float squared;unsigned long long full;Tile *tile;};
+    // The sweep above is the only erase. Inserting another std::map
+    // element leaves tile addresses stable for all passes of this draw.
+    static thread_local std::vector<Place> places;
+    places.clear();
     places.reserve((2*rings+1)*(2*rings+1));
     for(int j=(std::max)(0,zy-rings);j<=(std::min)(65535,zy+rings);++j) {
         for(int i=(std::max)(0,zx-rings);i<=(std::min)(65535,zx+rings);++i) {
             const float dx=float(i*256+128-x),dy=float(j*256+128-y);
             const float dist=stream_sight::nearEdgeSquared(dx,dy,128.f);
             if(dist<=float(extent*extent) && cone.sees(dx,dy,dist)) {
-                const auto found=native.find({i,j});
-                places.push_back({i,j,dist,found==native.end()?0ull:found->second});
+                auto &tile=scene.tiles[{i,j}];
+                places.push_back({i,j,dist,tile.nativeFrame==scene.frame?tile.nativeMask:0ull,&tile});
             }
         }
     }
@@ -279,7 +282,7 @@ static void draw(GameController &g,const plasma::Matrix<float> &view,
     // profile is already usable at the nine parent positions.
     for(const auto &p:places) {
         if(p.full==~0ull)continue;
-        auto &tile=scene.tiles[{p.x,p.y}];
+        auto &tile=*p.tile;
         if(!tile.cover.buffer && !tile.ground.buffer)
             makeGround(g,tile,g.m_world.getRegion(p.x/64,p.y/64),p.x,p.y,false);
     }
@@ -291,7 +294,7 @@ static void draw(GameController &g,const plasma::Matrix<float> &view,
         auto *region=g.m_world.getRegion(p.x/64,p.y/64);
         if(!region)continue;
         auto *zone=g.m_world.zone(p.x,p.y);
-        auto &tile=scene.tiles[{p.x,p.y}];
+        auto &tile=*p.tile;
         if(zone && zone->m_countrySurface) {
             const auto changed=zone->m_countryDirty.exchange(0,std::memory_order_relaxed);
             if(changed) {
@@ -304,9 +307,8 @@ static void draw(GameController &g,const plasma::Matrix<float> &view,
             }
         }
         if(p.full==~0ull)continue;
-        bool timeLeft=std::chrono::steady_clock::now()<deadline;
         if(tile.surface && (!tile.cover.buffer || tile.revision!=tile.surface->revision) &&
-           surfaceJobs<1 && timeLeft) {
+           surfaceJobs<1 && std::chrono::steady_clock::now()<deadline) {
             ++surfaceJobs;
             const bool first=!tile.cover.buffer;
             if(makeCover(g.m_device,*tile.surface,tile.cover)) {
@@ -319,11 +321,10 @@ static void draw(GameController &g,const plasma::Matrix<float> &view,
     // frames may contribute samples before a finished mesh replaces its parent.
     unsigned queries=0;
     for(const auto &p:places) {
-        if(queries>=12 || std::chrono::steady_clock::now()>=deadline)break;
-        auto it=scene.tiles.find({p.x,p.y});
-        if(it==scene.tiles.end())continue;
-        auto &tile=it->second;
+        if(queries>=12)break;
+        auto &tile=*p.tile;
         if(tile.refined || !tile.ground.buffer || tile.surface)continue;
+        if(std::chrono::steady_clock::now()>=deadline)break;
         auto *r=g.m_world.getRegion(p.x/64,p.y/64);
         if(!r || r->m_countryRidges.empty())continue;
         while(tile.prepared<81 && queries<12 && std::chrono::steady_clock::now()<deadline) {
@@ -335,9 +336,8 @@ static void draw(GameController &g,const plasma::Matrix<float> &view,
     // Submission time is outside the construction slice. A busy nearby
     // treeline cannot starve the next valley of its first geometry.
     for(const auto &p:places) {
-        const auto found=scene.tiles.find({p.x,p.y});
-        if(found==scene.tiles.end() || p.full==~0ull)continue;
-        auto &tile=found->second;
+        if(p.full==~0ull)continue;
+        auto &tile=*p.tile;
         if(!tile.ground.buffer && !tile.cover.buffer)++flash_trace::state().uncovered;
         const float appearance=tile.appeared?(std::min)(1.f,float(now-tile.appeared)/520.f):1.f;
         if(tile.ground.buffer && (!tile.cover.buffer || appearance<1.f)) {

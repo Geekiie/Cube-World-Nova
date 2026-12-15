@@ -521,8 +521,11 @@ Chunk::Chunk()
     : position(-1, -1),
       remeshTime(0),
       needsRemesh(false),
+      lightCount(0),
       vertexCount(0)
 {
+    for(auto &position:lightPositions)position={0.f,0.f,0.f,0.f};
+    for(auto &color:lightColors)color={0.f,0.f,0.f};
     InitializeCriticalSectionAndSpinCount(&lock, 0x80000400);
 }
 
@@ -1670,6 +1673,9 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
     m_chunkThread = StartThread([this]() {
         static int lastSave;
         unsigned streetTurn=0;
+        std::vector<NearbyChunk> slots;
+        plasma::Vector<2,int> sortedOrigin;
+        bool sorted=false;
         timeGetTime(); // the result is not used
         while (m_running) {
             if (m_deviceResetPending.load()) { Sleep(ChunkThreadSleep); continue; } // 2.2.15: let a device reset in
@@ -1685,24 +1691,32 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                     m_chunks[i].reset();
                 LeaveCriticalSection(&m_chunkUpdateLock);
             } else {
-                std::vector<NearbyChunk> slots;
-                for (int x = origin[0]; x < origin[0] + m_viewDistance; x++) {
-                    for (int y = origin[1]; y < origin[1] + m_viewDistance; y++) {
-                        if (x >= 0 && y >= 0 && x < ChunksPerWorld && y < ChunksPerWorld) {
-                            plasma::Vector<2, int> zone(x, y);
-                            plasma::Vector<2, int> offset(x - m_viewDistance / 2 - origin[0],
-                                                          y - m_viewDistance / 2 - origin[1]);
-                            int distance = offset.squaredLength();
-                            NearbyChunk slot;
-                            slot.zone = zone;
-                            slot.distance = distance;
-                            slot.chunk = &m_chunks[(y % m_viewDistance) * m_viewDistance + x % m_viewDistance];
-                            slots.push_back(slot);
+                // Priority depends only on the grid origin. The storage is fixed
+                // for the lifetime of this worker. Read readiness, deep bands,
+                // budget, street focus and zone ownership afresh on every pass.
+                if (!sorted || sortedOrigin!=origin) {
+                    sortedOrigin=origin;
+                    sorted=true;
+                    slots.clear();
+                    slots.reserve(m_viewDistance*m_viewDistance);
+                    for (int x = origin[0]; x < origin[0] + m_viewDistance; x++) {
+                        for (int y = origin[1]; y < origin[1] + m_viewDistance; y++) {
+                            if (x >= 0 && y >= 0 && x < ChunksPerWorld && y < ChunksPerWorld) {
+                                plasma::Vector<2, int> zone(x, y);
+                                plasma::Vector<2, int> offset(x - m_viewDistance / 2 - origin[0],
+                                                              y - m_viewDistance / 2 - origin[1]);
+                                int distance = offset.squaredLength();
+                                NearbyChunk slot;
+                                slot.zone = zone;
+                                slot.distance = distance;
+                                slot.chunk = &m_chunks[(y % m_viewDistance) * m_viewDistance + x % m_viewDistance];
+                                slots.push_back(slot);
+                            }
                         }
                     }
+                    std::sort(slots.begin(), slots.end(),
+                              [](const NearbyChunk &a, const NearbyChunk &b) { return a.distance < b.distance; });
                 }
-                std::sort(slots.begin(), slots.end(),
-                          [](const NearbyChunk &a, const NearbyChunk &b) { return a.distance < b.distance; });
                 long long used = 0;
                 m_world.enterRegions();
                 long long budget = ChunkVertexBudget;
@@ -1755,7 +1769,8 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                         if (slot->chunk->position != plasma::Vector<2, int>(-1, -1))
                             slot->chunk->reset();
                     } else if (used > budget) {
-                        slot->chunk->reset();
+                        if (slot->chunk->position != plasma::Vector<2, int>(-1, -1))
+                            slot->chunk->reset();
                     } else {
                         const bool depthStale = slot->chunk->position == slot->zone && slot->chunk->depthSplit &&
                                                 (slot->chunk->wantsDeep(eye) != slot->chunk->meshedDeep ||
@@ -1764,7 +1779,7 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                             slot->chunk->skyKey != (floor_sky_line::covers(skyHide, slot->zone[0], slot->zone[1]) ? skyHide : 0);
                         if (slot->chunk->position != slot->zone || slot->chunk->needsRemesh || !slot->chunk->vertexCount ||
                             depthStale || skyStale) {
-                            if (slot->chunk->position != slot->zone)
+                            if (slot->chunk->position != slot->zone && slot->chunk->position != plasma::Vector<2, int>(-1,-1))
                                 slot->chunk->reset();
                             if (mayMesh && (!preferred || preferred==&*slot) && canMesh(slot->zone[0], slot->zone[1])) {
                                 mayMesh = false;
@@ -15378,17 +15393,6 @@ void GameController::refreshCharacterList()
     m_deleteCharacterButton->setParent(m_characterListScreen);
 }
 
-// Append a quad's two triangles as (0, 1, 2, 0, 2, 3) plus the first vertex index.
-static void addQuad(std::vector<int> &indices, size_t first)
-{
-    indices.push_back(first);
-    indices.push_back((int)(first + 1));
-    indices.push_back((int)(first + 2));
-    indices.push_back(first);
-    indices.push_back((int)(first + 2));
-    indices.push_back((int)(first + 3));
-}
-
 // Whether a block of the type shows its face towards a neighbour: towards the open, and towards
 // water unless the block is water itself.
 static inline bool isFaceOpen(unsigned char type, int neighbourType)
@@ -15402,14 +15406,9 @@ void GameController::updateChunk(int x, int y)
         return;
     Chunk *chunk = &m_chunks[(y % m_viewDistance) * m_viewDistance + x % m_viewDistance];
 
-    // One list of vertices per slice of 250 blocks of height, and the indices of its solid and its
-    // water faces; kept between calls.
-    static std::vector<std::vector<Vertex>> vertices;
-    static std::vector<std::vector<int>> solidIndices;
-    static std::vector<std::vector<int>> waterIndices;
-    vertices.clear();
-    solidIndices.clear();
-    waterIndices.clear();
+    // Solid and water geometry retain their own emission order. The two
+    // ranges share one upload and use the same quad index template.
+    std::vector<std::vector<Vertex>> solidVertices,waterVertices;
 
     int x0 = x * BlocksPerChunk;
     int y0 = y * BlocksPerChunk;
@@ -15545,53 +15544,69 @@ void GameController::updateChunk(int x, int y)
     int minZ = 0;
     int maxZ = 0;
     bool first = true;
-    for (int bx = x0; bx < x0 + 32; bx++) {
-        if (bx > x0 && lentZones() && !canMesh(x, y)) {
-            m_world.leaveZones();
-            return;
-        }
-        for (int by = y0; by < y0 + 32; by++) {
-            Field *field = window.field(m_world, bx, by);
-            if (!field)
+    // Store only exposed cells and their six faces during the height scan.
+    // No world pointers survive a yield, and no masks survive a chunk build.
+    struct SurfaceCell { int z; unsigned mask; };
+    static thread_local std::vector<SurfaceCell> exposed, rescanned;
+    exposed.clear();
+    size_t offsets[BlocksPerChunk*BlocksPerChunk+1];
+    int freshFrom=x0;
+    auto scanColumn=[&](int bx,int by,Field *field,bool measure) {
+        auto &cells=measure?exposed:rescanned;
+        int low = field->m_baseZ;
+        int top = field->m_size + field->m_baseZ;
+        if (top < 1)
+            top = 1;
+        Field *neighbour = window.field(m_world, bx - 1, by);
+        if (neighbour)
+            low = std::min(neighbour->m_baseZ, low);
+        neighbour = window.field(m_world, bx + 1, by);
+        if (neighbour)
+            low = std::min(neighbour->m_baseZ, low);
+        neighbour = window.field(m_world, bx, by - 1);
+        if (neighbour)
+            low = std::min(neighbour->m_baseZ, low);
+        neighbour = window.field(m_world, bx, by + 1);
+        if (neighbour)
+            low = std::min(neighbour->m_baseZ, low);
+        if (measure && neighbour)
+            maxZ = std::max(neighbour->m_size + neighbour->m_baseZ, maxZ);
+        for (int z = low - 1; z < top; z++) {
+            const Block &cell = window.block(m_world, bx, by, z);
+            unsigned char type = cell.type & BlockTypeMask;
+            if (type == BlockAir || sealedDeep(cell, z) || hidden(bx, by, z))
                 continue;
-            int low = field->m_baseZ;
-            int top = field->m_size + field->m_baseZ;
-            if (top < 1)
-                top = 1;
-            Field *neighbour = window.field(m_world, bx - 1, by);
-            if (neighbour)
-                low = std::min(neighbour->m_baseZ, low);
-            neighbour = window.field(m_world, bx + 1, by);
-            if (neighbour)
-                low = std::min(neighbour->m_baseZ, low);
-            neighbour = window.field(m_world, bx, by - 1);
-            if (neighbour)
-                low = std::min(neighbour->m_baseZ, low);
-            neighbour = window.field(m_world, bx, by + 1);
-            if (neighbour)
-                low = std::min(neighbour->m_baseZ, low);
-            if (neighbour)
-                maxZ = std::max(neighbour->m_size + neighbour->m_baseZ, maxZ);
-            for (int z = low - 1; z < top; z++) {
-                const Block &cell = window.block(m_world, bx, by, z);
-                unsigned char type = cell.type & BlockTypeMask;
-                if (type == BlockAir || sealedDeep(cell, z) || hidden(bx, by, z))
-                    continue;
-                if (isFaceOpen(type, typeAt(bx - 1, by, z)) ||
-                    isFaceOpen(type, typeAt(bx + 1, by, z)) ||
-                    isFaceOpen(type, typeAt(bx, by - 1, z)) ||
-                    isFaceOpen(type, typeAt(bx, by + 1, z)) ||
-                    isFaceOpen(type, typeAt(bx, by, z - 1)) ||
-                    isFaceOpen(type, typeAt(bx, by, z + 1))) {
-                    if (first || z < minZ)
-                        minZ = z;
-                    if (first || z > maxZ)
-                        maxZ = z;
-                    first = false;
-                }
+            unsigned mask=0;
+            if(isFaceOpen(type, typeAt(bx - 1, by, z)))mask|=1u;
+            if(isFaceOpen(type, typeAt(bx + 1, by, z)))mask|=2u;
+            if(isFaceOpen(type, typeAt(bx, by - 1, z)))mask|=4u;
+            if(isFaceOpen(type, typeAt(bx, by + 1, z)))mask|=8u;
+            if(isFaceOpen(type, typeAt(bx, by, z - 1)))mask|=16u;
+            if(isFaceOpen(type, typeAt(bx, by, z + 1)))mask|=32u;
+            if(!mask)continue;
+            cells.push_back({z,mask});
+            if(measure) {
+                if(first || z<minZ)minZ=z;
+                if(first || z>maxZ)maxZ=z;
+                first=false;
             }
         }
+    };
+    for(int bx=x0;bx<x0+BlocksPerChunk;++bx) {
+        if(bx>x0 && lentZones()) {
+            if(!canMesh(x,y)) {
+                m_world.leaveZones();
+                return;
+            }
+            freshFrom=bx;
+        }
+        for(int by=y0;by<y0+BlocksPerChunk;++by) {
+            offsets[(bx-x0)*BlocksPerChunk+(by-y0)]=exposed.size();
+            Field *field=window.field(m_world,bx,by);
+            if(field)scanColumn(bx,by,field,true);
+        }
     }
+    offsets[BlocksPerChunk*BlocksPerChunk]=exposed.size();
 
     // Each resident column has an exposed ground or water surface. An empty scan cannot
     // replace the previous mesh or mark this full-height chunk ready to play.
@@ -15608,9 +15623,8 @@ void GameController::updateChunk(int x, int y)
         return;
     }
     int slices = (maxZ - minZ) / 250 + 1;
-    vertices.resize(slices);
-    solidIndices.resize(slices);
-    waterIndices.resize(slices);
+    solidVertices.resize(slices);
+    waterVertices.resize(slices);
 
     // The faces: for every block of every column, a quad towards each neighbour that leaves it open,
     // each corner shaded.
@@ -15620,6 +15634,7 @@ void GameController::updateChunk(int x, int y)
         // 2.2.14: between columns of the chunk, the zone lock goes to a waiting thread. Its zones may
         // have been unloaded meanwhile: then the chunk is left for a later pass.
         if (bx > x0 && lentZones()) {
+            freshFrom=x0+BlocksPerChunk;
             if (!canMesh(x, y)) {
                 m_world.leaveZones();
                 return;
@@ -15632,29 +15647,28 @@ void GameController::updateChunk(int x, int y)
                 continue;
             int localX = bx - x0;
             int localY = by - y0;
-            int low = field->m_baseZ;
-            int top = field->m_size + field->m_baseZ;
-            if (top < 1)
-                top = 1;
-            Field *neighbour = window.field(m_world, bx - 1, by);
-            if (neighbour)
-                low = std::min(neighbour->m_baseZ, low);
-            neighbour = window.field(m_world, bx + 1, by);
-            if (neighbour)
-                low = std::min(neighbour->m_baseZ, low);
-            neighbour = window.field(m_world, bx, by - 1);
-            if (neighbour)
-                low = std::min(neighbour->m_baseZ, low);
-            neighbour = window.field(m_world, bx, by + 1);
-            if (neighbour)
-                low = std::min(neighbour->m_baseZ, low);
-            for (int z = low - 1; z < top; z++) {
-                int slice = (z - minZ) / 250;
-                int sliceBase = slice * 250 + minZ;
-                const Block &block = window.block(m_world, bx, by, z);
-                unsigned char type = block.type & BlockTypeMask;
-                if (type == BlockAir || sealedDeep(block, z) || hidden(bx, by, z))
-                    continue;
+            const int column=localX*BlocksPerChunk+localY;
+            // Only use results collected since the last lock handoff.
+            const bool fresh=bx>=freshFrom;
+            if(!fresh) {
+                rescanned.clear();
+                scanColumn(bx,by,field,false);
+            }
+            const auto &cells=fresh?exposed:rescanned;
+            const size_t end=fresh?offsets[column+1]:cells.size();
+            for(size_t n=fresh?offsets[column]:0;n<end;++n) {
+                const int z=cells[n].z;
+                const unsigned mask=cells[n].mask;
+                if(z<minZ || z>maxZ) {
+                    // A newly exposed face needs different bounds. Retry on
+                    // the next worker pass and leave the current mesh up.
+                    m_world.leaveZones();
+                    return;
+                }
+                const int slice=(z-minZ)/250;
+                const int sliceBase=slice*250+minZ;
+                const Block &block=window.block(m_world,bx,by,z);
+                const unsigned char type=block.type & BlockTypeMask;
                 plasma::Vector<4, float> color =
                     plasma::Vector<4, float>(block.color[0], block.color[1], block.color[2], 255.0f) / 255.0f;
                 // Under the stored column the blocks are not kept: the terrain's colour, blended into the colour
@@ -15677,125 +15691,115 @@ void GameController::updateChunk(int x, int y)
 
                 // Water is tinted blue by its blue (from 0.1, 0.2, 1 to 0.3, 0.4, 1, RGBA), and its faces go to
                 // the water pass.
-                std::vector<int> *indices;
+                auto &faces = type==BlockWater ? waterVertices[slice] : solidVertices[slice];
                 if (type == BlockWater) {
                     color = plasma::Vector<4, float>(0.1f, 0.2f, 1.0f, 1.0f) * (1.0f - color[2]) +
                             plasma::Vector<4, float>(0.3f, 0.4f, 1.0f, 1.0f) * color[2];
-                    indices = &waterIndices[slice];
-                } else {
-                    indices = &solidIndices[slice];
                 }
 
                 const bool cavernBounce=block.isInterior() && zone && zone->m_cavernLandscape &&
                     zone->m_depthTownX>=0 && m_world.m_livingGeography && m_world.m_marketTerritories>=7;
-                const size_t faceStart=vertices[slice].size();
-                if (isFaceOpen(type, typeAt(bx - 1, by, z))) {
-                    addQuad(*indices, vertices[slice].size());
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase),
+                const size_t faceStart=faces.size();
+                if (mask & 1u) {
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase),
                                                      Normal(-1, 0, 0),
                                                      shade(bx, by, z, color, Normal(-1, 0, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase + 1),
                                                      Normal(-1, 0, 0),
                                                      shade(bx, by, z + 1, color, Normal(-1, 0, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase + 1),
                                                      Normal(-1, 0, 0),
                                                      shade(bx, by + 1, z + 1, color, Normal(-1, 0, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase),
                                                      Normal(-1, 0, 0),
                                                      shade(bx, by + 1, z, color, Normal(-1, 0, 0), false,cavernBounce)));
                 }
-                if (isFaceOpen(type, typeAt(bx + 1, by, z))) {
-                    addQuad(*indices, vertices[slice].size());
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase),
+                if (mask & 2u) {
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase),
                                                      Normal(1, 0, 0),
                                                      shade(bx + 1, by, z, color, Normal(1, 0, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase),
                                                      Normal(1, 0, 0),
                                                      shade(bx + 1, by + 1, z, color, Normal(1, 0, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase + 1),
                                                      Normal(1, 0, 0),
                                                      shade(bx + 1, by + 1, z + 1, color, Normal(1, 0, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase + 1),
                                                      Normal(1, 0, 0),
                                                      shade(bx + 1, by, z + 1, color, Normal(1, 0, 0), false,cavernBounce)));
                 }
-                if (isFaceOpen(type, typeAt(bx, by - 1, z))) {
-                    addQuad(*indices, vertices[slice].size());
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase),
+                if (mask & 4u) {
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase),
                                                      Normal(0, -1, 0),
                                                      shade(bx, by, z, color, Normal(0, -1, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase),
                                                      Normal(0, -1, 0),
                                                      shade(bx + 1, by, z, color, Normal(0, -1, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase + 1),
                                                      Normal(0, -1, 0),
                                                      shade(bx + 1, by, z + 1, color, Normal(0, -1, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase + 1),
                                                      Normal(0, -1, 0),
                                                      shade(bx, by, z + 1, color, Normal(0, -1, 0), false,cavernBounce)));
                 }
-                if (isFaceOpen(type, typeAt(bx, by + 1, z))) {
-                    addQuad(*indices, vertices[slice].size());
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase),
+                if (mask & 8u) {
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase),
                                                      Normal(0, 1, 0),
                                                      shade(bx, by + 1, z, color, Normal(0, 1, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase + 1),
                                                      Normal(0, 1, 0),
                                                      shade(bx, by + 1, z + 1, color, Normal(0, 1, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase + 1),
                                                      Normal(0, 1, 0),
                                                      shade(bx + 1, by + 1, z + 1, color, Normal(0, 1, 0), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase),
                                                      Normal(0, 1, 0),
                                                      shade(bx + 1, by + 1, z, color, Normal(0, 1, 0), false,cavernBounce)));
                 }
-                if (isFaceOpen(type, typeAt(bx, by, z - 1))) {
-                    addQuad(*indices, vertices[slice].size());
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase),
+                if (mask & 16u) {
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase),
                                                      Normal(0, 0, -1),
                                                      shade(bx, by, z, color, Normal(0, 0, -1), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase),
                                                      Normal(0, 0, -1),
                                                      shade(bx, by + 1, z, color, Normal(0, 0, -1), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase),
                                                      Normal(0, 0, -1),
                                                      shade(bx + 1, by + 1, z, color, Normal(0, 0, -1), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase),
                                                      Normal(0, 0, -1),
                                                      shade(bx + 1, by, z, color, Normal(0, 0, -1), false,cavernBounce)));
                 }
-                if (isFaceOpen(type, typeAt(bx, by, z + 1))) {
+                if (mask & 32u) {
                     // Wet ground under the open carries a film of water.
                     if (type == BlockWet && typeAt(bx, by, z + 1) == BlockAir) {
-                        addQuad(waterIndices[slice], vertices[slice].size());
-                        vertices[slice].push_back(
+                        waterVertices[slice].push_back(
                             Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase + 1), Normal(0, 0, 1),
                                    shade(bx, by, z + 1, plasma::Vector<4, float>(0.0f, 0.0f, 1.0f, 1.0f),
                                          Normal(0, 0, 1), false)));
-                        vertices[slice].push_back(
+                        waterVertices[slice].push_back(
                             Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase + 1), Normal(0, 0, 1),
                                    shade(bx + 1, by, z + 1, plasma::Vector<4, float>(0.0f, 0.0f, 1.0f, 1.0f),
                                          Normal(0, 0, 1), false)));
-                        vertices[slice].push_back(
+                        waterVertices[slice].push_back(
                             Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase + 1), Normal(0, 0, 1),
                                    shade(bx + 1, by + 1, z + 1, plasma::Vector<4, float>(0.0f, 0.0f, 1.0f, 1.0f),
                                          Normal(0, 0, 1), false)));
-                        vertices[slice].push_back(
+                        waterVertices[slice].push_back(
                             Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase + 1), Normal(0, 0, 1),
                                    shade(bx, by + 1, z + 1, plasma::Vector<4, float>(0.0f, 0.0f, 1.0f, 1.0f),
                                          Normal(0, 0, 1), false)));
                     }
-                    addQuad(*indices, vertices[slice].size());
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY, z - sliceBase + 1),
                                                      Normal(0, 0, 1),
                                                      shade(bx, by, z + 1, color, Normal(0, 0, 1), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY, z - sliceBase + 1),
                                                      Normal(0, 0, 1),
                                                      shade(bx + 1, by, z + 1, color, Normal(0, 0, 1), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX + 1, localY + 1, z - sliceBase + 1),
                                                      Normal(0, 0, 1),
                                                      shade(bx + 1, by + 1, z + 1, color, Normal(0, 0, 1), false,cavernBounce)));
-                    vertices[slice].push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase + 1),
+                    faces.push_back(Vertex(plasma::Vector<3, int>(localX, localY + 1, z - sliceBase + 1),
                                                      Normal(0, 0, 1),
                                                      shade(bx, by + 1, z + 1, color, Normal(0, 0, 1), false,cavernBounce)));
                 }
@@ -15803,9 +15807,9 @@ void GameController::updateChunk(int x, int y)
                     // Keep the emitter's own pigment through AO and encode its lit face
                     // in the unused high part of the normal byte. Mesh layout stays identical.
                     const auto pigment=D3DCOLOR_ARGB(255,block.color[0],block.color[1],block.color[2]);
-                    for(size_t i=faceStart;i<vertices[slice].size();++i) {
-                        vertices[slice][i].color=pigment;
-                        vertices[slice][i].normal+=8;
+                    for(size_t i=faceStart;i<faces.size();++i) {
+                        faces[i].color=pigment;
+                        faces[i].normal+=8;
                     }
                 }
             }
@@ -15886,19 +15890,11 @@ void GameController::updateChunk(int x, int y)
     int vertexCount = 0;
     int baseZ = minZ;
     for (int i = 0; i < slices; i++) {
-        if (!vertices[i].empty()) {
+        if (!solidVertices[i].empty() || !waterVertices[i].empty()) {
             ChunkBuffer *buffer = new ChunkBuffer;
-            const size_t vertexBytes = vertices[i].size() * sizeof(Vertex);
-            buffer->pendingVertices.resize(vertexBytes);
-            memcpy(buffer->pendingVertices.data(), vertices[i].data(), vertexBytes);
-            buffer->pendingSolid = solidIndices[i];
-            buffer->pendingWater = waterIndices[i];
-            buffer->vertexCount = (int)vertices[i].size();
-            buffer->primitiveCount = (int)(solidIndices[i].size() / 3);
-            buffer->baseZ = baseZ;
-            buffer->waterPrimitiveCount = (int)(waterIndices[i].size() / 3);
+            buffer->stage(solidVertices[i], waterVertices[i], baseZ);
             built.push_back(buffer);
-            vertexCount += (int)vertices[i].size();
+            vertexCount += buffer->vertexCount;
         }
         baseZ += 250;
     }
@@ -15908,7 +15904,7 @@ void GameController::updateChunk(int x, int y)
     EnterCriticalSection(&chunk->lock);
     chunk->nextMin=boundsMin;
     chunk->nextMax=boundsMax;
-    chunk->newPlants = plants;
+    chunk->newPlants.swap(plants);
     stale.swap(chunk->newChunkBuffers);
     chunk->newChunkBuffers.swap(built);
     chunk->vertexCount = vertexCount;

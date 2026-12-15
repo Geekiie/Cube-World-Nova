@@ -1,8 +1,10 @@
-// Chunk holds the meshes of a 32-by-32-block rendering area. ChunkBuffer owns its three Direct3D buffers and releases them on destruction.
+// A 32 by 32 area. Each mesh owns its vertices and shares the same quad topology.
 #pragma once
 #include <windows.h>
 #include <d3d9.h>
 #include <list>
+#include <memory>
+#include "cube/Vertex.h"
 #include <vector>
 #include <cstring>
 #include <atomic>
@@ -16,68 +18,84 @@
 namespace cube {
 
 struct ChunkBuffer {
-    ChunkBuffer()
-        : vertexBuffer(0),
-          indexBuffer(0),
-          waterIndexBuffer(0),
-          baseZ(0)
-    {}
-    virtual ~ChunkBuffer()
-    {
-        // 2.2.16: released by the game thread when the chunk thread lets go of them (Chunk::reset,
-        // a replaced mesh), so the chunk thread never waits for the device lock under chunk->lock.
-        Sprite::releaseOnGameThread(vertexBuffer);
-        Sprite::releaseOnGameThread(indexBuffer);
-        Sprite::releaseOnGameThread(waterIndexBuffer);
+    // Each pass emits independent quads with the same winding. A 16-bit
+    // template covers 16,384 quads. Larger slices restart at a new base
+    // vertex, preserving primitive order and the water/solid split.
+    static constexpr int BatchVertices=65536;
+    static constexpr int IndexCount=BatchVertices/4*6;
+    static void fillQuads(uint16_t *dst) {
+        for(int i=0;i<BatchVertices;i+=4) {
+            *dst++=uint16_t(i); *dst++=uint16_t(i+1); *dst++=uint16_t(i+2);
+            *dst++=uint16_t(i); *dst++=uint16_t(i+2); *dst++=uint16_t(i+3);
+        }
+    }
+    using Indices=std::shared_ptr<IDirect3DIndexBuffer9>;
+    static Indices quads(IDirect3DDevice9 *device) {
+        // Only the render thread creates buffers. A weak cache cannot keep
+        // the device alive after the last chunk goes away.
+        static thread_local std::weak_ptr<IDirect3DIndexBuffer9> cached;
+        static thread_local IDirect3DDevice9 *owner=nullptr;
+        if(device==owner)if(auto existing=cached.lock())return existing;
+        IDirect3DIndexBuffer9 *raw=nullptr;
+        constexpr UINT bytes=IndexCount*sizeof(uint16_t);
+        if(FAILED(device->CreateIndexBuffer(bytes,D3DUSAGE_WRITEONLY | plasma::managedBufferUsage(device),
+                  D3DFMT_INDEX16,plasma::managedPool(device),&raw,nullptr)) || !raw)return {};
+        Indices result(raw,[](IDirect3DIndexBuffer9 *p){Sprite::releaseOnGameThread(p);});
+        void *data=nullptr;
+        if(FAILED(raw->Lock(0,bytes,&data,0)) || !data)return {};
+        fillQuads(static_cast<uint16_t*>(data));
+        if(FAILED(raw->Unlock()))return {};
+        owner=device;
+        cached=result;
+        return result;
     }
 
-    // 2.2.17: the chunk thread fills only these CPU copies (8-byte cube::Vertex records, 32-bit
-    // indices); the game thread creates and fills the Direct3D buffers when it publishes the mesh
-    // (upload(), GameControllerRender.cpp), a few per frame, and frees the copies. Before, the chunk
-    // thread made the device calls itself and held the device lock (D3DCREATE_MULTITHREADED) beside
-    // Present, the draws and the map uploads.
-    std::vector<unsigned char> pendingVertices;
-    std::vector<int> pendingSolid;
-    std::vector<int> pendingWater;
-    bool uploaded() const { return vertexBuffer != 0 || pendingVertices.empty(); }
-    // Game thread only. False when a Direct3D call failed (the caller drops the mesh).
-    bool upload(IDirect3DDevice9 *device)
-    {
-        if (uploaded())
-            return true;
-        auto fill = [](auto *buffer, const void *source, size_t bytes) {
-            void *data = 0;
-            if (FAILED(buffer->Lock(0, (UINT)bytes, &data, 0)) || !data)
-                return false;
-            memcpy(data, source, bytes);
-            return SUCCEEDED(buffer->Unlock());
-        };
-        bool ok = SUCCEEDED(device->CreateVertexBuffer((UINT)pendingVertices.size(), D3DUSAGE_WRITEONLY | plasma::managedBufferUsage(device), 0,
-                                                       plasma::managedPool(device), &vertexBuffer, 0)) &&
-                  vertexBuffer && fill(vertexBuffer, pendingVertices.data(), pendingVertices.size());
-        if (ok && !pendingSolid.empty())
-            ok = SUCCEEDED(device->CreateIndexBuffer((UINT)(pendingSolid.size() * sizeof(int)), D3DUSAGE_WRITEONLY | plasma::managedBufferUsage(device),
-                                                     D3DFMT_INDEX32, plasma::managedPool(device), &indexBuffer, 0)) &&
-                 indexBuffer && fill(indexBuffer, pendingSolid.data(), pendingSolid.size() * sizeof(int));
-        if (ok && !pendingWater.empty())
-            ok = SUCCEEDED(device->CreateIndexBuffer((UINT)(pendingWater.size() * sizeof(int)), D3DUSAGE_WRITEONLY | plasma::managedBufferUsage(device),
-                                                     D3DFMT_INDEX32, plasma::managedPool(device), &waterIndexBuffer, 0)) &&
-                 waterIndexBuffer && fill(waterIndexBuffer, pendingWater.data(), pendingWater.size() * sizeof(int));
-        std::vector<unsigned char>().swap(pendingVertices);
-        std::vector<int>().swap(pendingSolid);
-        std::vector<int>().swap(pendingWater);
-        return ok;
+    virtual ~ChunkBuffer() { Sprite::releaseOnGameThread(vertexBuffer); }
+    IDirect3DVertexBuffer9 *vertexBuffer=nullptr;
+    Indices indices;
+    int vertexCount=0, solidCount=0, baseZ=0;
+    std::vector<Vertex> solid,water;
+    void stage(std::vector<Vertex> &rock,std::vector<Vertex> &liquid,int z) {
+        solid.swap(rock);
+        water.swap(liquid);
+        baseZ=z;
+        solidCount=int(solid.size());
+        vertexCount=solidCount+int(water.size());
+    }
+    bool uploaded() const { return vertexBuffer!=nullptr; }
+    bool upload(IDirect3DDevice9 *device) {
+        if(uploaded())return true;
+        indices=quads(device);
+        if(!indices)return false;
+        const UINT bytes=UINT(vertexCount*sizeof(Vertex));
+        IDirect3DVertexBuffer9 *vb=nullptr;
+        if(FAILED(device->CreateVertexBuffer(bytes,D3DUSAGE_WRITEONLY | plasma::managedBufferUsage(device),
+                 0,plasma::managedPool(device),&vb,nullptr)) || !vb)return false;
+        void *data=nullptr;
+        if(FAILED(vb->Lock(0,bytes,&data,0)) || !data) {vb->Release();return false;}
+        if(!solid.empty())std::memcpy(data,solid.data(),solid.size()*sizeof(Vertex));
+        if(!water.empty())std::memcpy(static_cast<unsigned char*>(data)+solid.size()*sizeof(Vertex),
+                                     water.data(),water.size()*sizeof(Vertex));
+        if(FAILED(vb->Unlock())) {vb->Release();return false;}
+        vertexBuffer=vb;
+        std::vector<Vertex>().swap(solid);
+        std::vector<Vertex>().swap(water);
+        return true;
     }
 
-    IDirect3DVertexBuffer9 *vertexBuffer;
-    IDirect3DIndexBuffer9 *indexBuffer;
-    IDirect3DIndexBuffer9 *waterIndexBuffer; // Water-face indices, filled by updateChunk and bound by the water pass.
-    // Draws indexed triangles using vertexCount and the solid or water primitive count, translated to
-    // the chunk corner and base height.
-    int vertexCount;
-    int primitiveCount;
-    int waterPrimitiveCount;
-    int baseZ; // zeroed by the constructor
+    template<class Emit> void batches(bool liquid,Emit emit) const {
+        const int end=liquid?vertexCount:solidCount;
+        for(int start=liquid?solidCount:0;start<end;start+=BatchVertices)
+            emit(start,(std::min)(end-start,BatchVertices));
+    }
+    template<class Count> void draw(IDirect3DDevice9 *device,bool liquid,Count count) const {
+        device->SetStreamSource(0,vertexBuffer,0,sizeof(Vertex));
+        device->SetIndices(indices.get());
+        batches(liquid,[&](int first,int n){
+            device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,first,0,n,0,n/2);
+            count();
+        });
+    }
 };
 
 // The chunk plant lists contain the zone's plant records.
