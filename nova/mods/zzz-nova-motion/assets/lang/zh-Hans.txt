@@ -10452,7 +10452,7 @@ Left Shift	左 Shift
 Left Alt	左 Alt
 RB+	RB+
 Shift+	Shift+
-{0} (hold {1})	{0}（按住 {1}）
+{0} (hold {1})	{0}（按住 {1}）{!1}
 Interact (hold {0})	互动（按住 {0}）
 Interact ({0})	互动（{0}）
 Descend	下行
@@ -13652,6 +13652,587 @@ item:legendary	传说
 item:fabulous	神话
 Quest Items	任务物品
 Up for about six days	张贴约六天
+I counted the rings on a root down here. It's older than my grandmother, and she still corrects my posture.	我数过这底下一条树根的年轮。它比我奶奶还老，可我奶奶到现在还会纠正我的站姿。
+Would you look at my ear? Something bit the tip, and I can't see that far round.	能帮我看看耳朵吗？耳朵尖被什么东西咬了一口，我自己扭头看不到那么远。
+I miss leaves. I've started saying good morning to the moss.	我好想念树叶。现在我都开始跟苔藓道早安了。
+Everyone says elves see in the dark. I walked into the same rock twice before lunch.	人人都说精灵在黑暗里看得见。可我午饭前就在同一块石头上撞了两回。
+I braided my hair to keep it out of the fire. Now there's a twig in the braid and I've grown fond of it.	我把头发编成辫子，免得被火燎着。结果辫子里缠进了一根小树枝，我倒挺喜欢它的。
+I heard your boots a long way off. It's a comfort, honestly. Most things down here don't wear any.	你的靴子声我老远就听见了。说真的，挺让人安心的。这底下的大多数东西可都不穿靴子。
+I promised I'd write home every week. So far I've got 'Dear Mum, it's dark,' three times.	我答应过每周往家里写信。到现在为止，我写了三遍“亲爱的妈妈，这儿很黑。”
+Is it morning up top? I've been guessing by how hungry I am.	上面现在是早上吗？我一直靠肚子饿的程度来猜时间。
+I keep reaching for my hat when I stand up. There's no sun to keep off, but my hand doesn't know that.	我一站起来就习惯性去摸帽子。这儿根本没有太阳要挡，可我的手不知道啊。
+My sister bet me a week's chores I'd be home in two days. I'm staying down here out of spite.	我姐姐拿一个星期的家务跟我打赌，说我两天就会回家。我偏要赌这口气，就待在这底下。
+I've worn through one sock and I'm rationing the other.	我已经磨穿了一只袜子，另一只得省着穿了。
+Somebody told me to pack light. I'd give a good deal for the pillow I left behind.	有人叮嘱我轻装上路。现在我愿意花大价钱，换回落在家里的那个枕头。
+Don't sit on that sack. It's all my best finds, and one of them is sharp.	别坐在那个袋子上。里面全是我最好的宝贝，其中有一样还挺扎人。
+I fixed the kettle with a spoon. Now we're a spoon short, but the kettle whistles two notes.	我用一把勺子修好了水壶。现在我们少了一把勺子，可水壶能吹出两个音了。
+Tall folk always put the good shelves up high. Down here everything's low. I might stay.	大个子们总把好东西放在高高的架子上。这底下什么都矮矮的。我说不定就不走了。
+I'll swap you a button for a look at your knife. No? Two buttons. They're nearly a pair.	我拿一颗纽扣跟你换，让我看看你的刀？不行？两颗纽扣。它们差不多算一对呢。
+I've been sharpening this since supper. It was a bigger sword when I started.	我从晚饭后就一直在磨这玩意儿。我开始磨的时候，它还是把更大的剑呢。
+Somebody keeps moving my boots nearer the fire. I think they're being kind. I think they're also hinting.	有人老把我的靴子往火边挪。我觉得他们是好心。我也觉得他们是在暗示什么。
+Shift over a little? You're sitting on the warm stone, and I'm the one who needs it.	能往边上挪一挪吗？你坐的是那块暖石头，真正需要它的人是我。
+I shed a claw on the climb. If you find it, it isn't treasure. Well. Keep it if you like it.	我攀爬的时候掉了一片爪甲。要是你捡到了，那可不是宝贝。嗯……喜欢的话就留着吧。
+Everyone else complains about the cold. I just go quiet and slow. Nudge me if I stop halfway through a sentence.	别人都抱怨冷。我只会变得又安静又迟钝。要是我一句话说到一半停住了，推我一下。
+My tail knocked the pot over again. It's very sorry. I'm less sorry. It was only turnip.	我的尾巴又把锅打翻了。它非常抱歉。我倒没那么抱歉。反正只是萝卜。
+I tasted this fire on the air from three bends away. That's how I found my way back. Twice.	隔着三道弯，我就在空气里尝到了这堆火的味道。我就是这么找回来的。两回了。
+Don't worry if I don't blink. I'm listening.	我不眨眼的话别担心。我在听呢。
+Knock on that wall for me. No, lower. Hear it? Solid all the way through. Lovely.	帮我敲敲那面墙。不对，再低点。听见了吗？从里到外都是实心的。真好。
+I combed a pebble out of my beard this morning. I've no idea how long it had been lodging there.	今早我从胡子里梳出一颗小石子。天知道它在里头住了多久。
+They said I'd feel at home underground. I do. That's why I'm complaining about the roof.	他们说我在地底下会有家的感觉。确实有。所以我才挑剔这屋顶。
+I brought one barrel for the whole trip. It lasted as far as the first landing.	我整趟旅程只带了一桶酒。结果刚到第一个平台就喝完了。
+My mother dug further than this before breakfast. She'd want to know why I stopped.	我妈早饭前挖得都比这儿深。她要是知道了，准会问我为什么停下来。
+Hold the lamp to this pick, would you? I want to see if that's a chip or a crumb.	帮我拿灯照照这把镐好吗？我想看看那是个缺口还是块面包屑。
+I asked for a second helping and they handed me the pot. I think they meant it kindly.	我要了第二份，他们直接把整锅递给我了。我想他们是好意吧。
+Careful where you sit. I cracked that log just leaning on it.	坐的时候当心点。我光是靠了一下，就把那根木头靠裂了。
+They gave me the heavy pack because I didn't ask what was in it. It's the kettle. And the other kettle.	他们把最重的背包给了我，因为我没问里面装的是什么。是水壶。还有另一把水壶。
+I hum when I walk, and it comes back off the rock as a growl. I've been frightening myself all day.	我走路时爱哼歌，可声音从岩壁弹回来就成了低吼。我一整天都在自己吓自己。
+I can carry you over the next stream if you like. I carried the last three and nobody's complained yet.	你愿意的话，下一条小溪我背你过去。前面三条都是我背人过的，到现在还没人抱怨。
+Small fire, this. Back home we'd call it a candle. It's a nice candle.	这火可真小。在我们老家，这只能叫蜡烛。不过是根好蜡烛。
+Somewhere properly damp at last. The others keep drying my bedroll. I keep wetting it again.	总算到了个真正潮湿的地方。别人老帮我把铺盖晾干，我又老把它弄湿。
+I sit a little back from the fire. It's lovely to look at, but my skin has opinions.	我离火坐得远一点。火是很好看，可我的皮肤有它自己的看法。
+I sang this evening and something sang back from the pool. Nice voice. I didn't ask whose.	今晚我唱了支歌，池塘里有什么东西也跟着唱了回来。嗓子不错。我没问是谁。
+Was that a fly? Sorry. I lose the thread of things when there's a fly.	刚才那是苍蝇吗？抱歉。一有苍蝇，我就理不清思路了。
+I jumped the stream instead of taking the bridge. They've asked me to stop showing off.	我没走桥，直接跳过了小溪。他们叫我别再显摆了。
+Splash a little water on my back if you pass the bucket. No, really. It's the polite thing where I'm from.	你路过水桶的话，往我背上泼点水吧。不，我是认真的。在我老家，这是礼貌。
+If something follows you back to this fire, shout. I've been sitting long enough to want the exercise.	要是有什么东西跟着你回到这堆火边，喊一声。我坐得够久了，正想活动活动筋骨。
+I'm knocking the dents out of this. Each one's a story, and most of the stories are me not ducking.	我在把这上面的凹痕敲平。每个凹痕都是一个故事，而大多数故事都是我没来得及低头。
+Stand behind me if it comes to it. That's what the shoulders are for.	真要打起来，就站到我身后。肩膀长这么宽就是干这个用的。
+I've oiled these straps twice tonight. It's that, or think about what's past the lamplight.	今晚我已经给这些皮带上了两回油。要么干这个，要么就得去想灯光外面有什么。
+Trouble near this fire is my trouble too. Just don't lead it far. I'm not built for running.	这堆火边的麻烦，也就是我的麻烦。只是别把它引得太远。我天生不是跑步的料。
+I've an arrow in one hand and my supper in the other. Call out if you need the arrow.	我一手拿着箭，一手拿着晚饭。需要箭的时候喊一声。
+I counted my arrows after the last scrap and came out one over. I'm trying not to think whose it is.	上一场小冲突之后我数了数箭，结果多出来一支。我正努力不去想它是谁的。
+I can cover you from here to about that far rock. Past that you're on your own, and I'll feel bad about it.	从这儿到远处那块石头，我都能掩护你。过了那儿你就得靠自己了，我会为此过意不去的。
+Don't step on those. I'm fletching, and feathers travel.	别踩那些。我正在装箭羽，羽毛可是会到处飘的。
+I scratch the ways I've walked. A mark at shoulder height is me saying it was fine yesterday.	我会在走过的路上刻记号。齐肩高的记号，是我在说：昨天这条路还没事。
+I lit the fire with a word, and then spent an hour getting it small enough to cook on.	我念了一个字就把火点着了，然后花了一个钟头才让它小到能做饭。
+Fight close to the fire and I'll lend a hand. Fight far off and I'll lend my good wishes.	在火堆附近打，我会搭把手。跑远了打，我就只能远远地祝你好运了。
+Mind the book. The damp's got into it, and two of the pages have started agreeing with each other.	当心那本书。潮气钻进去了，有两页已经开始互相附和了。
+I keep a little light in my sleeve for reading. It's sulking, so I'm reading by the fire like everyone else.	我袖子里藏着一点小光，平时用来看书。它现在正闹脾气，所以我也跟大家一样借着火光看书。
+Don't stand in front of me if something comes. I point first and say sorry after.	有东西来的时候别站在我前面。我向来是先出手，后道歉。
+I wasn't going through your pack. I was admiring the knots. Lovely knots.	我没在翻你的背包。我是在欣赏这些绳结。漂亮的绳结。
+If you get into a scrap near here, I'll come. You won't see me come, but I'll be there.	你要是在这附近跟什么东西打起来，我会来的。你看不见我来，但我一定在。
+I've found three ways out of this cavern, and I'm sitting nearest the best one.	这个洞窟我找到了三条出路，而我正坐在离最好的那条最近的地方。
+It's sharp enough. I only test it on my thumb when nobody's watching. You weren't watching.	它够锋利了。我只在没人看的时候用拇指试刀。刚才你没在看。
+I walk quiet out of habit. Cough or something when you come up behind me. I startle badly.	我走路习惯了不出声。你从我背后过来时咳一声什么的。我特别容易被吓到。
+Don't look at the bandage. It's mostly my spare shirt, and it was a good shirt.	别看这绷带。它大半是我的备用衬衫，那可是件好衬衫。
+I can still keep watch sitting down. I've got very good at sitting down.	我坐着也能放哨。坐着这件事，我现在可拿手了。
+If you're going on past the lamps, go careful. I went quick, and look at me.	要是你打算走到灯光外面去，可得小心点。我走得太急了，你看看我这样子。
+It only hurts when I laugh, so of course everyone's been funny all evening.	我只有笑的时候才疼，所以当然了，今晚每个人都特别逗。
+Behind me if you need a breath. I've got the front.	需要喘口气就到我身后来。前面交给我。
+Room for one more? Good. I was going stiff by that fire.	还能再加一个吗？好。我在那堆火边都快坐僵了。
+Keep it busy. I'll put one where it isn't looking.	你缠住它。我往它没盯着的地方来一下。
+I heard that from the fire. Which one's bothering you?	我在火堆边就听见了。是哪个在找你麻烦？
+Step left a little. I'd rather not singe a friend.	往左边挪一点。我可不想燎着朋友。
+You've been making a racket. Let me help you finish it.	你这边闹得好大动静。我来帮你收尾。
+Don't mind me. I'll be round the back of it.	别管我。我会绕到它背后去。
+Hold its eyes for me. I only need a second.	帮我吸引住它的视线。我只需要一秒钟。
+I heard you from the fire. Thought you'd want company.	我在火堆边听见你了。想着你会需要个伴儿。
+Hold on, I'm with you!	撑住，我来了！
+That's the last of it. The kettle's still on if you want to sit.	这是最后一个了。水壶还在火上，想坐的话就来吧。
+Back to the fire for me. Shout if anything else follows you in.	我回火堆那边去了。要是还有什么跟着你进来，喊一声。
+Good work. I'll go and see what's left of my supper.	干得好。我去看看我的晚饭还剩多少。
+You'd have managed. Still, it was nice to stretch.	你自己也应付得来。不过，能活动活动筋骨也挺好。
+That's my limit. I'm going back to the fire while I can still walk.	我到极限了。趁还走得动，我先回火堆那边去。
+I'm no use to you bleeding. Back to camp for me.	我流着血对你也没用。我回营地去了。
+That one hits harder than I do. I'm going to sit down before I fall down.	那家伙下手比我还重。我得在倒下之前先坐下。
+I need a bowl of something hot. I'll come out again when my hands stop shaking.	我得喝碗热乎的东西。等手不抖了我再出来。
+A cloudy green draught of polypore and vervain. Bitter enough to make the eyes water.	一剂浑浊的绿色药水，用桦木层孔菌和路边马鞭草熬成。苦得能让人眼泪直流。
+Ends poison	解除中毒
+No poison takes hold	免疫中毒
+Fireward Potion	抗火药水
+Fireward	抗火
+A pale blue draught of snow berries and frozen heartflower. The bottle is cold to hold.	一剂淡蓝色的药水，用雪莓和冰之花调成。瓶子握在手里凉丝丝的。
+Fire and hot ground deal 50% less	火焰和灼热地面造成的伤害降低50%
+Frostward Potion	抗寒药水
+Frostward	抗寒
+A deep orange draught of prickly pear and ginseng. It warms the hand through the glass.	一剂深橙色的药水，用仙人掌果和人参调成。隔着玻璃都能暖手。
+Frost deals 50% less	冰霜造成的伤害降低50%
+Slows do not take hold	免疫减速
+Ironhide Potion	铁皮药水
+Ironhide	铁皮
+A thick brown draught of ground elm carapace bound in resin. It smells of bark and sap.	一剂浓稠的棕色药水，把磨碎的榆纹甲壳用树脂调和而成。闻起来有树皮和树液的味道。
+Armor +30%	护甲 +30%
+Spellward Potion	抗法药水
+Spellward	抗法
+A violet draught of soulflower in springwater gel. Faint lights drift inside it.	一剂紫罗兰色的药水，魂之花浸在泉水凝胶里。里面飘着点点微光。
+Resistance +30%	抗性 +30%
+Might Potion	力量药水
+A dark red draught of ginseng and wolf sinew, boiled down strong. It smells of iron.	一剂暗红色的药水，用人参和灰狼筋浓浓地熬成。闻起来有股铁味。
+Damage +12%	伤害 +12%
+Swiftness Potion	迅捷药水
+A light green draught of wind nettle and larkspur. It fizzes softly against the glass.	一剂浅绿色的药水，用风荨麻和飞燕草调成。贴着瓶壁轻轻冒着气泡。
+Run 12% faster	奔跑速度加快12%
+Hawkeye Potion	鹰眼药水
+Hawkeye	鹰眼
+A clear golden draught of carrot and marsh saffron. It catches every bit of light.	一剂清透的金色药水，用胡萝卜和沼泽番红花调成。每一丝光都映在里面。
+Critical chance +8%	暴击几率 +8%
+Lasts {0} min	持续{0}分钟
+Requires Level {0}	需要等级 {0}
+Vanilla	原版
+Heel Hook	勾踵
+Hamstring draws fleeing foes back toward you by %1.	断筋会把逃跑的敌人往你身边拉回%1。
+Brace, then rush up to 14 blocks along your aim. Only foes in your path are bowled aside.	蓄势，然后沿瞄准方向冲出最多14格。只有挡在路上的敌人会被撞开。
+Cut the Tendon	割腱
+Hamstring has an extra %1 chance to stun and recovers %2 sooner.	断筋额外获得%1的眩晕几率，冷却缩短%2。
+Draw a rising cleave across the pack. Recover 30% of damage as health.	向敌群划出一道上挑的劈砍。将造成伤害的30%转化为生命值。
+Stone Knuckle	石指节
+Rock Fist gains %1 skill and recovers %2 sooner.	岩拳技能 +%1，冷却缩短%2。
+Fault Hammer	断层之锤
+Rock Fist strikes %1 harder and costs %2 less mana.	岩拳威力提高%1，魔力消耗降低%2。
+Set a snare ahead. It waits up to six seconds to catch and slow intruders.	在前方布下套索。它最多等待六秒，捕获并减速闯入者。
+Pick off a single target up to 30 blocks away. A shot against a foe below one third health resets half its cooldown.	狙杀30格内的单个目标。击中生命值低于三分之一的敌人时，冷却重置一半。
+Hold Breath	屏息
+Steady Aim lasts %1 longer and grants a ward worth %2 of your health.	稳定瞄准持续时间延长%1，并获得相当于%2生命值的护盾。
+Freeze nearby foes in place, then leave them slowed for 3 s.	将附近的敌人冻结在原地，之后使其减速3秒。
+Ricochet	弹射
+Each wave of Arcane Missiles finds %1 more nearby foe.	奥术飞弹每一波多追踪%1个附近的敌人。
+Refracting Shell	折光护壳
+Casting Arcane Missiles wards you for %1 of your health.	施放奥术飞弹时，为你套上相当于%1生命值的护盾。
+A column of fire erupts ahead for 2 s. Each beat lifts enemies off their feet.	前方喷发出一道火柱，持续2秒。每一次跳动都会把敌人掀离地面。
+Bellows	风箱
+Widen the breath cone and extend its reach by %1.	扩大吐息的锥形范围，射程增加%1。
+An orbiting band of flame burns foes between 2 and 6 blocks away for 4 s. Keep them on its rim.	一圈环绕的火焰带灼烧距你2到6格的敌人，持续4秒。让敌人待在火环边缘。
+Kiln Skin	窑火之肤
+Ward yourself for %1 of your health as you breathe fire.	喷火时为你套上相当于%1生命值的护盾。
+The fire pushes enemies back by %1 and returns %2 of damage as health.	火焰将敌人击退%1，并将造成伤害的%2转化为生命值。
+A vortex pulls enemies in a spiral toward the eye, slowing them for your next spell.	漩涡将敌人螺旋拉向中心，并使其减速，好让你施放下一个法术。
+Raise a wide barrier across your aim for 5 s. It pushes enemies back to the far side.	沿瞄准方向竖起一道宽阔的屏障，持续5秒。它会把敌人推到另一侧。
+Basalt Shell	玄武岩壳
+Casting a technique grants a ward worth %1 of your health.	施放招式时获得相当于%1生命值的护盾。
+Gatehouse	门楼
+Earthen Wall holds enemies for %1 longer with a %2 chance to stun on contact.	大地之墙困住敌人的时间延长%1，接触时有%2的几率造成眩晕。
+Slipstream	滑流
+Spark Dash leaves pursuers slowed for %1 and costs %2 less mana.	电光冲刺使追击者减速%1，魔力消耗降低%2。
+Open Wound	撕裂伤口
+Gouge has a %1 chance to leave a bleeding wound.	凿击有%1的几率造成流血伤口。
+Leave smoke for 8 s. You and allies inside can attack at full stealth. Slows nearby foes.	留下一片烟雾，持续8秒。你和身处其中的队友可以在完全潜行状态下攻击。使附近的敌人减速。
+Gouge returns %1 of damage as health and recovers %2 sooner.	凿击将造成伤害的%1转化为生命值，冷却缩短%2。
+Pinning Needles	钉身针
+Each kunai has a %1 chance to stun a pursuer.	每支苦无有%1的几率眩晕一名追击者。
+A sweeping inscription restores mana for each foe hit, up to three.	一道横扫的铭文，每命中一个敌人就恢复魔力，最多三个。
+Repulsion	斥力
+Rune Blade drives foes back by %1 to make space.	符文之刃将敌人击退%1，腾出空间。
+Rune Blade reaches %1 further and stuns %2 more often.	符文之刃的攻击范围扩大%1，眩晕几率提高%2。
+Call four falling stars. Each impact also mends allies in the impact zone.	召唤四颗坠落的星辰。每次冲击还会治疗冲击范围内的队友。
+A world needs a name.	世界需要一个名字。
+A name cannot end with a dot.	名字不能以句点结尾。
+"Short by three bars. Again."	“又少了三块锭。又是这样。”
+"Rest a while."	“歇一会儿吧。”
+"Bitey. Bitey Two. Big Bitey. Lunch."	“咬咬。咬咬二号。大咬咬。午饭。”
+"Hob's turnips. Not for the market."	“霍布的萝卜。不拿去集市卖。”
+"High. High. Low. The year the lake came up to the door."	“高。高。低。那年湖水涨到了门口。”
+We will be the cathedral.	我们将成为圣殿。
+Keep the thorns on your left.	让荆棘始终在你左手边。
+The Walled Vault	封墙密室
+The Hidden Geode	隐秘晶洞
+The Starlit Hollow	星光幽洞
+Keep the water clear.	保持水的清澈。
+Read the caver's note	阅读探洞人的字条
+The rope was old but it was all I had. Tell the cistern keepers the lower hall is dry.	绳子很旧，可我只有这一根。告诉蓄水池的看守们，下层大厅是干的。
+Go softly under the caps, for they are listening.	在菌盖下放轻脚步，因为它们在倾听。
+The big one breathes out her children when she is hurt.	那个大家伙受伤时，会把她的孩子们呼出来。
+Step on all three plates within ten seconds to open the puffball.	在十秒内踩下全部三块踏板，即可打开马勃菇。
+It was a tree once, and it remembers being cut.	它曾经是一棵树，而它还记得被砍倒的滋味。
+Rest here, and let the moss mend what it can. Take nothing you cannot give back.	在此歇息，让苔藓尽力修补。不要拿走任何你无法归还的东西。
+Something big walks past at night, slow as a hill, smelling of rot. Tonight I follow it.	夜里有个大家伙走过，慢得像一座山，散发着腐烂的气味。今晚我要跟上它。
+Hold the gate until relieved.	坚守大门，直到有人换岗。
+He held the bridge.	他守住了那座桥。
+Life Potion	生命药水
+Cactus Potion	仙人掌药水
+Mana Potion	魔力药水
+Travel remedy	旅行药剂
+{0} meal	{0}餐食
+Meal	餐食
+Companion	伙伴
+Return - {0}	返回 - {0}
+{0} steps   +{1}	{0}步   +{1}
+{0} steps{1}	{0}步{1}
+Beacon	明灯
+Hits mend the most wounded nearby ally, including pets.	命中时治疗附近伤势最重的盟友，包括宠物。
+Reversal	逆转
+Strike while hurt to shove surrounding foes away.	受伤时出击，将周围的敌人推开。
+Gather nearby enemies around the one you strike.	将附近的敌人聚拢到你攻击的目标周围。
+Grapnel	飞钩
+Drag a distant enemy toward you on hit.	命中时将远处的敌人拉向你。
+Wildfire	野火
+Hit a poisoned foe to spread the burn to its neighbors.	攻击中毒的敌人，将灼烧蔓延到它身边的敌人。
+Ambush	伏击
+Open on a healthy foe with a stunning critical hit.	以一记带眩晕的暴击偷袭生命值充足的敌人。
+Nightshade	颠茄
+Poison healthy targets on your opening strike.	首次出手时使生命值充足的目标中毒。
+Shatter	碎裂
+Burst a slowed or stunned target for area damage.	引爆被减速或眩晕的目标，造成范围伤害。
+Critical hits throw a foe upward for a follow-up.	暴击会将敌人掀向空中，便于追击。
+Pursuit	追猎
+Snag a fleeing foe and slow it to a crawl.	钩住逃跑的敌人，让它慢得像在爬。
+Fault	断层
+Heavy blows stagger the pack around your target.	重击会使目标周围的敌群踉跄。
+Split a hit between up to two additional foes.	将一次攻击分摊到最多两个额外的敌人身上。
+Draw a foe attacking an ally onto yourself.	把正在攻击盟友的敌人引到自己身上。
+Lifetide	生命潮
+Critical hits heal you and nearby party members.	暴击会治疗你和附近的队友。
+Snare	套索
+Ground airborne foes and pin them briefly.	将空中的敌人拽落地面，并短暂定住。
+Hits on a wounded foe ignite a blast around it.	命中受伤的敌人时，在它周围引发爆炸。
+Silence	沉默
+Interrupt a foe during its attack windup.	在敌人攻击蓄力时打断它。
+Siphon	虹吸
+Below half life, steal health with a hit.	生命值低于一半时，攻击可吸取生命。
+Whiteout	白茫
+Slow your target and nearby enemies in a frost field.	用冰霜领域减速目标及附近的敌人。
+Plunge	坠击
+Strike while falling to slam nearby enemies outward.	下落时攻击，将附近的敌人向外震开。
+Crosswind	横风
+Moving strikes sweep enemies sideways out of your path.	移动中的攻击会把敌人横扫出你的路线。
+Aftershock	余震
+Every fifth hit echoes through the target and its pack.	每第五次命中都会在目标及其同伴之间回荡。
+{0} {1}  {2}  {3}.{4}s cooldown	{0} {1}  {2}  冷却{3}.{4}秒
+This world is open in NovaServer on this PC. Leave through the Start Menu.\n	这个世界正在本机的 NovaServer 中打开。请通过主菜单离开。\n
+NovaServer has this world open. Stop the server before deleting it.	NovaServer 正打开着这个世界。删除前请先停止服务器。
+NovaServer on this PC has that world open but is not ready yet. Try again in a moment.	本机的 NovaServer 打开了那个世界，但还没准备好。请稍后再试。
+Puffling	马勃仔
+Tap {0} to hook or detach. Steer to swing. Hold {1} to reel in.	点按{0}挂钩或脱钩。转向以摆荡。按住{1}收绳。
+{0} of {1} gathered	已采集{0}/{1}
+{0} of {1} cooked	已烹饪{0}/{1}
+Deliver supplies	交付补给
+Collect supplies	领取补给
+Gather in {0}	采集地：{0}
+BRING TO	送往
+The one who asked{0}	托付人{0}
+The one who asked in {0}	{0}的托付人
+The guild hall{0}	公会大厅{0}
+The guild hall in {0}	{0}的公会大厅
+Dungeon quests	地牢任务
+Hall and dungeon quests	大厅与地牢任务
+({0} already handed over)	（已交付{0}）
+. Take them back to the one who asked	。把它们带回给托付人
+. Take them back to the hall	。把它们带回大厅
+An orange, honeycombed cap that grows in the dark.	一朵橙色蜂窝状的菌盖，长在黑暗里。
+See the lamps along the bank? Follow their reflection to the ferry.	看到岸边那些灯了吗？跟着它们的倒影走，就能到渡口。
+The ferry runs again. Step aboard at either landing past the bridge.	渡船又开了。过了桥，在任意一个码头都能上船。
+The shutters are up! I kept a tray of biscuits for the sheep.	百叶窗打开啦！我给羊儿们留了一盘饼干。
+The crow got home safely. Mind those inward tracks by the water.	乌鸦平安到家了。当心水边那些脚尖朝内的脚印。
+Birch Curls	桦皮卷
+Bell Pods	铃荚
+Night Pear	夜梨
+Cradle Acorn	摇篮橡果
+Pine Tears	松泪
+Moonprint Moss	月印苔
+Fiddleheads	卷蕨芽
+Lily Dew	百合露
+Thimblecap	顶针菇
+Brush Tails	毛刷穗
+Hearthberries	炉火莓
+Clover Fiber	三叶纤维
+Puff Down	蓬蓬绒
+Window Ivy	窗藤
+Shed Crown	落角冠
+Moth Silk	蛾丝
+Lake Glass	湖玻璃
+Star Iron	星铁
+Honeycomb	蜂巢
+Pillow Wool	抱枕羊毛
+Wick Tuft	烛芯毛
+Knotted Heartwood	结瘤心木
+Spring Silk	弹簧蛛丝
+Hollow Heel	空心跟
+Glasswing Pane	琉璃翅片
+Braided Bell Rope	编织钟绳
+Skater Fin	滑手鳍
+Empty Swarm Cage	空虫笼
+Etched Chalk	刻纹粉笔
+Spare Shadow	备用影子
+Stolen Lamp	失窃提灯
+Butterfin	黄油鳍
+Pocket Pike	口袋梭鱼
+Moon Saucer	月碟鱼
+Chimney Eel	烟囱鳗
+Grandfather's Button	爷爷的纽扣
+Cradle Flour	摇篮面粉
+Hearthberry Jam	炉火莓果酱
+Chimney Oil	烟囱鳗油
+Pear Pocket	梨子口袋饼
+Honey Carrot	蜂蜜胡萝卜
+Nectar Drop	花蜜糖滴
+Butterfin Roll	黄油鳍卷
+Shepherd's Biscuit	牧羊人饼干
+Ferryman's Stew	摆渡人炖菜
+Dewglass Lantern	露晶提灯
+Crow's Postbag	乌鸦邮袋
+Stargazer's Reel	观星者渔轮
+Tracker's Scarf	追踪者围巾
+Wooden Decoy	木制诱饵
+Folding Hammock	折叠吊床
+Hollow Clogs	空心木屐
+Viewing Box	观景盒
+Climbing Line	攀爬绳
+Skater Rudder	滑手舵
+Moth Lantern	飞蛾提灯
+Trail Chalk	路标粉笔
+Stitched Shadow	缝好的影子
+Bronze Tongue	青铜钟舌
+Orchard Basket	果园篮
+Surveyor's Lens	测量员透镜
+Guest's Cape	宾客披风
+Mothwing Sail	蛾翼帆
+Old Gulp's Pearl	老咕嘟的珍珠
+Toll Chest	过路费箱
+Night Mail Scarf	夜邮围巾
+Burrow Chart	地洞图
+Bell Diver's Boots	潜钟人之靴
+Pippin Hat	苹果帽
+Tiny Carved Cup	小雕杯
+Waterproof Map Case	防水地图筒
+Foxbrush Lure	狐尾鱼饵
+Bell Rattle	铃荚摇铃
+Smoked Pike	烟熏梭鱼
+Night Pear Tart	夜梨挞
+Fiddlehead Soup	卷蕨芽汤
+Thimble Skewer	顶针菇串
+Camp Pillow	露营枕
+Button Hare	纽扣兔
+Candle Fawn	烛光小鹿
+Pillow Sheep	抱枕羊
+Inkwell Snail	墨壶蜗牛
+Lantern Moth	提灯蛾
+Teacup Toad	茶杯蟾
+Pearmouse	梨子鼠
+Ribbon Otter	丝带水獭
+Bellbill	铃嘴鸟
+Dandelion Bat	蒲公英蝙蝠
+Pondback Turtle	池背龟
+Letter Crow	信鸦
+Crown Stag	冠角鹿
+Bramble Sow	荆棘母猪
+Orchard Bear	果园熊
+Cathedral Owl	圣殿鸮
+Bell Crab	铃铛蟹
+Moss Giant	苔藓巨人
+Wick Wolf	烛芯狼
+Velvet Lynx	丝绒猞猁
+False Fawn	伪鹿
+Thimble Spider	顶针蛛
+Hollow Jack	空壳杰克
+Briar Shepherd	荆棘牧人
+Burrling	刺球仔
+Glasswing Hornet	琉璃翅大黄蜂
+Lily Maw	百合巨口
+Drowned Bellman	溺水敲钟人
+Silt Skater	淤泥滑手
+Mirror Carp	镜鲤
+Lantern Thief	偷灯贼
+Mothkeeper	守蛾人
+Chalk Knight	粉笔骑士
+The Late Traveler	迟归旅人
+The Long Hare	长长兔
+Nine-Lantern Doe	九灯雌鹿
+Traveling Orchard	旅行果园
+The Empty Suit	空礼服
+Mother Clapper	钟锤妈妈
+Duke Pippin	苹果公爵
+The Missing Star	走失的星星
+The Last Guest	最后的宾客
+Last Brood Queen	末代蛾后
+Old Gulp	老咕嘟
+The Antler Gate	鹿角门
+Hundred Feet	百足客
+Hobb	霍伯
+Miri	米莉
+Orro	奥罗
+Aunt Nettle	荨麻阿姨
+Old Wick	老烛芯
+Smoke Pump	冒烟泵
+From milk birches. Seal a map case with pine tears.	取自乳白桦。可以用松泪封好地图筒。
+Pair this with a reed pipe to make a fishing rattle.	和芦笛配在一起，能做成钓鱼用的摇铃。
+Leave one at the Last Picnic or distract an orchard bear.	在最后的野餐留下一个，或者用来引开果园熊。
+Prints shine at dusk. Cross water to lose a hunting wolf.	苔上的印痕会在黄昏发光。涉水而过能甩掉追猎的狼。
+Moon Saucers rise to nectar, even before sunset.	就算还没日落，月碟鱼也会浮上来吃花蜜。
+The living fan springs back under a falling traveler.	这丛活生生的蕨叶会在旅人跌落时弹起，把人稳稳接住。
+Gather at dawn for an extra drop. Useful for lanterns.	黎明时采集能多得一滴。可用于提灯。
+Drop one at the Reed Organ to mend its highest note.	在芦苇风琴放下一根，就能修好它最高的那个音。
+Drop at the Moth Loom to mend its spindle.	放在飞蛾织机旁，就能修好它的纺锤。
+Drop in Wickwater to open the bakery window.	在烛水镇放下，就能打开面包房的窗口。
+Drop in Wickwater to finish a Letter Crow's delivery.	在烛水镇放下，帮信鸦完成投递。
+Drop in Wickwater to restore Pella's lamplights.	在烛水镇放下，让佩拉的灯重新亮起来。
+Drop by the ferry in Wickwater to restore its chime.	放在烛水镇的渡口旁，让它的钟声重新响起。
+The Late Traveler leaves this behind. Stitch with silk.	迟归旅人会留下这个。用丝线缝起来。
+Drop at the inn to rehang the landing bell.	放在旅店，把码头的钟重新挂起来。
+Gather with a Dewglass Lantern for a second shard.	用露晶提灯采集，可多得一片碎片。
+Roll in fiddleheads for an otter or simmer in stew.	裹上卷蕨芽喂水獭，或者放进炖菜里慢慢煮。
+Smoke over a fire to make travel rations.	在火上熏制，做成旅行口粮。
+Press for oil. A rattling line brings more to the hook.	可以榨油。带响声的钓线能引来更多鱼上钩。
+Offer this to a Pearmouse.	把这个送给梨子鼠。
+Offer this to a Button Hare.	把这个送给纽扣兔。
+Offer this to a Teacup Toad.	把这个送给茶杯蟾。
+Offer this to a Ribbon Otter.	把这个送给丝带水獭。
+Feed a Pillow Sheep or drop at the giant's breakfast.	喂给抱枕羊，或者放在巨人的早餐那里。
+Drop to point out a route to the party.	放下它，为队伍指明路线。
+Walk the lake bed. Jump to swim up.	能在湖底行走。跳跃即可游上去。
+Extra pears when gathering. Drop at the mill below to start the lift.	采集时多得梨子。放在下面的磨坊，就能启动升降机。
+Petals follow your dodge.	闪避时会有花瓣随行。
+Pin the Last Guest's hem and repel a Mothkeeper.	钉住最后的宾客的衣摆，并驱退守蛾人。
+A warning sounds when a hunter picks up your tracks.	有猎手发现你的足迹时会响起警报。
+Carry while fishing the Glades for more Pocket Pike.	在林地钓鱼时随身携带，能钓到更多口袋梭鱼。
+Carry while fishing the Glades for more Chimney Eels.	在林地钓鱼时随身携带，能钓到更多烟囱鳗。
+Listen for a second click when a large fish strains the line.	大鱼拽紧钓线时，留心听第二声咔哒。
+Carry on a boat for quicker turns.	放在船上，转向更快。
+Drop one to shake off a wolf or a Late Traveler.	放下一个，甩掉狼或迟归旅人。
+Drop near Old Gulp to stop his charge.	放在老咕嘟附近，能止住他的冲撞。
+Follow the masked thieves. Drop a stolen lamp here and I'll light the bridge.	跟着那些蒙面小偷走。把偷走的灯放在这儿，我就把桥点亮。
+Follow little hoofprints north to the tower at dusk. Bring the bronze tongue back to our bridge.	黄昏时跟着小小的蹄印往北走到塔那儿。把青铜钟舌带回我们的桥。
+Grind a cradle acorn into flour. Drop some here and I'll open the bakery window.	把摇篮橡果磨成面粉。放一些在这儿，我就打开面包房的窗口。
+My star fell down the well. Look east for a cracked white dome. There's a stair beneath it.	我的星星掉进井里了。往东找一座裂开的白色圆顶，底下有道楼梯。
+Square heels are travelers. Two long toes mean hare. Four toes pointing in? That's no fawn.	方形鞋跟是旅人的。两根长脚趾是兔子。四根脚趾朝内？那可不是小鹿。
+I traded my boat for a turtle. Have a look beneath the pear tree.	我拿我的船换了一只乌龟。去梨树底下瞧瞧吧。
+White Boughs	白枝林
+Lantern Meadows	提灯草甸
+Mirrorwater	镜水
+Folded Hills	叠丘
+Hushwood	静谧林
+Starfall Hollows	星落谷
+Wickwater	烛水镇
+The Drowned Bell Tower	沉钟塔
+The Orchard Under the Hill	山下果园
+The Observatory Below	地下观星台
+Palace of Empty Coats	空衣宫
+The Hollow Crown	空心王冠
+The Inn with Two Front Doors	双前门旅店
+The Upside-Down Orchard	倒悬果园
+Seven Sleepers	七眠者
+The Crow Exchange	乌鸦交易所
+The Dry Ferry	干涸渡口
+The Crooked Mile	弯弯长路
+The Bathhouse Spring	澡堂温泉
+The Moth Loom	飞蛾织机
+The Last Picnic	最后的野餐
+The Split Star	裂星
+The Reed Organ	芦苇风琴
+The Painted Ford	彩绘浅滩
+The Hundred-Footed Bandit	百足大盗
+The Great Crossing	大渡口
+A Night Without Lamps	无灯之夜
+The Falling Garden	坠落花园
+The Fog Choir	雾中合唱
+Breakfast for a Giant	巨人的早餐
+The Lantern Regatta	提灯赛船会
+Needs a heart.	需要一颗心。
+(heart required)	（需要一颗心）
+Reforge to level {0}	重铸到{0}级
+Raise rarity one tier with gemstones	用宝石将稀有度提升一阶
+Moonlit Glades - {0}	月下林地 - {0}
+I've an order in for trailrunner boots, and roadside vervain steeped into the leather is what keeps feet from blistering on long roads. Could you pick {0} and bring them to the hall?	我接了一单疾行者靴，把路边马鞭草泡进皮革里，走远路脚才不会起泡。你能采{0}株，带到会馆来吗？
+My dye vats need roadside vervain to set a fast blue, and the market's only three days off. Please gather {0} and bring them to the hall.	我的染缸要用路边马鞭草才能染出不掉色的蓝，可离集市只剩三天了。求你采{0}株，带到会馆来吧！
+I'm stitching waterproof cloaks for the coming rains and I've run out of amber resin to seal the seams. Could you gather {0} and bring them to the hall?	雨季快到了，我正在缝防水斗篷，可封缝用的琥珀树脂已经用完了。你能采{0}块，带到会馆来吗？
+Amber resin sets the stones in my echo pendants, and my last jar has gone cloudy on me. Would you collect {0} and bring them to the hall?	我的回声吊坠要用琥珀树脂来镶石头，可最后一罐偏偏发浑了。你愿意采{0}块，带到会馆来吗？
+I bake for the whole lane, and nobody buys my honeyed seedcakes without larkspur seed on top. Could you gather {0} seed heads and bring them to the hall?	我给整条巷子烤点心，蜜渍籽饼上要是不撒飞燕草籽，谁都不买。你能摇下{0}个籽穗，带到会馆来吗？
+My hives sicken in damp weather, and a little larkspur seed in the smoker settles the bees. Please gather {0} and bring them to the hall before the rains come.	天气一潮，我的蜂箱就容易生病，往熏烟器里放点飞燕草籽就能让蜂群安定下来。求你赶在下雨前采{0}份，带到会馆来吧！
+The last fever used up every nettle poultice in the sick room at the back of the hall. Could you cut {0} wind nettle and bring them to the hall? Do wear gloves.	上回闹热病，会馆后头病房里的荨麻敷剂全用光了。你能割{0}株风荨麻，带到会馆来吗？千万记得戴手套哦。
+Wind nettle spins into the strongest thread there is, and I've a sail to finish on my loom before the boats go out. Please gather {0} and bring them to the hall.	风荨麻能纺出世上最结实的线，渔船出海前我还得在织机上织完一张帆。求你采{0}株，带到会馆来吧！
+The guards drink my clearwater tonic on night watch, and the road crew finished off the last batch. Could you cut {0} birch polypore and bring them to the hall?	守卫们夜巡时都喝我的清水补剂，可上一批全让修路队喝光了。你能割{0}朵桦木层孔菌，带到会馆来吗？
+Dried birch polypore holds an ember for a whole day, and the lamps I keep for the hall keep going out on the road. Please bring {0} to the hall.	晒干的桦木层孔菌能把火种保存一整天，可我替会馆照看的那些灯在路上老是熄。求你带{0}朵到会馆来吧！
+Marsh saffron makes the only gold ink that won't fade on the guild's charters, and my pot has run dry. Could you pick {0} and bring them to the hall?	只有沼泽番红花能调出写公会章程用的不褪色金墨，可我的墨罐已经干了。你能采{0}株，带到会馆来吗？
+There's a wedding feast in the hall this week and the rice needs marsh saffron. Please gather {0} and bring them to my kitchen at the hall, and I'll save you a plate.	这周会馆里要办婚宴，米饭得用沼泽番红花来煮。求你采{0}株，送到会馆里我的厨房来，我给你留一盘！
+A courier has ordered trailrunner boots from me, and only greywolf sinew stitches a sole that lasts the long roads. Could you take {0} from the wolves and bring it to the hall?	一位信使向我订了疾行者靴，只有用灰狼筋缝的鞋底才经得起长途。你能从狼身上取{0}份，带到会馆来吗？
+An echo pendant lets a lost child hear their mother's call, and I've a worried mother waiting on one at my bench. Could you take {0} echo membrane from the bats and bring it to the hall?	回声吊坠能让走失的孩子听见母亲的呼唤，有位着急的母亲正在我的工作台前等着一个。你能从蝙蝠身上取{0}片回声翼膜，带到会馆来吗？
+The harvest fair wants my honeyed seedcakes, and hornet honeycomb is the sweetest there is, if you can get it. Could you take {0} from the hornets and bring it to the hall?	丰收集市点名要我的蜜渍籽饼，而大黄蜂蜂巢是最甜的——只要你弄得到。你能从大黄蜂那里取{0}块，带到会馆来吗？
+We've had a fire on the lane, and meadow gel cools a nettle poultice enough to soothe the burns. Could you take {0} meadow gel from the green slimes and bring it to the sick room at the hall?	巷子里刚着过一场火，草甸凝胶能让荨麻敷剂变得清凉，正好用来敷烧伤。你能从绿色史莱姆身上取{0}份草甸凝胶，带到会馆的病房来吗？
+Springwater gel is what keeps the clearwater tonic I brew for the fever ward clear. Could you take {0} from the blue slimes and bring it to the hall?	我给热病病房酿的清水补剂，全靠泉水凝胶才能保持清澈。你能从蓝色史莱姆身上取{0}份，带到会馆来吗？
+The town needs a new scrivener's signet, and unless I carve it from scriven bone the seal won't hold. Could you take {0} from the skeletons and bring it to the hall?	镇上需要一枚新的抄写员印戒，不用刻文骨来雕，印就盖不牢。你能从骷髅身上取{0}块，带到会馆来吗？
+The quarry crew want lodestone gauntlets from my forge to catch falling tools, and that takes real rockling lodestone. Could you take {0} from the rocklings and bring it to the hall?	采石队想从我的铁匠炉订一副能接住掉落工具的磁石护手，那得用真正的小石怪磁石。你能从小石怪身上取{0}块，带到会馆来吗？
+The harbour pilot has ordered a tidebreak mantle from me before the storms, and it's sewn with tideplate shell. Could you take {0} from the crabs and bring it to the hall?	港口领航员赶在风暴季前向我订了一件破浪斗篷，要用潮纹甲壳来缝。你能从螃蟹身上取{0}片，带到会馆来吗？
+The town's scouts have asked me to weave them a veilweave coat that hides its wearer at dusk. Could you take {0} vesper veil from the frighteners and bring it to the hall?	镇上的斥候请我给他们织一件纱织外套，能让人在黄昏时隐去身形。你能从惊吓怪身上取{0}份晚星薄纱，带到会馆来吗？
+The caravans leave next week and want wayfarer's wraps, and only gnoll braid makes a wrap that never frays. Could you take {0} from the gnolls and bring it to the hall?	商队下周就要出发，想要几副旅人裹手，只有豺狼人发辫做的裹手才永远不会磨散。你能从豺狼人身上取{0}条，带到会馆来吗？
+The guard captain wants a knucklebone collar from me to turn a blade at the throat, and it's set with ogre knucklestone. Could you take {0} from the ogres and bring it to the hall?	卫队长想找我做一副能挡住割喉刀刃的指骨项圈，上面要镶食人魔握石。你能从食人魔身上取{0}块，带到会馆来吗？
+Two guards are waiting on me for elmward cuirasses, light as wood and hard as iron. Could you take {0} elm carapace from the bark beetles and bring it to the hall?	有两位卫兵正等着我的榆卫胸甲，它轻得像木头，硬得像铁。你能从树皮甲虫身上取{0}片榆纹甲壳，带到会馆来吗？
+My firekeeper's cordial keeps the night watch warm through winter, and coalheart wax is the heart of it. Could you take {0} from the fire beetles and bring it to the hall?	我的守火人甜酒能让守夜人一整个冬天都暖暖和和，而煤心蜡就是它的灵魂。你能从火焰甲虫身上取{0}块，带到会馆来吗？
+In a dry spell nothing lifts the farmhands I cook for like rainsong broth, and that needs rain bladder. Could you take {0} from the spitters and bring it to the hall?	大旱时节，没什么比雨歌肉汤更能给我做饭的农工们提神了，可它得用雨水囊来做。你能从喷吐怪身上取{0}个，带到会馆来吗？
+The ferryman's boots keep splitting in the water, and only soles of river scute will last him. Could you take {0} from the crocodiles and bring it to my bench at the hall?	摆渡人的靴子一沾水就开裂，只有河鳄鳞甲做的鞋底才经得住。你能从鳄鱼身上取{0}片，送到会馆里我的工作台来吗？
+The gravewort broth I cook for the sick gets the weakest back on their feet, and its secret is grave mycelium. Could you take {0} from the zombies and bring it to the hall?	我给病人做的墓草肉汤能让最虚弱的人重新站起来，它的秘方就是墓地菌丝。你能从僵尸身上取{0}份，带到会馆来吗？
+The gatewright's ring that opens the old town gates has worn out, and I can't make another without a rune bearing. Could you take {0} from the golems and bring it to the hall?	能打开镇上老城门的门匠戒指已经磨坏了，没有符文轴承，我可做不出新的。你能从魔像身上取{0}个，带到会馆来吗？
+A last-light amulet keeps the dead from waking, and the graveyard by my shrine badly needs one. Could you take {0} phylactery shard from the liches and bring it to the hall?	余晖护身符能让亡者不再醒来，我神龛旁的墓园正急需一个。你能从巫妖身上取{0}块命匣碎片，带到会馆来吗？
+The pass guides need frostpath cloaks from me before the snow, and nothing is warmer than winter fleece. Could you take {0} from the mammoths and bring it to the hall?	山口向导们得在下雪前穿上我做的霜径斗篷，而没有什么比寒冬绒毛更暖和了。你能从猛犸身上取{0}份，带到会馆来吗？
+My furnaceworker's mitts have burned through at the forge, and only a crucible heart makes a pair that holds. Could you take {0} from the ember golems and bring it to the hall?	我在炉边戴的炉工手套烧穿了，只有坩埚之心才能做出一副经得住的。你能从余烬魔像身上取{0}颗，带到会馆来吗？
+A snowblind signet keeps a traveller's eyes safe on glaring snow, and I cut them from a rime lens. Could you take {0} from the snow golems and bring it to the hall?	雪盲印戒能在刺眼的雪地上护住旅人的眼睛，我是用白霜透镜来切的。你能从冰雪魔像身上取{0}片，带到会馆来吗？
+My oracle's tisane brings clear dreams to the troubled, and it's brewed from oracle reed. Could you take {0} from the mire oracles and bring it to the hall?	我的先知花草茶能让心神不宁的人做个清明的梦，它是用先知芦苇泡的。你能从泥沼先知身上取{0}根，带到会馆来吗？
+The fire watch has ordered a set of ember runner's mail from me, the kind a runner can pass through fire in. Could you take {0} cindered tine from the cinder harts and bring it to the hall?	消防队向我订了一套余烬信使锁甲，就是能让信使穿火而过的那种。你能从烬火雄鹿身上取{0}截焦烬鹿角，带到会馆来吗？
+The night nurse has asked me for a mothlight stole that glows softly in the dark. Could you take {0} lantern silk from the lumen moths and bring it to the hall?	夜班护士请我做一条在黑暗中会发出柔光的蛾光披巾。你能从微光蛾身上取{0}份提灯丝，带到会馆来吗？
+I blow the glass for the town's lanterns, and prism salt is what makes it clear. My last crate cracked in the cold. Could you chip out {0} and bring it to the hall?	我给镇上的提灯吹玻璃，棱镜盐能让玻璃清澈透亮，可我最后一箱在寒冷中冻裂了。你能凿{0}块，带到会馆来吗？
+Vein violet steadies shaking hands, and half the miners' families have come to me asking for it. Please pick {0} and bring them to the hall.	脉堇能让颤抖的手稳下来，矿工家里有一半人都来找我讨它。求你采{0}株，带到会馆来吧！
+I weave the burial linen for the town, and only tomb flax lasts in the ground. Could you cut {0} and bring it to the hall?	我为镇上织寿衣，只有墓亚麻埋在地下才经久不坏。你能割{0}束，带到会馆来吗？
+Cipher amber has tiny letters caught inside it, and I think they finish a sentence of the old script I've chased for years. Please bring {0} pieces to the hall.	密文琥珀里困着细小的文字，我想它们能补全一句我追寻了多年的古文。求你带{0}块到会馆来吧！
+I keep the signal lamp on the tower, and its lens has lost a facet. Mirror pearl ground fine mends it like nothing else. Could you find {0} and bring them to the hall?	我看守塔上的信号灯，它的透镜缺了一个切面。把镜珍珠磨成细粉来修补，再好不过了。你能找{0}颗，带到会馆来吗？
+I make the night tea the watchmen drink to stay sharp, and moonwater cress is the only leaf that works. Please gather {0} and bring them to the hall.	守夜人喝来提神的夜茶是我做的，只有月水芹这一种叶子管用。请你采{0}株，带到会馆来！
+A fever is going round the children I deliver, and feverfew of the deep brings it down in a night. Could you pick {0} and bring them to the hall quickly?	我接生过的孩子们中间正闹热病，幽深小白菊一个晚上就能退烧。你能采{0}株，尽快带到会馆来吗？
+Merchants pay double for blind morel stew in the inn's kitchen, and I've promised one for the market dinner. Please find {0} and bring them to the hall.	商人们愿意出双倍价钱，在客栈厨房吃一碗盲眼羊肚菌炖菜，我已经答应在集市晚宴上做一锅。求你找{0}朵，带到会馆来吧！
+A pinch of ember clove keeps my forge hot through the night, and my last jar is empty. Could you gather {0} and bring them to the hall?	一撮余烬丁香就能让我的熔炉整夜火旺，可我最后一罐已经空了。你能采{0}颗，带到会馆来吗？
+Kiln mica makes my bowls shine like river stones, and I've a big order from the capital to fire. Please dig out {0} and bring it to the hall.	窑云母能让我的碗像河里的石头一样闪亮，我还接了王都的一大单要烧。求你挖{0}片出来，带到会馆吧！
+Night balm rubbed on the temples gives rest to the old folk I sit with when they can't sleep. Could you pick {0} and bring them to the hall?	我陪伴的那些老人家睡不着时，把夜之膏抹在太阳穴上就能安睡。你能采{0}株，带到会馆来吗？
+I make compasses for the caravans, and a sliver of star quartz is what points them true. Please bring {0} pieces to the hall.	我给商队做罗盘，一小片星辰石英就能让它们指得准准的。请你带{0}块到会馆来！
+My {0} has burned with fever for three nights, and the mender says only {1} will break it. Please bring me {3} measures, and quickly.	我{0}发烧烧了三天三夜，大夫说只有{1}才能退烧。求你给我带{3}份来，越快越好！
+I've sat up every night with my {0}. Her fever won't break, and the herbalist's shelf is bare. Could you find {3} measures of {1} and bring them back to me?	我每晚都守着我{0}。她的烧一直不退，草药师的架子也空了。你能找{3}份{1}，带回来给我吗？
+Please, my {0} is getting worse. The mender says {1} is the only cure. Could you bring me {3} measures before it's too late?	求你了，我{0}越来越重了。大夫说只有{1}能治。你能赶在来不及之前，给我带{3}份来吗？
+My {0} gave all her herbs to the neighbours when the fever came round, and now she has it herself. Could you gather {3} measures of {1} and bring them to me?	热病传开时，我{0}把她的草药全分给了邻居，现在她自己也染上了。你能采{3}份{1}，带来给我吗？
+I work the guild bench, and the {0} I'm making needs {1}. Could you hunt the {2} and bring the samples back to the hall?	我在公会工作台干活，我正在做的{0}需要{1}。你能去猎{2}，把样本带回会馆吗？
+I've promised a delver the {0} by the end of the week, but I still need {1}. Please hunt the {2} and bring the samples to the hall.	我答应过一位探窟者，这周末前把{0}做好，可我还缺{1}。请你去猎{2}，把样本带到会馆来！
+Nobody in town has {1}, and without it I can't finish the {0}. Could you track the {2} and bring the samples back to the hall?	镇上谁都没有{1}，没有它我就做不完{0}。你能去追踪{2}，把样本带回会馆吗？
+The {0} on my bench at the guild is waiting on {1}, from the {2}. Will you hunt it and bring the samples back to the hall?	我在公会工作台上的{0}就等着{1}了——得从{2}身上取。你愿意去猎它，把样本带回会馆吗？
+Look for {0} in {1}. Bring me {2}.	去{1}找找{0}。给我带{2}份来。
+I'm the herbalist, and my shelf is bare of {0}. Could you gather {1} and bring them to the hall?	我是草药师，我架子上的{0}已经没了。你能采{1}份，带到会馆来吗？
+Look in {0}.	去{0}找找。
+Inside the town dungeon	城镇地牢内
+{0} by the entrance	{0}入口旁
+{0}, {1} by the entrance	{0}，{1}入口旁
+I'm free! Walk me home?	我自由了！送我回家好吗？
+Home at last! Collect your pay at the guild.	总算到家了！去公会领你的报酬吧。
+Worn 1	已装备1
+Worn 2	已装备2
+Worn	已装备
+Upgrade complete.	升级完成。
+Could not save that upgrade. Nothing spent.	无法保存这次升级。没有花费任何东西。
+Materials changed. Review the new cost.	材料有变。请查看新的费用。
+Select gear on the left	在左侧选择装备
+{0} / {1} cubes	{0} / {1} 方块
+No further upgrades for this piece.	这件物品已无法再升级。
+Pick a piece from Equipped or In Bag to see the upgrades it can take.	从“已装备”或“背包中”选一件物品，查看它能接受的升级。
+Weapon preview	武器预览
+Prev	上一页
+Cost {0} copper	费用 {0}铜币
+Purse {0} copper	钱袋 {0}铜币
+Remove a plain cube to make room.	移除一个普通方块来腾出空间。
+Missing materials. Point at an ingredient to see its name.	缺少材料。将指针移到原料上可查看名称。
+Not enough copper.	铜币不足。
+Pick a color and place cubes on the model. Apply to pay.	选择一种颜色，把方块放到模型上。点击“应用升级”付款。
+Infuse to place new colors or use cubes from your bag.	灌注即可放置新颜色，或使用背包里的方块。
+Apply upgrade	应用升级
+Infuse	灌注
+Example {0}	例如：{0}
+BAG CUBES	背包方块
+No loose cubes in your bag.	背包里没有散装方块。
+Select a weapon to place cubes.	选择一把武器来放置方块。
+Take off	取下
+Grid on	网格：开
+Grid off	网格：关
+IN BAG	背包中
+Drop coins	丢弃钱币
+Drop {0}	丢弃{0}
+Too little	不够
+{0}  Lvl {1}	{0}  等级 {1}
+Interface	界面
+Updater unavailable	更新程序不可用
+Update available	有可用更新
+Update	更新
+Choose a weapon, armour, jewellery or lamp.	请选择武器、护甲、饰品或提灯。
+That cube is no longer in the bag.	那个方块已经不在背包里了。
+Inlays stay on the piece. Pick one up to move it.	镶嵌物会留在物品上。拿起一个即可移动它。
+{0} went back into the bag.	{0}已放回背包。
+Click a set cube on the piece first, then Take off.	先在物品上点击一个已镶嵌的方块，再点“取下”。
+Pick a set cube up off the piece with A first, then Take off.	先用A从物品上拿起一个已镶嵌的方块，再点“取下”。
+This piece takes spirits of level {0} to {1}.	这件物品可接受{0}至{1}级的灵魂方块。
+Level {0}  >  {1}	等级 {0}  >  {1}
+{0}Press Enter to close this window.{1}	{0}按回车键关闭此窗口。{1}
+{0}Cube World Nova server{1}	{0}Cube World Nova 服务器{1}
+Saved.{0}	已保存。{0}
+The server has stopped.{0}	服务器已停止。{0}
 Chamber of Names	众名之厅
 Lizardman	蜥蜴人
 Skeleton	骷髅
@@ -14803,9 +15384,6 @@ Melon Ice Cream	蜜瓜冰淇淋
 Bloodorange Juice	血橙汁
 Biscuit Role	蛋糕卷
 Pineapple Slice	菠萝片
-Life Potion	生命药水
-Cactus Potion	仙人掌药水
-Mana Potion	魔力药水
 Iceflower	冰之花
 Radish Slice	萝卜片
 Onion Slice	洋葱片
@@ -15291,6 +15869,7 @@ ENEMY	敌人
 {0}, a short walk {1} of town	{0}，从城镇往{1}，走一小段路
 Accept  {0}	接受  {0}
 Finish quest  {0}	完成任务  {0}
+{0} ({1})	{0}（{1}）{!1}
 {0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp	{0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp
 {0}\\crash.log	{0}\\crash.log
 {0}\\{1}.log	{0}\\{1}.log

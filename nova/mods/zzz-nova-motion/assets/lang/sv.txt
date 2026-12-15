@@ -10174,7 +10174,7 @@ Left Shift	Vänster Shift
 Left Alt	Vänster Alt
 RB+	RB+
 Shift+	Shift+
-{0} (hold {1})	{0} (håll {1})
+{0} (hold {1})	{0} (håll {1}){!1}
 Interact (hold {0})	Interagera (håll {0})
 Interact ({0})	Interagera ({0})
 Descend	Gå ner
@@ -13374,6 +13374,587 @@ item:legendary	item:legendary
 item:fabulous	item:fabulous
 Quest Items	Uppdragsföremål
 Up for about six days	Uppe i ungefär sex dagar
+I counted the rings on a root down here. It's older than my grandmother, and she still corrects my posture.	Jag räknade årsringarna på en rot här nere. Den är äldre än min farmor, och hon rättar fortfarande min hållning.
+Would you look at my ear? Something bit the tip, and I can't see that far round.	Kan du titta på mitt öra? Något bet av spetsen, och jag kan inte vrida huvudet så långt.
+I miss leaves. I've started saying good morning to the moss.	Jag saknar löv. Jag har börjat säga god morgon till mossan.
+Everyone says elves see in the dark. I walked into the same rock twice before lunch.	Alla säger att alver ser i mörkret. Jag gick in i samma sten två gånger före lunch.
+I braided my hair to keep it out of the fire. Now there's a twig in the braid and I've grown fond of it.	Jag flätade håret för att hålla det borta från elden. Nu sitter det en kvist i flätan, och jag har blivit förtjust i den.
+I heard your boots a long way off. It's a comfort, honestly. Most things down here don't wear any.	Jag hörde dina stövlar långt bortifrån. Det är faktiskt en tröst. Det mesta här nere har inga.
+I promised I'd write home every week. So far I've got 'Dear Mum, it's dark,' three times.	Jag lovade att skriva hem varje vecka. Hittills har jag skrivit ’Kära mamma, det är mörkt’ tre gånger.
+Is it morning up top? I've been guessing by how hungry I am.	Är det morgon där uppe? Jag har gissat efter hur hungrig jag är.
+I keep reaching for my hat when I stand up. There's no sun to keep off, but my hand doesn't know that.	Jag sträcker mig efter hatten varje gång jag reser mig. Det finns ingen sol att skydda sig mot, men det vet inte min hand.
+My sister bet me a week's chores I'd be home in two days. I'm staying down here out of spite.	Min syster slog vad om en veckas sysslor att jag skulle vara hemma om två dagar. Jag stannar här nere av rent trots.
+I've worn through one sock and I'm rationing the other.	Jag har nött hål på ena sockan och ransonerar den andra.
+Somebody told me to pack light. I'd give a good deal for the pillow I left behind.	Någon sa åt mig att packa lätt. Jag skulle ge mycket för kudden jag lämnade hemma.
+Don't sit on that sack. It's all my best finds, and one of them is sharp.	Sitt inte på den där säcken. Där ligger mina bästa fynd, och ett av dem är vasst.
+I fixed the kettle with a spoon. Now we're a spoon short, but the kettle whistles two notes.	Jag lagade kitteln med en sked. Nu har vi en sked för lite, men kitteln visslar i två toner.
+Tall folk always put the good shelves up high. Down here everything's low. I might stay.	Långa människor sätter alltid de bästa hyllorna högt upp. Här nere är allt lågt. Jag kanske stannar.
+I'll swap you a button for a look at your knife. No? Two buttons. They're nearly a pair.	Jag byter en knapp mot att få titta på din kniv. Nej? Två knappar. De är nästan ett par.
+I've been sharpening this since supper. It was a bigger sword when I started.	Jag har slipat den här sedan kvällsmaten. Det var ett större svärd när jag började.
+Somebody keeps moving my boots nearer the fire. I think they're being kind. I think they're also hinting.	Någon flyttar hela tiden mina stövlar närmare elden. Jag tror att de är snälla. Jag tror också att det är en vink.
+Shift over a little? You're sitting on the warm stone, and I'm the one who needs it.	Kan du flytta på dig lite? Du sitter på den varma stenen, och det är jag som behöver den.
+I shed a claw on the climb. If you find it, it isn't treasure. Well. Keep it if you like it.	Jag tappade en klo på klättringen. Om du hittar den är det ingen skatt. Nåja. Behåll den om du tycker om den.
+Everyone else complains about the cold. I just go quiet and slow. Nudge me if I stop halfway through a sentence.	Alla andra klagar på kylan. Jag blir bara tyst och långsam. Knuffa på mig om jag stannar mitt i en mening.
+My tail knocked the pot over again. It's very sorry. I'm less sorry. It was only turnip.	Min svans välte grytan igen. Den är jätteledsen. Jag är mindre ledsen. Det var bara rova.
+I tasted this fire on the air from three bends away. That's how I found my way back. Twice.	Jag kände smaken av den här elden i luften tre krökar bort. Det var så jag hittade tillbaka. Två gånger.
+Don't worry if I don't blink. I'm listening.	Oroa dig inte om jag inte blinkar. Jag lyssnar.
+Knock on that wall for me. No, lower. Hear it? Solid all the way through. Lovely.	Knacka på den där väggen åt mig. Nej, längre ner. Hör du? Massiv rakt igenom. Härligt.
+I combed a pebble out of my beard this morning. I've no idea how long it had been lodging there.	Jag kammade ut en sten ur skägget i morse. Jag har ingen aning om hur länge den hade bott där.
+They said I'd feel at home underground. I do. That's why I'm complaining about the roof.	De sa att jag skulle känna mig hemma under jorden. Det gör jag. Det är därför jag klagar på taket.
+I brought one barrel for the whole trip. It lasted as far as the first landing.	Jag tog med en tunna för hela resan. Den räckte till första avsatsen.
+My mother dug further than this before breakfast. She'd want to know why I stopped.	Min mor grävde längre än så här före frukost. Hon skulle vilja veta varför jag stannade.
+Hold the lamp to this pick, would you? I want to see if that's a chip or a crumb.	Håll lyktan mot den här hackan, är du snäll. Jag vill se om det är ett hack eller en smula.
+I asked for a second helping and they handed me the pot. I think they meant it kindly.	Jag bad om en portion till och de räckte mig hela grytan. Jag tror att de menade väl.
+Careful where you sit. I cracked that log just leaning on it.	Var försiktig var du sätter dig. Jag knäckte den där stocken bara genom att luta mig mot den.
+They gave me the heavy pack because I didn't ask what was in it. It's the kettle. And the other kettle.	De gav mig den tunga packningen för att jag inte frågade vad som var i den. Det är kitteln. Och den andra kitteln.
+I hum when I walk, and it comes back off the rock as a growl. I've been frightening myself all day.	Jag nynnar när jag går, och det studsar tillbaka från berget som ett morrande. Jag har skrämt mig själv hela dagen.
+I can carry you over the next stream if you like. I carried the last three and nobody's complained yet.	Jag kan bära dig över nästa bäck om du vill. Jag bar de tre senaste, och ingen har klagat än.
+Small fire, this. Back home we'd call it a candle. It's a nice candle.	Liten eld, det här. Hemma skulle vi kalla det ett ljus. Det är ett fint ljus.
+Somewhere properly damp at last. The others keep drying my bedroll. I keep wetting it again.	Äntligen någonstans som är ordentligt fuktigt. De andra torkar hela tiden min sovsäck. Jag blöter ner den igen.
+I sit a little back from the fire. It's lovely to look at, but my skin has opinions.	Jag sitter en bit från elden. Den är härlig att titta på, men min hud har åsikter.
+I sang this evening and something sang back from the pool. Nice voice. I didn't ask whose.	Jag sjöng i kväll och något sjöng tillbaka från dammen. Fin röst. Jag frågade inte vems.
+Was that a fly? Sorry. I lose the thread of things when there's a fly.	Var det en fluga? Förlåt. Jag tappar tråden när det är en fluga i närheten.
+I jumped the stream instead of taking the bridge. They've asked me to stop showing off.	Jag hoppade över bäcken i stället för att ta bron. De har bett mig sluta visa mig på styva linan.
+Splash a little water on my back if you pass the bucket. No, really. It's the polite thing where I'm from.	Stänk lite vatten på min rygg om du går förbi hinken. Nej, på riktigt. Det är god ton där jag kommer ifrån.
+If something follows you back to this fire, shout. I've been sitting long enough to want the exercise.	Om något följer efter dig tillbaka till den här elden, ropa. Jag har suttit så länge att jag behöver lite motion.
+I'm knocking the dents out of this. Each one's a story, and most of the stories are me not ducking.	Jag knackar ut bucklorna ur den här. Varje buckla är en historia, och i de flesta historierna duckar jag inte.
+Stand behind me if it comes to it. That's what the shoulders are for.	Ställ dig bakom mig om det blir allvar. Det är det axlarna är till för.
+I've oiled these straps twice tonight. It's that, or think about what's past the lamplight.	Jag har oljat de här remmarna två gånger i kväll. Det är det, eller att tänka på vad som finns bortom lyktskenet.
+Trouble near this fire is my trouble too. Just don't lead it far. I'm not built for running.	Bråk nära den här elden är mitt bråk också. Led det bara inte för långt bort. Jag är inte byggd för att springa.
+I've an arrow in one hand and my supper in the other. Call out if you need the arrow.	Jag har en pil i ena handen och kvällsmaten i den andra. Ropa om du behöver pilen.
+I counted my arrows after the last scrap and came out one over. I'm trying not to think whose it is.	Jag räknade mina pilar efter förra slagsmålet och hade en för mycket. Jag försöker att inte tänka på vems den är.
+I can cover you from here to about that far rock. Past that you're on your own, and I'll feel bad about it.	Jag kan täcka dig härifrån till ungefär den där stenen långt bort. Bortom den är du på egen hand, och det kommer jag att må dåligt över.
+Don't step on those. I'm fletching, and feathers travel.	Trampa inte på dem. Jag fjädrar pilar, och fjädrar flyger iväg.
+I scratch the ways I've walked. A mark at shoulder height is me saying it was fine yesterday.	Jag ristar märken längs vägarna jag har gått. Ett märke i axelhöjd betyder att det var lugnt där i går.
+I lit the fire with a word, and then spent an hour getting it small enough to cook on.	Jag tände elden med ett ord och fick sedan lägga en timme på att göra den liten nog att laga mat på.
+Fight close to the fire and I'll lend a hand. Fight far off and I'll lend my good wishes.	Slåss nära elden, så hjälper jag till. Slåss långt bort, så skickar jag mina lyckönskningar.
+Mind the book. The damp's got into it, and two of the pages have started agreeing with each other.	Akta boken. Fukten har trängt in, och två av sidorna har börjat hålla med varandra.
+I keep a little light in my sleeve for reading. It's sulking, so I'm reading by the fire like everyone else.	Jag har ett litet ljus i ärmen att läsa vid. Det surar, så jag läser vid elden som alla andra.
+Don't stand in front of me if something comes. I point first and say sorry after.	Ställ dig inte framför mig om något kommer. Jag siktar först och ber om ursäkt sen.
+I wasn't going through your pack. I was admiring the knots. Lovely knots.	Jag rotade inte i din packning. Jag beundrade knutarna. Fina knutar.
+If you get into a scrap near here, I'll come. You won't see me come, but I'll be there.	Om du hamnar i slagsmål här i närheten så kommer jag. Du ser mig inte komma, men jag är där.
+I've found three ways out of this cavern, and I'm sitting nearest the best one.	Jag har hittat tre vägar ut ur den här grottan, och jag sitter närmast den bästa.
+It's sharp enough. I only test it on my thumb when nobody's watching. You weren't watching.	Den är vass nog. Jag provar den bara på tummen när ingen tittar. Du tittade inte.
+I walk quiet out of habit. Cough or something when you come up behind me. I startle badly.	Jag går tyst av gammal vana. Harkla dig eller något när du kommer upp bakom mig. Jag blir lätt skrämd.
+Don't look at the bandage. It's mostly my spare shirt, and it was a good shirt.	Titta inte på förbandet. Det är mest min extraskjorta, och det var en bra skjorta.
+I can still keep watch sitting down. I've got very good at sitting down.	Jag kan hålla vakt sittande också. Jag har blivit väldigt bra på att sitta.
+If you're going on past the lamps, go careful. I went quick, and look at me.	Om du ska vidare förbi lyktorna, gå försiktigt. Jag gick fort, och se på mig nu.
+It only hurts when I laugh, so of course everyone's been funny all evening.	Det gör bara ont när jag skrattar, så klart att alla har varit roliga hela kvällen.
+Behind me if you need a breath. I've got the front.	Ställ dig bakom mig om du behöver hämta andan. Jag tar fronten.
+Room for one more? Good. I was going stiff by that fire.	Plats för en till? Bra. Jag höll på att stelna vid den där elden.
+Keep it busy. I'll put one where it isn't looking.	Håll den sysselsatt. Jag sätter en där den inte tittar.
+I heard that from the fire. Which one's bothering you?	Jag hörde det där från elden. Vilken av dem är det som besvärar dig?
+Step left a little. I'd rather not singe a friend.	Ta ett steg åt vänster. Jag vill helst inte sveda en vän.
+You've been making a racket. Let me help you finish it.	Du har fört ett himla oväsen. Låt mig hjälpa dig att göra slut på det.
+Don't mind me. I'll be round the back of it.	Bry dig inte om mig. Jag tar mig runt på baksidan av den.
+Hold its eyes for me. I only need a second.	Fånga dess blick åt mig. Jag behöver bara en sekund.
+I heard you from the fire. Thought you'd want company.	Jag hörde dig från elden. Tänkte att du ville ha sällskap.
+Hold on, I'm with you!	Håll ut, jag är med dig!
+That's the last of it. The kettle's still on if you want to sit.	Det var den sista. Kitteln står kvar på elden om du vill sitta en stund.
+Back to the fire for me. Shout if anything else follows you in.	Tillbaka till elden för min del. Ropa om något mer följer efter dig in.
+Good work. I'll go and see what's left of my supper.	Bra jobbat. Jag går och ser vad som är kvar av min kvällsmat.
+You'd have managed. Still, it was nice to stretch.	Du hade klarat dig. Men det var skönt att få sträcka på sig.
+That's my limit. I'm going back to the fire while I can still walk.	Nu har jag nått min gräns. Jag går tillbaka till elden medan jag fortfarande kan gå.
+I'm no use to you bleeding. Back to camp for me.	Jag är ingen hjälp för dig när jag blöder. Tillbaka till lägret för min del.
+That one hits harder than I do. I'm going to sit down before I fall down.	Den där slår hårdare än jag. Jag sätter mig ner innan jag ramlar.
+I need a bowl of something hot. I'll come out again when my hands stop shaking.	Jag behöver en skål med något varmt. Jag kommer ut igen när händerna slutar skaka.
+A cloudy green draught of polypore and vervain. Bitter enough to make the eyes water.	En grumlig grön dryck av ticka och verbena. Så bitter att ögonen tåras.
+Ends poison	Häver förgiftning
+No poison takes hold	Inget gift får fäste
+Fireward Potion	Eldvärnsdryck{=c}
+Fireward	Eldvärn
+A pale blue draught of snow berries and frozen heartflower. The bottle is cold to hold.	En ljusblå dryck av snöbär och isblomma. Flaskan är kall att hålla i.
+Fire and hot ground deal 50% less	Eld och het mark gör 50% mindre skada
+Frostward Potion	Frostvärnsdryck{=c}
+Frostward	Frostvärn
+A deep orange draught of prickly pear and ginseng. It warms the hand through the glass.	En djupt orange dryck av kaktusfikon och ginseng. Den värmer handen genom glaset.
+Frost deals 50% less	Frost gör 50% mindre skada
+Slows do not take hold	Inget kan sakta ner dig
+Ironhide Potion	Järnhudsdryck{=c}
+Ironhide	Järnhud
+A thick brown draught of ground elm carapace bound in resin. It smells of bark and sap.	En tjock brun dryck av malet almskal bundet i kåda. Den luktar bark och sav.
+Armor +30%	Rustning +30%
+Spellward Potion	Magivärnsdryck{=c}
+Spellward	Magivärn
+A violet draught of soulflower in springwater gel. Faint lights drift inside it.	En violett dryck av själsblomma i källvattengelé. Svaga ljus driver omkring i den.
+Resistance +30%	Motståndskraft +30%
+Might Potion	Styrkedryck{=c}
+A dark red draught of ginseng and wolf sinew, boiled down strong. It smells of iron.	En mörkröd dryck av ginseng och vargsena, kraftigt nedkokt. Den luktar järn.
+Damage +12%	Skada +12%
+Swiftness Potion	Snabbhetsdryck{=c}
+A light green draught of wind nettle and larkspur. It fizzes softly against the glass.	En ljusgrön dryck av vindnässla och riddarsporre. Den fräser mjukt mot glaset.
+Run 12% faster	Spring 12% snabbare
+Hawkeye Potion	Hökblicksdryck{=c}
+Hawkeye	Hökblick
+A clear golden draught of carrot and marsh saffron. It catches every bit of light.	En klar gyllene dryck av morot och kärrsaffran. Den fångar varenda strimma ljus.
+Critical chance +8%	Kritisk chans +8%
+Lasts {0} min	Varar {0} min
+Requires Level {0}	Kräver nivå {0}
+Vanilla	Original
+Heel Hook	Hälkrok
+Hamstring draws fleeing foes back toward you by %1.	Senhugg drar flyende fiender %1 tillbaka mot dig.
+Brace, then rush up to 14 blocks along your aim. Only foes in your path are bowled aside.	Spänn dig och rusa sedan upp till 14 block längs ditt sikte. Bara fiender i din väg knuffas undan.
+Cut the Tendon	Skär av senan
+Hamstring has an extra %1 chance to stun and recovers %2 sooner.	Senhugg har %1 extra chans att omtöckna och har %2 kortare nedkylning.
+Draw a rising cleave across the pack. Recover 30% of damage as health.	Dra ett stigande hugg genom flocken. Återfå 30% av skadan som hälsa.
+Stone Knuckle	Stenknoge
+Rock Fist gains %1 skill and recovers %2 sooner.	Stennäve får %1 färdighet och har %2 kortare nedkylning.
+Fault Hammer	Rämnhammare
+Rock Fist strikes %1 harder and costs %2 less mana.	Stennäve slår %1 hårdare och kostar %2 mindre mana.
+Set a snare ahead. It waits up to six seconds to catch and slow intruders.	Lägg ut en snara framför dig. Den väntar i upp till sex sekunder på att fånga och sakta ner inkräktare.
+Pick off a single target up to 30 blocks away. A shot against a foe below one third health resets half its cooldown.	Skjut ner ett enskilt mål upp till 30 block bort. Ett skott mot en fiende under en tredjedel av sin hälsa nollställer halva nedkylningen.
+Hold Breath	Håll andan
+Steady Aim lasts %1 longer and grants a ward worth %2 of your health.	Stadigt sikte varar %1 längre och ger ett skydd värt %2 av din hälsa.
+Freeze nearby foes in place, then leave them slowed for 3 s.	Frys fiender i närheten på stället och sakta sedan ner dem i 3 s.
+Ricochet	Rikoschett
+Each wave of Arcane Missiles finds %1 more nearby foe.	Varje våg av Arkana skott hittar ytterligare %1 fiende i närheten.
+Refracting Shell	Brytande skal
+Casting Arcane Missiles wards you for %1 of your health.	När du kastar Arkana skott skyddas du med %1 av din hälsa.
+A column of fire erupts ahead for 2 s. Each beat lifts enemies off their feet.	En eldpelare bryter ut framför dig i 2 s. Varje puls lyfter fiender från fötterna.
+Bellows	Blåsbälg
+Widen the breath cone and extend its reach by %1.	Vidga eldkäglan och förläng dess räckvidd med %1.
+An orbiting band of flame burns foes between 2 and 6 blocks away for 4 s. Keep them on its rim.	Ett kretsande band av eld bränner fiender mellan 2 och 6 block bort i 4 s. Håll dem på kanten.
+Kiln Skin	Ugnshud
+Ward yourself for %1 of your health as you breathe fire.	Skydda dig med %1 av din hälsa när du sprutar eld.
+The fire pushes enemies back by %1 and returns %2 of damage as health.	Elden knuffar tillbaka fiender %1 och ger tillbaka %2 av skadan som hälsa.
+A vortex pulls enemies in a spiral toward the eye, slowing them for your next spell.	En virvel drar fiender i en spiral mot ögat och saktar ner dem inför din nästa besvärjelse.
+Raise a wide barrier across your aim for 5 s. It pushes enemies back to the far side.	Res en bred barriär tvärs över ditt sikte i 5 s. Den knuffar fiender tillbaka till andra sidan.
+Basalt Shell	Basaltskal
+Casting a technique grants a ward worth %1 of your health.	När du använder en teknik får du ett skydd värt %1 av din hälsa.
+Gatehouse	Porthus
+Earthen Wall holds enemies for %1 longer with a %2 chance to stun on contact.	Jordvall håller kvar fiender %1 längre och har %2 chans att omtöckna vid kontakt.
+Slipstream	Kölvatten
+Spark Dash leaves pursuers slowed for %1 and costs %2 less mana.	Gnistrusning lämnar förföljare saktade i %1 och kostar %2 mindre mana.
+Open Wound	Öppet sår
+Gouge has a %1 chance to leave a bleeding wound.	Fulstöt har %1 chans att lämna ett blödande sår.
+Leave smoke for 8 s. You and allies inside can attack at full stealth. Slows nearby foes.	Lämna rök efter dig i 8 s. Du och allierade inuti kan anfalla med full smygförmåga. Saktar ner fiender i närheten.
+Gouge returns %1 of damage as health and recovers %2 sooner.	Fulstöt ger tillbaka %1 av skadan som hälsa och har %2 kortare nedkylning.
+Pinning Needles	Fjättrande nålar
+Each kunai has a %1 chance to stun a pursuer.	Varje kunai har %1 chans att omtöckna en förföljare.
+A sweeping inscription restores mana for each foe hit, up to three.	En svepande inskription återställer mana för varje fiende som träffas, upp till tre.
+Repulsion	Frånstötning
+Rune Blade drives foes back by %1 to make space.	Runklinga driver tillbaka fiender %1 för att skapa utrymme.
+Rune Blade reaches %1 further and stuns %2 more often.	Runklinga når %1 längre och omtöcknar %2 oftare.
+Call four falling stars. Each impact also mends allies in the impact zone.	Kalla ner fyra fallande stjärnor. Varje nedslag helar också allierade i nedslagszonen.
+A world needs a name.	En värld behöver ett namn.
+A name cannot end with a dot.	Ett namn får inte sluta med en punkt.
+"Short by three bars. Again."	”Det fattas tre tackor. Igen.”
+"Rest a while."	”Vila en stund.”
+"Bitey. Bitey Two. Big Bitey. Lunch."	”Bitis. Bitis Två. Stora Bitis. Lunch.”
+"Hob's turnips. Not for the market."	”Hobs rovor. Inte till torget.”
+"High. High. Low. The year the lake came up to the door."	”Högt. Högt. Lågt. Året då sjön steg ända upp till dörren.”
+We will be the cathedral.	Vi ska bli katedralen.
+Keep the thorns on your left.	Håll törnet till vänster.
+The Walled Vault	Det igenmurade valvet{=n}
+The Hidden Geode	Den dolda geoden{=c}
+The Starlit Hollow	Den stjärnklara hålan{=c}
+Keep the water clear.	Håll vattnet klart.
+Read the caver's note	Läs grottforskarens lapp
+The rope was old but it was all I had. Tell the cistern keepers the lower hall is dry.	Repet var gammalt, men det var allt jag hade. Säg till cisternväktarna att den nedre hallen är torr.
+Go softly under the caps, for they are listening.	Gå varsamt under hattarna, för de lyssnar.
+The big one breathes out her children when she is hurt.	Den stora andas ut sina barn när hon blir skadad.
+Step on all three plates within ten seconds to open the puffball.	Kliv på alla tre plattorna inom tio sekunder för att öppna röksvampen.
+It was a tree once, and it remembers being cut.	Den var ett träd en gång, och den minns när den höggs.
+Rest here, and let the moss mend what it can. Take nothing you cannot give back.	Vila här, och låt mossan läka det den kan. Ta inget du inte kan ge tillbaka.
+Something big walks past at night, slow as a hill, smelling of rot. Tonight I follow it.	Något stort går förbi om natten, långsamt som en kulle, och luktar förruttnelse. I natt följer jag efter det.
+Hold the gate until relieved.	Håll porten tills du blir avlöst.
+He held the bridge.	Han höll bron.
+Life Potion	Livsdryck{=c}
+Cactus Potion	Kaktusdryck{=c}
+Mana Potion	Manadryck{=c}
+Travel remedy	Resebotemedel{=n}
+{0} meal	{0} måltid
+Meal	Måltid
+Companion	Följeslagare
+Return - {0}	Återvänd - {0}
+{0} steps   +{1}	{0} steg   +{1}
+{0} steps{1}	{0} steg{1}
+Beacon	Fyrbåk
+Hits mend the most wounded nearby ally, including pets.	Träffar helar den mest sårade allierade i närheten, husdjur inräknade.
+Reversal	Vändning
+Strike while hurt to shove surrounding foes away.	Slå medan du är skadad för att knuffa undan fienderna runt dig.
+Gather nearby enemies around the one you strike.	Samla fiender i närheten runt den du slår.
+Grapnel	Änterhake
+Drag a distant enemy toward you on hit.	Dra en avlägsen fiende mot dig vid träff.
+Wildfire	Löpeld
+Hit a poisoned foe to spread the burn to its neighbors.	Träffa en förgiftad fiende för att sprida bränningen till dess grannar.
+Ambush	Bakhåll
+Open on a healthy foe with a stunning critical hit.	Inled mot en oskadd fiende med en omtöcknande kritisk träff.
+Nightshade	Nattskatta
+Poison healthy targets on your opening strike.	Förgifta oskadda mål med ditt första slag.
+Shatter	Splitter
+Burst a slowed or stunned target for area damage.	Spräng ett saktat eller omtöcknat mål för områdesskada.
+Critical hits throw a foe upward for a follow-up.	Kritiska träffar kastar en fiende uppåt för en uppföljning.
+Pursuit	Jakt
+Snag a fleeing foe and slow it to a crawl.	Fånga en flyende fiende och sakta ner den till krypfart.
+Fault	Rämna
+Heavy blows stagger the pack around your target.	Tunga slag får flocken runt ditt mål att vackla.
+Split a hit between up to two additional foes.	Dela en träff mellan upp till två fiender till.
+Draw a foe attacking an ally onto yourself.	Dra över en fiende som anfaller en allierad till dig själv.
+Lifetide	Livsflod
+Critical hits heal you and nearby party members.	Kritiska träffar helar dig och gruppmedlemmar i närheten.
+Snare	Snara
+Ground airborne foes and pin them briefly.	Dra ner luftburna fiender och nagla fast dem en kort stund.
+Hits on a wounded foe ignite a blast around it.	Träffar på en sårad fiende antänder en explosion runt den.
+Silence	Tystnad
+Interrupt a foe during its attack windup.	Avbryt en fiende medan den laddar sitt anfall.
+Siphon	Sifon
+Below half life, steal health with a hit.	Under halv hälsa stjäl du hälsa med en träff.
+Whiteout	Yrsnö
+Slow your target and nearby enemies in a frost field.	Sakta ner ditt mål och fiender i närheten i ett frostfält.
+Plunge	Störtdyk
+Strike while falling to slam nearby enemies outward.	Slå medan du faller för att slunga närliggande fiender utåt.
+Crosswind	Sidvind
+Moving strikes sweep enemies sideways out of your path.	Slag i rörelse sopar fiender åt sidan, ur din väg.
+Aftershock	Efterskalv
+Every fifth hit echoes through the target and its pack.	Var femte träff ekar genom målet och dess flock.
+{0} {1}  {2}  {3}.{4}s cooldown	{0} {1}  {2}  {3},{4} s nedkylning
+This world is open in NovaServer on this PC. Leave through the Start Menu.\n	Den här världen är öppen i NovaServer på den här datorn. Lämna via Startmenyn.\n
+NovaServer has this world open. Stop the server before deleting it.	NovaServer har den här världen öppen. Stoppa servern innan du raderar den.
+NovaServer on this PC has that world open but is not ready yet. Try again in a moment.	NovaServer på den här datorn har den världen öppen men är inte redo än. Försök igen om en stund.
+Puffling	Pustling{=c}{:def=Pustlingen}
+Tap {0} to hook or detach. Steer to swing. Hold {1} to reel in.	Tryck {0} för att haka fast eller lossa. Styr för att svinga. Håll {1} för att hala in.
+{0} of {1} gathered	{0} av {1} insamlade
+{0} of {1} cooked	{0} av {1} tillagade
+Deliver supplies	Leverera förnödenheter
+Collect supplies	Hämta förnödenheter
+Gather in {0}	Samla: {0}
+BRING TO	LÄMNA TILL
+The one who asked{0}	Den som bad{0}
+The one who asked in {0}	Den som bad i {0}
+The guild hall{0}	Gillehuset{0}
+The guild hall in {0}	Gillehuset i {0}
+Dungeon quests	Uppdrag i fängelsehålan
+Hall and dungeon quests	Gillets och fängelsehålans uppdrag
+({0} already handed over)	({0} redan överlämnade)
+. Take them back to the one who asked	. Ta med dem tillbaka till den som bad
+. Take them back to the hall	. Ta med dem tillbaka till gillehuset
+An orange, honeycombed cap that grows in the dark.	En orange hatt med vaxkakemönster som växer i mörkret.
+See the lamps along the bank? Follow their reflection to the ferry.	Ser du lyktorna längs stranden? Följ deras spegling till färjan.
+The ferry runs again. Step aboard at either landing past the bridge.	Färjan går igen. Kliv ombord vid någon av bryggorna bortom bron.
+The shutters are up! I kept a tray of biscuits for the sheep.	Luckorna är öppna! Jag sparade en bricka kex åt fåren.
+The crow got home safely. Mind those inward tracks by the water.	Kråkan kom hem välbehållen. Akta de inåtvända spåren vid vattnet.
+Birch Curls	Björklockar{=p}
+Bell Pods	Klockskidor{=p}
+Night Pear	Nattpäron{=n}
+Cradle Acorn	Vaggekollon{=n}
+Pine Tears	Tallårar{=p}
+Moonprint Moss	Månspårsmossa{=c}
+Fiddleheads	Fiolsnurror{=p}
+Lily Dew	Liljedagg{=c}
+Thimblecap	Fingerborgssvamp{=c}
+Brush Tails	Borstsvansar{=p}
+Hearthberries	Härdbär{=p}
+Clover Fiber	Klöverfiber{=c}
+Puff Down	Pustdun{=n}
+Window Ivy	Fönstermurgröna{=c}
+Shed Crown	Fälld krona{=c}
+Moth Silk	Fjärilssiden{=n}
+Lake Glass	Sjöglas{=n}
+Star Iron	Stjärnjärn{=n}
+Honeycomb	Vaxkaka{=c}
+Pillow Wool	Kuddull{=c}
+Wick Tuft	Vektott{=c}
+Knotted Heartwood	Knotig kärnved{=c}
+Spring Silk	Spänstsiden{=n}
+Hollow Heel	Ihålig klack{=c}
+Glasswing Pane	Glasvingeruta{=c}
+Braided Bell Rope	Flätat klockrep{=n}
+Skater Fin	Skrinnarfena{=c}
+Empty Swarm Cage	Tom svärmbur{=c}
+Etched Chalk	Etsad krita{=c}
+Spare Shadow	Reservskugga{=c}
+Stolen Lamp	Stulen lampa{=c}
+Butterfin	Smörfena{=c}
+Pocket Pike	Fickgädda{=c}
+Moon Saucer	Månfat{=n}
+Chimney Eel	Skorstensål{=c}
+Grandfather's Button	Farfars knapp{=c}
+Cradle Flour	Vaggmjöl{=n}
+Hearthberry Jam	Härdbärssylt{=c}
+Chimney Oil	Skorstensolja{=c}
+Pear Pocket	Päronficka{=c}
+Honey Carrot	Honungsmorot{=c}
+Nectar Drop	Nektardroppe{=c}
+Butterfin Roll	Smörfenrulle{=c}
+Shepherd's Biscuit	Herdekex{=n}
+Ferryman's Stew	Färjkarlens gryta{=c}
+Dewglass Lantern	Daggglaslykta{=c}
+Crow's Postbag	Kråkans postväska{=c}
+Stargazer's Reel	Stjärnskådarens rulle{=c}
+Tracker's Scarf	Spårarens halsduk{=c}
+Wooden Decoy	Träbulvan{=c}
+Folding Hammock	Fällbar hängmatta{=c}
+Hollow Clogs	Ihåliga träskor{=p}
+Viewing Box	Tittlåda{=c}
+Climbing Line	Klätterlina{=c}
+Skater Rudder	Skrinnarroder{=n}
+Moth Lantern	Fjärilslykta{=c}
+Trail Chalk	Spårkrita{=c}
+Stitched Shadow	Hopsydd skugga{=c}
+Bronze Tongue	Bronstunga{=c}
+Orchard Basket	Fruktgårdskorg{=c}
+Surveyor's Lens	Lantmätarens lins{=c}
+Guest's Cape	Gästens kappa{=c}
+Mothwing Sail	Fjärilsvingesegel{=n}
+Old Gulp's Pearl	Gamle Glupps pärla{=c}
+Toll Chest	Tullkista{=c}
+Night Mail Scarf	Nattpostens halsduk{=c}
+Burrow Chart	Tunnelkarta{=c}
+Bell Diver's Boots	Klockdykarens stövlar{=p}
+Pippin Hat	Kärnhushatt{=c}
+Tiny Carved Cup	Liten snidad kopp{=c}
+Waterproof Map Case	Vattentätt kartfodral{=n}
+Foxbrush Lure	Rävsvansdrag{=n}
+Bell Rattle	Klockskallra{=c}
+Smoked Pike	Rökt gädda{=c}
+Night Pear Tart	Nattpäronpaj{=c}
+Fiddlehead Soup	Fiolsnurresoppa{=c}
+Thimble Skewer	Fingerborgsspett{=n}
+Camp Pillow	Lägerkudde{=c}
+Button Hare	Knapphare{=c}{:def=Knappharen}
+Candle Fawn	Ljuskid{=n}{:def=Ljuskidet}
+Pillow Sheep	Kuddfår{=n}{:def=Kuddfåret}
+Inkwell Snail	Bläckhornssnäcka{=c}{:def=Bläckhornssnäckan}
+Lantern Moth	Lyktfjäril{=c}{:def=Lyktfjärilen}
+Teacup Toad	Tekoppspadda{=c}{:def=Tekoppspaddan}
+Pearmouse	Päronmus{=c}{:def=Päronmusen}
+Ribbon Otter	Rosettutter{=c}{:def=Rosettuttern}
+Bellbill	Klocknäbb{=c}{:def=Klocknäbben}
+Dandelion Bat	Maskrosfladdermus{=c}{:def=Maskrosfladdermusen}
+Pondback Turtle	Dammrygg{=c}{:def=Dammryggen}
+Letter Crow	Brevkråka{=c}{:def=Brevkråkan}
+Crown Stag	Kronhjort{=c}{:def=Kronhjorten}
+Bramble Sow	Snårsugga{=c}{:def=Snårsuggan}
+Orchard Bear	Äppelbjörn{=c}{:def=Äppelbjörnen}
+Cathedral Owl	Katedraluggla{=c}{:def=Katedralugglan}
+Bell Crab	Klockkrabba{=c}{:def=Klockkrabban}
+Moss Giant	Mossjätte{=c}{:def=Mossjätten}
+Wick Wolf	Vekvarg{=c}{:def=Vekvargen}
+Velvet Lynx	Sammetslo{=c}{:def=Sammetslon}
+False Fawn	Falskt kid{=n}{:def=Det falska kidet}
+Thimble Spider	Fingerborgsspindel{=c}{:def=Fingerborgsspindeln}
+Hollow Jack	Hålkalle{=c}{:def=Hålkallen}
+Briar Shepherd	Törnherde{=c}{:def=Törnherden}
+Burrling	Borrling{=c}{:def=Borrlingen}
+Glasswing Hornet	Glasvingegeting{=c}{:def=Glasvingegetingen}
+Lily Maw	Liljegap{=n}{:def=Liljegapet}
+Drowned Bellman	Drunknad klockare{=c}{:def=Den drunknade klockaren}
+Silt Skater	Slamskrinnare{=c}{:def=Slamskrinnaren}
+Mirror Carp	Spegelkarp{=c}{:def=Spegelkarpen}
+Lantern Thief	Lykttjuv{=c}{:def=Lykttjuven}
+Mothkeeper	Fjärilsvaktare{=c}{:def=Fjärilsvaktaren}
+Chalk Knight	Kritriddare{=c}{:def=Kritriddaren}
+The Late Traveler	Eftersläntraren{=c}
+The Long Hare	Långharen{=c}
+Nine-Lantern Doe	Niolyktshind{=c}{:def=Niolyktshinden}
+Traveling Orchard	Vandrande fruktgård{=c}{:def=Den vandrande fruktgården}
+The Empty Suit	Den tomma rustningen{=c}
+Mother Clapper	Moder Kläpp{=c}
+Duke Pippin	Hertig Kärnhus{=c}
+The Missing Star	Den saknade stjärnan{=c}
+The Last Guest	Den siste gästen{=c}
+Last Brood Queen	Sista kulldrottningen{=c}
+Old Gulp	Gamle Glupp{=c}
+The Antler Gate	Hornporten{=c}
+Hundred Feet	Hundrafot{=c}
+Hobb	Hobb
+Miri	Miri
+Orro	Orro
+Aunt Nettle	Moster Nässla
+Old Wick	Gamle Veke
+Smoke Pump	Rökpust{=c}{:def=Rökpusten}
+From milk birches. Seal a map case with pine tears.	Från mjölkbjörkar. Försegla ett kartfodral med tallårar.
+Pair this with a reed pipe to make a fishing rattle.	Kombinera med en vassflöjt för att göra en fiskeskallra.
+Leave one at the Last Picnic or distract an orchard bear.	Lämna ett vid Den sista picknicken, eller distrahera en äppelbjörn med det.
+Prints shine at dusk. Cross water to lose a hunting wolf.	Spåren lyser i skymningen. Korsa vatten för att bli av med en jagande varg.
+Moon Saucers rise to nectar, even before sunset.	Månfat stiger mot nektar, även före solnedgången.
+The living fan springs back under a falling traveler.	Den levande solfjädern fjädrar tillbaka under en fallande resenär.
+Gather at dawn for an extra drop. Useful for lanterns.	Samla i gryningen för en extra droppe. Bra till lyktor.
+Drop one at the Reed Organ to mend its highest note.	Släpp en vid Vassorgeln för att laga dess högsta ton.
+Drop at the Moth Loom to mend its spindle.	Släpp vid Fjärilsvävstolen för att laga dess slända.
+Drop in Wickwater to open the bakery window.	Släpp i Vekvatten för att öppna bageriets fönster.
+Drop in Wickwater to finish a Letter Crow's delivery.	Släpp i Vekvatten för att avsluta en brevkråkas leverans.
+Drop in Wickwater to restore Pella's lamplights.	Släpp i Vekvatten för att tända Pellas lyktor igen.
+Drop by the ferry in Wickwater to restore its chime.	Släpp vid färjan i Vekvatten för att få tillbaka dess klockspel.
+The Late Traveler leaves this behind. Stitch with silk.	Eftersläntraren lämnar den efter sig. Sy med siden.
+Drop at the inn to rehang the landing bell.	Släpp vid värdshuset för att hänga upp bryggklockan igen.
+Gather with a Dewglass Lantern for a second shard.	Samla med en daggglaslykta för en andra skärva.
+Roll in fiddleheads for an otter or simmer in stew.	Rulla i fiolsnurror åt en utter, eller sjud i gryta.
+Smoke over a fire to make travel rations.	Rök över en eld för att göra färdproviant.
+Press for oil. A rattling line brings more to the hook.	Pressa till olja. En skallrande lina lockar fler till kroken.
+Offer this to a Pearmouse.	Ge den här till en päronmus.
+Offer this to a Button Hare.	Ge den här till en knapphare.
+Offer this to a Teacup Toad.	Ge den här till en tekoppspadda.
+Offer this to a Ribbon Otter.	Ge den här till en rosettutter.
+Feed a Pillow Sheep or drop at the giant's breakfast.	Mata ett kuddfår, eller släpp vid jättens frukost.
+Drop to point out a route to the party.	Släpp för att visa gruppen en väg.
+Walk the lake bed. Jump to swim up.	Gå längs sjöbotten. Hoppa för att simma upp.
+Extra pears when gathering. Drop at the mill below to start the lift.	Extra päron vid insamling. Släpp vid kvarnen nedanför för att starta hissen.
+Petals follow your dodge.	Kronblad följer dig när du väjer.
+Pin the Last Guest's hem and repel a Mothkeeper.	Nåla fast Den siste gästens fåll och driv bort en fjärilsvaktare.
+A warning sounds when a hunter picks up your tracks.	En varning ljuder när en jägare får upp ditt spår.
+Carry while fishing the Glades for more Pocket Pike.	Bär med dig när du fiskar i Gläntorna för fler fickgäddor.
+Carry while fishing the Glades for more Chimney Eels.	Bär med dig när du fiskar i Gläntorna för fler skorstensålar.
+Listen for a second click when a large fish strains the line.	Lyssna efter ett andra klick när en stor fisk spänner linan.
+Carry on a boat for quicker turns.	Bär med dig på en båt för snabbare svängar.
+Drop one to shake off a wolf or a Late Traveler.	Släpp en för att skaka av dig en varg eller en eftersläntrare.
+Drop near Old Gulp to stop his charge.	Släpp nära Gamle Glupp för att stoppa hans anfall.
+Follow the masked thieves. Drop a stolen lamp here and I'll light the bridge.	Följ de maskerade tjuvarna. Släpp en stulen lampa här, så tänder jag bron.
+Follow little hoofprints north to the tower at dusk. Bring the bronze tongue back to our bridge.	Följ små hovspår norrut till tornet i skymningen. Ta med bronstungan tillbaka till vår bro.
+Grind a cradle acorn into flour. Drop some here and I'll open the bakery window.	Mal ett vaggekollon till mjöl. Släpp lite här, så öppnar jag bageriets fönster.
+My star fell down the well. Look east for a cracked white dome. There's a stair beneath it.	Min stjärna föll ner i brunnen. Leta österut efter en sprucken vit kupol. Det finns en trappa under den.
+Square heels are travelers. Two long toes mean hare. Four toes pointing in? That's no fawn.	Fyrkantiga klackar är resenärer. Två långa tår betyder hare. Fyra tår som pekar inåt? Det är inget kid.
+I traded my boat for a turtle. Have a look beneath the pear tree.	Jag bytte min båt mot en sköldpadda. Ta en titt under päronträdet.
+White Boughs	Vitgrenarna{=p}
+Lantern Meadows	Lyktängarna{=p}
+Mirrorwater	Spegelvattnet{=n}
+Folded Hills	Veckkullarna{=p}
+Hushwood	Tystskogen{=c}
+Starfall Hollows	Stjärnfallshålorna{=p}
+Wickwater	Vekvatten{=n}
+The Drowned Bell Tower	Det drunknade klocktornet{=n}
+The Orchard Under the Hill	Fruktgården under kullen{=c}
+The Observatory Below	Det undre observatoriet{=n}
+Palace of Empty Coats	De tomma rockarnas palats{=n}
+The Hollow Crown	Den ihåliga kronan{=c}
+The Inn with Two Front Doors	Värdshuset med två framdörrar{=n}
+The Upside-Down Orchard	Den upp-och-nedvända fruktgården{=c}
+Seven Sleepers	Sjusovarna{=p}
+The Crow Exchange	Kråkbörsen{=c}
+The Dry Ferry	Den torra färjan{=c}
+The Crooked Mile	Den krokiga milen{=c}
+The Bathhouse Spring	Badhuskällan{=c}
+The Moth Loom	Fjärilsvävstolen{=c}
+The Last Picnic	Den sista picknicken{=c}
+The Split Star	Den kluvna stjärnan{=c}
+The Reed Organ	Vassorgeln{=c}
+The Painted Ford	Det målade vadstället{=n}
+The Hundred-Footed Bandit	Den hundrafotade banditen{=c}
+The Great Crossing	Den stora överfarten{=c}
+A Night Without Lamps	En natt utan lyktor{=c}
+The Falling Garden	Den fallande trädgården{=c}
+The Fog Choir	Dimkören{=c}
+Breakfast for a Giant	Frukost åt en jätte{=c}
+The Lantern Regatta	Lyktregattan{=c}
+Needs a heart.	Behöver ett hjärta.
+(heart required)	(hjärta krävs)
+Reforge to level {0}	Smid om till nivå {0}
+Raise rarity one tier with gemstones	Höj sällsyntheten ett steg med ädelstenar
+Moonlit Glades - {0}	Månskensgläntorna - {0}
+I've an order in for trailrunner boots, and roadside vervain steeped into the leather is what keeps feet from blistering on long roads. Could you pick {0} and bring them to the hall?	Jag har en beställning på stiglöparstövlar, och det är vägverbena som dragits in i lädret som skyddar fötterna mot skavsår på långa vägar. Kan du plocka {0} {0|kvist|kvistar} och ta med {0|den|dem} till gillehuset?
+My dye vats need roadside vervain to set a fast blue, and the market's only three days off. Please gather {0} and bring them to the hall.	Mina färgkar behöver vägverbena för att fästa ett äkta blått, och marknaden är bara tre dagar bort. Snälla, samla {0} {0|kvist|kvistar} och ta med {0|den|dem} till gillehuset.
+I'm stitching waterproof cloaks for the coming rains and I've run out of amber resin to seal the seams. Could you gather {0} and bring them to the hall?	Jag syr vattentäta kappor inför regnen och har fått slut på bärnstenskåda att täta sömmarna med. Kan du samla {0} {0|klump|klumpar} och ta med {0|den|dem} till gillehuset?
+Amber resin sets the stones in my echo pendants, and my last jar has gone cloudy on me. Would you collect {0} and bring them to the hall?	Bärnstenskåda fäster stenarna i mina ekohängen, och min sista burk har blivit grumlig. Vill du samla {0} {0|klump|klumpar} och ta med {0|den|dem} till gillehuset?
+I bake for the whole lane, and nobody buys my honeyed seedcakes without larkspur seed on top. Could you gather {0} seed heads and bring them to the hall?	Jag bakar åt hela gränden, och ingen köper mina honungssöta frökakor utan riddarsporrefrö på toppen. Kan du samla {0} {0|fröställning|fröställningar} och ta med {0|den|dem} till gillehuset?
+My hives sicken in damp weather, and a little larkspur seed in the smoker settles the bees. Please gather {0} and bring them to the hall before the rains come.	Mina kupor blir sjuka i fuktigt väder, och lite riddarsporrefrö i rökpusten lugnar bina. Snälla, samla {0} {0|fröställning|fröställningar} och ta med {0|den|dem} till gillehuset innan regnen kommer.
+The last fever used up every nettle poultice in the sick room at the back of the hall. Could you cut {0} wind nettle and bring them to the hall? Do wear gloves.	Den senaste febern gjorde slut på varenda nässelomslag i sjukstugan längst in i gillehuset. Kan du skära {0} {0|stjälk|stjälkar} vindnässla och ta med {0|den|dem} till gillehuset? Ta gärna på dig handskar.
+Wind nettle spins into the strongest thread there is, and I've a sail to finish on my loom before the boats go out. Please gather {0} and bring them to the hall.	Vindnässla spinns till den starkaste tråd som finns, och jag har ett segel att väva klart innan båtarna går ut. Snälla, samla {0} {0|stjälk|stjälkar} och ta med {0|den|dem} till gillehuset.
+The guards drink my clearwater tonic on night watch, and the road crew finished off the last batch. Could you cut {0} birch polypore and bring them to the hall?	Vakterna dricker mitt klarvattentonikum på nattpasset, och vägarbetarna gjorde slut på den senaste satsen. Kan du skära {0} {0|björkticka|björktickor} och ta med {0|den|dem} till gillehuset?
+Dried birch polypore holds an ember for a whole day, and the lamps I keep for the hall keep going out on the road. Please bring {0} to the hall.	Torkad björkticka håller en glöd vid liv en hel dag, och lyktorna jag sköter åt gillehuset slocknar hela tiden ute på vägen. Snälla, ta med {0} {0|ticka|tickor} till gillehuset.
+Marsh saffron makes the only gold ink that won't fade on the guild's charters, and my pot has run dry. Could you pick {0} and bring them to the hall?	Kärrsaffran ger det enda guldbläck som inte bleknar på gillets stadgar, och mitt bläckhorn är torrt. Kan du plocka {0} {0|stängel|stänglar} och ta med {0|den|dem} till gillehuset?
+There's a wedding feast in the hall this week and the rice needs marsh saffron. Please gather {0} and bring them to my kitchen at the hall, and I'll save you a plate.	Det är bröllopsfest i gillehuset den här veckan, och riset behöver kärrsaffran. Snälla, samla {0} {0|stängel|stänglar} och ta med {0|den|dem} till mitt kök i gillehuset, så sparar jag en tallrik åt dig.
+A courier has ordered trailrunner boots from me, and only greywolf sinew stitches a sole that lasts the long roads. Could you take {0} from the wolves and bring it to the hall?	En kurir har beställt stiglöparstövlar av mig, och bara gråvargssena syr en sula som håller på de långa vägarna. Kan du skaffa {0} {0|sena|senor} från vargarna och ta med {0|den|dem} till gillehuset?
+An echo pendant lets a lost child hear their mother's call, and I've a worried mother waiting on one at my bench. Could you take {0} echo membrane from the bats and bring it to the hall?	Ett ekohänge låter ett vilset barn höra sin mammas rop, och vid min bänk väntar en orolig mamma på ett. Kan du skaffa {0} ekomembran från fladdermössen och ta med {0|det|dem} till gillehuset?
+The harvest fair wants my honeyed seedcakes, and hornet honeycomb is the sweetest there is, if you can get it. Could you take {0} from the hornets and bring it to the hall?	Skördemarknaden vill ha mina honungssöta frökakor, och bålgetingvaxkaka är det sötaste som finns, om du kan få tag på den. Kan du skaffa {0} {0|vaxkaka|vaxkakor} från bålgetingarna och ta med {0|den|dem} till gillehuset?
+We've had a fire on the lane, and meadow gel cools a nettle poultice enough to soothe the burns. Could you take {0} meadow gel from the green slimes and bring it to the sick room at the hall?	Det har brunnit i gränden, och ängsgelé kyler ett nässelomslag så att det lindrar brännskadorna. Kan du skaffa {0} {0|klick|klickar} ängsgelé från de gröna slemmen och ta med {0|den|dem} till sjukstugan i gillehuset?
+Springwater gel is what keeps the clearwater tonic I brew for the fever ward clear. Could you take {0} from the blue slimes and bring it to the hall?	Källvattengelé är det som håller klarvattentonikumet jag brygger åt febersalen klart. Kan du skaffa {0} {0|klick|klickar} från de blå slemmen och ta med {0|den|dem} till gillehuset?
+The town needs a new scrivener's signet, and unless I carve it from scriven bone the seal won't hold. Could you take {0} from the skeletons and bring it to the hall?	Stan behöver en ny signetring åt stadsskrivaren, och om jag inte snidar den av skrivben håller inte sigillet. Kan du skaffa {0} {0|bit|bitar} från skeletten och ta med {0|den|dem} till gillehuset?
+The quarry crew want lodestone gauntlets from my forge to catch falling tools, and that takes real rockling lodestone. Could you take {0} from the rocklings and bring it to the hall?	Stenbrottslaget vill ha magnetstenshandskar från min smedja som fångar fallande verktyg, och det kräver äkta stenknyttsmagnetsten. Kan du skaffa {0} {0|bit|bitar} från stenknytten och ta med {0|den|dem} till gillehuset?
+The harbour pilot has ordered a tidebreak mantle from me before the storms, and it's sewn with tideplate shell. Could you take {0} from the crabs and bring it to the hall?	Hamnlotsen har beställt en vågbrytarmantel av mig före stormarna, och den sys med tidvattensskal. Kan du skaffa {0} skal från krabborna och ta med {0|det|dem} till gillehuset?
+The town's scouts have asked me to weave them a veilweave coat that hides its wearer at dusk. Could you take {0} vesper veil from the frighteners and bring it to the hall?	Stans spejare har bett mig väva en slöjvävsrock åt dem, en som döljer den som bär den i skymningen. Kan du skaffa {0} {0|aftonslöja|aftonslöjor} från skrämmarna och ta med {0|den|dem} till gillehuset?
+The caravans leave next week and want wayfarer's wraps, and only gnoll braid makes a wrap that never frays. Could you take {0} from the gnolls and bring it to the hall?	Karavanerna ger sig av nästa vecka och vill ha vandrarens lindor, och bara gnollfläta ger lindor som aldrig fransar sig. Kan du skaffa {0} {0|fläta|flätor} från gnollerna och ta med {0|den|dem} till gillehuset?
+The guard captain wants a knucklebone collar from me to turn a blade at the throat, and it's set with ogre knucklestone. Could you take {0} from the ogres and bring it to the hall?	Vaktkaptenen vill ha en knogbenskrage av mig som stoppar en klinga mot strupen, och den är infattad med resknogsten. Kan du skaffa {0} {0|sten|stenar} från resarna och ta med {0|den|dem} till gillehuset?
+Two guards are waiting on me for elmward cuirasses, light as wood and hard as iron. Could you take {0} elm carapace from the bark beetles and bring it to the hall?	Två vakter väntar på att jag ska göra deras almvärnsharnesk, lätta som trä och hårda som järn. Kan du skaffa {0} almskal från barkborrarna och ta med {0|det|dem} till gillehuset?
+My firekeeper's cordial keeps the night watch warm through winter, and coalheart wax is the heart of it. Could you take {0} from the fire beetles and bring it to the hall?	Eldvaktarens likör som jag brygger håller nattvakten varm genom vintern, och kolhjärtsvax är själva hjärtat i den. Kan du skaffa {0} {0|klump|klumpar} från eldbaggarna och ta med {0|den|dem} till gillehuset?
+In a dry spell nothing lifts the farmhands I cook for like rainsong broth, and that needs rain bladder. Could you take {0} from the spitters and bring it to the hall?	Under en torrperiod piggar inget upp drängarna jag lagar mat åt som regnsångsbuljong, och till den behövs regnblåsa. Kan du skaffa {0} {0|regnblåsa|regnblåsor} från spottarna och ta med {0|den|dem} till gillehuset?
+The ferryman's boots keep splitting in the water, and only soles of river scute will last him. Could you take {0} from the crocodiles and bring it to my bench at the hall?	Färjkarlens stövlar spricker hela tiden i vattnet, och bara sulor av flodfjäll håller för honom. Kan du skaffa {0} fjäll från krokodilerna och ta med {0|det|dem} till min bänk i gillehuset?
+The gravewort broth I cook for the sick gets the weakest back on their feet, and its secret is grave mycelium. Could you take {0} from the zombies and bring it to the hall?	Gravörtsbuljongen jag lagar åt de sjuka får de svagaste på fötter igen, och dess hemlighet är gravmycel. Kan du skaffa {0} {0|tuva|tuvor} från zombierna och ta med {0|den|dem} till gillehuset?
+The gatewright's ring that opens the old town gates has worn out, and I can't make another without a rune bearing. Could you take {0} from the golems and bring it to the hall?	Portmakarens ring som öppnar de gamla stadsportarna är utsliten, och jag kan inte göra en ny utan ett runlager. Kan du skaffa {0} runlager från golemerna och ta med {0|det|dem} till gillehuset?
+A last-light amulet keeps the dead from waking, and the graveyard by my shrine badly needs one. Could you take {0} phylactery shard from the liches and bring it to the hall?	En amulett av sista ljuset hindrar de döda från att vakna, och begravningsplatsen vid min helgedom behöver verkligen en. Kan du skaffa {0} {0|fylakteriumskärva|fylakteriumskärvor} från licherna och ta med {0|den|dem} till gillehuset?
+The pass guides need frostpath cloaks from me before the snow, and nothing is warmer than winter fleece. Could you take {0} from the mammoths and bring it to the hall?	Passets vägvisare behöver froststigskappor från mig före snön, och inget är varmare än vinterull. Kan du skaffa {0} {0|tott|tottar} från mammutarna och ta med {0|den|dem} till gillehuset?
+My furnaceworker's mitts have burned through at the forge, and only a crucible heart makes a pair that holds. Could you take {0} from the ember golems and bring it to the hall?	Ugnsarbetarens tumvantar som jag bär vid ässjan har bränts igenom, och bara ett degelhjärta ger ett par som håller. Kan du skaffa {0} {0|degelhjärta|degelhjärtan} från glödgolemerna och ta med {0|det|dem} till gillehuset?
+A snowblind signet keeps a traveller's eyes safe on glaring snow, and I cut them from a rime lens. Could you take {0} from the snow golems and bring it to the hall?	En snöblind signetring skyddar en resenärs ögon på bländande snö, och jag slipar dem ur en rimfrostlins. Kan du skaffa {0} {0|lins|linser} från snögolemerna och ta med {0|den|dem} till gillehuset?
+My oracle's tisane brings clear dreams to the troubled, and it's brewed from oracle reed. Could you take {0} from the mire oracles and bring it to the hall?	Orakelns örtte ger de oroliga klara drömmar, och jag brygger det på orakelvass. Kan du skaffa {0} {0|knippe|knippen} från myroraklen och ta med {0|det|dem} till gillehuset?
+The fire watch has ordered a set of ember runner's mail from me, the kind a runner can pass through fire in. Could you take {0} cindered tine from the cinder harts and bring it to the hall?	Brandvakten har beställt en glödlöparbrynja av mig, en sådan som en löpare kan springa genom eld i. Kan du skaffa {0} {0|glödtagg|glödtaggar} från glödhjortarna och ta med {0|den|dem} till gillehuset?
+The night nurse has asked me for a mothlight stole that glows softly in the dark. Could you take {0} lantern silk from the lumen moths and bring it to the hall?	Nattsköterskan har bett mig om en malljusstola som lyser mjukt i mörkret. Kan du skaffa {0} {0|härva|härvor} lyktsiden från lysfjärilarna och ta med {0|den|dem} till gillehuset?
+I blow the glass for the town's lanterns, and prism salt is what makes it clear. My last crate cracked in the cold. Could you chip out {0} and bring it to the hall?	Jag blåser glaset till stans lyktor, och prismasalt är det som gör det klart. Min sista låda sprack i kylan. Kan du knacka loss {0} {0|klump|klumpar} och ta med {0|den|dem} till gillehuset?
+Vein violet steadies shaking hands, and half the miners' families have come to me asking for it. Please pick {0} and bring them to the hall.	Åderviol stillar darrande händer, och halva gruvfolkets familjer har kommit till mig och frågat efter den. Snälla, plocka {0} {0|blomma|blommor} och ta med {0|den|dem} till gillehuset.
+I weave the burial linen for the town, and only tomb flax lasts in the ground. Could you cut {0} and bring it to the hall?	Jag väver svepningslinnet åt stan, och bara gravlin står emot jorden. Kan du skära {0} {0|knippe|knippen} och ta med {0|det|dem} till gillehuset?
+Cipher amber has tiny letters caught inside it, and I think they finish a sentence of the old script I've chased for years. Please bring {0} pieces to the hall.	Chifferbärnsten har pyttesmå bokstäver fångade inuti, och jag tror att de avslutar en mening i den gamla skriften som jag har jagat i åratal. Snälla, ta med {0} {0|bit|bitar} till gillehuset.
+I keep the signal lamp on the tower, and its lens has lost a facet. Mirror pearl ground fine mends it like nothing else. Could you find {0} and bring them to the hall?	Jag sköter signallampan i tornet, och dess lins har tappat en fasett. Fint malen spegelpärla lagar den som inget annat. Kan du hitta {0} {0|pärla|pärlor} och ta med {0|den|dem} till gillehuset?
+I make the night tea the watchmen drink to stay sharp, and moonwater cress is the only leaf that works. Please gather {0} and bring them to the hall.	Jag brygger kvällsteet som väktarna dricker för att hålla sig vakna, och månvattenskrasse är det enda blad som fungerar. Snälla, samla {0} {0|kvist|kvistar} och ta med {0|den|dem} till gillehuset.
+A fever is going round the children I deliver, and feverfew of the deep brings it down in a night. Could you pick {0} and bring them to the hall quickly?	En feber går runt bland barnen jag har förlöst, och djupets mattram får ner den på en natt. Kan du plocka {0} {0|stjälk|stjälkar} och skynda dig med {0|den|dem} till gillehuset?
+Merchants pay double for blind morel stew in the inn's kitchen, and I've promised one for the market dinner. Please find {0} and bring them to the hall.	Köpmän betalar dubbelt för blindmurkelgryta i värdshusets kök, och jag har lovat en till marknadsmiddagen. Snälla, hitta {0} {0|murkla|murklor} och ta med {0|den|dem} till gillehuset.
+A pinch of ember clove keeps my forge hot through the night, and my last jar is empty. Could you gather {0} and bring them to the hall?	En nypa glödnejlika håller min ässja het hela natten, och min sista burk är tom. Kan du samla {0} {0|knopp|knoppar} och ta med {0|den|dem} till gillehuset?
+Kiln mica makes my bowls shine like river stones, and I've a big order from the capital to fire. Please dig out {0} and bring it to the hall.	Ugnsglimmer får mina skålar att glänsa som flodstenar, och jag har en stor beställning från huvudstaden att bränna. Snälla, gräv fram {0} {0|flaga|flagor} och ta med {0|den|dem} till gillehuset.
+Night balm rubbed on the temples gives rest to the old folk I sit with when they can't sleep. Could you pick {0} and bring them to the hall?	Nattbalsam som gnids på tinningarna ger ro åt de gamla jag sitter hos när de inte kan sova. Kan du plocka {0} blad och ta med {0|det|dem} till gillehuset?
+I make compasses for the caravans, and a sliver of star quartz is what points them true. Please bring {0} pieces to the hall.	Jag gör kompasser åt karavanerna, och en flisa stjärnkvarts är det som får dem att peka rätt. Snälla, ta med {0} {0|bit|bitar} till gillehuset.
+My {0} has burned with fever for three nights, and the mender says only {1} will break it. Please bring me {3} measures, and quickly.	Min {0} har brunnit av feber i tre nätter, och helaren säger att bara {1} kan bryta den. Snälla, hämta {3} mått åt mig, och skynda dig.
+I've sat up every night with my {0}. Her fever won't break, and the herbalist's shelf is bare. Could you find {3} measures of {1} and bring them back to me?	Jag har vakat varje natt hos min {0}. Hennes feber vill inte släppa, och örtkvinnans hylla är tom. Kan du hitta {3} mått {1} och ta med dem tillbaka till mig?
+Please, my {0} is getting worse. The mender says {1} is the only cure. Could you bring me {3} measures before it's too late?	Snälla, min {0} blir allt sämre. Helaren säger att {1} är det enda botemedlet. Kan du hämta {3} mått åt mig innan det är för sent?
+My {0} gave all her herbs to the neighbours when the fever came round, and now she has it herself. Could you gather {3} measures of {1} and bring them to me?	Min {0} gav bort alla sina örter till grannarna när febern kom, och nu har hon fått den själv. Kan du samla {3} mått {1} och ta med dem till mig?
+I work the guild bench, and the {0} I'm making needs {1}. Could you hunt the {2} and bring the samples back to the hall?	Jag arbetar vid gillets bänk, och för att göra klart {0} behöver jag {1}. Kan du jaga {2:def} och ta med proverna tillbaka till gillehuset?
+I've promised a delver the {0} by the end of the week, but I still need {1}. Please hunt the {2} and bring the samples to the hall.	Jag har lovat en djupforskare {0} före veckans slut, men jag behöver fortfarande {1}. Snälla, jaga {2:def} och ta med proverna till gillehuset.
+Nobody in town has {1}, and without it I can't finish the {0}. Could you track the {2} and bring the samples back to the hall?	Ingen i stan har {1}, och utan det kan jag inte göra klart {0}. Kan du spåra {2:def} och ta med proverna tillbaka till gillehuset?
+The {0} on my bench at the guild is waiting on {1}, from the {2}. Will you hunt it and bring the samples back to the hall?	Arbetet på min bänk i gillet, {0}, väntar på {1} från {2:def}. Vill du ge dig ut på jakt och ta med proverna tillbaka till gillehuset?
+Look for {0} in {1}. Bring me {2}.	Leta efter {0} i {1}. Ta med {2} till mig.
+I'm the herbalist, and my shelf is bare of {0}. Could you gather {1} and bring them to the hall?	Jag är örtkunnig, och min hylla är tom på {0}. Kan du samla {1} {1|knippe|knippen} och ta med {1|det|dem} till gillehuset?
+Look in {0}.	Leta i {0}.
+Inside the town dungeon	Inne i stadens fängelsehåla
+{0} by the entrance	{0} vid ingången
+{0}, {1} by the entrance	{0}, {1} vid ingången
+I'm free! Walk me home?	Jag är fri! Följer du mig hem?
+Home at last! Collect your pay at the guild.	Äntligen hemma! Hämta din lön hos gillet.
+Worn 1	Utrustad 1
+Worn 2	Utrustad 2
+Worn	Utrustad
+Upgrade complete.	Uppgraderingen är klar.
+Could not save that upgrade. Nothing spent.	Kunde inte spara uppgraderingen. Inget har dragits.
+Materials changed. Review the new cost.	Materialen har ändrats. Se över den nya kostnaden.
+Select gear on the left	Välj utrustning till vänster
+{0} / {1} cubes	{0} / {1} kuber
+No further upgrades for this piece.	Inga fler uppgraderingar för det här föremålet.
+Pick a piece from Equipped or In Bag to see the upgrades it can take.	Välj ett föremål under Utrustad eller I väskan för att se vilka uppgraderingar det kan få.
+Weapon preview	Förhandsvisning av vapen
+Prev	Förra
+Cost {0} copper	Kostnad {0} koppar
+Purse {0} copper	Börs {0} koppar
+Remove a plain cube to make room.	Ta bort en vanlig kub för att få plats.
+Missing materials. Point at an ingredient to see its name.	Material saknas. Peka på en ingrediens för att se dess namn.
+Not enough copper.	Inte tillräckligt med koppar.
+Pick a color and place cubes on the model. Apply to pay.	Välj en färg och placera kuber på modellen. Verkställ för att betala.
+Infuse to place new colors or use cubes from your bag.	Ingjut för att placera nya färger eller använda kuber från din väska.
+Apply upgrade	Verkställ uppgradering
+Infuse	Ingjut
+Example {0}	Exempel: {0}
+BAG CUBES	KUBER I VÄSKAN
+No loose cubes in your bag.	Inga lösa kuber i din väska.
+Select a weapon to place cubes.	Välj ett vapen för att placera kuber.
+Take off	Ta loss
+Grid on	Rutnät på
+Grid off	Rutnät av
+IN BAG	I VÄSKAN
+Drop coins	Släpp mynt
+Drop {0}	Släpp {0}
+Too little	För lite
+{0}  Lvl {1}	{0}  Nivå {1}
+Interface	Gränssnitt
+Updater unavailable	Uppdateraren otillgänglig
+Update available	Uppdatering tillgänglig
+Update	Uppdatera
+Choose a weapon, armour, jewellery or lamp.	Välj ett vapen, en rustning, ett smycke eller en lampa.
+That cube is no longer in the bag.	Den kuben finns inte längre i väskan.
+Inlays stay on the piece. Pick one up to move it.	Inläggningar sitter kvar på föremålet. Lyft upp en för att flytta den.
+{0} went back into the bag.	{0} lades tillbaka i väskan.
+Click a set cube on the piece first, then Take off.	Klicka först på en infattad kub på föremålet, och sedan på Ta loss.
+Pick a set cube up off the piece with A first, then Take off.	Lyft först upp en infattad kub från föremålet med A, och välj sedan Ta loss.
+This piece takes spirits of level {0} to {1}.	Det här föremålet tar emot andar på nivå {0} till {1}.
+Level {0}  >  {1}	Nivå {0}  >  {1}
+{0}Press Enter to close this window.{1}	{0}Tryck på Enter för att stänga det här fönstret.{1}
+{0}Cube World Nova server{1}	{0}Cube World Nova-server{1}
+Saved.{0}	Sparat.{0}
+The server has stopped.{0}	Servern har stoppats.{0}
 Chamber of Names	Namnens kammare{=c}
 Lizardman	Ödleman{=c}{:def=Ödlemannen}
 Skeleton	Skelett{=n}{:def=Skelettet}
@@ -14729,11 +15310,8 @@ Pineapples	Ananaser{=p}
 Pineapple Slice	Ananasskiva{=c}
 Pineapple Slices	Ananasskivor{=p}
 Pumpkin Muffins	Pumpamuffins{=p}
-Life Potion	Livsdryck{=c}
 Life Potions	Livsdrycker{=p}
-Cactus Potion	Kaktusdryck{=c}
 Cactus Potions	Kaktusdrycker{=p}
-Mana Potion	Manadryck{=c}
 Mana Potions	Manadrycker{=p}
 Heartflowers	Hjärtblommor{=p}
 Prickly Pears	Kaktusfikon{=p}
@@ -15013,6 +15591,7 @@ ENEMY	Fiende
 {0}, a short walk {1} of town	{0}, en kort promenad {1} om stan
 Accept  {0}	Acceptera  {0}
 Finish quest  {0}	Slutför uppdraget  {0}
+{0} ({1})	{0} ({1}){!1}
 {0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp	{0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp
 {0}\\crash.log	{0}\\crash.log
 {0}\\{1}.log	{0}\\{1}.log
@@ -15036,6 +15615,7 @@ Nobody walks {0} of here any more. Not far, they say; just far enough.	Ingen gå
 There's something out to the {0}. A long walk, but you can feel it from here on a quiet night.	Det finns något där ute åt {0}. En lång promenad, men man kan känna det härifrån en stilla natt.
 Ask anyone who went {0} of here what they found. Well, you can't.	Fråga vem som helst som gick åt {0} härifrån vad de hittade. Fast det kan du ju inte.
 Out {0}, past where the road gives up, there's a place folk don't name.	Ute åt {0}, bortom där vägen tar slut, finns en plats som folk inte nämner vid namn.
+Run 12{0}aster	Spring 12{0}nabbare
 abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`1234567890 .,-_:!?<>/\\|()=+~@#$%^&*()'"|°	abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`1234567890 .,-_:!?<>/\\|()=+~@#$%^&*()'"|°
 aMy little one said a new word yesterday. It was 'no'.	aMin lilla sa ett nytt ord i går. Det var ”nej”.
 YMy knees know rain before the sky does.	YMina knän känner regnet innan himlen gör det.

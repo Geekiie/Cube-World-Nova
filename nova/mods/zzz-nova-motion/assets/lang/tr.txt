@@ -10173,7 +10173,7 @@ Left Shift	Sol Shift
 Left Alt	Sol Alt
 RB+	RB+
 Shift+	Shift+
-{0} (hold {1})	{0} ({1} basılı tut)
+{0} (hold {1})	{0} ({1} basılı tut){!1}
 Interact (hold {0})	Etkileşim ({0} basılı tut)
 Interact ({0})	Etkileşim ({0})
 Descend	İn
@@ -13373,6 +13373,587 @@ item:legendary	efsanevi
 item:fabulous	masalsı
 Quest Items	Görev Eşyaları
 Up for about six days	Yaklaşık altı gün asılı
+I counted the rings on a root down here. It's older than my grandmother, and she still corrects my posture.	Buradaki bir kökün halkalarını saydım. Büyükannemden bile yaşlıymış; büyükannem ise hâlâ duruşuma laf eder.
+Would you look at my ear? Something bit the tip, and I can't see that far round.	Kulağıma bir bakar mısın? Bir şey ucunu ısırdı, ben de o kadar arkayı göremiyorum.
+I miss leaves. I've started saying good morning to the moss.	Yaprakları özledim. Yosuna günaydın demeye başladım.
+Everyone says elves see in the dark. I walked into the same rock twice before lunch.	Herkes elfler karanlıkta görür der. Öğle yemeğinden önce aynı kayaya iki kez çarptım.
+I braided my hair to keep it out of the fire. Now there's a twig in the braid and I've grown fond of it.	Ateşe değmesin diye saçımı ördüm. Şimdi örgüde bir dal parçası var ve ona bağlandım bile.
+I heard your boots a long way off. It's a comfort, honestly. Most things down here don't wear any.	Çizmelerinin sesini ta uzaktan duydum. Doğrusu içim rahatladı. Buralardaki çoğu şey çizme giymez.
+I promised I'd write home every week. So far I've got 'Dear Mum, it's dark,' three times.	Her hafta eve mektup yazacağıma söz verdim. Şimdiye kadar üç kez “Sevgili anneciğim, burası karanlık” yazdım.
+Is it morning up top? I've been guessing by how hungry I am.	Yukarıda sabah mı oldu? Ne kadar acıktığıma bakıp tahmin ediyorum.
+I keep reaching for my hat when I stand up. There's no sun to keep off, but my hand doesn't know that.	Ayağa kalkınca elim hep şapkama gidiyor. Korunacak güneş yok ama elim bunu bilmiyor.
+My sister bet me a week's chores I'd be home in two days. I'm staying down here out of spite.	Kız kardeşim iki günde eve döneceğime bir haftalık ev işine iddiaya girdi. İnadına burada kalıyorum.
+I've worn through one sock and I'm rationing the other.	Bir çorabımı deldim, ötekini idareli kullanıyorum.
+Somebody told me to pack light. I'd give a good deal for the pillow I left behind.	Biri bana hafif yüklen dedi. Geride bıraktığım yastık için neler vermezdim.
+Don't sit on that sack. It's all my best finds, and one of them is sharp.	O çuvalın üstüne oturma. En güzel bulduklarım içinde, biri de sivri.
+I fixed the kettle with a spoon. Now we're a spoon short, but the kettle whistles two notes.	Çaydanlığı bir kaşıkla tamir ettim. Artık bir kaşık eksiğiz ama çaydanlık iki notayla ötüyor.
+Tall folk always put the good shelves up high. Down here everything's low. I might stay.	Uzun boylular iyi rafları hep yükseğe koyar. Burada her şey alçakta. Belki kalırım.
+I'll swap you a button for a look at your knife. No? Two buttons. They're nearly a pair.	Bıçağına bir bakmama karşılık sana bir düğme vereyim. Olmaz mı? İki düğme. Neredeyse eş sayılırlar.
+I've been sharpening this since supper. It was a bigger sword when I started.	Akşam yemeğinden beri bunu bileyip duruyorum. Başladığımda daha büyük bir kılıçtı.
+Somebody keeps moving my boots nearer the fire. I think they're being kind. I think they're also hinting.	Biri çizmelerimi sürekli ateşe yaklaştırıyor. Sanırım iyilik ediyorlar. Sanırım bir şey de ima ediyorlar.
+Shift over a little? You're sitting on the warm stone, and I'm the one who needs it.	Biraz kayar mısın? Sıcak taşın üstünde oturuyorsun, oysa ona ihtiyacı olan benim.
+I shed a claw on the climb. If you find it, it isn't treasure. Well. Keep it if you like it.	Tırmanırken bir tırnağım düştü. Bulursan bil ki hazine değil. Neyse. Hoşuna giderse sende kalsın.
+Everyone else complains about the cold. I just go quiet and slow. Nudge me if I stop halfway through a sentence.	Herkes soğuktan yakınıyor. Ben sadece susar, yavaşlarım. Bir cümlenin ortasında durursam beni dürt.
+My tail knocked the pot over again. It's very sorry. I'm less sorry. It was only turnip.	Kuyruğum yine tencereyi devirdi. Kuyruğum çok üzgün. Ben o kadar değilim. Alt tarafı şalgamdı.
+I tasted this fire on the air from three bends away. That's how I found my way back. Twice.	Bu ateşin tadını üç dönemeç öteden havada aldım. Yolumu öyle buldum. İki kez.
+Don't worry if I don't blink. I'm listening.	Gözümü kırpmıyorsam endişelenme. Dinliyorum.
+Knock on that wall for me. No, lower. Hear it? Solid all the way through. Lovely.	Benim için şu duvara vur. Hayır, daha aşağı. Duydun mu? Baştan sona sapasağlam. Harika.
+I combed a pebble out of my beard this morning. I've no idea how long it had been lodging there.	Bu sabah sakalımı tararken bir çakıl taşı çıktı. Ne zamandır orada konakladığını hiç bilmiyorum.
+They said I'd feel at home underground. I do. That's why I'm complaining about the roof.	Yeraltında kendimi evimde hissedeceğimi söylemişlerdi. Hissediyorum da. Tavandan şikâyet etmem ondan.
+I brought one barrel for the whole trip. It lasted as far as the first landing.	Bütün yolculuk için bir fıçı getirdim. İlk sahanlığa kadar dayandı.
+My mother dug further than this before breakfast. She'd want to know why I stopped.	Annem kahvaltıdan önce bundan daha derine kazardı. Neden durduğumu bilmek isterdi.
+Hold the lamp to this pick, would you? I want to see if that's a chip or a crumb.	Lambayı şu kazmaya tutar mısın? Bu bir çentik mi yoksa ekmek kırıntısı mı, görmek istiyorum.
+I asked for a second helping and they handed me the pot. I think they meant it kindly.	İkinci tabak istedim, tencereyi elime verdiler. Sanırım iyi niyetle yaptılar.
+Careful where you sit. I cracked that log just leaning on it.	Nereye oturduğuna dikkat et. O kütüğü yalnızca yaslanarak çatlattım.
+They gave me the heavy pack because I didn't ask what was in it. It's the kettle. And the other kettle.	Ağır çantayı bana verdiler, çünkü içinde ne olduğunu sormadım. Çaydanlık. Bir de öbür çaydanlık.
+I hum when I walk, and it comes back off the rock as a growl. I've been frightening myself all day.	Yürürken mırıldanırım, kayalardan da hırıltı olarak geri dönüyor. Bütün gün kendi kendimi korkuttum.
+I can carry you over the next stream if you like. I carried the last three and nobody's complained yet.	İstersen bir sonraki dereden seni taşıyabilirim. Son üçünde de taşıdım, henüz kimse şikâyet etmedi.
+Small fire, this. Back home we'd call it a candle. It's a nice candle.	Küçük bir ateş bu. Bizim oralarda buna mum deriz. Ama güzel bir mum.
+Somewhere properly damp at last. The others keep drying my bedroll. I keep wetting it again.	Sonunda doğru dürüst nemli bir yer. Ötekiler yatağımı kurutup duruyor. Ben de yeniden ıslatıp duruyorum.
+I sit a little back from the fire. It's lovely to look at, but my skin has opinions.	Ateşten biraz geride otururum. Bakması güzel ama derimin bu konuda fikirleri var.
+I sang this evening and something sang back from the pool. Nice voice. I didn't ask whose.	Bu akşam şarkı söyledim, gölden bir şey bana karşılık verdi. Güzel sesi vardı. Kimin olduğunu sormadım.
+Was that a fly? Sorry. I lose the thread of things when there's a fly.	O bir sinek miydi? Kusura bakma. Ortalıkta sinek olunca konunun ipini kaçırırım.
+I jumped the stream instead of taking the bridge. They've asked me to stop showing off.	Köprüyü kullanmak yerine dereyi atlayarak geçtim. Hava atmayı bırakmamı rica ettiler.
+Splash a little water on my back if you pass the bucket. No, really. It's the polite thing where I'm from.	Kovayı uzatırken sırtıma biraz su serpiver. Gerçekten. Bizim oralarda nezaket budur.
+If something follows you back to this fire, shout. I've been sitting long enough to want the exercise.	Peşinden bu ateşe bir şey gelirse bağır. Biraz hareket isteyecek kadar uzun zamandır oturuyorum.
+I'm knocking the dents out of this. Each one's a story, and most of the stories are me not ducking.	Bunun göçüklerini düzeltiyorum. Her birinin bir hikâyesi var, çoğu da zamanında eğilmediğim anların hikâyesi.
+Stand behind me if it comes to it. That's what the shoulders are for.	İş o noktaya gelirse arkamda dur. Bu omuzlar bunun için var.
+I've oiled these straps twice tonight. It's that, or think about what's past the lamplight.	Bu kayışları bu gece iki kez yağladım. Ya bu ya da lamba ışığının ötesinde ne olduğunu düşünmek.
+Trouble near this fire is my trouble too. Just don't lead it far. I'm not built for running.	Bu ateşin yakınındaki dert benim de derdim. Yalnız onu çok uzağa sürükleme. Ben koşmak için yaratılmadım.
+I've an arrow in one hand and my supper in the other. Call out if you need the arrow.	Bir elimde ok, öbüründe akşam yemeğim var. Oka ihtiyacın olursa seslen.
+I counted my arrows after the last scrap and came out one over. I'm trying not to think whose it is.	Son kapışmadan sonra oklarımı saydım, bir tane fazla çıktı. Kimin olduğunu düşünmemeye çalışıyorum.
+I can cover you from here to about that far rock. Past that you're on your own, and I'll feel bad about it.	Buradan şu uzaktaki kayaya kadar seni koruyabilirim. Ötesinde başının çaresine bakarsın, ben de buna üzülürüm.
+Don't step on those. I'm fletching, and feathers travel.	Onlara basma. Oklarıma tüy takıyorum, tüyler de uçup gider.
+I scratch the ways I've walked. A mark at shoulder height is me saying it was fine yesterday.	Yürüdüğüm yollara çentik atarım. Omuz hizasındaki bir işaret, dün her şeyin yolunda olduğunu söyler.
+I lit the fire with a word, and then spent an hour getting it small enough to cook on.	Ateşi tek bir sözle yaktım, sonra üstünde yemek pişirecek kadar küçültmek için bir saat uğraştım.
+Fight close to the fire and I'll lend a hand. Fight far off and I'll lend my good wishes.	Ateşin yakınında dövüşürsen yardıma gelirim. Uzakta dövüşürsen iyi dileklerimi gönderirim.
+Mind the book. The damp's got into it, and two of the pages have started agreeing with each other.	Kitaba dikkat et. Nem işlemiş, iki sayfa da birbiriyle hemfikir olmaya başladı.
+I keep a little light in my sleeve for reading. It's sulking, so I'm reading by the fire like everyone else.	Okumak için yenimde küçük bir ışık taşırım. Şu an küskün, o yüzden ben de herkes gibi ateşin ışığında okuyorum.
+Don't stand in front of me if something comes. I point first and say sorry after.	Bir şey gelirse önümde durma. Önce elimi doğrulturum, özrü sonra dilerim.
+I wasn't going through your pack. I was admiring the knots. Lovely knots.	Çantanı karıştırmıyordum. Düğümlere hayran kalmıştım. Ne güzel düğümler.
+If you get into a scrap near here, I'll come. You won't see me come, but I'll be there.	Buralarda bir kavgaya karışırsan gelirim. Geldiğimi görmezsin ama orada olurum.
+I've found three ways out of this cavern, and I'm sitting nearest the best one.	Bu mağaradan üç çıkış buldum, en iyisinin de en yakınında oturuyorum.
+It's sharp enough. I only test it on my thumb when nobody's watching. You weren't watching.	Yeterince keskin. Başparmağımda yalnızca kimse bakmıyorken denerim. Sen bakmıyordun.
+I walk quiet out of habit. Cough or something when you come up behind me. I startle badly.	Alışkanlıktan sessiz yürürüm. Arkamdan gelirken öksür falan. Çok fena irkilirim.
+Don't look at the bandage. It's mostly my spare shirt, and it was a good shirt.	Sargıya bakma. Çoğu yedek gömleğim, hem de iyi bir gömlekti.
+I can still keep watch sitting down. I've got very good at sitting down.	Otururken de nöbet tutabilirim. Oturmakta çok ustalaştım.
+If you're going on past the lamps, go careful. I went quick, and look at me.	Lambaların ötesine gidiyorsan dikkatli git. Ben aceleyle gittim, hâlime bak.
+It only hurts when I laugh, so of course everyone's been funny all evening.	Yalnızca gülünce acıyor, tabii herkes bütün akşam espri yapıp durdu.
+Behind me if you need a breath. I've got the front.	Soluklanman gerekirse arkama geç. Önü ben tutarım.
+Room for one more? Good. I was going stiff by that fire.	Bir kişilik daha yer var mı? İyi. O ateşin başında kaskatı kesiliyordum.
+Keep it busy. I'll put one where it isn't looking.	Sen onu oyala. Ben de bakmadığı yere bir tane yerleştiririm.
+I heard that from the fire. Which one's bothering you?	Ateşin başından duydum. Hangisi canını sıkıyor?
+Step left a little. I'd rather not singe a friend.	Biraz sola kay. Bir dostu kavurmak istemem.
+You've been making a racket. Let me help you finish it.	Epey gürültü yapıyorsun. Bitirmene yardım edeyim.
+Don't mind me. I'll be round the back of it.	Bana aldırma. Ben onun arkasına dolanırım.
+Hold its eyes for me. I only need a second.	Onun gözünü sende tut. Bana bir saniye yeter.
+I heard you from the fire. Thought you'd want company.	Seni ateşin başından duydum. Yanında biri olsun istersin diye düşündüm.
+Hold on, I'm with you!	Dayan, yanındayım!
+That's the last of it. The kettle's still on if you want to sit.	Sonuncusu da buydu. Oturmak istersen çaydanlık hâlâ ateşte.
+Back to the fire for me. Shout if anything else follows you in.	Ben ateşe dönüyorum. Peşinden başka bir şey gelirse bağır.
+Good work. I'll go and see what's left of my supper.	İyi iş. Gidip akşam yemeğimden ne kaldığına bakayım.
+You'd have managed. Still, it was nice to stretch.	Sen de hallederdin. Yine de biraz gerinmek iyi geldi.
+That's my limit. I'm going back to the fire while I can still walk.	Bu kadarı bana yeter. Hâlâ yürüyebiliyorken ateşe dönüyorum.
+I'm no use to you bleeding. Back to camp for me.	Kan kaybederken sana bir faydam olmaz. Ben kampa dönüyorum.
+That one hits harder than I do. I'm going to sit down before I fall down.	O benden sert vuruyor. Düşmeden önce oturayım.
+I need a bowl of something hot. I'll come out again when my hands stop shaking.	Bir kâse sıcak bir şeyler lazım bana. Ellerimin titremesi geçince yine çıkarım.
+A cloudy green draught of polypore and vervain. Bitter enough to make the eyes water.	Kav mantarı ve yol minesinden yapılmış bulanık yeşil bir iksir. Gözleri yaşartacak kadar acı.
+Ends poison	Zehri bitirir
+No poison takes hold	Zehir işlemez
+Fireward Potion	Ateş Kalkanı İksiri
+Fireward	Ateş Kalkanı
+A pale blue draught of snow berries and frozen heartflower. The bottle is cold to hold.	Kar dutu ve donmuş kalpçiçeğinden yapılmış soluk mavi bir iksir. Şişesi tutunca buz gibi gelir.
+Fire and hot ground deal 50% less	Ateş ve kızgın zemin %50 daha az hasar verir
+Frostward Potion	Ayaz Kalkanı İksiri
+Frostward	Ayaz Kalkanı
+A deep orange draught of prickly pear and ginseng. It warms the hand through the glass.	Frenk inciri ve ginsengden yapılmış koyu turuncu bir iksir. Camın içinden bile eli ısıtır.
+Frost deals 50% less	Ayaz %50 daha az hasar verir
+Slows do not take hold	Yavaşlatmalar işlemez
+Ironhide Potion	Demirderi İksiri
+Ironhide	Demirderi
+A thick brown draught of ground elm carapace bound in resin. It smells of bark and sap.	Reçineyle bağlanmış öğütülmüş karaağaç kınından yapılmış koyu kahverengi bir iksir. Ağaç kabuğu ve özsu kokar.
+Armor +30%	Zırh +%30
+Spellward Potion	Büyü Kalkanı İksiri
+Spellward	Büyü Kalkanı
+A violet draught of soulflower in springwater gel. Faint lights drift inside it.	Pınar jölesine katılmış ruhçiçeğinden yapılmış mor bir iksir. İçinde soluk ışıklar süzülür.
+Resistance +30%	Direnç +%30
+Might Potion	Kudret İksiri
+A dark red draught of ginseng and wolf sinew, boiled down strong. It smells of iron.	Ginseng ve kurt kirişi iyice kaynatılıp koyulaştırılarak yapılmış koyu kırmızı bir iksir. Demir kokar.
+Damage +12%	Hasar +%12
+Swiftness Potion	Çeviklik İksiri
+A light green draught of wind nettle and larkspur. It fizzes softly against the glass.	Rüzgâr ısırganı ve hezarenden yapılmış açık yeşil bir iksir. Camın içinde usulca köpürür.
+Run 12% faster	%12 daha hızlı koş
+Hawkeye Potion	Şahingöz İksiri
+Hawkeye	Şahingöz
+A clear golden draught of carrot and marsh saffron. It catches every bit of light.	Havuç ve bataklık safranından yapılmış berrak, altın renkli bir iksir. Her ışık kırıntısını yakalar.
+Critical chance +8%	Kritik şansı +%8
+Lasts {0} min	{0} dk sürer
+Requires Level {0}	Seviye {0} gerekir
+Vanilla	Klasik
+Heel Hook	Topuk Çengeli
+Hamstring draws fleeing foes back toward you by %1.	Topuk Kesiği kaçan düşmanları %1 kadar sana doğru geri çeker.
+Brace, then rush up to 14 blocks along your aim. Only foes in your path are bowled aside.	Hazırlan, sonra nişan yönünde 14 bloğa kadar atıl. Yalnızca yolundaki düşmanlar kenara savrulur.
+Cut the Tendon	Kirişi Kes
+Hamstring has an extra %1 chance to stun and recovers %2 sooner.	Topuk Kesiği fazladan %1 sersemletme şansı kazanır ve %2 daha erken hazır olur.
+Draw a rising cleave across the pack. Recover 30% of damage as health.	Sürünün üstünden yükselen bir yarma savur. Hasarın %30'unu can olarak geri kazan.
+Stone Knuckle	Taş Boğum
+Rock Fist gains %1 skill and recovers %2 sooner.	Taş Yumruk %1 beceri kazanır ve %2 daha erken hazır olur.
+Fault Hammer	Fay Çekici
+Rock Fist strikes %1 harder and costs %2 less mana.	Taş Yumruk %1 daha sert vurur ve %2 daha az mana harcar.
+Set a snare ahead. It waits up to six seconds to catch and slow intruders.	İleriye bir kapan kur. Davetsiz misafirleri yakalayıp yavaşlatmak için altı saniyeye kadar bekler.
+Pick off a single target up to 30 blocks away. A shot against a foe below one third health resets half its cooldown.	30 bloğa kadar uzaktaki tek bir hedefi avla. Canı üçte birin altındaki bir düşmana yapılan atış, bekleme süresinin yarısını sıfırlar.
+Hold Breath	Nefesini Tut
+Steady Aim lasts %1 longer and grants a ward worth %2 of your health.	Sakin Nişan %1 daha uzun sürer ve canının %2 kadarı değerinde bir kalkan verir.
+Freeze nearby foes in place, then leave them slowed for 3 s.	Yakındaki düşmanları yerlerinde dondur, sonra 3 sn boyunca yavaşlamış bırak.
+Ricochet	Sekme
+Each wave of Arcane Missiles finds %1 more nearby foe.	Gizem Okları'nın her dalgası yakında %1 düşman daha bulur.
+Refracting Shell	Kırınım Kabuğu
+Casting Arcane Missiles wards you for %1 of your health.	Gizem Okları'nı kullanmak seni canının %1 kadarıyla korur.
+A column of fire erupts ahead for 2 s. Each beat lifts enemies off their feet.	İleride 2 sn boyunca bir ateş sütunu fışkırır. Her atım düşmanları yerden kaldırır.
+Bellows	Körük
+Widen the breath cone and extend its reach by %1.	Nefes konisini genişlet ve erimini %1 uzat.
+An orbiting band of flame burns foes between 2 and 6 blocks away for 4 s. Keep them on its rim.	Çevrende dönen bir alev kuşağı, 2 ile 6 blok uzaktaki düşmanları 4 sn boyunca yakar. Onları kuşağın kenarında tut.
+Kiln Skin	Fırın Derisi
+Ward yourself for %1 of your health as you breathe fire.	Ateş püskürürken kendini canının %1 kadarıyla koru.
+The fire pushes enemies back by %1 and returns %2 of damage as health.	Ateş düşmanları %1 geri iter ve hasarın %2 kadarını can olarak geri verir.
+A vortex pulls enemies in a spiral toward the eye, slowing them for your next spell.	Bir girdap düşmanları sarmal çizerek merkezine çeker ve bir sonraki büyün için yavaşlatır.
+Raise a wide barrier across your aim for 5 s. It pushes enemies back to the far side.	Nişan yönüne 5 sn boyunca geniş bir set yükselt. Düşmanları öbür tarafa iter.
+Basalt Shell	Bazalt Kabuk
+Casting a technique grants a ward worth %1 of your health.	Bir teknik kullanmak sana canının %1 kadarı değerinde bir kalkan verir.
+Gatehouse	Kale Kapısı
+Earthen Wall holds enemies for %1 longer with a %2 chance to stun on contact.	Toprak Duvar düşmanları %1 daha uzun tutar ve temasta %2 sersemletme şansı vardır.
+Slipstream	Rüzgâr Yolu
+Spark Dash leaves pursuers slowed for %1 and costs %2 less mana.	Kıvılcım Atılışı takipçileri %1 boyunca yavaş bırakır ve %2 daha az mana harcar.
+Open Wound	Açık Yara
+Gouge has a %1 chance to leave a bleeding wound.	Oyma Darbesi'nin kanayan bir yara bırakma şansı %1.
+Leave smoke for 8 s. You and allies inside can attack at full stealth. Slows nearby foes.	8 sn boyunca duman bırak. İçindeki sen ve dostların tam gizlilikle saldırabilir. Yakındaki düşmanları yavaşlatır.
+Gouge returns %1 of damage as health and recovers %2 sooner.	Oyma Darbesi hasarın %1 kadarını can olarak geri verir ve %2 daha erken hazır olur.
+Pinning Needles	Çivileyen İğneler
+Each kunai has a %1 chance to stun a pursuer.	Her kunainin bir takipçiyi sersemletme şansı %1.
+A sweeping inscription restores mana for each foe hit, up to three.	Savrulan bir yazıt, isabet ettiği her düşman için, en fazla üç düşmana kadar, mana yeniler.
+Repulsion	İtme
+Rune Blade drives foes back by %1 to make space.	Rün Kılıcı yer açmak için düşmanları %1 geri iter.
+Rune Blade reaches %1 further and stuns %2 more often.	Rün Kılıcı %1 daha uzağa erişir ve %2 daha sık sersemletir.
+Call four falling stars. Each impact also mends allies in the impact zone.	Dört kayan yıldız çağır. Her çarpma, çarpma alanındaki dostları da iyileştirir.
+A world needs a name.	Her dünyanın bir adı olmalı.
+A name cannot end with a dot.	Ad nokta ile bitemez.
+"Short by three bars. Again."	“Üç külçe eksik. Yine.”
+"Rest a while."	“Biraz dinlen.”
+"Bitey. Bitey Two. Big Bitey. Lunch."	“Isırıcı. Isırıcı İki. Koca Isırıcı. Öğle yemeği.”
+"Hob's turnips. Not for the market."	“Hob'un şalgamları. Pazara değil.”
+"High. High. Low. The year the lake came up to the door."	“Yüksek. Yüksek. Alçak. Gölün kapıya kadar yükseldiği yıl.”
+We will be the cathedral.	Katedral biz olacağız.
+Keep the thorns on your left.	Dikenleri solunda tut.
+The Walled Vault	Duvarlı Mahzen
+The Hidden Geode	Gizli Jeot
+The Starlit Hollow	Yıldızlı Kovuk
+Keep the water clear.	Suyu temiz tut.
+Read the caver's note	Mağaracının notunu oku
+The rope was old but it was all I had. Tell the cistern keepers the lower hall is dry.	İp eskiydi ama elimdeki tek şey oydu. Sarnıç bekçilerine söyle, alt salon kuru.
+Go softly under the caps, for they are listening.	Mantarların altında usulca yürü, çünkü onlar dinliyor.
+The big one breathes out her children when she is hurt.	Büyük olan, canı yanınca yavrularını soluyarak dışarı salar.
+Step on all three plates within ten seconds to open the puffball.	Puf mantarını açmak için on saniye içinde üç levhanın üçüne de bas.
+It was a tree once, and it remembers being cut.	Bir zamanlar ağaçtı ve kesildiğini hatırlıyor.
+Rest here, and let the moss mend what it can. Take nothing you cannot give back.	Burada dinlen, yosun onarabildiğini onarsın. Geri veremeyeceğin hiçbir şeyi alma.
+Something big walks past at night, slow as a hill, smelling of rot. Tonight I follow it.	Geceleri büyük bir şey geçiyor, bir tepe kadar ağır, çürük kokulu. Bu gece peşine düşüyorum.
+Hold the gate until relieved.	Nöbet devralınana dek kapıyı tut.
+He held the bridge.	Köprüyü o tuttu.
+Life Potion	Can İksiri
+Cactus Potion	Kaktüs İksiri
+Mana Potion	Mana İksiri
+Travel remedy	Yol ilacı
+{0} meal	{0} yemek
+Meal	Yemek
+Companion	Yol arkadaşı
+Return - {0}	Dönüş - {0}
+{0} steps   +{1}	{0} adım   +{1}
+{0} steps{1}	{0} adım{1}
+Beacon	İşaret Ateşi
+Hits mend the most wounded nearby ally, including pets.	Vuruşların, evcil hayvanlar dahil, yakındaki en yaralı dostu iyileştirir.
+Reversal	Karşı Darbe
+Strike while hurt to shove surrounding foes away.	Yaralıyken vurarak çevrendeki düşmanları it.
+Gather nearby enemies around the one you strike.	Yakındaki düşmanları vurduğun düşmanın çevresine topla.
+Grapnel	Kanca
+Drag a distant enemy toward you on hit.	İsabette uzaktaki bir düşmanı kendine çek.
+Wildfire	Yangın
+Hit a poisoned foe to spread the burn to its neighbors.	Zehirli bir düşmana vurarak yanığı komşularına yay.
+Ambush	Pusu
+Open on a healthy foe with a stunning critical hit.	Canı tam bir düşmana sersemleten bir kritik vuruşla başla.
+Nightshade	Gece Zehri
+Poison healthy targets on your opening strike.	Açılış vuruşunla canı tam hedefleri zehirle.
+Shatter	Parçala
+Burst a slowed or stunned target for area damage.	Yavaşlamış ya da sersemlemiş bir hedefi patlatarak alan hasarı ver.
+Critical hits throw a foe upward for a follow-up.	Kritik vuruşlar düşmanı ardından vurman için havaya fırlatır.
+Pursuit	Takip
+Snag a fleeing foe and slow it to a crawl.	Kaçan bir düşmanı yakala ve emekleyecek kadar yavaşlat.
+Fault	Fay
+Heavy blows stagger the pack around your target.	Ağır darbeler hedefinin çevresindeki sürüyü sendeletir.
+Split a hit between up to two additional foes.	Bir vuruşu en fazla iki ek düşmanla paylaştır.
+Draw a foe attacking an ally onto yourself.	Bir dostuna saldıran düşmanı kendi üstüne çek.
+Lifetide	Can Dalgası
+Critical hits heal you and nearby party members.	Kritik vuruşlar seni ve yakındaki grup üyelerini iyileştirir.
+Snare	Kapan
+Ground airborne foes and pin them briefly.	Havadaki düşmanları yere indir ve kısa süre çivile.
+Hits on a wounded foe ignite a blast around it.	Yaralı bir düşmana yapılan vuruşlar çevresinde bir patlama yaratır.
+Silence	Susturma
+Interrupt a foe during its attack windup.	Saldırıya hazırlanan bir düşmanı yarıda kes.
+Siphon	Emiş
+Below half life, steal health with a hit.	Canın yarının altındayken vuruşla can çal.
+Whiteout	Tipi
+Slow your target and nearby enemies in a frost field.	Hedefini ve yakındaki düşmanları bir ayaz alanında yavaşlat.
+Plunge	Dalış
+Strike while falling to slam nearby enemies outward.	Düşerken vurarak yakındaki düşmanları dışarı savur.
+Crosswind	Yan Rüzgâr
+Moving strikes sweep enemies sideways out of your path.	Hareket hâlindeki vuruşlar düşmanları yolundan yana süpürür.
+Aftershock	Artçı Sarsıntı
+Every fifth hit echoes through the target and its pack.	Her beşinci vuruş hedefte ve sürüsünde yankılanır.
+{0} {1}  {2}  {3}.{4}s cooldown	{0} {1}  {2}  {3},{4} sn bekleme
+This world is open in NovaServer on this PC. Leave through the Start Menu.\n	Bu dünya bu bilgisayardaki NovaServer'da açık. Başlangıç Menüsü'nden çık.\n
+NovaServer has this world open. Stop the server before deleting it.	NovaServer bu dünyayı açık tutuyor. Silmeden önce sunucuyu durdur.
+NovaServer on this PC has that world open but is not ready yet. Try again in a moment.	Bu bilgisayardaki NovaServer o dünyayı açtı ama henüz hazır değil. Birazdan yeniden dene.
+Puffling	Pufçuk
+Tap {0} to hook or detach. Steer to swing. Hold {1} to reel in.	Kancalamak ya da çözmek için {0} tuşuna dokun. Sallanmak için yön ver. Sarmak için {1} tuşunu basılı tut.
+{0} of {1} gathered	{0}/{1} toplandı
+{0} of {1} cooked	{0}/{1} pişirildi
+Deliver supplies	Erzakı teslim et
+Collect supplies	Erzakı topla
+Gather in {0}	Toplama yeri: {0}
+BRING TO	TESLİM YERİ
+The one who asked{0}	İsteyen kişi{0}
+The one who asked in {0}	İsteyen kişi ({0})
+The guild hall{0}	Lonca salonu{0}
+The guild hall in {0}	Lonca salonu ({0})
+Dungeon quests	Zindan görevleri
+Hall and dungeon quests	Salon ve zindan görevleri
+({0} already handed over)	({0} tanesi zaten teslim edildi)
+. Take them back to the one who asked	. Onları isteyen kişiye geri götür
+. Take them back to the hall	. Onları salona geri götür
+An orange, honeycombed cap that grows in the dark.	Karanlıkta yetişen, petek gibi gözenekli turuncu bir mantar şapkası.
+See the lamps along the bank? Follow their reflection to the ferry.	Kıyı boyunca uzanan lambaları görüyor musun? Sudaki yansımalarını izle, seni kayığa götürür.
+The ferry runs again. Step aboard at either landing past the bridge.	Kayık yeniden çalışıyor. Köprünün ötesindeki iki iskeleden birinden bin.
+The shutters are up! I kept a tray of biscuits for the sheep.	Kepenkler açıldı! Koyunlar için bir tepsi bisküvi ayırdım.
+The crow got home safely. Mind those inward tracks by the water.	Karga eve sağ salim döndü. Su kenarındaki içe dönük izlere dikkat et.
+Birch Curls	Huş Bukleleri
+Bell Pods	Çan Kozaları
+Night Pear	Gece Armudu
+Cradle Acorn	Beşik Palamudu
+Pine Tears	Çam Gözyaşı
+Moonprint Moss	Ayizi Yosunu
+Fiddleheads	Keman Filizleri
+Lily Dew	Nilüfer Çiyi
+Thimblecap	Yüksükşapka
+Brush Tails	Fırça Kuyruklar
+Hearthberries	Ocakdutu
+Clover Fiber	Yonca Lifi
+Puff Down	Puf Tüyü
+Window Ivy	Pencere Sarmaşığı
+Shed Crown	Dökük Taç
+Moth Silk	Güve İpeği
+Lake Glass	Göl Camı
+Star Iron	Yıldız Demiri
+Honeycomb	Bal Peteği
+Pillow Wool	Yastık Yünü
+Wick Tuft	Fitil Püskülü
+Knotted Heartwood	Düğümlü Özodun
+Spring Silk	Yaylı İpek
+Hollow Heel	Kof Topuk
+Glasswing Pane	Camkanat Levhası
+Braided Bell Rope	Örgülü Çan İpi
+Skater Fin	Kızakçı Yüzgeci
+Empty Swarm Cage	Boş Sürü Kafesi
+Etched Chalk	Oyma Tebeşir
+Spare Shadow	Yedek Gölge
+Stolen Lamp	Çalıntı Lamba
+Butterfin	Kaymakbalığı
+Pocket Pike	Cep Turnası
+Moon Saucer	Ay Tabağı
+Chimney Eel	Baca Yılanbalığı
+Grandfather's Button	Dede Düğmesi
+Cradle Flour	Beşik Unu
+Hearthberry Jam	Ocakdutu Reçeli
+Chimney Oil	Baca Yağı
+Pear Pocket	Armutlu Poğaça
+Honey Carrot	Ballı Havuç
+Nectar Drop	Nektar Damlası
+Butterfin Roll	Kaymakbalığı Dürümü
+Shepherd's Biscuit	Çoban Bisküvisi
+Ferryman's Stew	Kayıkçı Yahnisi
+Dewglass Lantern	Çiycam Feneri
+Crow's Postbag	Karga Posta Çantası
+Stargazer's Reel	Yıldızbakan Makarası
+Tracker's Scarf	İzci Atkısı
+Wooden Decoy	Tahta Kukla
+Folding Hammock	Katlanır Hamak
+Hollow Clogs	Kof Takunya
+Viewing Box	Seyir Kutusu
+Climbing Line	Tırmanma İpi
+Skater Rudder	Kızakçı Dümeni
+Moth Lantern	Güve Feneri
+Trail Chalk	İz Tebeşiri
+Stitched Shadow	Dikişli Gölge
+Bronze Tongue	Bronz Dil
+Orchard Basket	Meyve Sepeti
+Surveyor's Lens	Haritacı Merceği
+Guest's Cape	Misafir Pelerini
+Mothwing Sail	Güvekanat Yelkeni
+Old Gulp's Pearl	Koca Yutak'ın İncisi
+Toll Chest	Haraç Sandığı
+Night Mail Scarf	Gece Postası Atkısı
+Burrow Chart	Yuva Haritası
+Bell Diver's Boots	Çan Dalgıcı Çizmeleri
+Pippin Hat	Elmacık Şapkası
+Tiny Carved Cup	Minik Oyma Fincan
+Waterproof Map Case	Su Geçirmez Harita Kılıfı
+Foxbrush Lure	Tilkikuyruk Yemi
+Bell Rattle	Çan Çıngırağı
+Smoked Pike	Tütsülenmiş Turna
+Night Pear Tart	Gece Armudu Tartı
+Fiddlehead Soup	Keman Filizi Çorbası
+Thimble Skewer	Yüksük Şişi
+Camp Pillow	Kamp Yastığı
+Button Hare	Düğmeli Tavşan
+Candle Fawn	Mum Geyikçiği
+Pillow Sheep	Yastık Koyunu
+Inkwell Snail	Hokka Salyangozu
+Lantern Moth	Fener Güvesi
+Teacup Toad	Fincan Kurbağası
+Pearmouse	Armutfare
+Ribbon Otter	Kurdele Samuru
+Bellbill	Çangaga
+Dandelion Bat	Karahindiba Yarasası
+Pondback Turtle	Gölsırtı Kaplumbağası
+Letter Crow	Mektup Kargası
+Crown Stag	Taçlı Geyik
+Bramble Sow	Böğürtlen Domuzu
+Orchard Bear	Bahçe Ayısı
+Cathedral Owl	Katedral Baykuşu
+Bell Crab	Çan Yengeci
+Moss Giant	Yosun Devi
+Wick Wolf	Fitil Kurdu
+Velvet Lynx	Kadife Vaşak
+False Fawn	Sahte Geyikçik
+Thimble Spider	Yüksük Örümceği
+Hollow Jack	Kof Kabak
+Briar Shepherd	Diken Çobanı
+Burrling	Pıtrakçık
+Glasswing Hornet	Camkanat Eşek Arısı
+Lily Maw	Nilüfer Çenesi
+Drowned Bellman	Boğulmuş Çancı
+Silt Skater	Çamur Kızakçısı
+Mirror Carp	Ayna Sazanı
+Lantern Thief	Fener Hırsızı
+Mothkeeper	Güve Bekçisi
+Chalk Knight	Tebeşir Şövalyesi
+The Late Traveler	Geç Kalan Yolcu
+The Long Hare	Uzun Tavşan
+Nine-Lantern Doe	Dokuz Fenerli Maral
+Traveling Orchard	Gezgin Bahçe
+The Empty Suit	Boş Zırh
+Mother Clapper	Tokmak Ana
+Duke Pippin	Dük Elmacık
+The Missing Star	Kayıp Yıldız
+The Last Guest	Son Misafir
+Last Brood Queen	Son Kuluçka Kraliçesi
+Old Gulp	Koca Yutak
+The Antler Gate	Boynuzlu Kapı
+Hundred Feet	Yüz Ayak
+Hobb	Hobb
+Miri	Miri
+Orro	Orro
+Aunt Nettle	Isırgan Teyze
+Old Wick	Fitil Dede
+Smoke Pump	Duman Körüğü
+From milk birches. Seal a map case with pine tears.	Süt huşlarından. Bir harita kılıfını çam gözyaşıyla mühürle.
+Pair this with a reed pipe to make a fishing rattle.	Bunu bir kamış düdükle birleştirip balıkçı çıngırağı yap.
+Leave one at the Last Picnic or distract an orchard bear.	Birini Son Piknik'e bırak ya da bir bahçe ayısının dikkatini dağıt.
+Prints shine at dusk. Cross water to lose a hunting wolf.	İzler alacakaranlıkta parlar. Peşindeki bir kurdu atlatmak için sudan geç.
+Moon Saucers rise to nectar, even before sunset.	Ay Tabakları nektar için yüzeye çıkar, güneş batmadan bile.
+The living fan springs back under a falling traveler.	Canlı yelpaze, düşen bir yolcunun altında esneyip geri seker.
+Gather at dawn for an extra drop. Useful for lanterns.	Fazladan bir damla için şafakta topla. Fenerler için işe yarar.
+Drop one at the Reed Organ to mend its highest note.	En tiz notasını onarmak için Kamış Orgu'na bir tane bırak.
+Drop at the Moth Loom to mend its spindle.	İğini onarmak için Güve Tezgâhı'na bırak.
+Drop in Wickwater to open the bakery window.	Fırının penceresini açmak için Fitilsu'ya bırak.
+Drop in Wickwater to finish a Letter Crow's delivery.	Bir Mektup Kargası'nın teslimatını tamamlamak için Fitilsu'ya bırak.
+Drop in Wickwater to restore Pella's lamplights.	Pella'nın lambalarını yeniden yakmak için Fitilsu'ya bırak.
+Drop by the ferry in Wickwater to restore its chime.	Fitilsu'daki kayığın çanını yeniden öttürmek için kayığın yanına bırak.
+The Late Traveler leaves this behind. Stitch with silk.	Geç Kalan Yolcu bunu geride bırakır. İpekle dik.
+Drop at the inn to rehang the landing bell.	İskele çanını yeniden asmak için hana bırak.
+Gather with a Dewglass Lantern for a second shard.	İkinci bir parça için Çiycam Feneri ile topla.
+Roll in fiddleheads for an otter or simmer in stew.	Bir su samuru için keman filizlerine bula ya da yahnide kaynat.
+Smoke over a fire to make travel rations.	Yol azığı yapmak için ateşte tütsüle.
+Press for oil. A rattling line brings more to the hook.	Yağını sık. Çıngıraklı bir olta kancaya daha çok balık getirir.
+Offer this to a Pearmouse.	Bunu bir Armutfare'ye sun.
+Offer this to a Button Hare.	Bunu bir Düğmeli Tavşan'a sun.
+Offer this to a Teacup Toad.	Bunu bir Fincan Kurbağası'na sun.
+Offer this to a Ribbon Otter.	Bunu bir Kurdele Samuru'na sun.
+Feed a Pillow Sheep or drop at the giant's breakfast.	Bir Yastık Koyunu'nu besle ya da devin kahvaltısına bırak.
+Drop to point out a route to the party.	Gruba bir yol göstermek için bırak.
+Walk the lake bed. Jump to swim up.	Göl yatağında yürü. Yukarı yüzmek için zıpla.
+Extra pears when gathering. Drop at the mill below to start the lift.	Toplarken fazladan armut. Asansörü çalıştırmak için aşağıdaki değirmene bırak.
+Petals follow your dodge.	Yaptığın her kaçışı taç yaprakları izler.
+Pin the Last Guest's hem and repel a Mothkeeper.	Son Misafir'in eteğini iğnele ve bir Güve Bekçisi'ni uzaklaştır.
+A warning sounds when a hunter picks up your tracks.	Bir avcı izini sürmeye başlayınca bir uyarı çalar.
+Carry while fishing the Glades for more Pocket Pike.	Açıklıklar'da balık tutarken yanında taşı, daha çok Cep Turnası çıksın.
+Carry while fishing the Glades for more Chimney Eels.	Açıklıklar'da balık tutarken yanında taşı, daha çok Baca Yılanbalığı çıksın.
+Listen for a second click when a large fish strains the line.	Büyük bir balık oltayı gerdiğinde ikinci bir tıkırtıya kulak ver.
+Carry on a boat for quicker turns.	Daha çabuk dönmek için kayıkta yanında taşı.
+Drop one to shake off a wolf or a Late Traveler.	Bir kurdu ya da Geç Kalan Yolcu'yu atlatmak için bir tane bırak.
+Drop near Old Gulp to stop his charge.	Hücumunu durdurmak için Koca Yutak'ın yakınına bırak.
+Follow the masked thieves. Drop a stolen lamp here and I'll light the bridge.	Maskeli hırsızların peşine düş. Buraya çalınmış bir lamba bırak, ben de köprüyü aydınlatayım.
+Follow little hoofprints north to the tower at dusk. Bring the bronze tongue back to our bridge.	Alacakaranlıkta küçük toynak izlerini kuzeydeki kuleye kadar takip et. Bronz dili köprümüze geri getir.
+Grind a cradle acorn into flour. Drop some here and I'll open the bakery window.	Bir beşik palamudunu öğütüp un yap. Buraya biraz bırak, ben de fırının penceresini açayım.
+My star fell down the well. Look east for a cracked white dome. There's a stair beneath it.	Yıldızım kuyuya düştü. Doğuda çatlak, beyaz bir kubbe ara. Altında bir merdiven var.
+Square heels are travelers. Two long toes mean hare. Four toes pointing in? That's no fawn.	Kare topuklar yolcudur. İki uzun parmak tavşan demektir. İçe dönük dört parmak mı? O bir geyikçik değil.
+I traded my boat for a turtle. Have a look beneath the pear tree.	Kayığımı bir kaplumbağayla takas ettim. Armut ağacının altına bir bak.
+White Boughs	Ak Dallar{:acc=Ak Dallar'ı}{:deki=Ak Dallar'daki}
+Lantern Meadows	Fener Çayırları{:acc=Fener Çayırları'nı}{:deki=Fener Çayırları'ndaki}
+Mirrorwater	Aynasu{:acc=Aynasu'yu}{:deki=Aynasu'daki}
+Folded Hills	Kıvrık Tepeler{:acc=Kıvrık Tepeler'i}{:deki=Kıvrık Tepeler'deki}
+Hushwood	Sessiz Koru{:acc=Sessiz Koru'yu}{:deki=Sessiz Koru'daki}
+Starfall Hollows	Yıldızkayan Kovukları{:acc=Yıldızkayan Kovukları'nı}{:deki=Yıldızkayan Kovukları'ndaki}
+Wickwater	Fitilsu{:acc=Fitilsu'yu}{:deki=Fitilsu'daki}
+The Drowned Bell Tower	Batık Çan Kulesi{:acc=Batık Çan Kulesi'ni}{:deki=Batık Çan Kulesi'ndeki}
+The Orchard Under the Hill	Tepealtı Bahçesi{:acc=Tepealtı Bahçesi'ni}{:deki=Tepealtı Bahçesi'ndeki}
+The Observatory Below	Yeraltı Rasathanesi{:acc=Yeraltı Rasathanesi'ni}{:deki=Yeraltı Rasathanesi'ndeki}
+Palace of Empty Coats	Boş Paltolar Sarayı{:acc=Boş Paltolar Sarayı'nı}{:deki=Boş Paltolar Sarayı'ndaki}
+The Hollow Crown	Kof Taç{:acc=Kof Taç'ı}{:deki=Kof Taç'taki}
+The Inn with Two Front Doors	İki Kapılı Han{:acc=İki Kapılı Han'ı}{:deki=İki Kapılı Han'daki}
+The Upside-Down Orchard	Tepetaklak Bahçe{:acc=Tepetaklak Bahçe'yi}{:deki=Tepetaklak Bahçe'deki}
+Seven Sleepers	Yedi Uyurlar{:acc=Yedi Uyurlar'ı}{:deki=Yedi Uyurlar'daki}
+The Crow Exchange	Karga Borsası{:acc=Karga Borsası'nı}{:deki=Karga Borsası'ndaki}
+The Dry Ferry	Kuru Kayık{:acc=Kuru Kayık'ı}{:deki=Kuru Kayık'taki}
+The Crooked Mile	Eğri Yol{:acc=Eğri Yol'u}{:deki=Eğri Yol'daki}
+The Bathhouse Spring	Hamam Pınarı{:acc=Hamam Pınarı'nı}{:deki=Hamam Pınarı'ndaki}
+The Moth Loom	Güve Tezgâhı{:acc=Güve Tezgâhı'nı}{:deki=Güve Tezgâhı'ndaki}
+The Last Picnic	Son Piknik{:acc=Son Piknik'i}{:deki=Son Piknik'teki}
+The Split Star	Yarık Yıldız{:acc=Yarık Yıldız'ı}{:deki=Yarık Yıldız'daki}
+The Reed Organ	Kamış Orgu{:acc=Kamış Orgu'nu}{:deki=Kamış Orgu'ndaki}
+The Painted Ford	Boyalı Sığlık{:acc=Boyalı Sığlık'ı}{:deki=Boyalı Sığlık'taki}
+The Hundred-Footed Bandit	Yüz Ayaklı Haydut{:acc=Yüz Ayaklı Haydut'u}{:deki=Yüz Ayaklı Haydut'taki}
+The Great Crossing	Büyük Geçiş{:acc=Büyük Geçiş'i}{:deki=Büyük Geçiş'teki}
+A Night Without Lamps	Lambasız Gece{:acc=Lambasız Gece'yi}{:deki=Lambasız Gece'deki}
+The Falling Garden	Düşen Bahçe{:acc=Düşen Bahçe'yi}{:deki=Düşen Bahçe'deki}
+The Fog Choir	Sis Korosu{:acc=Sis Korosu'nu}{:deki=Sis Korosu'ndaki}
+Breakfast for a Giant	Devin Kahvaltısı{:acc=Devin Kahvaltısı'nı}{:deki=Devin Kahvaltısı'ndaki}
+The Lantern Regatta	Fener Regatası{:acc=Fener Regatası'nı}{:deki=Fener Regatası'ndaki}
+Needs a heart.	Yürek gerekiyor.
+(heart required)	(yürek gerekli)
+Reforge to level {0}	Seviye {0} olarak yeniden döv
+Raise rarity one tier with gemstones	Değerli taşlarla nadirliği bir aşama yükselt
+Moonlit Glades - {0}	Mehtaplı Açıklıklar - {0}
+I've an order in for trailrunner boots, and roadside vervain steeped into the leather is what keeps feet from blistering on long roads. Could you pick {0} and bring them to the hall?	Elimde bir patikakoşan çizmeleri siparişi var ve uzun yollarda ayakların su toplamasını, deriye emdirilen yol minesi önler. {0} tane toplayıp salona getirir misin?
+My dye vats need roadside vervain to set a fast blue, and the market's only three days off. Please gather {0} and bring them to the hall.	Boya kazanlarıma kalıcı bir mavi tutturmak için yol minesi lazım, pazara da yalnızca üç gün var. Lütfen {0} tane topla ve salona getir.
+I'm stitching waterproof cloaks for the coming rains and I've run out of amber resin to seal the seams. Could you gather {0} and bring them to the hall?	Yaklaşan yağmurlar için su geçirmez pelerinler dikiyorum ama dikişleri mühürleyecek kehribar reçinem bitti. {0} tane toplayıp salona getirir misin?
+Amber resin sets the stones in my echo pendants, and my last jar has gone cloudy on me. Would you collect {0} and bring them to the hall?	Yankı kolyelerimin taşlarını kehribar reçinesi tutturur, son kavanozum da bulanıklaşıverdi. {0} tane toplayıp salona getirir misin?
+I bake for the whole lane, and nobody buys my honeyed seedcakes without larkspur seed on top. Could you gather {0} seed heads and bring them to the hall?	Bütün sokağa ekmek pişiririm, üstünde hezaren tohumu yoksa ballı tohum keklerimi kimse almıyor. {0} tohum başı toplayıp salona getirir misin?
+My hives sicken in damp weather, and a little larkspur seed in the smoker settles the bees. Please gather {0} and bring them to the hall before the rains come.	Kovanlarım nemli havada hastalanır, körüğe biraz hezaren tohumu koyunca da arılar yatışır. Lütfen yağmurlar başlamadan {0} tane topla ve salona getir.
+The last fever used up every nettle poultice in the sick room at the back of the hall. Could you cut {0} wind nettle and bring them to the hall? Do wear gloves.	Son ateşli salgın, salonun arkasındaki hasta odasında ne kadar ısırgan lapası varsa tüketti. {0} tane rüzgâr ısırganı kesip salona getirir misin? Aman eldiven giy.
+Wind nettle spins into the strongest thread there is, and I've a sail to finish on my loom before the boats go out. Please gather {0} and bring them to the hall.	Rüzgâr ısırganından dünyanın en sağlam ipliği eğrilir, tekneler denize açılmadan da tezgâhımda bitirmem gereken bir yelken var. Lütfen {0} tane topla ve salona getir.
+The guards drink my clearwater tonic on night watch, and the road crew finished off the last batch. Could you cut {0} birch polypore and bring them to the hall?	Muhafızlar gece nöbetinde benim berraksu toniğimi içer, yol ekibi de son partiyi bitirdi. {0} tane huş kav mantarı kesip salona getirir misin?
+Dried birch polypore holds an ember for a whole day, and the lamps I keep for the hall keep going out on the road. Please bring {0} to the hall.	Kurutulmuş huş kav mantarı bir közü bütün gün saklar, salon için baktığım lambalar da yolda sönüp duruyor. Lütfen salona {0} tane getir.
+Marsh saffron makes the only gold ink that won't fade on the guild's charters, and my pot has run dry. Could you pick {0} and bring them to the hall?	Loncanın beratlarında solmayan tek altın mürekkep bataklık safranından yapılır ve hokkam kurudu. {0} tane toplayıp salona getirir misin?
+There's a wedding feast in the hall this week and the rice needs marsh saffron. Please gather {0} and bring them to my kitchen at the hall, and I'll save you a plate.	Bu hafta salonda bir düğün yemeği var ve pilava bataklık safranı lazım. Lütfen {0} tane topla ve salondaki mutfağıma getir, ben de sana bir tabak ayırırım.
+A courier has ordered trailrunner boots from me, and only greywolf sinew stitches a sole that lasts the long roads. Could you take {0} from the wolves and bring it to the hall?	Bir ulak benden patikakoşan çizmeleri ısmarladı ve uzun yollara dayanan tabanı ancak bozkurt kirişi diker. Kurtlardan {0} tane alıp salona getirir misin?
+An echo pendant lets a lost child hear their mother's call, and I've a worried mother waiting on one at my bench. Could you take {0} echo membrane from the bats and bring it to the hall?	Yankı kolyesi kaybolan bir çocuğun annesinin sesini duymasını sağlar, tezgâhımda da bir tane bekleyen endişeli bir anne var. Yarasalardan {0} tane yankı zarı alıp salona getirir misin?
+The harvest fair wants my honeyed seedcakes, and hornet honeycomb is the sweetest there is, if you can get it. Could you take {0} from the hornets and bring it to the hall?	Hasat panayırı ballı tohum keklerimi istiyor ve en tatlısı eşek arısı peteğidir, alabilirsen tabii. Eşek arılarından {0} tane alıp salona getirir misin?
+We've had a fire on the lane, and meadow gel cools a nettle poultice enough to soothe the burns. Could you take {0} meadow gel from the green slimes and bring it to the sick room at the hall?	Sokakta yangın çıktı; çayır jölesi de ısırgan lapasını yanıkları yatıştıracak kadar serinletir. Yeşil balçıklardan {0} tane çayır jölesi alıp salondaki hasta odasına getirir misin?
+Springwater gel is what keeps the clearwater tonic I brew for the fever ward clear. Could you take {0} from the blue slimes and bring it to the hall?	Ateşli hastalar koğuşu için demlediğim berraksu toniğini berrak tutan şey pınar jölesidir. Mavi balçıklardan {0} tane alıp salona getirir misin?
+The town needs a new scrivener's signet, and unless I carve it from scriven bone the seal won't hold. Could you take {0} from the skeletons and bring it to the hall?	Kasabaya yeni bir katip mühür yüzüğü lazım ve onu yazıt kemiğinden oymazsam mühür tutmaz. İskeletlerden {0} tane alıp salona getirir misin?
+The quarry crew want lodestone gauntlets from my forge to catch falling tools, and that takes real rockling lodestone. Could you take {0} from the rocklings and bring it to the hall?	Taş ocağı ekibi düşen aletleri yakalamak için demirhanemden mıknatıstaşı eldivenleri istiyor, bunun için de hakiki kayacık mıknatıstaşı lazım. Kayacıklardan {0} tane alıp salona getirir misin?
+The harbour pilot has ordered a tidebreak mantle from me before the storms, and it's sewn with tideplate shell. Could you take {0} from the crabs and bring it to the hall?	Liman kılavuzu fırtınalardan önce benden bir dalgakıran pelerini ısmarladı, o da gelgitlevha kabuğuyla dikilir. Yengeçlerden {0} tane alıp salona getirir misin?
+The town's scouts have asked me to weave them a veilweave coat that hides its wearer at dusk. Could you take {0} vesper veil from the frighteners and bring it to the hall?	Kasabanın gözcüleri, giyeni alacakaranlıkta gizleyen bir peçeörgü paltosu dokumamı istedi. Öcülerden {0} tane akşamyıldızı peçesi alıp salona getirir misin?
+The caravans leave next week and want wayfarer's wraps, and only gnoll braid makes a wrap that never frays. Could you take {0} from the gnolls and bring it to the hall?	Kervanlar haftaya yola çıkıyor ve yolcu sargıları istiyorlar; hiç yıpranmayan sargıyı ancak gnol örgüsü yapar. Gnollardan {0} tane alıp salona getirir misin?
+The guard captain wants a knucklebone collar from me to turn a blade at the throat, and it's set with ogre knucklestone. Could you take {0} from the ogres and bring it to the hall?	Muhafız yüzbaşısı boğaza gelen kılıcı savuşturacak bir aşık kemiği gerdanlığı istiyor, o da azman yumruktaşıyla süslenir. Azmanlardan {0} tane alıp salona getirir misin?
+Two guards are waiting on me for elmward cuirasses, light as wood and hard as iron. Could you take {0} elm carapace from the bark beetles and bring it to the hall?	İki muhafız, tahta kadar hafif, demir kadar sert karaağaçsiper göğüslüklerini benden bekliyor. Kabuk böceklerinden {0} tane karaağaç kını alıp salona getirir misin?
+My firekeeper's cordial keeps the night watch warm through winter, and coalheart wax is the heart of it. Could you take {0} from the fire beetles and bring it to the hall?	Ateş bekçisi şurubum gece nöbetini kış boyu sıcak tutar, onun kalbi de kömüryürek mumudur. Ateş böceklerinden {0} tane alıp salona getirir misin?
+In a dry spell nothing lifts the farmhands I cook for like rainsong broth, and that needs rain bladder. Could you take {0} from the spitters and bring it to the hall?	Kuraklıkta yemek pişirdiğim tarım işçilerini yağmurşarkısı çorbası kadar hiçbir şey canlandırmaz, ona da yağmur kesesi lazım. Tükürgeçlerden {0} tane alıp salona getirir misin?
+The ferryman's boots keep splitting in the water, and only soles of river scute will last him. Could you take {0} from the crocodiles and bring it to my bench at the hall?	Kayıkçının çizmeleri suda yarılıp duruyor ve ona ancak nehir pulundan bir taban dayanır. Timsahlardan {0} tane alıp salondaki tezgâhıma getirir misin?
+The gravewort broth I cook for the sick gets the weakest back on their feet, and its secret is grave mycelium. Could you take {0} from the zombies and bring it to the hall?	Hastalar için pişirdiğim mezarotu çorbası en zayıfları bile ayağa kaldırır, sırrı da mezar miselyumudur. Zombilerden {0} tane alıp salona getirir misin?
+The gatewright's ring that opens the old town gates has worn out, and I can't make another without a rune bearing. Could you take {0} from the golems and bring it to the hall?	Kasabanın eski kapılarını açan kapı ustası yüzüğü aşınıp gitti ve bir rün yatağı olmadan yenisini yapamam. Golemlerden {0} tane alıp salona getirir misin?
+A last-light amulet keeps the dead from waking, and the graveyard by my shrine badly needs one. Could you take {0} phylactery shard from the liches and bring it to the hall?	Son ışık tılsımı ölülerin uyanmasını engeller, mabedimin yanındaki mezarlığın da buna çok ihtiyacı var. Ölü büyücülerden {0} tane ruh kabı kıymığı alıp salona getirir misin?
+The pass guides need frostpath cloaks from me before the snow, and nothing is warmer than winter fleece. Could you take {0} from the mammoths and bring it to the hall?	Geçit kılavuzları kar yağmadan benden ayazyolu pelerinleri istiyor ve kış yapağısından sıcak bir şey yoktur. Mamutlardan {0} tane alıp salona getirir misin?
+My furnaceworker's mitts have burned through at the forge, and only a crucible heart makes a pair that holds. Could you take {0} from the ember golems and bring it to the hall?	Ocakçı eldivenlerim demirhanede yanıp delindi ve dayanıklı bir çifti ancak pota yüreği yapar. Kor golemlerinden {0} tane alıp salona getirir misin?
+A snowblind signet keeps a traveller's eyes safe on glaring snow, and I cut them from a rime lens. Could you take {0} from the snow golems and bring it to the hall?	Kar körlüğü mühür yüzüğü göz alan karda yolcunun gözlerini korur, ben de onları kırağı merceğinden keserim. Kar golemlerinden {0} tane alıp salona getirir misin?
+My oracle's tisane brings clear dreams to the troubled, and it's brewed from oracle reed. Could you take {0} from the mire oracles and bring it to the hall?	Kahin bitki çayım dertlilere berrak rüyalar getirir ve kahin kamışından demlenir. Bataklık kahinlerinden {0} tane alıp salona getirir misin?
+The fire watch has ordered a set of ember runner's mail from me, the kind a runner can pass through fire in. Could you take {0} cindered tine from the cinder harts and bring it to the hall?	Yangın nöbeti benden bir takım kor koşucusu örme zırhı ısmarladı, hani giyenin ateşin içinden geçebildiği türden. Kor geyiklerinden {0} tane közlenmiş boynuz ucu alıp salona getirir misin?
+The night nurse has asked me for a mothlight stole that glows softly in the dark. Could you take {0} lantern silk from the lumen moths and bring it to the hall?	Gece hemşiresi benden karanlıkta yumuşacık parlayan bir güve ışığı etolü istedi. Işık güvelerinden {0} tane fener ipeği alıp salona getirir misin?
+I blow the glass for the town's lanterns, and prism salt is what makes it clear. My last crate cracked in the cold. Could you chip out {0} and bring it to the hall?	Kasabanın fenerlerinin camını ben üflerim, camı berrak yapan da prizma tuzudur. Son sandığım soğukta çatladı. {0} tane kırıp çıkarıp salona getirir misin?
+Vein violet steadies shaking hands, and half the miners' families have come to me asking for it. Please pick {0} and bring them to the hall.	Damar menekşesi titreyen elleri yatıştırır, madenci ailelerinin yarısı da onu istemeye bana geldi. Lütfen {0} tane topla ve salona getir.
+I weave the burial linen for the town, and only tomb flax lasts in the ground. Could you cut {0} and bring it to the hall?	Kasabanın kefen bezini ben dokurum, toprakta yalnızca mezar keteni dayanır. {0} tane kesip salona getirir misin?
+Cipher amber has tiny letters caught inside it, and I think they finish a sentence of the old script I've chased for years. Please bring {0} pieces to the hall.	Şifreli kehribarın içinde minik harfler hapsolmuş ve sanırım yıllardır peşinde olduğum eski yazıdaki bir cümleyi tamamlıyorlar. Lütfen salona {0} parça getir.
+I keep the signal lamp on the tower, and its lens has lost a facet. Mirror pearl ground fine mends it like nothing else. Could you find {0} and bring them to the hall?	Kuledeki işaret lambasına ben bakarım, merceğinin bir yüzü gitti. İnce öğütülmüş ayna incisi onu her şeyden iyi onarır. {0} tane bulup salona getirir misin?
+I make the night tea the watchmen drink to stay sharp, and moonwater cress is the only leaf that works. Please gather {0} and bring them to the hall.	Bekçilerin uyanık kalmak için içtiği gece çayını ben yaparım, işe yarayan tek yaprak da aysuyu teresidir. Lütfen {0} tane topla ve salona getir.
+A fever is going round the children I deliver, and feverfew of the deep brings it down in a night. Could you pick {0} and bring them to the hall quickly?	Ebeliğini yaptığım çocuklar arasında bir ateş dolaşıyor, derinlerin ateşotu da onu bir gecede düşürür. {0} tane toplayıp çabucak salona getirir misin?
+Merchants pay double for blind morel stew in the inn's kitchen, and I've promised one for the market dinner. Please find {0} and bring them to the hall.	Hanın mutfağında tüccarlar kör kuzugöbeği yahnisine iki kat para öder, ben de pazar yemeği için bir kazan söz verdim. Lütfen {0} tane bul ve salona getir.
+A pinch of ember clove keeps my forge hot through the night, and my last jar is empty. Could you gather {0} and bring them to the hall?	Bir tutam kor karanfili ocağımı bütün gece sıcak tutar, son kavanozum da boşaldı. {0} tane toplayıp salona getirir misin?
+Kiln mica makes my bowls shine like river stones, and I've a big order from the capital to fire. Please dig out {0} and bring it to the hall.	Fırın miki kâselerimi dere taşları gibi parlatır, başkentten de pişirmem gereken büyük bir sipariş aldım. Lütfen {0} tane kazıp salona getir.
+Night balm rubbed on the temples gives rest to the old folk I sit with when they can't sleep. Could you pick {0} and bring them to the hall?	Şakaklara sürülen gece merhemi, başlarında beklediğim uyuyamayan yaşlılara huzur verir. {0} tane toplayıp salona getirir misin?
+I make compasses for the caravans, and a sliver of star quartz is what points them true. Please bring {0} pieces to the hall.	Kervanlar için pusula yaparım, onları doğru yöne çeviren de bir parça yıldız kuvarsıdır. Lütfen salona {0} parça getir.
+My {0} has burned with fever for three nights, and the mender says only {1} will break it. Please bring me {3} measures, and quickly.	{0} üç gecedir ateşler içinde yanıyor, şifacı da ateşi ancak {1} düşürür diyor. Lütfen bana {3} ölçü getir, hem de çabucak.
+I've sat up every night with my {0}. Her fever won't break, and the herbalist's shelf is bare. Could you find {3} measures of {1} and bring them back to me?	Her gece uykusuz kalıp {0} için başında bekledim. Ateşi bir türlü düşmüyor, otacının rafı da bomboş. {3} ölçü {1} bulup bana getirir misin?
+Please, my {0} is getting worse. The mender says {1} is the only cure. Could you bring me {3} measures before it's too late?	Yalvarırım, {0} gittikçe kötüleşiyor. Şifacı tek çarenin {1} olduğunu söylüyor. Çok geç olmadan bana {3} ölçü getirir misin?
+My {0} gave all her herbs to the neighbours when the fever came round, and now she has it herself. Could you gather {3} measures of {1} and bring them to me?	{0} ateş salgını geldiğinde bütün otlarını komşulara dağıttı, şimdi hastalık ona da bulaştı. {3} ölçü {1} toplayıp bana getirir misin?
+I work the guild bench, and the {0} I'm making needs {1}. Could you hunt the {2} and bring the samples back to the hall?	Loncanın tezgâhında çalışıyorum; yaptığım {0} için {1} lazım. {2} yaratığını avlayıp numuneleri salona getirir misin?
+I've promised a delver the {0} by the end of the week, but I still need {1}. Please hunt the {2} and bring the samples to the hall.	Bir mağara kaşifine söz verdim: {0} hafta sonuna kadar hazır olacak. Ama hâlâ {1} eksik. Lütfen {2} yaratığını avla ve numuneleri salona getir.
+Nobody in town has {1}, and without it I can't finish the {0}. Could you track the {2} and bring the samples back to the hall?	Kasabada kimsede {1} yok, o olmadan da {0} bitmiyor. {2} yaratığının izini sürüp numuneleri salona getirir misin?
+The {0} on my bench at the guild is waiting on {1}, from the {2}. Will you hunt it and bring the samples back to the hall?	Loncadaki tezgâhımda bekleyen {0} için {1} gerekiyor, o da ancak {2} yaratığından çıkar. Onu avlayıp numuneleri salona getirir misin?
+Look for {0} in {1}. Bring me {2}.	{0} ara ({1}). Bana {2} tane getir.
+I'm the herbalist, and my shelf is bare of {0}. Could you gather {1} and bring them to the hall?	Ben otacıyım, rafımda hiç {0} kalmadı. {1} tane toplayıp salona getirir misin?
+Look in {0}.	Şuraya bak: {0}.
+Inside the town dungeon	Kasaba zindanının içinde
+{0} by the entrance	{0}, girişin yanında
+{0}, {1} by the entrance	{0}, {1}, girişin yanında
+I'm free! Walk me home?	Kurtuldum! Beni eve götürür müsün?
+Home at last! Collect your pay at the guild.	Sonunda evdeyim! Ücretini loncadan al.
+Worn 1	Kuşanılan 1
+Worn 2	Kuşanılan 2
+Worn	Kuşanılan
+Upgrade complete.	Geliştirme tamamlandı.
+Could not save that upgrade. Nothing spent.	Bu geliştirme kaydedilemedi. Hiçbir şey harcanmadı.
+Materials changed. Review the new cost.	Malzemeler değişti. Yeni bedele göz at.
+Select gear on the left	Soldan bir teçhizat seç
+{0} / {1} cubes	{0} / {1} küp
+No further upgrades for this piece.	Bu parça için başka geliştirme yok.
+Pick a piece from Equipped or In Bag to see the upgrades it can take.	Alabileceği geliştirmeleri görmek için Kuşanılanlar ya da Çantada bölümünden bir parça seç.
+Weapon preview	Silah önizlemesi
+Prev	Önceki
+Cost {0} copper	Bedel: {0} bakır
+Purse {0} copper	Kese: {0} bakır
+Remove a plain cube to make room.	Yer açmak için düz bir küpü çıkar.
+Missing materials. Point at an ingredient to see its name.	Eksik malzeme. Adını görmek için bir malzemenin üstüne gel.
+Not enough copper.	Yeterli bakır yok.
+Pick a color and place cubes on the model. Apply to pay.	Bir renk seç ve modelin üstüne küp yerleştir. Ödemek için Uygula'ya bas.
+Infuse to place new colors or use cubes from your bag.	Yeni renkler yerleştirmek ya da çantandaki küpleri kullanmak için Aşıla'ya bas.
+Apply upgrade	Geliştirmeyi uygula
+Infuse	Aşıla
+Example {0}	Örnek: {0}
+BAG CUBES	Çantadaki küpler
+No loose cubes in your bag.	Çantanda boşta küp yok.
+Select a weapon to place cubes.	Küp yerleştirmek için bir silah seç.
+Take off	Çıkar
+Grid on	Izgara açık
+Grid off	Izgara kapalı
+IN BAG	Çantada
+Drop coins	Para bırak
+Drop {0}	{0} bırak
+Too little	Yetersiz
+{0}  Lvl {1}	{0}  Sv. {1}
+Interface	Arayüz
+Updater unavailable	Güncelleyici kullanılamıyor
+Update available	Güncelleme var
+Update	Güncelle
+Choose a weapon, armour, jewellery or lamp.	Bir silah, zırh, mücevher ya da lamba seç.
+That cube is no longer in the bag.	O küp artık çantada değil.
+Inlays stay on the piece. Pick one up to move it.	Kakmalar parçanın üstünde kalır. Taşımak için birini al.
+{0} went back into the bag.	Çantaya geri döndü: {0}.
+Click a set cube on the piece first, then Take off.	Önce parçanın üstündeki takılı bir küpe tıkla, sonra Çıkar'a bas.
+Pick a set cube up off the piece with A first, then Take off.	Önce A ile parçanın üstündeki takılı bir küpü al, sonra Çıkar'a bas.
+This piece takes spirits of level {0} to {1}.	Bu parçaya {0} ile {1} seviye arası ruhlar takılır.
+Level {0}  >  {1}	Seviye {0}  >  {1}
+{0}Press Enter to close this window.{1}	{0}Bu pencereyi kapatmak için Enter'a bas.{1}
+{0}Cube World Nova server{1}	{0}Cube World Nova sunucusu{1}
+Saved.{0}	Kaydedildi.{0}
+The server has stopped.{0}	Sunucu durdu.{0}
 Chamber of Names	Adlar Odası{:acc=Adlar Odası'nı}{:deki=Adlar Odası'ndaki}
 Lizardman	Kertenkele Adam
 Skeleton	İskelet
@@ -14580,11 +15161,8 @@ Biscuit Role	Rulo Pasta
 Pumpkins	Balkabakları
 Pineapple Slice	Ananas Dilimi
 Pineapple Slices	Ananas Dilimleri
-Life Potion	Can İksiri
 Life Potions	Can İksirleri
-Cactus Potion	Kaktüs İksiri
 Cactus Potions	Kaktüs İksirleri
-Mana Potion	Mana İksiri
 Mana Potions	Mana İksirleri
 Heartflowers	Kalpçiçekleri
 Prickly Pears	Frenk İncirleri
@@ -15012,6 +15590,7 @@ ENEMY	Düşman
 {0}, a short walk {1} of town	{0}, kasabanın {1} yönünde, kısa bir yürüyüş
 Accept  {0}	Kabul et  {0}
 Finish quest  {0}	Görevi tamamla  {0}
+{0} ({1})	{0} ({1}){!1}
 {0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp	{0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp
 {0}\\crash.log	{0}\\crash.log
 {0}\\{1}.log	{0}\\{1}.log

@@ -10173,7 +10173,7 @@ Left Shift	Shift Kiri
 Left Alt	Alt Kiri
 RB+	RB+
 Shift+	Shift+
-{0} (hold {1})	{0} (tahan {1})
+{0} (hold {1})	{0} (tahan {1}){!1}
 Interact (hold {0})	Interaksi (tahan {0})
 Interact ({0})	Interaksi ({0})
 Descend	Turun
@@ -13373,6 +13373,587 @@ item:legendary	Legendaris
 item:fabulous	Menakjubkan
 Quest Items	Barang Misi
 Up for about six days	Terpasang sekitar enam hari
+I counted the rings on a root down here. It's older than my grandmother, and she still corrects my posture.	Aku menghitung lingkaran tahun di sebatang akar di bawah sini. Umurnya lebih tua dari nenekku, padahal nenekku masih suka menegur caraku berdiri.
+Would you look at my ear? Something bit the tip, and I can't see that far round.	Tolong lihat telingaku, ya? Ujungnya digigit sesuatu, dan aku tak bisa melirik sejauh itu.
+I miss leaves. I've started saying good morning to the moss.	Aku rindu dedaunan. Sekarang aku mulai mengucapkan selamat pagi pada lumut.
+Everyone says elves see in the dark. I walked into the same rock twice before lunch.	Kata orang, elf bisa melihat dalam gelap. Belum sampai makan siang, aku sudah dua kali menabrak batu yang sama.
+I braided my hair to keep it out of the fire. Now there's a twig in the braid and I've grown fond of it.	Rambutku kukepang supaya tidak kena api. Sekarang ada ranting nyangkut di kepangnya, dan aku malah jadi sayang padanya.
+I heard your boots a long way off. It's a comfort, honestly. Most things down here don't wear any.	Suara sepatu botmu sudah terdengar dari jauh. Jujur saja, itu menenangkan. Kebanyakan makhluk di bawah sini tidak pakai sepatu.
+I promised I'd write home every week. So far I've got 'Dear Mum, it's dark,' three times.	Aku janji menulis surat ke rumah tiap minggu. Sejauh ini isinya baru 'Ibu tersayang, di sini gelap,' sebanyak tiga kali.
+Is it morning up top? I've been guessing by how hungry I am.	Di atas sana sudah pagi? Aku menebak waktu dari seberapa lapar perutku.
+I keep reaching for my hat when I stand up. There's no sun to keep off, but my hand doesn't know that.	Tiap kali berdiri, tanganku meraih topi. Di sini tak ada matahari yang perlu ditangkal, tapi tanganku belum tahu itu.
+My sister bet me a week's chores I'd be home in two days. I'm staying down here out of spite.	Kakakku bertaruh tugas rumah seminggu bahwa aku bakal pulang dalam dua hari. Aku bertahan di bawah sini cuma supaya dia kalah.
+I've worn through one sock and I'm rationing the other.	Satu kaus kakiku sudah bolong, dan yang satunya lagi kupakai hemat-hemat.
+Somebody told me to pack light. I'd give a good deal for the pillow I left behind.	Ada yang menyuruhku membawa barang seringan mungkin. Aku rela bayar mahal demi bantal yang kutinggalkan.
+Don't sit on that sack. It's all my best finds, and one of them is sharp.	Jangan duduki karung itu. Isinya semua temuan terbaikku, dan salah satunya tajam.
+I fixed the kettle with a spoon. Now we're a spoon short, but the kettle whistles two notes.	Ketelnya kuperbaiki pakai sendok. Sekarang sendok kami kurang satu, tapi ketelnya bersiul dua nada.
+Tall folk always put the good shelves up high. Down here everything's low. I might stay.	Orang-orang jangkung selalu memasang rak yang bagus di tempat tinggi. Di bawah sini semuanya rendah. Mungkin aku menetap saja.
+I'll swap you a button for a look at your knife. No? Two buttons. They're nearly a pair.	Kutukar sebutir kancing dengan kesempatan melihat pisaumu. Tidak mau? Dua kancing, deh. Hampir sepasang, lho.
+I've been sharpening this since supper. It was a bigger sword when I started.	Aku sudah mengasah ini sejak makan malam. Waktu aku mulai, pedangnya masih lebih besar.
+Somebody keeps moving my boots nearer the fire. I think they're being kind. I think they're also hinting.	Ada yang terus memindahkan sepatu botku lebih dekat ke api. Kurasa maksudnya baik. Kurasa itu juga sindiran.
+Shift over a little? You're sitting on the warm stone, and I'm the one who needs it.	Geser sedikit, ya? Kamu duduk di batu yang hangat, padahal akulah yang butuh.
+I shed a claw on the climb. If you find it, it isn't treasure. Well. Keep it if you like it.	Satu cakarku copot waktu memanjat. Kalau kamu menemukannya, itu bukan harta karun. Yah. Simpan saja kalau kamu suka.
+Everyone else complains about the cold. I just go quiet and slow. Nudge me if I stop halfway through a sentence.	Yang lain mengeluh soal dingin. Aku cuma jadi pendiam dan lamban. Senggol aku kalau aku berhenti di tengah kalimat.
+My tail knocked the pot over again. It's very sorry. I'm less sorry. It was only turnip.	Ekorku menjatuhkan pancinya lagi. Ekorku menyesal sekali. Aku sih biasa saja. Isinya cuma lobak.
+I tasted this fire on the air from three bends away. That's how I found my way back. Twice.	Aku mengecap bau api ini di udara dari tiga tikungan jauhnya. Begitulah aku menemukan jalan pulang. Dua kali.
+Don't worry if I don't blink. I'm listening.	Jangan khawatir kalau aku tidak berkedip. Aku sedang mendengarkan.
+Knock on that wall for me. No, lower. Hear it? Solid all the way through. Lovely.	Coba ketuk dinding itu untukku. Bukan, lebih bawah. Dengar? Padat sampai ke dalam. Indah sekali.
+I combed a pebble out of my beard this morning. I've no idea how long it had been lodging there.	Pagi ini aku menyisir sebutir kerikil dari jenggotku. Entah sudah berapa lama ia menumpang di sana.
+They said I'd feel at home underground. I do. That's why I'm complaining about the roof.	Kata mereka aku bakal betah di bawah tanah. Memang betah. Makanya aku mengomel soal atapnya.
+I brought one barrel for the whole trip. It lasted as far as the first landing.	Aku membawa satu tong untuk seluruh perjalanan. Isinya habis di pelataran pertama.
+My mother dug further than this before breakfast. She'd want to know why I stopped.	Ibuku sudah menggali lebih jauh dari ini sebelum sarapan. Dia pasti ingin tahu kenapa aku berhenti.
+Hold the lamp to this pick, would you? I want to see if that's a chip or a crumb.	Tolong dekatkan lampu ke beliung ini, ya? Aku mau lihat itu gompal atau cuma remah roti.
+I asked for a second helping and they handed me the pot. I think they meant it kindly.	Aku minta tambah sepiring lagi, dan mereka malah menyerahkan pancinya. Kurasa maksudnya baik.
+Careful where you sit. I cracked that log just leaning on it.	Hati-hati kalau duduk. Batang kayu itu retak cuma karena kusandari.
+They gave me the heavy pack because I didn't ask what was in it. It's the kettle. And the other kettle.	Mereka memberiku ransel yang berat karena aku tidak tanya isinya. Isinya ketel. Dan ketel yang satu lagi.
+I hum when I walk, and it comes back off the rock as a growl. I've been frightening myself all day.	Aku bersenandung sambil berjalan, dan pantulannya dari batu terdengar seperti geraman. Seharian aku menakut-nakuti diriku sendiri.
+I can carry you over the next stream if you like. I carried the last three and nobody's complained yet.	Kalau mau, aku bisa menggendongmu menyeberangi sungai berikutnya. Tiga yang terakhir juga kugendong, dan sejauh ini belum ada yang protes.
+Small fire, this. Back home we'd call it a candle. It's a nice candle.	Kecil juga apinya. Di kampungku ini disebut lilin. Lilin yang bagus.
+Somewhere properly damp at last. The others keep drying my bedroll. I keep wetting it again.	Akhirnya ada tempat yang benar-benar lembap. Yang lain terus mengeringkan alas tidurku. Aku terus membasahinya lagi.
+I sit a little back from the fire. It's lovely to look at, but my skin has opinions.	Aku duduk agak jauh dari api. Enak dipandang, tapi kulitku punya pendapat sendiri.
+I sang this evening and something sang back from the pool. Nice voice. I didn't ask whose.	Malam ini aku bernyanyi, dan ada yang balas bernyanyi dari kolam. Suaranya merdu. Aku tidak tanya suara siapa.
+Was that a fly? Sorry. I lose the thread of things when there's a fly.	Itu lalat? Maaf. Aku suka lupa sedang bicara apa kalau ada lalat.
+I jumped the stream instead of taking the bridge. They've asked me to stop showing off.	Aku melompati sungai alih-alih lewat jembatan. Mereka memintaku berhenti pamer.
+Splash a little water on my back if you pass the bucket. No, really. It's the polite thing where I'm from.	Cipratkan sedikit air ke punggungku kalau embernya lewat. Sungguh. Di tempat asalku itu tanda sopan santun.
+If something follows you back to this fire, shout. I've been sitting long enough to want the exercise.	Kalau ada yang membuntutimu sampai ke api ini, teriak saja. Aku sudah duduk cukup lama sampai butuh olahraga.
+I'm knocking the dents out of this. Each one's a story, and most of the stories are me not ducking.	Aku sedang mengetok penyok-penyok di sini. Tiap penyok ada ceritanya, dan kebanyakan ceritanya tentang aku yang lupa merunduk.
+Stand behind me if it comes to it. That's what the shoulders are for.	Berdirilah di belakangku kalau sampai terjadi apa-apa. Untuk itulah bahu ini ada.
+I've oiled these straps twice tonight. It's that, or think about what's past the lamplight.	Malam ini tali-tali ini sudah dua kali kuminyaki. Lebih baik begitu daripada memikirkan apa yang ada di balik cahaya lampu.
+Trouble near this fire is my trouble too. Just don't lead it far. I'm not built for running.	Masalah di dekat api ini juga masalahku. Asal jangan kamu giring jauh-jauh. Badanku tidak dibuat untuk berlari.
+I've an arrow in one hand and my supper in the other. Call out if you need the arrow.	Satu tanganku pegang anak panah, yang satu lagi pegang makan malam. Panggil saja kalau kamu butuh anak panahnya.
+I counted my arrows after the last scrap and came out one over. I'm trying not to think whose it is.	Aku menghitung anak panahku setelah perkelahian terakhir, dan jumlahnya kelebihan satu. Aku berusaha tidak memikirkan punya siapa itu.
+I can cover you from here to about that far rock. Past that you're on your own, and I'll feel bad about it.	Dari sini aku bisa melindungimu sampai kira-kira batu yang jauh itu. Lewat dari situ, kamu sendirian, dan aku bakal merasa tidak enak.
+Don't step on those. I'm fletching, and feathers travel.	Jangan injak itu. Aku sedang memasang bulu panah, dan bulu gampang terbang ke mana-mana.
+I scratch the ways I've walked. A mark at shoulder height is me saying it was fine yesterday.	Aku menggores tanda di jalan-jalan yang sudah kulalui. Tanda setinggi bahu artinya kemarin masih aman.
+I lit the fire with a word, and then spent an hour getting it small enough to cook on.	Aku menyalakan api ini dengan satu kata, lalu butuh sejam untuk mengecilkannya sampai bisa dipakai memasak.
+Fight close to the fire and I'll lend a hand. Fight far off and I'll lend my good wishes.	Bertarunglah dekat api, nanti kubantu. Bertarung jauh di sana, nanti kukirimi doa terbaik.
+Mind the book. The damp's got into it, and two of the pages have started agreeing with each other.	Awas bukunya. Lembapnya sudah meresap, dan dua halamannya mulai saling setuju.
+I keep a little light in my sleeve for reading. It's sulking, so I'm reading by the fire like everyone else.	Biasanya aku menyimpan sedikit cahaya di lengan bajuku untuk membaca. Dia sedang merajuk, jadi aku membaca dekat api seperti yang lain.
+Don't stand in front of me if something comes. I point first and say sorry after.	Jangan berdiri di depanku kalau ada sesuatu datang. Aku membidik dulu, minta maaf belakangan.
+I wasn't going through your pack. I was admiring the knots. Lovely knots.	Aku tidak sedang menggeledah ranselmu. Aku cuma mengagumi simpulnya. Simpul yang bagus.
+If you get into a scrap near here, I'll come. You won't see me come, but I'll be there.	Kalau kamu terlibat perkelahian di dekat sini, aku akan datang. Kamu tak akan melihatku datang, tapi aku akan ada di sana.
+I've found three ways out of this cavern, and I'm sitting nearest the best one.	Aku sudah menemukan tiga jalan keluar dari gua ini, dan aku duduk paling dekat dengan yang terbaik.
+It's sharp enough. I only test it on my thumb when nobody's watching. You weren't watching.	Sudah cukup tajam. Aku cuma mengujinya di jempol kalau tak ada yang melihat. Kamu tadi tidak melihat.
+I walk quiet out of habit. Cough or something when you come up behind me. I startle badly.	Aku berjalan tanpa suara karena kebiasaan. Batuk atau apalah kalau kamu mendekat dari belakang. Aku gampang kaget.
+Don't look at the bandage. It's mostly my spare shirt, and it was a good shirt.	Jangan lihat perbannya. Sebagian besar itu kemeja cadanganku, dan itu kemeja yang bagus.
+I can still keep watch sitting down. I've got very good at sitting down.	Aku tetap bisa berjaga sambil duduk. Aku sudah mahir sekali soal duduk.
+If you're going on past the lamps, go careful. I went quick, and look at me.	Kalau kamu mau lanjut melewati lampu-lampu, hati-hati. Aku dulu buru-buru, dan lihat aku sekarang.
+It only hurts when I laugh, so of course everyone's been funny all evening.	Sakitnya cuma kalau aku tertawa, jadi tentu saja semua orang melucu sepanjang malam.
+Behind me if you need a breath. I've got the front.	Di belakangku saja kalau perlu tarik napas. Biar aku yang di depan.
+Room for one more? Good. I was going stiff by that fire.	Masih ada tempat untuk satu lagi? Bagus. Badanku sudah kaku di dekat api itu.
+Keep it busy. I'll put one where it isn't looking.	Sibukkan dia. Biar kuhantam dari arah yang tidak ia lihat.
+I heard that from the fire. Which one's bothering you?	Aku dengar keributan itu dari api. Yang mana yang mengganggumu?
+Step left a little. I'd rather not singe a friend.	Geser sedikit ke kiri. Aku tak mau menghanguskan kawan.
+You've been making a racket. Let me help you finish it.	Ribut sekali kamu dari tadi. Sini, kubantu menyelesaikannya.
+Don't mind me. I'll be round the back of it.	Jangan pedulikan aku. Aku akan ada di belakangnya.
+Hold its eyes for me. I only need a second.	Buat dia terus menatapmu. Aku cuma butuh sedetik.
+I heard you from the fire. Thought you'd want company.	Aku mendengarmu dari api. Kupikir kamu butuh teman.
+Hold on, I'm with you!	Bertahanlah, aku bersamamu!
+That's the last of it. The kettle's still on if you want to sit.	Itu yang terakhir. Ketelnya masih di atas api kalau kamu mau duduk.
+Back to the fire for me. Shout if anything else follows you in.	Aku kembali ke api. Teriak saja kalau ada lagi yang membuntutimu masuk.
+Good work. I'll go and see what's left of my supper.	Kerja bagus. Aku mau lihat apa yang tersisa dari makan malamku.
+You'd have managed. Still, it was nice to stretch.	Kamu pasti bisa sendiri. Tapi lumayan juga buat meregangkan badan.
+That's my limit. I'm going back to the fire while I can still walk.	Sampai di situ batasku. Aku kembali ke api selagi masih bisa berjalan.
+I'm no use to you bleeding. Back to camp for me.	Aku tak ada gunanya buatmu kalau berdarah begini. Aku kembali ke perkemahan.
+That one hits harder than I do. I'm going to sit down before I fall down.	Yang itu memukul lebih keras daripada aku. Aku mau duduk sebelum jatuh.
+I need a bowl of something hot. I'll come out again when my hands stop shaking.	Aku butuh semangkuk sesuatu yang hangat. Aku keluar lagi kalau tanganku sudah berhenti gemetar.
+A cloudy green draught of polypore and vervain. Bitter enough to make the eyes water.	Ramuan hijau keruh dari jamur rak dan verbena. Pahitnya cukup untuk membuat mata berair.
+Ends poison	Menghentikan racun
+No poison takes hold	Racun tak mempan
+Fireward Potion	Ramuan Tolak Api
+Fireward	Tolak Api
+A pale blue draught of snow berries and frozen heartflower. The bottle is cold to hold.	Ramuan biru pucat dari beri salju dan bunga hati beku. Botolnya dingin saat digenggam.
+Fire and hot ground deal 50% less	Api dan tanah panas memberi kerusakan 50% lebih sedikit
+Frostward Potion	Ramuan Tolak Beku
+Frostward	Tolak Beku
+A deep orange draught of prickly pear and ginseng. It warms the hand through the glass.	Ramuan jingga pekat dari pir kaktus dan ginseng. Hangatnya terasa di tangan menembus kaca.
+Frost deals 50% less	Efek beku memberi kerusakan 50% lebih sedikit
+Slows do not take hold	Efek lambat tak mempan
+Ironhide Potion	Ramuan Kulit Besi
+Ironhide	Kulit Besi
+A thick brown draught of ground elm carapace bound in resin. It smells of bark and sap.	Ramuan cokelat kental dari karapas mahoni tumbuk yang diikat dengan damar. Baunya seperti kulit kayu dan getah.
+Armor +30%	Zirah +30%
+Spellward Potion	Ramuan Tolak Mantra
+Spellward	Tolak Mantra
+A violet draught of soulflower in springwater gel. Faint lights drift inside it.	Ramuan ungu dari bunga jiwa dalam jeli mata air. Cahaya-cahaya redup melayang di dalamnya.
+Resistance +30%	Ketahanan +30%
+Might Potion	Ramuan Keperkasaan
+A dark red draught of ginseng and wolf sinew, boiled down strong. It smells of iron.	Ramuan merah tua dari ginseng dan urat serigala, direbus sampai pekat. Baunya seperti besi.
+Damage +12%	Kerusakan +12%
+Swiftness Potion	Ramuan Kegesitan
+A light green draught of wind nettle and larkspur. It fizzes softly against the glass.	Ramuan hijau muda dari jelatang angin dan kembang taji. Desisnya lembut di balik kaca.
+Run 12% faster	Lari 12% lebih cepat
+Hawkeye Potion	Ramuan Mata Elang
+Hawkeye	Mata Elang
+A clear golden draught of carrot and marsh saffron. It catches every bit of light.	Ramuan emas bening dari wortel dan kuma-kuma rawa. Setiap secercah cahaya tertangkap olehnya.
+Critical chance +8%	Peluang kritis +8%
+Lasts {0} min	Bertahan {0} mnt
+Requires Level {0}	Butuh Level {0}
+Vanilla	Klasik
+Heel Hook	Kait Tumit
+Hamstring draws fleeing foes back toward you by %1.	Potong Urat menarik musuh yang kabur kembali ke arahmu sejauh %1.
+Brace, then rush up to 14 blocks along your aim. Only foes in your path are bowled aside.	Pasang kuda-kuda, lalu terjang hingga 14 blok searah bidikanmu. Hanya musuh di jalurmu yang terpental ke samping.
+Cut the Tendon	Putus Tendon
+Hamstring has an extra %1 chance to stun and recovers %2 sooner.	Potong Urat mendapat tambahan peluang %1 untuk membuat pusing dan pulih %2 lebih cepat.
+Draw a rising cleave across the pack. Recover 30% of damage as health.	Ayunkan tebasan naik menyapu kawanan musuh. Pulihkan 30% kerusakan sebagai nyawa.
+Stone Knuckle	Kepalan Batu
+Rock Fist gains %1 skill and recovers %2 sooner.	Tinju Batu mendapat %1 keahlian dan pulih %2 lebih cepat.
+Fault Hammer	Palu Patahan
+Rock Fist strikes %1 harder and costs %2 less mana.	Tinju Batu menghantam %1 lebih keras dan memakai mana %2 lebih sedikit.
+Set a snare ahead. It waits up to six seconds to catch and slow intruders.	Pasang jerat di depan. Jerat itu menunggu hingga enam detik untuk menangkap dan melambatkan penyusup.
+Pick off a single target up to 30 blocks away. A shot against a foe below one third health resets half its cooldown.	Tembak jatuh satu sasaran hingga sejauh 30 blok. Tembakan ke musuh yang nyawanya di bawah sepertiga memangkas separuh waktu pulihnya.
+Hold Breath	Tahan Napas
+Steady Aim lasts %1 longer and grants a ward worth %2 of your health.	Bidikan Mantap bertahan %1 lebih lama dan memberi pelindung senilai %2 nyawamu.
+Freeze nearby foes in place, then leave them slowed for 3 s.	Bekukan musuh di dekatmu hingga tak bergerak, lalu biarkan mereka melambat selama 3 detik.
+Ricochet	Pantulan
+Each wave of Arcane Missiles finds %1 more nearby foe.	Setiap gelombang Peluru Gaib mengenai %1 musuh lagi di dekatnya.
+Refracting Shell	Cangkang Pembias
+Casting Arcane Missiles wards you for %1 of your health.	Merapal Peluru Gaib melindungimu senilai %1 nyawamu.
+A column of fire erupts ahead for 2 s. Each beat lifts enemies off their feet.	Pilar api menyembur di depanmu selama 2 detik. Setiap denyutnya mengangkat musuh hingga melayang.
+Bellows	Ububan
+Widen the breath cone and extend its reach by %1.	Lebarkan kerucut semburan dan perpanjang jangkauannya sebesar %1.
+An orbiting band of flame burns foes between 2 and 6 blocks away for 4 s. Keep them on its rim.	Cincin api yang berputar membakar musuh pada jarak 2 sampai 6 blok selama 4 detik. Jaga mereka tetap di tepinya.
+Kiln Skin	Kulit Tanur
+Ward yourself for %1 of your health as you breathe fire.	Lindungi dirimu senilai %1 nyawamu saat menyemburkan api.
+The fire pushes enemies back by %1 and returns %2 of damage as health.	Apinya mendorong musuh mundur sejauh %1 dan mengembalikan %2 kerusakan sebagai nyawa.
+A vortex pulls enemies in a spiral toward the eye, slowing them for your next spell.	Pusaran menarik musuh berputar ke arah pusatnya, melambatkan mereka untuk mantramu berikutnya.
+Raise a wide barrier across your aim for 5 s. It pushes enemies back to the far side.	Dirikan penghalang lebar melintang di arah bidikanmu selama 5 detik. Penghalang itu mendorong musuh ke sisi seberang.
+Basalt Shell	Cangkang Basal
+Casting a technique grants a ward worth %1 of your health.	Memakai teknik memberi pelindung senilai %1 nyawamu.
+Gatehouse	Gardu Gerbang
+Earthen Wall holds enemies for %1 longer with a %2 chance to stun on contact.	Dinding Tanah menahan musuh %1 lebih lama dengan peluang %2 membuat pusing saat bersentuhan.
+Slipstream	Jejak Angin
+Spark Dash leaves pursuers slowed for %1 and costs %2 less mana.	Lesatan Percik membuat para pengejar melambat selama %1 dan memakai mana %2 lebih sedikit.
+Open Wound	Luka Menganga
+Gouge has a %1 chance to leave a bleeding wound.	Cungkil berpeluang %1 meninggalkan luka berdarah.
+Leave smoke for 8 s. You and allies inside can attack at full stealth. Slows nearby foes.	Tinggalkan asap selama 8 detik. Kamu dan kawan di dalamnya bisa menyerang dalam senyap penuh. Melambatkan musuh di dekatnya.
+Gouge returns %1 of damage as health and recovers %2 sooner.	Cungkil mengembalikan %1 kerusakan sebagai nyawa dan pulih %2 lebih cepat.
+Pinning Needles	Jarum Pemaku
+Each kunai has a %1 chance to stun a pursuer.	Setiap kunai berpeluang %1 membuat pengejar pusing.
+A sweeping inscription restores mana for each foe hit, up to three.	Goresan rajah yang menyapu memulihkan mana untuk setiap musuh yang terkena, hingga tiga.
+Repulsion	Tolakan
+Rune Blade drives foes back by %1 to make space.	Bilah Rajah mendorong musuh mundur sejauh %1 untuk memberi ruang.
+Rune Blade reaches %1 further and stuns %2 more often.	Bilah Rajah menjangkau %1 lebih jauh dan membuat pusing %2 lebih sering.
+Call four falling stars. Each impact also mends allies in the impact zone.	Panggil empat bintang jatuh. Setiap hantamannya juga memulihkan kawan di area hantaman.
+A world needs a name.	Dunia butuh nama.
+A name cannot end with a dot.	Nama tidak boleh diakhiri titik.
+"Short by three bars. Again."	"Kurang tiga batang. Lagi."
+"Rest a while."	"Beristirahatlah sejenak."
+"Bitey. Bitey Two. Big Bitey. Lunch."	"Gigit. Gigit Dua. Gigit Besar. Makan Siang."
+"Hob's turnips. Not for the market."	"Lobak Hob. Bukan untuk pasar."
+"High. High. Low. The year the lake came up to the door."	"Tinggi. Tinggi. Rendah. Tahun ketika danau naik sampai ke pintu."
+We will be the cathedral.	Kamilah yang akan menjadi balairung.
+Keep the thorns on your left.	Jaga duri-duri tetap di sebelah kirimu.
+The Walled Vault	Ruang Harta Bertembok
+The Hidden Geode	Geoda Tersembunyi
+The Starlit Hollow	Ceruk Bertabur Bintang
+Keep the water clear.	Jaga airnya tetap jernih.
+Read the caver's note	Baca catatan penjelajah gua
+The rope was old but it was all I had. Tell the cistern keepers the lower hall is dry.	Talinya sudah tua, tapi hanya itu yang kupunya. Bilang pada para penjaga bak air bahwa aula bawah kering.
+Go softly under the caps, for they are listening.	Melangkahlah pelan di bawah tudung-tudung jamur, sebab mereka sedang mendengarkan.
+The big one breathes out her children when she is hurt.	Yang besar akan mengembuskan anak-anaknya saat ia terluka.
+Step on all three plates within ten seconds to open the puffball.	Injak ketiga lempeng dalam sepuluh detik untuk membuka jamur bola.
+It was a tree once, and it remembers being cut.	Dulu ini sebatang pohon, dan ia ingat saat ditebang.
+Rest here, and let the moss mend what it can. Take nothing you cannot give back.	Beristirahatlah di sini, dan biarkan lumut memulihkan apa yang bisa ia pulihkan. Jangan ambil apa pun yang tak bisa kamu kembalikan.
+Something big walks past at night, slow as a hill, smelling of rot. Tonight I follow it.	Sesuatu yang besar lewat di malam hari, lamban seperti bukit, berbau busuk. Malam ini aku akan mengikutinya.
+Hold the gate until relieved.	Pertahankan gerbang sampai digantikan.
+He held the bridge.	Ia mempertahankan jembatan.
+Life Potion	Ramuan Nyawa
+Cactus Potion	Ramuan Kaktus
+Mana Potion	Ramuan Mana
+Travel remedy	Obat perjalanan
+{0} meal	Hidangan {0}
+Meal	Hidangan
+Companion	Rekan
+Return - {0}	Kembali - {0}
+{0} steps   +{1}	{0} langkah   +{1}
+{0} steps{1}	{0} langkah{1}
+Beacon	Suar
+Hits mend the most wounded nearby ally, including pets.	Serangan memulihkan kawan terdekat yang paling terluka, termasuk peliharaan.
+Reversal	Serang Balik
+Strike while hurt to shove surrounding foes away.	Menyerang saat terluka akan mendorong musuh di sekitarmu menjauh.
+Gather nearby enemies around the one you strike.	Kumpulkan musuh di dekatnya di sekeliling musuh yang kamu serang.
+Grapnel	Kait
+Drag a distant enemy toward you on hit.	Tarik musuh yang jauh ke arahmu saat seranganmu kena.
+Wildfire	Api Liar
+Hit a poisoned foe to spread the burn to its neighbors.	Serang musuh yang keracunan untuk menyebarkan bakarannya ke musuh di sekitarnya.
+Ambush	Sergap
+Open on a healthy foe with a stunning critical hit.	Buka serangan ke musuh yang masih segar dengan pukulan kritis yang membuat pusing.
+Nightshade	Kecubung
+Poison healthy targets on your opening strike.	Racuni sasaran yang masih segar dengan serangan pembukamu.
+Shatter	Remuk
+Burst a slowed or stunned target for area damage.	Ledakkan sasaran yang melambat atau pusing untuk kerusakan area.
+Critical hits throw a foe upward for a follow-up.	Pukulan kritis melempar musuh ke atas untuk serangan lanjutan.
+Pursuit	Kejar
+Snag a fleeing foe and slow it to a crawl.	Jerat musuh yang kabur dan lambatkan sampai merangkak.
+Fault	Patahan
+Heavy blows stagger the pack around your target.	Pukulan berat membuat kawanan di sekitar sasaranmu terhuyung.
+Split a hit between up to two additional foes.	Bagi satu serangan ke paling banyak dua musuh lain.
+Draw a foe attacking an ally onto yourself.	Alihkan musuh yang menyerang kawan ke dirimu.
+Lifetide	Pasang Hayat
+Critical hits heal you and nearby party members.	Pukulan kritis memulihkanmu dan anggota rombongan di dekatmu.
+Snare	Jerat
+Ground airborne foes and pin them briefly.	Jatuhkan musuh yang melayang dan tahan mereka sejenak.
+Hits on a wounded foe ignite a blast around it.	Serangan ke musuh yang terluka memicu ledakan di sekitarnya.
+Silence	Bungkam
+Interrupt a foe during its attack windup.	Gagalkan musuh saat ia bersiap menyerang.
+Siphon	Sedot
+Below half life, steal health with a hit.	Saat nyawamu di bawah separuh, curi nyawa dengan seranganmu.
+Whiteout	Badai Putih
+Slow your target and nearby enemies in a frost field.	Lambatkan sasaranmu dan musuh di sekitarnya dalam medan beku.
+Plunge	Terjun
+Strike while falling to slam nearby enemies outward.	Serang sambil jatuh untuk menghempaskan musuh di sekitarmu ke luar.
+Crosswind	Angin Silang
+Moving strikes sweep enemies sideways out of your path.	Serangan sambil bergerak menyapu musuh ke samping dari jalurmu.
+Aftershock	Gempa Susulan
+Every fifth hit echoes through the target and its pack.	Setiap serangan kelima bergema menembus sasaran dan kawanannya.
+{0} {1}  {2}  {3}.{4}s cooldown	{0} {1}  {2}  Waktu pulih {3},{4} dtk
+This world is open in NovaServer on this PC. Leave through the Start Menu.\n	Dunia ini sedang dibuka di NovaServer di PC ini. Keluarlah lewat Menu Awal.\n
+NovaServer has this world open. Stop the server before deleting it.	NovaServer sedang membuka dunia ini. Hentikan server sebelum menghapusnya.
+NovaServer on this PC has that world open but is not ready yet. Try again in a moment.	NovaServer di PC ini sedang membuka dunia itu, tapi belum siap. Coba lagi sebentar lagi.
+Puffling	Bolacil
+Tap {0} to hook or detach. Steer to swing. Hold {1} to reel in.	Ketuk {0} untuk mengait atau melepas. Arahkan untuk berayun. Tahan {1} untuk menggulung tali.
+{0} of {1} gathered	{0} dari {1} terkumpul
+{0} of {1} cooked	{0} dari {1} dimasak
+Deliver supplies	Antar perbekalan
+Collect supplies	Ambil perbekalan
+Gather in {0}	Kumpulkan di {0}
+BRING TO	Bawa ke
+The one who asked{0}	Si peminta{0}
+The one who asked in {0}	Si peminta di {0}
+The guild hall{0}	Balai serikat{0}
+The guild hall in {0}	Balai serikat di {0}
+Dungeon quests	Misi ruang bawah tanah
+Hall and dungeon quests	Misi balai dan ruang bawah tanah
+({0} already handed over)	({0} sudah diserahkan)
+. Take them back to the one who asked	. Bawa kembali ke si peminta
+. Take them back to the hall	. Bawa kembali ke balai
+An orange, honeycombed cap that grows in the dark.	Tudung jamur jingga berpola sarang lebah yang tumbuh dalam gelap.
+See the lamps along the bank? Follow their reflection to the ferry.	Lihat lampu-lampu di sepanjang tepian? Ikuti pantulannya sampai ke perahu tambang.
+The ferry runs again. Step aboard at either landing past the bridge.	Perahu tambang berlayar lagi. Naiklah dari dermaga mana saja di seberang jembatan.
+The shutters are up! I kept a tray of biscuits for the sheep.	Daun jendelanya sudah terbuka! Kusisihkan senampan biskuit untuk domba-domba.
+The crow got home safely. Mind those inward tracks by the water.	Gagaknya sudah pulang dengan selamat. Awas jejak berjari menghadap ke dalam di tepi air.
+Birch Curls	Ikal Cemara
+Bell Pods	Polong Lonceng
+Night Pear	Pir Malam
+Cradle Acorn	Biji Ek Buaian
+Pine Tears	Air Mata Pinus
+Moonprint Moss	Lumut Tapak Bulan
+Fiddleheads	Pucuk Pakis
+Lily Dew	Embun Lili
+Thimblecap	Tudung Bidal
+Brush Tails	Ekor Kuas
+Hearthberries	Beri Perapian
+Clover Fiber	Serat Semanggi
+Puff Down	Bulu Kapuk
+Window Ivy	Sulur Jendela
+Shed Crown	Mahkota Luruh
+Moth Silk	Sutra Ngengat
+Lake Glass	Kaca Danau
+Star Iron	Besi Bintang
+Honeycomb	Sarang Madu
+Pillow Wool	Wol Bantal
+Wick Tuft	Jumbai Sumbu
+Knotted Heartwood	Galih Bersimpul
+Spring Silk	Sutra Pegas
+Hollow Heel	Tumit Hampa
+Glasswing Pane	Lembar Sayap Kaca
+Braided Bell Rope	Tali Lonceng Kepang
+Skater Fin	Sirip Peluncur
+Empty Swarm Cage	Sangkar Kawanan Kosong
+Etched Chalk	Kapur Terukir
+Spare Shadow	Bayangan Cadangan
+Stolen Lamp	Lampu Curian
+Butterfin	Sirip Mentega
+Pocket Pike	Ikan Saku
+Moon Saucer	Piring Bulan
+Chimney Eel	Belut Cerobong
+Grandfather's Button	Kancing Kakek
+Cradle Flour	Tepung Buaian
+Hearthberry Jam	Selai Beri Perapian
+Chimney Oil	Minyak Cerobong
+Pear Pocket	Pastel Pir
+Honey Carrot	Wortel Madu
+Nectar Drop	Tetes Nektar
+Butterfin Roll	Gulung Sirip Mentega
+Shepherd's Biscuit	Biskuit Gembala
+Ferryman's Stew	Semur Tukang Sampan
+Dewglass Lantern	Lentera Kaca Embun
+Crow's Postbag	Tas Pos Gagak
+Stargazer's Reel	Gulungan Penatap Bintang
+Tracker's Scarf	Syal Pelacak
+Wooden Decoy	Boneka Pengecoh
+Folding Hammock	Hamok Lipat
+Hollow Clogs	Bakiak Hampa
+Viewing Box	Kotak Intip
+Climbing Line	Tali Panjat
+Skater Rudder	Kemudi Peluncur
+Moth Lantern	Lentera Ngengat
+Trail Chalk	Kapur Jejak
+Stitched Shadow	Bayangan Jahitan
+Bronze Tongue	Lidah Perunggu
+Orchard Basket	Keranjang Kebun
+Surveyor's Lens	Lensa Juru Ukur
+Guest's Cape	Jubah Tamu
+Mothwing Sail	Layar Sayap Ngengat
+Old Gulp's Pearl	Mutiara Si Tua Glek
+Toll Chest	Peti Cukai
+Night Mail Scarf	Syal Pos Malam
+Burrow Chart	Peta Liang
+Bell Diver's Boots	Sepatu Bot Penyelam Lonceng
+Pippin Hat	Topi Pipin
+Tiny Carved Cup	Cangkir Ukir Mungil
+Waterproof Map Case	Tabung Peta Tahan Air
+Foxbrush Lure	Umpan Ekor Rubah
+Bell Rattle	Kerincingan Lonceng
+Smoked Pike	Ikan Saku Asap
+Night Pear Tart	Tart Pir Malam
+Fiddlehead Soup	Sup Pucuk Pakis
+Thimble Skewer	Sate Bidal
+Camp Pillow	Bantal Kemah
+Button Hare	Terwelu Kancing
+Candle Fawn	Anak Rusa Lilin
+Pillow Sheep	Domba Bantal
+Inkwell Snail	Siput Tinta
+Lantern Moth	Ngengat Lentera
+Teacup Toad	Kodok Cangkir
+Pearmouse	Tikus Pir
+Ribbon Otter	Berang-berang Pita
+Bellbill	Paruh Lonceng
+Dandelion Bat	Kelelawar Randa Tapak
+Pondback Turtle	Kura-kura Punggung Kolam
+Letter Crow	Gagak Surat
+Crown Stag	Rusa Mahkota
+Bramble Sow	Babi Semak Duri
+Orchard Bear	Beruang Kebun
+Cathedral Owl	Burung Hantu Balairung
+Bell Crab	Kepiting Lonceng
+Moss Giant	Raksasa Lumut
+Wick Wolf	Serigala Sumbu
+Velvet Lynx	Kucing Hutan Beludru
+False Fawn	Anak Rusa Gadungan
+Thimble Spider	Laba-laba Bidal
+Hollow Jack	Jaka Hampa
+Briar Shepherd	Gembala Onak
+Burrling	Duricil
+Glasswing Hornet	Tawon Sayap Kaca
+Lily Maw	Rahang Lili
+Drowned Bellman	Penabuh Lonceng Tenggelam
+Silt Skater	Peluncur Lumpur
+Mirror Carp	Ikan Mas Cermin
+Lantern Thief	Pencuri Lentera
+Mothkeeper	Penjaga Ngengat
+Chalk Knight	Kesatria Kapur
+The Late Traveler	Musafir Larut Malam
+The Long Hare	Terwelu Panjang
+Nine-Lantern Doe	Rusa Sembilan Lentera
+Traveling Orchard	Kebun Berjalan
+The Empty Suit	Setelan Kosong
+Mother Clapper	Induk Bandul
+Duke Pippin	Adipati Pipin
+The Missing Star	Bintang yang Hilang
+The Last Guest	Tamu Terakhir
+Last Brood Queen	Ratu Induk Terakhir
+Old Gulp	Si Tua Glek
+The Antler Gate	Gerbang Tanduk Rusa
+Hundred Feet	Kaki Seratus
+Hobb	Hobb
+Miri	Miri
+Orro	Orro
+Aunt Nettle	Bibi Jelatang
+Old Wick	Pak Tua Sumbu
+Smoke Pump	Pompa Asap
+From milk birches. Seal a map case with pine tears.	Dari pohon cemara susu. Segel tabung peta dengan air mata pinus.
+Pair this with a reed pipe to make a fishing rattle.	Padukan dengan seruling gelagah untuk membuat kerincingan pancing.
+Leave one at the Last Picnic or distract an orchard bear.	Tinggalkan satu di Piknik Terakhir, atau alihkan perhatian beruang kebun.
+Prints shine at dusk. Cross water to lose a hunting wolf.	Jejaknya bersinar saat senja. Seberangi air untuk mengecoh serigala pemburu.
+Moon Saucers rise to nectar, even before sunset.	Piring Bulan naik mengejar nektar, bahkan sebelum matahari terbenam.
+The living fan springs back under a falling traveler.	Kipas hidup ini memantul balik di bawah pengembara yang jatuh.
+Gather at dawn for an extra drop. Useful for lanterns.	Kumpulkan saat fajar untuk setetes tambahan. Berguna untuk lentera.
+Drop one at the Reed Organ to mend its highest note.	Taruh satu di Organ Gelagah untuk memperbaiki nada tertingginya.
+Drop at the Moth Loom to mend its spindle.	Taruh di Alat Tenun Ngengat untuk memperbaiki gelendongnya.
+Drop in Wickwater to open the bakery window.	Taruh di Telaga Sumbu untuk membuka jendela toko roti.
+Drop in Wickwater to finish a Letter Crow's delivery.	Taruh di Telaga Sumbu untuk menuntaskan kiriman seekor Gagak Surat.
+Drop in Wickwater to restore Pella's lamplights.	Taruh di Telaga Sumbu untuk menyalakan lagi lampu-lampu Pella.
+Drop by the ferry in Wickwater to restore its chime.	Taruh di dekat perahu tambang di Telaga Sumbu untuk memulihkan dentingnya.
+The Late Traveler leaves this behind. Stitch with silk.	Musafir Larut Malam meninggalkan ini. Jahit dengan sutra.
+Drop at the inn to rehang the landing bell.	Taruh di penginapan untuk menggantung lagi lonceng dermaga.
+Gather with a Dewglass Lantern for a second shard.	Kumpulkan dengan Lentera Kaca Embun untuk serpihan kedua.
+Roll in fiddleheads for an otter or simmer in stew.	Gulingkan dalam pucuk pakis untuk berang-berang, atau rebus dalam semur.
+Smoke over a fire to make travel rations.	Asapi di atas api untuk membuat bekal perjalanan.
+Press for oil. A rattling line brings more to the hook.	Peras untuk diambil minyaknya. Tali pancing yang berkerincing memancing lebih banyak ke kail.
+Offer this to a Pearmouse.	Berikan ini kepada Tikus Pir.
+Offer this to a Button Hare.	Berikan ini kepada Terwelu Kancing.
+Offer this to a Teacup Toad.	Berikan ini kepada Kodok Cangkir.
+Offer this to a Ribbon Otter.	Berikan ini kepada Berang-berang Pita.
+Feed a Pillow Sheep or drop at the giant's breakfast.	Beri makan Domba Bantal, atau taruh di sarapan sang raksasa.
+Drop to point out a route to the party.	Taruh untuk menunjukkan rute kepada rombongan.
+Walk the lake bed. Jump to swim up.	Berjalanlah di dasar danau. Lompat untuk berenang naik.
+Extra pears when gathering. Drop at the mill below to start the lift.	Pir tambahan saat memetik. Taruh di kincir di bawah untuk menjalankan pengangkatnya.
+Petals follow your dodge.	Kelopak bunga mengikuti hindaranmu.
+Pin the Last Guest's hem and repel a Mothkeeper.	Sematkan ujung jubah Tamu Terakhir dan usir Penjaga Ngengat.
+A warning sounds when a hunter picks up your tracks.	Peringatan berbunyi saat seorang pemburu menemukan jejakmu.
+Carry while fishing the Glades for more Pocket Pike.	Bawa saat memancing di Padang Rembulan untuk lebih banyak Ikan Saku.
+Carry while fishing the Glades for more Chimney Eels.	Bawa saat memancing di Padang Rembulan untuk lebih banyak Belut Cerobong.
+Listen for a second click when a large fish strains the line.	Dengarkan bunyi klik kedua saat ikan besar menegangkan tali.
+Carry on a boat for quicker turns.	Bawa di perahu untuk berbelok lebih cepat.
+Drop one to shake off a wolf or a Late Traveler.	Taruh satu untuk mengecoh serigala atau Musafir Larut Malam.
+Drop near Old Gulp to stop his charge.	Taruh di dekat Si Tua Glek untuk menghentikan terjangannya.
+Follow the masked thieves. Drop a stolen lamp here and I'll light the bridge.	Ikuti para pencuri bertopeng. Taruh lampu curian di sini, nanti kunyalakan jembatannya.
+Follow little hoofprints north to the tower at dusk. Bring the bronze tongue back to our bridge.	Ikuti jejak kuku kecil ke utara sampai ke menara saat senja. Bawa lidah perunggu itu kembali ke jembatan kami.
+Grind a cradle acorn into flour. Drop some here and I'll open the bakery window.	Giling biji ek buaian jadi tepung. Taruh sedikit di sini, nanti kubuka jendela toko roti.
+My star fell down the well. Look east for a cracked white dome. There's a stair beneath it.	Bintangku jatuh ke dalam sumur. Carilah kubah putih yang retak di timur. Ada tangga di bawahnya.
+Square heels are travelers. Two long toes mean hare. Four toes pointing in? That's no fawn.	Jejak tumit persegi itu pengembara. Dua jari panjang artinya terwelu. Empat jari menghadap ke dalam? Itu bukan anak rusa.
+I traded my boat for a turtle. Have a look beneath the pear tree.	Perahuku kutukar dengan seekor kura-kura. Coba lihat di bawah pohon pir.
+White Boughs	Dahan Putih
+Lantern Meadows	Padang Lentera
+Mirrorwater	Air Cermin
+Folded Hills	Bukit Lipat
+Hushwood	Hutan Hening
+Starfall Hollows	Ceruk Hujan Bintang
+Wickwater	Telaga Sumbu
+The Drowned Bell Tower	Menara Lonceng Tenggelam
+The Orchard Under the Hill	Kebun di Bawah Bukit
+The Observatory Below	Observatorium Bawah
+Palace of Empty Coats	Istana Mantel Kosong
+The Hollow Crown	Mahkota Hampa
+The Inn with Two Front Doors	Penginapan Dua Pintu Depan
+The Upside-Down Orchard	Kebun Terbalik
+Seven Sleepers	Tujuh Penidur
+The Crow Exchange	Bursa Gagak
+The Dry Ferry	Penyeberangan Kering
+The Crooked Mile	Mil Berliku
+The Bathhouse Spring	Mata Air Pemandian
+The Moth Loom	Alat Tenun Ngengat
+The Last Picnic	Piknik Terakhir
+The Split Star	Bintang Terbelah
+The Reed Organ	Organ Gelagah
+The Painted Ford	Arungan Berlukis
+The Hundred-Footed Bandit	Bandit Berkaki Seratus
+The Great Crossing	Penyeberangan Agung
+A Night Without Lamps	Malam Tanpa Lampu
+The Falling Garden	Taman Berguguran
+The Fog Choir	Paduan Suara Kabut
+Breakfast for a Giant	Sarapan untuk Raksasa
+The Lantern Regatta	Lomba Perahu Lentera
+Needs a heart.	Butuh satu inti.
+(heart required)	(perlu inti)
+Reforge to level {0}	Tempa ulang ke level {0}
+Raise rarity one tier with gemstones	Naikkan kelangkaan satu tingkat dengan batu permata
+Moonlit Glades - {0}	Padang Rembulan - {0}
+I've an order in for trailrunner boots, and roadside vervain steeped into the leather is what keeps feet from blistering on long roads. Could you pick {0} and bring them to the hall?	Aku dapat pesanan sepatu bot pelari jejak, dan verbena pinggir jalan yang direndam ke dalam kulitnya itulah yang mencegah kaki lecet di perjalanan jauh. Bisakah kamu memetik {0} tangkai dan membawanya ke balai?
+My dye vats need roadside vervain to set a fast blue, and the market's only three days off. Please gather {0} and bring them to the hall.	Tong-tong celupku butuh verbena pinggir jalan supaya warna birunya awet, dan hari pasar tinggal tiga hari lagi. Tolong kumpulkan {0} tangkai dan bawa ke balai.
+I'm stitching waterproof cloaks for the coming rains and I've run out of amber resin to seal the seams. Could you gather {0} and bring them to the hall?	Aku sedang menjahit jubah tahan air untuk musim hujan nanti, dan damar ambar untuk menyegel jahitannya sudah habis. Bisakah kamu mengumpulkan {0} gumpal dan membawanya ke balai?
+Amber resin sets the stones in my echo pendants, and my last jar has gone cloudy on me. Would you collect {0} and bring them to the hall?	Damar ambar merekatkan batu di liontin-liontin gemaku, dan stoples terakhirku malah jadi keruh. Maukah kamu mengumpulkan {0} gumpal dan membawanya ke balai?
+I bake for the whole lane, and nobody buys my honeyed seedcakes without larkspur seed on top. Could you gather {0} seed heads and bring them to the hall?	Aku membuat kue untuk seluruh gang, dan tak ada yang mau membeli kue biji bermaduku tanpa taburan biji kembang taji. Bisakah kamu mengumpulkan {0} tangkai biji dan membawanya ke balai?
+My hives sicken in damp weather, and a little larkspur seed in the smoker settles the bees. Please gather {0} and bring them to the hall before the rains come.	Sarang-sarang lebahku sakit-sakitan saat cuaca lembap, dan sedikit biji kembang taji di pengasap bisa menenangkan lebah-lebahku. Tolong kumpulkan {0} tangkai dan bawa ke balai sebelum musim hujan tiba.
+The last fever used up every nettle poultice in the sick room at the back of the hall. Could you cut {0} wind nettle and bring them to the hall? Do wear gloves.	Demam yang lalu menghabiskan semua tapal jelatang di ruang rawat di belakang balai. Bisakah kamu memotong {0} tangkai jelatang angin dan membawanya ke balai? Jangan lupa pakai sarung tangan, ya.
+Wind nettle spins into the strongest thread there is, and I've a sail to finish on my loom before the boats go out. Please gather {0} and bring them to the hall.	Jelatang angin bisa dipintal jadi benang terkuat yang ada, dan aku harus menyelesaikan sebuah layar di alat tenunku sebelum perahu-perahu melaut. Tolong kumpulkan {0} tangkai dan bawa ke balai.
+The guards drink my clearwater tonic on night watch, and the road crew finished off the last batch. Could you cut {0} birch polypore and bring them to the hall?	Para pengawal meminum tonik air jernihku saat jaga malam, dan kru jalan sudah menghabiskan racikan terakhir. Bisakah kamu memotong {0} jamur kuping cemara dan membawanya ke balai?
+Dried birch polypore holds an ember for a whole day, and the lamps I keep for the hall keep going out on the road. Please bring {0} to the hall.	Jamur kuping cemara yang dikeringkan bisa menyimpan bara seharian penuh, sedangkan lampu-lampu yang kurawat untuk balai terus padam di jalan. Tolong bawa {0} buah ke balai.
+Marsh saffron makes the only gold ink that won't fade on the guild's charters, and my pot has run dry. Could you pick {0} and bring them to the hall?	Kuma-kuma rawa adalah satu-satunya bahan tinta emas yang tak pudar di piagam-piagam serikat, dan botolku sudah kering. Bisakah kamu memetik {0} kuntum dan membawanya ke balai?
+There's a wedding feast in the hall this week and the rice needs marsh saffron. Please gather {0} and bring them to my kitchen at the hall, and I'll save you a plate.	Minggu ini ada pesta pernikahan di balai, dan nasinya butuh kuma-kuma rawa. Tolong kumpulkan {0} kuntum dan bawa ke dapurku di balai, nanti kusisihkan sepiring untukmu.
+A courier has ordered trailrunner boots from me, and only greywolf sinew stitches a sole that lasts the long roads. Could you take {0} from the wolves and bring it to the hall?	Seorang kurir memesan sepatu bot pelari jejak dariku, dan hanya urat serigala kelabu yang bisa menjahit sol yang tahan di perjalanan jauh. Bisakah kamu mengambil {0} dari serigala dan membawanya ke balai?
+An echo pendant lets a lost child hear their mother's call, and I've a worried mother waiting on one at my bench. Could you take {0} echo membrane from the bats and bring it to the hall?	Liontin gema membuat anak yang tersesat bisa mendengar panggilan ibunya, dan seorang ibu yang cemas sedang menunggu pesanannya di meja kerjaku. Bisakah kamu mengambil {0} selaput gema dari kelelawar dan membawanya ke balai?
+The harvest fair wants my honeyed seedcakes, and hornet honeycomb is the sweetest there is, if you can get it. Could you take {0} from the hornets and bring it to the hall?	Pekan raya panen menginginkan kue biji bermaduku, dan sarang madu tawon adalah yang paling manis, kalau kamu bisa mendapatkannya. Bisakah kamu mengambil {0} dari tawon dan membawanya ke balai?
+We've had a fire on the lane, and meadow gel cools a nettle poultice enough to soothe the burns. Could you take {0} meadow gel from the green slimes and bring it to the sick room at the hall?	Baru saja ada kebakaran di gang, dan jeli padang bisa mendinginkan tapal jelatang sampai cukup sejuk untuk meredakan luka bakar. Bisakah kamu mengambil {0} jeli padang dari lendir hijau dan membawanya ke ruang rawat di balai?
+Springwater gel is what keeps the clearwater tonic I brew for the fever ward clear. Could you take {0} from the blue slimes and bring it to the hall?	Jeli mata airlah yang membuat tonik air jernih yang kuracik untuk bangsal demam tetap bening. Bisakah kamu mengambil {0} dari lendir biru dan membawanya ke balai?
+The town needs a new scrivener's signet, and unless I carve it from scriven bone the seal won't hold. Could you take {0} from the skeletons and bring it to the hall?	Kota butuh cincin stempel juru tulis yang baru, dan kalau tidak kuukir dari tulang goresan, segelnya tak akan kuat. Bisakah kamu mengambil {0} dari kerangka dan membawanya ke balai?
+The quarry crew want lodestone gauntlets from my forge to catch falling tools, and that takes real rockling lodestone. Could you take {0} from the rocklings and bring it to the hall?	Kru tambang batu ingin sarung tangan batu magnet dari bengkelku untuk menangkap perkakas yang jatuh, dan itu butuh batu magnet batucil asli. Bisakah kamu mengambil {0} dari batucil dan membawanya ke balai?
+The harbour pilot has ordered a tidebreak mantle from me before the storms, and it's sewn with tideplate shell. Could you take {0} from the crabs and bring it to the hall?	Pandu pelabuhan memesan mantel pemecah ombak dariku sebelum musim badai, dan mantel itu dijahit dengan cangkang lempeng pasang. Bisakah kamu mengambil {0} dari kepiting dan membawanya ke balai?
+The town's scouts have asked me to weave them a veilweave coat that hides its wearer at dusk. Could you take {0} vesper veil from the frighteners and bring it to the hall?	Para pengintai kota memintaku menenun jaket anyam selubung yang menyembunyikan pemakainya saat senja. Bisakah kamu mengambil {0} selubung senjakala dari para penyeram dan membawanya ke balai?
+The caravans leave next week and want wayfarer's wraps, and only gnoll braid makes a wrap that never frays. Could you take {0} from the gnolls and bring it to the hall?	Kafilah berangkat minggu depan dan menginginkan pembalut musafir, dan hanya kepang gnoll yang bisa dibuat jadi pembalut yang tak pernah berjumbai. Bisakah kamu mengambil {0} dari gnoll dan membawanya ke balai?
+The guard captain wants a knucklebone collar from me to turn a blade at the throat, and it's set with ogre knucklestone. Could you take {0} from the ogres and bring it to the hall?	Kapten pengawal memesan kalung tulang kepal dariku untuk menangkis bilah di leher, dan kalung itu bertatahkan batu kepal buto. Bisakah kamu mengambil {0} dari buto dan membawanya ke balai?
+Two guards are waiting on me for elmward cuirasses, light as wood and hard as iron. Could you take {0} elm carapace from the bark beetles and bring it to the hall?	Dua pengawal sedang menunggu zirah dada tameng mahoni dariku, yang ringan seperti kayu tapi keras seperti besi. Bisakah kamu mengambil {0} karapas mahoni dari kumbang kulit kayu dan membawanya ke balai?
+My firekeeper's cordial keeps the night watch warm through winter, and coalheart wax is the heart of it. Could you take {0} from the fire beetles and bring it to the hall?	Sari penjaga apiku menghangatkan para peronda malam sepanjang musim dingin, dan lilin hati arang adalah intinya. Bisakah kamu mengambil {0} dari kumbang api dan membawanya ke balai?
+In a dry spell nothing lifts the farmhands I cook for like rainsong broth, and that needs rain bladder. Could you take {0} from the spitters and bring it to the hall?	Di musim kemarau tak ada yang bisa membangkitkan semangat para buruh tani yang kumasakkan seperti kaldu lagu hujan, dan kaldu itu butuh kantong hujan. Bisakah kamu mengambil {0} dari para peludah dan membawanya ke balai?
+The ferryman's boots keep splitting in the water, and only soles of river scute will last him. Could you take {0} from the crocodiles and bring it to my bench at the hall?	Sepatu bot si tukang sampan terus robek di air, dan hanya sol dari sisik sungai yang bisa awet untuknya. Bisakah kamu mengambil {0} dari buaya dan membawanya ke meja kerjaku di balai?
+The gravewort broth I cook for the sick gets the weakest back on their feet, and its secret is grave mycelium. Could you take {0} from the zombies and bring it to the hall?	Kaldu rumput kubur yang kumasak untuk orang sakit bisa membuat yang paling lemah berdiri lagi, dan rahasianya adalah miselium kubur. Bisakah kamu mengambil {0} dari zombi dan membawanya ke balai?
+The gatewright's ring that opens the old town gates has worn out, and I can't make another without a rune bearing. Could you take {0} from the golems and bring it to the hall?	Cincin pandai gerbang yang membuka gerbang-gerbang kota tua sudah aus, dan aku tak bisa membuat yang baru tanpa bantalan rajah. Bisakah kamu mengambil {0} dari golem dan membawanya ke balai?
+A last-light amulet keeps the dead from waking, and the graveyard by my shrine badly needs one. Could you take {0} phylactery shard from the liches and bring it to the hall?	Jimat cahaya terakhir menjaga orang mati agar tak bangun, dan kuburan di samping kuilku sangat membutuhkannya. Bisakah kamu mengambil {0} serpih wadah jiwa dari penyihir mayat dan membawanya ke balai?
+The pass guides need frostpath cloaks from me before the snow, and nothing is warmer than winter fleece. Could you take {0} from the mammoths and bring it to the hall?	Para pemandu celah gunung butuh jubah jalur beku dariku sebelum salju turun, dan tak ada yang lebih hangat daripada bulu musim dingin. Bisakah kamu mengambil {0} dari mamut dan membawanya ke balai?
+My furnaceworker's mitts have burned through at the forge, and only a crucible heart makes a pair that holds. Could you take {0} from the ember golems and bring it to the hall?	Sarung tangan pekerja tungkuku sudah bolong terbakar di bengkel, dan hanya inti kowi yang bisa membuat sepasang yang awet. Bisakah kamu mengambil {0} dari golem bara dan membawanya ke balai?
+A snowblind signet keeps a traveller's eyes safe on glaring snow, and I cut them from a rime lens. Could you take {0} from the snow golems and bring it to the hall?	Cincin stempel buta salju menjaga mata pengembara di salju yang menyilaukan, dan aku mengasahnya dari lensa embun beku. Bisakah kamu mengambil {0} dari golem salju dan membawanya ke balai?
+My oracle's tisane brings clear dreams to the troubled, and it's brewed from oracle reed. Could you take {0} from the mire oracles and bring it to the hall?	Seduhan peramalku memberi mimpi jernih bagi yang gelisah, dan seduhan itu dibuat dari gelagah peramal. Bisakah kamu mengambil {0} dari peramal paya dan membawanya ke balai?
+The fire watch has ordered a set of ember runner's mail from me, the kind a runner can pass through fire in. Could you take {0} cindered tine from the cinder harts and bring it to the hall?	Regu jaga api memesan satu set zirah rantai pelari bara dariku, zirah yang membuat pelari bisa menembus api. Bisakah kamu mengambil {0} ujung tanduk hangus dari rusa bara dan membawanya ke balai?
+The night nurse has asked me for a mothlight stole that glows softly in the dark. Could you take {0} lantern silk from the lumen moths and bring it to the hall?	Perawat malam memintaku membuatkan selendang cahaya ngengat yang berpendar lembut dalam gelap. Bisakah kamu mengambil {0} sutra lentera dari ngengat cahaya dan membawanya ke balai?
+I blow the glass for the town's lanterns, and prism salt is what makes it clear. My last crate cracked in the cold. Could you chip out {0} and bring it to the hall?	Aku meniup kaca untuk lentera-lentera kota, dan garam prismalah yang membuatnya bening. Peti terakhirku retak kena dingin. Bisakah kamu mencungkil {0} bongkah dan membawanya ke balai?
+Vein violet steadies shaking hands, and half the miners' families have come to me asking for it. Please pick {0} and bring them to the hall.	Violet urat menenangkan tangan yang gemetar, dan separuh keluarga penambang sudah datang memintanya padaku. Tolong petik {0} tangkai dan bawa ke balai.
+I weave the burial linen for the town, and only tomb flax lasts in the ground. Could you cut {0} and bring it to the hall?	Aku menenun kain kafan untuk kota, dan hanya rami makam yang awet di dalam tanah. Bisakah kamu memotong {0} ikat dan membawanya ke balai?
+Cipher amber has tiny letters caught inside it, and I think they finish a sentence of the old script I've chased for years. Please bring {0} pieces to the hall.	Ambar sandi menyimpan huruf-huruf mungil di dalamnya, dan kurasa huruf-huruf itu melengkapi sebuah kalimat aksara kuno yang sudah bertahun-tahun kukejar. Tolong bawa {0} keping ke balai.
+I keep the signal lamp on the tower, and its lens has lost a facet. Mirror pearl ground fine mends it like nothing else. Could you find {0} and bring them to the hall?	Aku menjaga lampu isyarat di menara, dan lensanya kehilangan satu sisi. Mutiara cermin yang digiling halus memperbaikinya tanpa tanding. Bisakah kamu menemukan {0} butir dan membawanya ke balai?
+I make the night tea the watchmen drink to stay sharp, and moonwater cress is the only leaf that works. Please gather {0} and bring them to the hall.	Aku membuat teh malam yang diminum para peronda supaya tetap waspada, dan selada air bulan satu-satunya daun yang manjur. Tolong kumpulkan {0} ikat dan bawa ke balai.
+A fever is going round the children I deliver, and feverfew of the deep brings it down in a night. Could you pick {0} and bring them to the hall quickly?	Demam sedang menjangkiti anak-anak yang dulu kubantu lahirkan, dan daun demam kedalaman bisa menurunkannya dalam semalam. Bisakah kamu memetik {0} helai dan membawanya ke balai secepatnya?
+Merchants pay double for blind morel stew in the inn's kitchen, and I've promised one for the market dinner. Please find {0} and bring them to the hall.	Para saudagar mau membayar dua kali lipat untuk semur jamur morel buta di dapur penginapan, dan aku sudah menjanjikan satu panci untuk jamuan pasar. Tolong temukan {0} buah dan bawa ke balai.
+A pinch of ember clove keeps my forge hot through the night, and my last jar is empty. Could you gather {0} and bring them to the hall?	Sejumput cengkih bara membuat tungkuku tetap panas sepanjang malam, dan stoples terakhirku sudah kosong. Bisakah kamu mengumpulkan {0} butir dan membawanya ke balai?
+Kiln mica makes my bowls shine like river stones, and I've a big order from the capital to fire. Please dig out {0} and bring it to the hall.	Mika tanur membuat mangkuk-mangkukku berkilau seperti batu sungai, dan aku harus membakar pesanan besar dari ibu kota. Tolong gali {0} keping dan bawa ke balai.
+Night balm rubbed on the temples gives rest to the old folk I sit with when they can't sleep. Could you pick {0} and bring them to the hall?	Balsam malam yang dioleskan di pelipis membuat orang-orang tua yang kutemani bisa beristirahat saat mereka tak bisa tidur. Bisakah kamu memetik {0} tangkai dan membawanya ke balai?
+I make compasses for the caravans, and a sliver of star quartz is what points them true. Please bring {0} pieces to the hall.	Aku membuat kompas untuk kafilah, dan sekeping kuarsa bintanglah yang membuat jarumnya menunjuk tepat. Tolong bawa {0} keping ke balai.
+My {0} has burned with fever for three nights, and the mender says only {1} will break it. Please bring me {3} measures, and quickly.	{0}ku sudah demam tinggi selama tiga malam, dan kata si tabib hanya {1} yang bisa menurunkannya. Tolong bawakan aku {3} takar, secepatnya.
+I've sat up every night with my {0}. Her fever won't break, and the herbalist's shelf is bare. Could you find {3} measures of {1} and bring them back to me?	Setiap malam aku berjaga menunggui {0}ku. Demamnya tak kunjung turun, dan rak si peracik jamu kosong. Bisakah kamu menemukan {3} takar {1} dan membawanya kembali padaku?
+Please, my {0} is getting worse. The mender says {1} is the only cure. Could you bring me {3} measures before it's too late?	Tolong, {0}ku makin parah. Kata si tabib, {1} satu-satunya obatnya. Bisakah kamu membawakanku {3} takar sebelum terlambat?
+My {0} gave all her herbs to the neighbours when the fever came round, and now she has it herself. Could you gather {3} measures of {1} and bring them to me?	{0}ku memberikan semua herbanya kepada tetangga saat demam menyebar, dan sekarang ia sendiri yang terkena. Bisakah kamu mengumpulkan {3} takar {1} dan membawanya padaku?
+I work the guild bench, and the {0} I'm making needs {1}. Could you hunt the {2} and bring the samples back to the hall?	Aku bekerja di meja kerja serikat, dan {0} yang sedang kubuat butuh {1}. Bisakah kamu memburu {2} dan membawa sampelnya kembali ke balai?
+I've promised a delver the {0} by the end of the week, but I still need {1}. Please hunt the {2} and bring the samples to the hall.	Aku sudah menjanjikan {0} kepada seorang penjelajah gua paling lambat akhir minggu ini, tapi aku masih butuh {1}. Tolong buru {2} dan bawa sampelnya ke balai.
+Nobody in town has {1}, and without it I can't finish the {0}. Could you track the {2} and bring the samples back to the hall?	Tak ada seorang pun di kota yang punya {1}, dan tanpa itu aku tak bisa menyelesaikan {0}. Bisakah kamu melacak {2} dan membawa sampelnya kembali ke balai?
+The {0} on my bench at the guild is waiting on {1}, from the {2}. Will you hunt it and bring the samples back to the hall?	Pesanan {0} di meja kerjaku di serikat masih menunggu {1} dari {2}. Maukah kamu memburunya dan membawa sampelnya kembali ke balai?
+Look for {0} in {1}. Bring me {2}.	Carilah {0} di {1}. Bawakan aku {2}.
+I'm the herbalist, and my shelf is bare of {0}. Could you gather {1} and bring them to the hall?	Aku peracik jamu, dan rakku kehabisan {0}. Bisakah kamu mengumpulkan {1} dan membawanya ke balai?
+Look in {0}.	Cari di {0}.
+Inside the town dungeon	Di dalam ruang bawah tanah kota
+{0} by the entrance	{0}, dekat pintu masuk
+{0}, {1} by the entrance	{0}, {1}, dekat pintu masuk
+I'm free! Walk me home?	Aku bebas! Antar aku pulang, ya?
+Home at last! Collect your pay at the guild.	Akhirnya sampai rumah! Ambil bayaranmu di serikat.
+Worn 1	Dipakai 1
+Worn 2	Dipakai 2
+Worn	Dipakai
+Upgrade complete.	Peningkatan selesai.
+Could not save that upgrade. Nothing spent.	Peningkatan itu gagal disimpan. Tak ada yang terpakai.
+Materials changed. Review the new cost.	Bahan berubah. Periksa biaya barunya.
+Select gear on the left	Pilih perlengkapan di kiri
+{0} / {1} cubes	{0} / {1} kubus
+No further upgrades for this piece.	Tak ada peningkatan lagi untuk barang ini.
+Pick a piece from Equipped or In Bag to see the upgrades it can take.	Pilih barang dari Dipakai atau Di tas untuk melihat peningkatan yang bisa diterimanya.
+Weapon preview	Pratinjau senjata
+Prev	Sebelumnya
+Cost {0} copper	Biaya {0} tembaga
+Purse {0} copper	Dompet {0} tembaga
+Remove a plain cube to make room.	Lepas satu kubus polos untuk memberi ruang.
+Missing materials. Point at an ingredient to see its name.	Bahan kurang. Arahkan ke bahan untuk melihat namanya.
+Not enough copper.	Tembaga tidak cukup.
+Pick a color and place cubes on the model. Apply to pay.	Pilih warna dan pasang kubus di model. Terapkan untuk membayar.
+Infuse to place new colors or use cubes from your bag.	Resapkan untuk memasang warna baru atau memakai kubus dari tasmu.
+Apply upgrade	Terapkan peningkatan
+Infuse	Resapkan
+Example {0}	Contoh: {0}
+BAG CUBES	Kubus di tas
+No loose cubes in your bag.	Tak ada kubus lepas di tasmu.
+Select a weapon to place cubes.	Pilih senjata untuk memasang kubus.
+Take off	Lepas
+Grid on	Kisi nyala
+Grid off	Kisi mati
+IN BAG	Di tas
+Drop coins	Taruh koin
+Drop {0}	Taruh {0}
+Too little	Tak cukup
+{0}  Lvl {1}	{0}  LV {1}
+Interface	Antarmuka
+Updater unavailable	Pembaru tak tersedia
+Update available	Pembaruan tersedia
+Update	Perbarui
+Choose a weapon, armour, jewellery or lamp.	Pilih senjata, zirah, perhiasan, atau lampu.
+That cube is no longer in the bag.	Kubus itu sudah tidak ada di tas.
+Inlays stay on the piece. Pick one up to move it.	Tatahan tetap di barangnya. Angkat satu untuk memindahkannya.
+{0} went back into the bag.	{0} kembali ke tas.
+Click a set cube on the piece first, then Take off.	Klik kubus yang terpasang di barang dulu, lalu Lepas.
+Pick a set cube up off the piece with A first, then Take off.	Angkat kubus yang terpasang dari barang dengan A dulu, lalu Lepas.
+This piece takes spirits of level {0} to {1}.	Barang ini menerima roh level {0} sampai {1}.
+Level {0}  >  {1}	Level {0}  >  {1}
+{0}Press Enter to close this window.{1}	{0}Tekan Enter untuk menutup jendela ini.{1}
+{0}Cube World Nova server{1}	{0}Server Cube World Nova{1}
+Saved.{0}	Tersimpan.{0}
+The server has stopped.{0}	Server sudah berhenti.{0}
 Chamber of Names	Balai Nama
 Lizardman	Manusia Kadal
 Skeleton	Kerangka
@@ -14524,9 +15105,6 @@ Melon Ice Cream	Es Krim Melon
 Bloodorange Juice	Jus Jeruk Darah
 Biscuit Role	Bolu Gulung
 Pineapple Slice	Irisan Nanas
-Life Potion	Ramuan Nyawa
-Cactus Potion	Ramuan Kaktus
-Mana Potion	Ramuan Mana
 Iceflower	Bunga Es
 Radish Slice	Irisan Lobak
 Onion Slice	Irisan Bawang
@@ -15012,6 +15590,7 @@ ENEMY	Musuh
 {0}, a short walk {1} of town	{0}, tak jauh ke {1} dari kota
 Accept  {0}	Terima  {0}
 Finish quest  {0}	Tuntaskan misi  {0}
+{0} ({1})	{0} ({1}){!1}
 Cool: hot ground burns 35{0}ss	Sejuk: tanah panas membakar 35{0}bih ringan
 {0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp	{0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp
 {0}\\crash.log	{0}\\crash.log
@@ -15044,6 +15623,9 @@ Nobody walks {0} of here any more. Not far, they say; just far enough.	Tak ada l
 There's something out to the {0}. A long walk, but you can feel it from here on a quiet night.	Ada sesuatu di sebelah {0}. Perjalanan panjang, tapi di malam yang sunyi terasa sampai ke sini.
 Ask anyone who went {0} of here what they found. Well, you can't.	Tanya saja orang yang pergi ke {0} dari sini, apa yang mereka temukan. Yah, tidak bisa.
 Out {0}, past where the road gives up, there's a place folk don't name.	Jauh di {0}, lewat tempat jalan berakhir, ada tempat yang tak mau disebut namanya oleh orang-orang.
+Fire and hot ground deal 50{0}ss	Api dan tanah panas memberi kerusakan 50{0}bih sedikit
+Frost deals 50{0}ss	Efek beku memberi kerusakan 50{0}bih sedikit
+Run 12{0}aster	Lari 12{0}bih cepat
 abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`1234567890 .,-_:!?<>/\\|()=+~@#$%^&*()'"|°	abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`1234567890 .,-_:!?<>/\\|()=+~@#$%^&*()'"|°
 aMy little one said a new word yesterday. It was 'no'.	aSi kecilku bisa bilang kata baru kemarin. Katanya 'tidak'.
 YMy knees know rain before the sky does.	YLututku tahu akan hujan sebelum langit tahu.

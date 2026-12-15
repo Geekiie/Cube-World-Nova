@@ -10452,7 +10452,7 @@ Left Shift	왼쪽 Shift
 Left Alt	왼쪽 Alt
 RB+	RB+
 Shift+	Shift+
-{0} (hold {1})	{0} ({1} 길게)
+{0} (hold {1})	{0} ({1} 길게){!1}
 Interact (hold {0})	상호작용 ({0} 길게)
 Interact ({0})	상호작용 ({0})
 Descend	내려가기
@@ -13652,6 +13652,587 @@ item:legendary	전설적인
 item:fabulous	환상적인
 Quest Items	퀘스트 아이템
 Up for about six days	약 6일 동안 게시
+I counted the rings on a root down here. It's older than my grandmother, and she still corrects my posture.	여기 뿌리에 난 나이테를 세어 봤어요. 우리 할머니보다 나이가 많더라고요. 그 할머니가 아직도 제 자세를 고쳐 주시는데 말이에요.
+Would you look at my ear? Something bit the tip, and I can't see that far round.	제 귀 좀 봐 줄래요? 뭔가가 끝을 깨물었는데, 거기까진 고개가 안 돌아가요.
+I miss leaves. I've started saying good morning to the moss.	나뭇잎이 그리워요. 요즘은 이끼한테 아침 인사를 하고 있어요.
+Everyone says elves see in the dark. I walked into the same rock twice before lunch.	다들 엘프는 어둠 속에서도 잘 본다고 하죠. 전 점심도 되기 전에 같은 바위에 두 번이나 부딪혔어요.
+I braided my hair to keep it out of the fire. Now there's a twig in the braid and I've grown fond of it.	불에 닿지 않게 머리를 땋았어요. 그런데 땋은 머리에 잔가지가 하나 끼었고, 이젠 정이 들어 버렸어요.
+I heard your boots a long way off. It's a comfort, honestly. Most things down here don't wear any.	멀리서부터 당신 장화 소리가 들렸어요. 솔직히 마음이 놓이더라고요. 여기 아래 것들은 대부분 장화를 안 신거든요.
+I promised I'd write home every week. So far I've got 'Dear Mum, it's dark,' three times.	매주 집에 편지하겠다고 약속했어요. 지금까지 쓴 건 '엄마, 여긴 어두워요.'가 세 번이 전부예요.
+Is it morning up top? I've been guessing by how hungry I am.	위는 지금 아침이에요? 전 배고픈 정도로 시간을 짐작하고 있어요.
+I keep reaching for my hat when I stand up. There's no sun to keep off, but my hand doesn't know that.	일어설 때마다 자꾸 모자로 손이 가요. 가릴 햇빛도 없는데, 손은 그걸 모르나 봐요.
+My sister bet me a week's chores I'd be home in two days. I'm staying down here out of spite.	제가 이틀 만에 집에 돌아온다는 데 동생이 일주일 치 집안일을 걸었어요. 그래서 오기로 여기 버티는 중이에요.
+I've worn through one sock and I'm rationing the other.	양말 한 짝은 구멍이 났고, 남은 한 짝은 아껴 가며 신고 있어요.
+Somebody told me to pack light. I'd give a good deal for the pillow I left behind.	누가 짐은 가볍게 싸라고 하더라고요. 두고 온 베개만 있으면 뭐든 내줄 텐데.
+Don't sit on that sack. It's all my best finds, and one of them is sharp.	그 자루 위엔 앉지 마요. 제가 찾은 보물이 다 들었는데, 그중 하나는 뾰족하거든요.
+I fixed the kettle with a spoon. Now we're a spoon short, but the kettle whistles two notes.	숟가락으로 주전자를 고쳤어요. 이제 숟가락은 하나 모자라지만, 주전자가 두 음으로 휘파람을 불어요.
+Tall folk always put the good shelves up high. Down here everything's low. I might stay.	키 큰 사람들은 늘 좋은 선반을 높이 달아요. 여기 아래는 뭐든 낮고요. 눌러앉을까 봐요.
+I'll swap you a button for a look at your knife. No? Two buttons. They're nearly a pair.	칼 한 번 구경시켜 주면 단추 하나 줄게요. 싫어요? 그럼 두 개. 거의 한 쌍이에요.
+I've been sharpening this since supper. It was a bigger sword when I started.	저녁 먹고부터 이걸 갈고 있어요. 처음엔 더 큰 칼이었는데 말이죠.
+Somebody keeps moving my boots nearer the fire. I think they're being kind. I think they're also hinting.	누가 자꾸 제 장화를 불 가까이 옮겨 놔요. 친절해서 그러는 것 같아요. 은근히 눈치를 주는 것 같기도 하고요.
+Shift over a little? You're sitting on the warm stone, and I'm the one who needs it.	조금만 비켜 줄래요? 당신이 따뜻한 돌에 앉아 있는데, 그게 필요한 건 저라서요.
+I shed a claw on the climb. If you find it, it isn't treasure. Well. Keep it if you like it.	올라오다 발톱이 하나 빠졌어요. 혹시 찾더라도 보물은 아니에요. 음. 마음에 들면 가져도 되고요.
+Everyone else complains about the cold. I just go quiet and slow. Nudge me if I stop halfway through a sentence.	다른 사람들은 다 추위를 불평하죠. 전 그냥 조용해지고 느려져요. 제가 말하다 중간에 멈추면 쿡 찔러 줘요.
+My tail knocked the pot over again. It's very sorry. I'm less sorry. It was only turnip.	제 꼬리가 또 냄비를 엎었어요. 꼬리는 무척 미안해해요. 전 덜 미안해요. 순무였을 뿐이니까요.
+I tasted this fire on the air from three bends away. That's how I found my way back. Twice.	굽이 세 개 너머에서부터 공기 중에 이 불 맛이 났어요. 그걸로 길을 찾아 돌아왔죠. 두 번이나요.
+Don't worry if I don't blink. I'm listening.	제가 눈을 안 깜빡여도 걱정 마요. 듣고 있는 거예요.
+Knock on that wall for me. No, lower. Hear it? Solid all the way through. Lovely.	저 벽 좀 두드려 봐요. 아니, 더 아래요. 들려요? 속까지 꽉 찼어요. 근사하죠.
+I combed a pebble out of my beard this morning. I've no idea how long it had been lodging there.	오늘 아침에 수염을 빗다가 조약돌이 하나 나왔어요. 얼마나 오래 거기 눌러살았는지 모르겠어요.
+They said I'd feel at home underground. I do. That's why I'm complaining about the roof.	땅속에 오면 집처럼 편할 거라더니, 정말 그래요. 그러니까 천장 불평을 하고 있잖아요.
+I brought one barrel for the whole trip. It lasted as far as the first landing.	여행 내내 마실 술통 하나를 챙겨 왔어요. 첫 층계참까지 버티더라고요.
+My mother dug further than this before breakfast. She'd want to know why I stopped.	우리 어머니는 아침 드시기 전에 여기보다 더 깊이 파셨어요. 제가 왜 멈췄는지 알고 싶어 하실 거예요.
+Hold the lamp to this pick, would you? I want to see if that's a chip or a crumb.	이 곡괭이에 등불 좀 비춰 줄래요? 이가 빠진 건지 부스러기가 묻은 건지 봐야겠어요.
+I asked for a second helping and they handed me the pot. I think they meant it kindly.	한 그릇 더 달라고 했더니 냄비째 건네주더라고요. 좋은 뜻이었겠죠.
+Careful where you sit. I cracked that log just leaning on it.	앉을 데 조심해요. 저 통나무는 제가 기대기만 했는데 쪼개졌어요.
+They gave me the heavy pack because I didn't ask what was in it. It's the kettle. And the other kettle.	안에 뭐가 들었는지 안 물어봤더니 무거운 짐을 저한테 줬어요. 주전자예요. 그리고 다른 주전자도요.
+I hum when I walk, and it comes back off the rock as a growl. I've been frightening myself all day.	걸으면서 흥얼거리면 바위에 울려서 으르렁 소리로 돌아와요. 하루 종일 제 소리에 제가 놀라고 있어요.
+I can carry you over the next stream if you like. I carried the last three and nobody's complained yet.	원하면 다음 개울은 제가 업어서 건네줄게요. 지난 세 개도 제가 업어 날랐는데 아직 불평한 사람이 없어요.
+Small fire, this. Back home we'd call it a candle. It's a nice candle.	작은 불이네요. 고향에선 이걸 촛불이라고 불러요. 근사한 촛불이에요.
+Somewhere properly damp at last. The others keep drying my bedroll. I keep wetting it again.	드디어 제대로 축축한 곳이에요. 다른 사람들은 자꾸 제 침낭을 말려 놔요. 전 자꾸 다시 적셔 놓고요.
+I sit a little back from the fire. It's lovely to look at, but my skin has opinions.	전 불에서 조금 떨어져 앉아요. 보기엔 예쁜데, 제 피부가 할 말이 많거든요.
+I sang this evening and something sang back from the pool. Nice voice. I didn't ask whose.	오늘 저녁에 노래를 불렀더니 웅덩이에서 뭔가가 따라 불렀어요. 목소리 좋던데요. 누구냐고는 안 물어봤어요.
+Was that a fly? Sorry. I lose the thread of things when there's a fly.	방금 그거 파리였어요? 미안해요. 파리만 보이면 정신이 딴 데로 가요.
+I jumped the stream instead of taking the bridge. They've asked me to stop showing off.	다리로 안 가고 개울을 뛰어 건넜어요. 다들 그만 좀 뽐내래요.
+Splash a little water on my back if you pass the bucket. No, really. It's the polite thing where I'm from.	양동이 옆을 지나가거든 제 등에 물 좀 끼얹어 줘요. 아니, 진짜로요. 우리 동네에선 그게 예의예요.
+If something follows you back to this fire, shout. I've been sitting long enough to want the exercise.	뭔가가 당신을 따라 이 불까지 오면 소리쳐요. 하도 오래 앉아 있었더니 몸 좀 풀고 싶거든요.
+I'm knocking the dents out of this. Each one's a story, and most of the stories are me not ducking.	여기 찌그러진 데를 두드려 펴고 있어요. 하나하나가 다 이야기인데, 대부분은 제가 고개를 안 숙인 이야기예요.
+Stand behind me if it comes to it. That's what the shoulders are for.	여차하면 제 뒤에 서요. 어깨가 괜히 넓은 게 아니에요.
+I've oiled these straps twice tonight. It's that, or think about what's past the lamplight.	오늘 밤에만 이 끈에 기름을 두 번 먹였어요. 그러지 않으면 등불 너머에 뭐가 있는지 생각하게 되거든요.
+Trouble near this fire is my trouble too. Just don't lead it far. I'm not built for running.	이 불 근처의 골칫거리는 제 골칫거리이기도 해요. 다만 멀리 끌고 가진 마요. 전 달리기엔 영 소질이 없거든요.
+I've an arrow in one hand and my supper in the other. Call out if you need the arrow.	한 손엔 화살, 다른 손엔 저녁밥이에요. 화살이 필요하면 불러요.
+I counted my arrows after the last scrap and came out one over. I'm trying not to think whose it is.	지난번 싸움 끝나고 화살을 세어 봤더니 하나가 남았어요. 누구 건지는 생각 안 하려고요.
+I can cover you from here to about that far rock. Past that you're on your own, and I'll feel bad about it.	여기서 저기 먼 바위까지는 엄호해 줄 수 있어요. 그 너머는 혼자 가야 하고, 전 마음이 안 좋겠죠.
+Don't step on those. I'm fletching, and feathers travel.	그거 밟지 마요. 화살 깃을 다는 중인데, 깃털은 잘 날아가거든요.
+I scratch the ways I've walked. A mark at shoulder height is me saying it was fine yesterday.	전 지나온 길에 표시를 긁어 둬요. 어깨 높이 표시는 어제는 괜찮았다는 뜻이에요.
+I lit the fire with a word, and then spent an hour getting it small enough to cook on.	말 한마디로 불을 붙였는데, 요리할 만큼 작게 줄이느라 한 시간이 걸렸어요.
+Fight close to the fire and I'll lend a hand. Fight far off and I'll lend my good wishes.	불 가까이서 싸우면 손을 보태 줄게요. 멀리서 싸우면 행운을 빌어 줄게요.
+Mind the book. The damp's got into it, and two of the pages have started agreeing with each other.	책 조심해요. 습기가 스며들어서 두 쪽이 서로 맞장구를 치기 시작했어요.
+I keep a little light in my sleeve for reading. It's sulking, so I'm reading by the fire like everyone else.	소매 속에 책 읽을 작은 불빛을 넣어 다녀요. 그게 지금 삐쳐서, 저도 다른 사람들처럼 모닥불 빛으로 읽고 있어요.
+Don't stand in front of me if something comes. I point first and say sorry after.	뭔가 오면 제 앞에 서지 마요. 전 일단 겨누고 사과는 나중에 하거든요.
+I wasn't going through your pack. I was admiring the knots. Lovely knots.	당신 짐을 뒤진 게 아니에요. 매듭을 감상하고 있었어요. 멋진 매듭이네요.
+If you get into a scrap near here, I'll come. You won't see me come, but I'll be there.	이 근처에서 싸움이 나면 제가 갈게요. 제가 오는 건 못 보겠지만, 거기 있을 거예요.
+I've found three ways out of this cavern, and I'm sitting nearest the best one.	이 동굴에서 나가는 길을 세 개 찾았는데, 제일 좋은 길 바로 옆에 앉아 있어요.
+It's sharp enough. I only test it on my thumb when nobody's watching. You weren't watching.	충분히 잘 들어요. 아무도 안 볼 때만 엄지로 날을 확인해요. 당신은 안 보고 있었죠.
+I walk quiet out of habit. Cough or something when you come up behind me. I startle badly.	버릇처럼 조용히 걸어요. 제 뒤로 올 땐 기침이라도 해 줘요. 전 잘 놀라거든요.
+Don't look at the bandage. It's mostly my spare shirt, and it was a good shirt.	붕대는 보지 마요. 거의 다 제 여벌 셔츠인데, 좋은 셔츠였어요.
+I can still keep watch sitting down. I've got very good at sitting down.	앉아서도 망은 볼 수 있어요. 앉는 건 아주 잘하게 됐거든요.
+If you're going on past the lamps, go careful. I went quick, and look at me.	등불 너머로 계속 갈 거면 조심해서 가요. 전 서둘러 갔다가, 이 꼴이 됐잖아요.
+It only hurts when I laugh, so of course everyone's been funny all evening.	웃을 때만 아파요. 그러니 당연히 다들 저녁 내내 웃기는 소리만 하죠.
+Behind me if you need a breath. I've got the front.	숨 돌릴 거면 제 뒤로 와요. 앞은 제가 맡을게요.
+Room for one more? Good. I was going stiff by that fire.	한 명 더 낄 자리 있어요? 좋아요. 모닥불 옆에서 몸이 굳어 가던 참이었어요.
+Keep it busy. I'll put one where it isn't looking.	저놈 정신 좀 팔게 해 줘요. 안 보는 데다 한 방 꽂을게요.
+I heard that from the fire. Which one's bothering you?	불가에서 다 들렸어요. 어느 놈이 귀찮게 해요?
+Step left a little. I'd rather not singe a friend.	왼쪽으로 조금만 비켜요. 친구를 그슬리고 싶진 않거든요.
+You've been making a racket. Let me help you finish it.	꽤 시끄럽게 굴던데요. 마무리는 제가 도와줄게요.
+Don't mind me. I'll be round the back of it.	저는 신경 쓰지 마요. 놈 뒤쪽으로 돌아가 있을게요.
+Hold its eyes for me. I only need a second.	놈의 시선 좀 붙잡아 줘요. 잠깐이면 돼요.
+I heard you from the fire. Thought you'd want company.	불가에서 당신 소리가 들렸어요. 길동무가 필요할 것 같아서요.
+Hold on, I'm with you!	버텨요, 제가 왔어요!
+That's the last of it. The kettle's still on if you want to sit.	이게 마지막이네요. 주전자 아직 끓고 있으니 앉았다 가요.
+Back to the fire for me. Shout if anything else follows you in.	전 불가로 돌아갈게요. 또 뭐가 따라 들어오면 소리쳐요.
+Good work. I'll go and see what's left of my supper.	잘했어요. 제 저녁밥이 얼마나 남았나 보러 갈게요.
+You'd have managed. Still, it was nice to stretch.	혼자서도 해냈겠죠. 그래도 몸 좀 풀어서 좋았어요.
+That's my limit. I'm going back to the fire while I can still walk.	여기까지가 한계예요. 아직 걸을 수 있을 때 불가로 돌아갈게요.
+I'm no use to you bleeding. Back to camp for me.	피 흘리는 저로선 도움이 안 돼요. 전 야영지로 돌아갈게요.
+That one hits harder than I do. I'm going to sit down before I fall down.	저놈은 저보다 세게 치네요. 쓰러지기 전에 앉아야겠어요.
+I need a bowl of something hot. I'll come out again when my hands stop shaking.	뜨끈한 거 한 그릇이 필요해요. 손 떨림이 멎으면 다시 나올게요.
+A cloudy green draught of polypore and vervain. Bitter enough to make the eyes water.	구멍장이버섯과 마편초를 달인 탁한 초록빛 물약이에요. 눈물이 찔끔 날 만큼 써요.
+Ends poison	독 해제
+No poison takes hold	독에 걸리지 않음
+Fireward Potion	화염 수호 물약
+Fireward	화염 수호
+A pale blue draught of snow berries and frozen heartflower. The bottle is cold to hold.	눈딸기와 얼어붙은 하트꽃을 달인 연한 파란빛 물약이에요. 병을 쥐면 손이 시려요.
+Fire and hot ground deal 50% less	불과 뜨거운 땅의 피해 50% 감소
+Frostward Potion	서리 수호 물약
+Frostward	서리 수호
+A deep orange draught of prickly pear and ginseng. It warms the hand through the glass.	선인장 열매와 인삼을 달인 짙은 주황빛 물약이에요. 유리 너머로 손이 따뜻해져요.
+Frost deals 50% less	서리 피해 50% 감소
+Slows do not take hold	둔화에 걸리지 않음
+Ironhide Potion	무쇠 가죽 물약
+Ironhide	무쇠 가죽
+A thick brown draught of ground elm carapace bound in resin. It smells of bark and sap.	느릅나무 갑각을 갈아 송진으로 굳힌 걸쭉한 갈색 물약이에요. 나무껍질과 수액 냄새가 나요.
+Armor +30%	방어력 +30%
+Spellward Potion	주문 수호 물약
+Spellward	주문 수호
+A violet draught of soulflower in springwater gel. Faint lights drift inside it.	영혼꽃을 샘물 젤에 녹인 보랏빛 물약이에요. 안에서 희미한 빛이 떠다녀요.
+Resistance +30%	저항력 +30%
+Might Potion	힘의 물약
+A dark red draught of ginseng and wolf sinew, boiled down strong. It smells of iron.	인삼과 늑대 힘줄을 진하게 졸인 검붉은 물약이에요. 쇠 냄새가 나요.
+Damage +12%	피해 +12%
+Swiftness Potion	날렵함의 물약
+A light green draught of wind nettle and larkspur. It fizzes softly against the glass.	바람 쐐기풀과 참제비고깔을 달인 연둣빛 물약이에요. 유리에 닿으며 보글보글 거품이 일어요.
+Run 12% faster	달리기 속도 12% 증가
+Hawkeye Potion	매눈 물약
+Hawkeye	매눈
+A clear golden draught of carrot and marsh saffron. It catches every bit of light.	당근과 늪 사프란을 달인 맑은 금빛 물약이에요. 빛이란 빛은 다 붙잡아 반짝여요.
+Critical chance +8%	치명타 확률 +8%
+Lasts {0} min	지속 {0}분
+Requires Level {0}	요구 레벨 {0}
+Vanilla	바닐라
+Heel Hook	발뒤꿈치 걸기
+Hamstring draws fleeing foes back toward you by %1.	힘줄 끊기가 달아나는 적을 %1만큼 당신 쪽으로 끌어당겨요.
+Brace, then rush up to 14 blocks along your aim. Only foes in your path are bowled aside.	자세를 잡았다가 조준 방향으로 최대 14블록 돌진해요. 경로에 있는 적만 옆으로 튕겨 나가요.
+Cut the Tendon	힘줄 베기
+Hamstring has an extra %1 chance to stun and recovers %2 sooner.	힘줄 끊기의 기절 확률이 %1 더 높아지고 재사용 대기시간이 %2 줄어요.
+Draw a rising cleave across the pack. Recover 30% of damage as health.	무리를 가로지르며 치솟는 베기를 날려요. 피해의 30%를 체력으로 회복해요.
+Stone Knuckle	돌 너클
+Rock Fist gains %1 skill and recovers %2 sooner.	바위 주먹 숙련도가 %1 오르고 재사용 대기시간이 %2 줄어요.
+Fault Hammer	단층 망치
+Rock Fist strikes %1 harder and costs %2 less mana.	바위 주먹이 %1 더 세게 치고 마나가 %2 덜 들어요.
+Set a snare ahead. It waits up to six seconds to catch and slow intruders.	앞쪽에 올가미를 설치해요. 최대 6초 동안 기다렸다가 침입자를 붙잡아 느리게 해요.
+Pick off a single target up to 30 blocks away. A shot against a foe below one third health resets half its cooldown.	최대 30블록 떨어진 대상 하나를 저격해요. 체력이 3분의 1 미만인 적을 맞히면 재사용 대기시간이 절반 초기화돼요.
+Hold Breath	숨 참기
+Steady Aim lasts %1 longer and grants a ward worth %2 of your health.	안정된 조준이 %1 더 오래가고, 체력의 %2만큼의 보호막을 줘요.
+Freeze nearby foes in place, then leave them slowed for 3 s.	주변 적을 그 자리에 얼린 뒤, 3초 동안 느려지게 해요.
+Ricochet	튕김
+Each wave of Arcane Missiles finds %1 more nearby foe.	비전 화살이 파동마다 주변 적을 %1명 더 찾아가요.
+Refracting Shell	굴절 껍질
+Casting Arcane Missiles wards you for %1 of your health.	비전 화살을 시전하면 체력의 %1만큼 보호막이 생겨요.
+A column of fire erupts ahead for 2 s. Each beat lifts enemies off their feet.	앞쪽에 불기둥이 2초 동안 솟구쳐요. 박동마다 적을 공중으로 띄워요.
+Bellows	풀무
+Widen the breath cone and extend its reach by %1.	숨결의 원뿔 범위가 넓어지고 사거리가 %1 늘어나요.
+An orbiting band of flame burns foes between 2 and 6 blocks away for 4 s. Keep them on its rim.	2~6블록 거리의 적을 4초 동안 태우는 불꽃 고리가 주위를 돌아요. 적을 고리 테두리에 붙잡아 두세요.
+Kiln Skin	가마 피부
+Ward yourself for %1 of your health as you breathe fire.	불을 뿜는 동안 체력의 %1만큼 보호막이 생겨요.
+The fire pushes enemies back by %1 and returns %2 of damage as health.	불길이 적을 %1만큼 밀쳐 내고 피해의 %2를 체력으로 돌려줘요.
+A vortex pulls enemies in a spiral toward the eye, slowing them for your next spell.	소용돌이가 적을 나선을 그리며 중심으로 끌어당기고, 다음 주문을 맞히기 좋게 느리게 만들어요.
+Raise a wide barrier across your aim for 5 s. It pushes enemies back to the far side.	조준 방향을 가로질러 5초 동안 넓은 장벽을 세워요. 장벽이 적을 반대편으로 밀어내요.
+Basalt Shell	현무암 껍질
+Casting a technique grants a ward worth %1 of your health.	기술을 쓰면 체력의 %1만큼의 보호막이 생겨요.
+Gatehouse	문루
+Earthen Wall holds enemies for %1 longer with a %2 chance to stun on contact.	흙벽이 적을 %1 더 오래 붙잡고, 닿으면 %2 확률로 기절시켜요.
+Slipstream	뒷바람
+Spark Dash leaves pursuers slowed for %1 and costs %2 less mana.	번개 질주가 추격자를 %1 동안 느리게 하고 마나가 %2 덜 들어요.
+Open Wound	벌어진 상처
+Gouge has a %1 chance to leave a bleeding wound.	급소 찌르기가 %1 확률로 피 흘리는 상처를 남겨요.
+Leave smoke for 8 s. You and allies inside can attack at full stealth. Slows nearby foes.	8초 동안 연기를 남겨요. 안에 있는 당신과 아군은 완전한 은신 상태로 공격할 수 있어요. 주변 적을 느리게 해요.
+Gouge returns %1 of damage as health and recovers %2 sooner.	급소 찌르기가 피해의 %1를 체력으로 돌려주고 재사용 대기시간이 %2 줄어요.
+Pinning Needles	붙박이 바늘
+Each kunai has a %1 chance to stun a pursuer.	쿠나이마다 %1 확률로 추격자를 기절시켜요.
+A sweeping inscription restores mana for each foe hit, up to three.	휩쓰는 각인이 맞힌 적 하나마다 마나를 회복시켜 줘요. 최대 셋까지.
+Repulsion	반발
+Rune Blade drives foes back by %1 to make space.	룬 칼날이 적을 %1만큼 밀어내 공간을 만들어요.
+Rune Blade reaches %1 further and stuns %2 more often.	룬 칼날의 사거리가 %1 늘고 %2 더 자주 기절시켜요.
+Call four falling stars. Each impact also mends allies in the impact zone.	별 네 개를 떨어뜨려요. 떨어질 때마다 충격 범위 안의 아군도 치유해요.
+A world needs a name.	세계에 이름이 필요해요.
+A name cannot end with a dot.	이름은 마침표로 끝날 수 없어요.
+"Short by three bars. Again."	"주괴 세 개 모자람. 또."
+"Rest a while."	"잠시 쉬어 가요."
+"Bitey. Bitey Two. Big Bitey. Lunch."	"깨물이. 깨물이 2호. 왕깨물이. 점심."
+"Hob's turnips. Not for the market."	"홉네 순무. 장에 내갈 거 아님."
+"High. High. Low. The year the lake came up to the door."	"높음. 높음. 낮음. 호수가 문간까지 차오른 해."
+We will be the cathedral.	우리가 대성당이 되리라.
+Keep the thorns on your left.	가시를 왼편에 두고 가라.
+The Walled Vault	벽 속 석실
+The Hidden Geode	숨은 정동
+The Starlit Hollow	별빛 골짜기
+Keep the water clear.	물을 맑게 지켜라.
+Read the caver's note	동굴 탐험가의 쪽지 읽기
+The rope was old but it was all I had. Tell the cistern keepers the lower hall is dry.	밧줄이 낡았지만 가진 건 그것뿐이었어요. 저수조 지기들에게 아래쪽 홀은 말라 있다고 전해 줘요.
+Go softly under the caps, for they are listening.	버섯갓 아래에선 조용히 걸어라. 그들이 듣고 있으니.
+The big one breathes out her children when she is hurt.	큰 놈은 다치면 제 새끼들을 내뿜는다.
+Step on all three plates within ten seconds to open the puffball.	10초 안에 발판 세 개를 모두 밟으면 말불버섯이 열려요.
+It was a tree once, and it remembers being cut.	한때는 나무였고, 베였던 일을 기억하고 있다.
+Rest here, and let the moss mend what it can. Take nothing you cannot give back.	여기서 쉬며 이끼가 고칠 수 있는 것을 고치게 하라. 되돌려 줄 수 없는 것은 아무것도 가져가지 마라.
+Something big walks past at night, slow as a hill, smelling of rot. Tonight I follow it.	밤마다 커다란 무언가가 언덕처럼 느릿느릿 지나간다. 썩은 냄새가 난다. 오늘 밤 그걸 따라가 보겠다.
+Hold the gate until relieved.	교대할 때까지 성문을 지켜라.
+He held the bridge.	그는 다리를 지켜 냈다.
+Life Potion	생명 물약
+Cactus Potion	선인장 물약
+Mana Potion	마나 물약
+Travel remedy	여행용 약
+{0} meal	{0} 식사
+Meal	식사
+Companion	동료
+Return - {0}	돌아가기 - {0}
+{0} steps   +{1}	{0}걸음   +{1}
+{0} steps{1}	{0}걸음{1}
+Beacon	봉화
+Hits mend the most wounded nearby ally, including pets.	공격이 근처에서 가장 많이 다친 아군을 치유해요. 펫도 포함돼요.
+Reversal	역전
+Strike while hurt to shove surrounding foes away.	다친 상태에서 공격하면 주변 적을 밀쳐 내요.
+Gather nearby enemies around the one you strike.	주변 적을 공격한 대상 주위로 끌어모아요.
+Grapnel	갈고리
+Drag a distant enemy toward you on hit.	공격이 맞으면 멀리 있는 적을 끌어당겨요.
+Wildfire	들불
+Hit a poisoned foe to spread the burn to its neighbors.	중독된 적을 치면 그 독이 주변 적에게 번져요.
+Ambush	매복
+Open on a healthy foe with a stunning critical hit.	체력이 넉넉한 적에게 첫 공격으로 기절시키는 치명타를 날려요.
+Nightshade	까마중
+Poison healthy targets on your opening strike.	첫 공격으로 체력이 넉넉한 대상을 중독시켜요.
+Shatter	산산조각
+Burst a slowed or stunned target for area damage.	느려지거나 기절한 대상을 터뜨려 범위 피해를 줘요.
+Critical hits throw a foe upward for a follow-up.	치명타가 적을 위로 띄워 연계 공격을 할 수 있게 해요.
+Pursuit	추격
+Snag a fleeing foe and slow it to a crawl.	달아나는 적을 붙잡아 기어가듯 느리게 만들어요.
+Fault	단층
+Heavy blows stagger the pack around your target.	묵직한 일격이 대상 주변의 무리를 비틀거리게 해요.
+Split a hit between up to two additional foes.	공격 하나를 최대 두 명의 적에게 더 나눠 줘요.
+Draw a foe attacking an ally onto yourself.	아군을 공격하는 적을 자기에게로 끌어와요.
+Lifetide	생명 물결
+Critical hits heal you and nearby party members.	치명타가 자신과 근처 파티원을 치유해요.
+Snare	올가미
+Ground airborne foes and pin them briefly.	공중의 적을 땅으로 끌어내려 잠깐 붙박아요.
+Hits on a wounded foe ignite a blast around it.	다친 적을 치면 그 주위로 폭발이 일어나요.
+Silence	침묵
+Interrupt a foe during its attack windup.	적의 공격 준비 동작을 끊어 버려요.
+Siphon	흡수
+Below half life, steal health with a hit.	체력이 절반 아래일 때 공격으로 체력을 빼앗아요.
+Whiteout	눈보라
+Slow your target and nearby enemies in a frost field.	서리 지대를 펼쳐 대상과 주변 적을 느리게 해요.
+Plunge	낙하
+Strike while falling to slam nearby enemies outward.	떨어지면서 공격해 주변 적을 바깥으로 내동댕이쳐요.
+Crosswind	옆바람
+Moving strikes sweep enemies sideways out of your path.	움직이며 공격하면 경로의 적을 옆으로 쓸어 내요.
+Aftershock	여진
+Every fifth hit echoes through the target and its pack.	다섯 번째 공격마다 대상과 그 무리에게 여파가 울려 퍼져요.
+{0} {1}  {2}  {3}.{4}s cooldown	{0} {1}  {2}  재사용 대기시간 {3}.{4}초
+This world is open in NovaServer on this PC. Leave through the Start Menu.\n	이 세계는 이 PC의 NovaServer에서 열려 있어요. 시작 메뉴로 나가세요.\n
+NovaServer has this world open. Stop the server before deleting it.	NovaServer가 이 세계를 열고 있어요. 삭제하기 전에 서버를 멈춰 주세요.
+NovaServer on this PC has that world open but is not ready yet. Try again in a moment.	이 PC의 NovaServer가 그 세계를 열었지만 아직 준비가 안 됐어요. 잠시 후 다시 시도해 주세요.
+Puffling	말불꼬마
+Tap {0} to hook or detach. Steer to swing. Hold {1} to reel in.	{0} 짧게 누르기: 걸기/풀기. 방향 조절로 흔들기. {1} 길게 누르기: 감아올리기.
+{0} of {1} gathered	{1}개 중 {0}개 모음
+{0} of {1} cooked	{1}개 중 {0}개 요리함
+Deliver supplies	보급품 배달
+Collect supplies	보급품 수령
+Gather in {0}	{0}에서 채집
+BRING TO	가져갈 곳
+The one who asked{0}	부탁한 사람{0}
+The one who asked in {0}	{0}에 있는 부탁한 사람
+The guild hall{0}	길드 회관{0}
+The guild hall in {0}	{0}의 길드 회관
+Dungeon quests	던전 의뢰
+Hall and dungeon quests	회관과 던전 의뢰
+({0} already handed over)	({0}개는 이미 건넴)
+. Take them back to the one who asked	. 부탁한 사람에게 가져가세요
+. Take them back to the hall	. 회관에 가져가세요
+An orange, honeycombed cap that grows in the dark.	어둠 속에서 자라는 주황빛 벌집 무늬 갓이에요.
+See the lamps along the bank? Follow their reflection to the ferry.	강둑을 따라 늘어선 등불 보여요? 물에 비친 불빛을 따라가면 나루가 나와요.
+The ferry runs again. Step aboard at either landing past the bridge.	나룻배가 다시 다녀요. 다리 너머 어느 쪽 선착장에서든 타면 돼요.
+The shutters are up! I kept a tray of biscuits for the sheep.	덧문이 올라갔어요! 양들 주려고 비스킷 한 쟁반 남겨 뒀어요.
+The crow got home safely. Mind those inward tracks by the water.	까마귀가 무사히 집에 왔어요. 물가에 난 안짱걸음 발자국은 조심해요.
+Birch Curls	자작 껍질말이
+Bell Pods	방울 꼬투리
+Night Pear	밤배
+Cradle Acorn	요람 도토리
+Pine Tears	솔눈물
+Moonprint Moss	달자국 이끼
+Fiddleheads	고사리순
+Lily Dew	수련 이슬
+Thimblecap	골무버섯
+Brush Tails	붓꼬리
+Hearthberries	화롯딸기
+Clover Fiber	토끼풀 섬유
+Puff Down	보송솜털
+Window Ivy	창문 담쟁이
+Shed Crown	벗은 뿔관
+Moth Silk	나방 비단
+Lake Glass	호수 유리
+Star Iron	별쇠
+Honeycomb	벌집
+Pillow Wool	베개 양털
+Wick Tuft	심지 털뭉치
+Knotted Heartwood	옹이 나무심장
+Spring Silk	탄력 비단
+Hollow Heel	텅 빈 굽
+Glasswing Pane	유리날개 판
+Braided Bell Rope	땋은 종 밧줄
+Skater Fin	소금쟁이 지느러미
+Empty Swarm Cage	빈 벌레 우리
+Etched Chalk	새긴 분필
+Spare Shadow	여벌 그림자
+Stolen Lamp	훔친 등불
+Butterfin	버터붕어
+Pocket Pike	주머니 꼬치고기
+Moon Saucer	달접시
+Chimney Eel	굴뚝 뱀장어
+Grandfather's Button	할아버지 단추
+Cradle Flour	요람 가루
+Hearthberry Jam	화롯딸기 잼
+Chimney Oil	굴뚝 기름
+Pear Pocket	배 주머니빵
+Honey Carrot	꿀당근
+Nectar Drop	꽃꿀 사탕
+Butterfin Roll	버터붕어 말이
+Shepherd's Biscuit	양치기 비스킷
+Ferryman's Stew	뱃사공 스튜
+Dewglass Lantern	이슬유리 초롱
+Crow's Postbag	까마귀 우편 가방
+Stargazer's Reel	별지기의 릴
+Tracker's Scarf	추적자의 목도리
+Wooden Decoy	나무 미끼 인형
+Folding Hammock	접이식 해먹
+Hollow Clogs	속 빈 나막신
+Viewing Box	들여다보기 상자
+Climbing Line	등반 밧줄
+Skater Rudder	소금쟁이 키
+Moth Lantern	나방 초롱
+Trail Chalk	길표시 분필
+Stitched Shadow	꿰맨 그림자
+Bronze Tongue	청동 종추
+Orchard Basket	과수원 바구니
+Surveyor's Lens	측량사의 렌즈
+Guest's Cape	손님의 망토
+Mothwing Sail	나방날개 돛
+Old Gulp's Pearl	꿀꺽 영감의 진주
+Toll Chest	통행료 상자
+Night Mail Scarf	밤 우편 목도리
+Burrow Chart	굴 지도
+Bell Diver's Boots	종 잠수부의 장화
+Pippin Hat	능금 모자
+Tiny Carved Cup	조그만 조각 잔
+Waterproof Map Case	방수 지도 통
+Foxbrush Lure	여우꼬리 미끼
+Bell Rattle	방울 딸랑이
+Smoked Pike	훈제 꼬치고기
+Night Pear Tart	밤배 타르트
+Fiddlehead Soup	고사리순 수프
+Thimble Skewer	골무버섯 꼬치
+Camp Pillow	야영 베개
+Button Hare	단추 토끼
+Candle Fawn	촛불 아기사슴
+Pillow Sheep	베개 양
+Inkwell Snail	잉크병 달팽이
+Lantern Moth	초롱 나방
+Teacup Toad	찻잔 두꺼비
+Pearmouse	배생쥐
+Ribbon Otter	리본 수달
+Bellbill	방울부리
+Dandelion Bat	민들레 박쥐
+Pondback Turtle	연못등 거북
+Letter Crow	편지 까마귀
+Crown Stag	왕관 수사슴
+Bramble Sow	가시덤불 돼지
+Orchard Bear	과수원 곰
+Cathedral Owl	대성당 올빼미
+Bell Crab	종 게
+Moss Giant	이끼 거인
+Wick Wolf	심지 늑대
+Velvet Lynx	우단 스라소니
+False Fawn	가짜 아기사슴
+Thimble Spider	골무 거미
+Hollow Jack	텅 빈 잭
+Briar Shepherd	찔레 양치기
+Burrling	밤송이꼬마
+Glasswing Hornet	유리날개 말벌
+Lily Maw	수련 아가리
+Drowned Bellman	익사한 종지기
+Silt Skater	진흙 소금쟁이
+Mirror Carp	거울 잉어
+Lantern Thief	초롱 도둑
+Mothkeeper	나방지기
+Chalk Knight	분필 기사
+The Late Traveler	때늦은 나그네
+The Long Hare	길쭉 토끼
+Nine-Lantern Doe	아홉 초롱 암사슴
+Traveling Orchard	떠도는 과수원
+The Empty Suit	텅 빈 옷
+Mother Clapper	종추 어멈
+Duke Pippin	능금 공작
+The Missing Star	사라진 별
+The Last Guest	마지막 손님
+Last Brood Queen	마지막 둥지 여왕
+Old Gulp	꿀꺽 영감
+The Antler Gate	사슴뿔 관문
+Hundred Feet	백족이
+Hobb	호브
+Miri	미리
+Orro	오로
+Aunt Nettle	쐐기풀 이모
+Old Wick	심지 영감
+Smoke Pump	연기 풀무
+From milk birches. Seal a map case with pine tears.	우유 자작나무에서 나요. 솔눈물로 지도 통을 봉할 수 있어요.
+Pair this with a reed pipe to make a fishing rattle.	갈대 피리와 함께 쓰면 낚시용 딸랑이가 돼요.
+Leave one at the Last Picnic or distract an orchard bear.	마지막 소풍에 하나 두고 오거나, 과수원 곰의 주의를 돌려요.
+Prints shine at dusk. Cross water to lose a hunting wolf.	해 질 녘에 자국이 빛나요. 물을 건너면 사냥하는 늑대를 따돌릴 수 있어요.
+Moon Saucers rise to nectar, even before sunset.	달접시는 해 지기 전에도 꽃꿀에 이끌려 떠올라요.
+The living fan springs back under a falling traveler.	살아 있는 고사리 부채가 떨어지는 나그네 밑에서 튕겨 올라요.
+Gather at dawn for an extra drop. Useful for lanterns.	새벽에 모으면 한 방울 더 얻어요. 초롱에 쓸모가 있어요.
+Drop one at the Reed Organ to mend its highest note.	갈대 오르간에 하나 내려놓으면 가장 높은 음이 고쳐져요.
+Drop at the Moth Loom to mend its spindle.	나방 베틀에 내려놓으면 물레가락이 고쳐져요.
+Drop in Wickwater to open the bakery window.	심지물에 내려놓으면 빵집 창문이 열려요.
+Drop in Wickwater to finish a Letter Crow's delivery.	심지물에 내려놓으면 편지 까마귀의 배달을 마칠 수 있어요.
+Drop in Wickwater to restore Pella's lamplights.	심지물에 내려놓으면 펠라의 등불이 다시 켜져요.
+Drop by the ferry in Wickwater to restore its chime.	심지물 나루 옆에 내려놓으면 나루의 종소리가 되살아나요.
+The Late Traveler leaves this behind. Stitch with silk.	때늦은 나그네가 남기고 가는 거예요. 비단으로 꿰매요.
+Drop at the inn to rehang the landing bell.	여관에 내려놓으면 선착장 종을 다시 달 수 있어요.
+Gather with a Dewglass Lantern for a second shard.	이슬유리 초롱을 들고 모으면 조각을 하나 더 얻어요.
+Roll in fiddleheads for an otter or simmer in stew.	고사리순에 말아 수달에게 주거나, 스튜에 넣어 뭉근히 끓여요.
+Smoke over a fire to make travel rations.	불 위에서 훈제하면 여행 식량이 돼요.
+Press for oil. A rattling line brings more to the hook.	짜면 기름이 나와요. 딸랑이를 단 낚싯줄이면 더 많이 물어요.
+Offer this to a Pearmouse.	배생쥐에게 건네 보세요.
+Offer this to a Button Hare.	단추 토끼에게 건네 보세요.
+Offer this to a Teacup Toad.	찻잔 두꺼비에게 건네 보세요.
+Offer this to a Ribbon Otter.	리본 수달에게 건네 보세요.
+Feed a Pillow Sheep or drop at the giant's breakfast.	베개 양에게 먹이거나, 거인의 아침밥에 내려놓아요.
+Drop to point out a route to the party.	내려놓으면 일행에게 갈 길을 알려 줄 수 있어요.
+Walk the lake bed. Jump to swim up.	호수 바닥을 걸어요. 점프하면 헤엄쳐 올라가요.
+Extra pears when gathering. Drop at the mill below to start the lift.	채집할 때 배를 더 얻어요. 아래 방앗간에 내려놓으면 승강기가 움직여요.
+Petals follow your dodge.	회피하면 꽃잎이 뒤따라와요.
+Pin the Last Guest's hem and repel a Mothkeeper.	마지막 손님의 옷자락을 꿰어 붙이고, 나방지기를 쫓아내요.
+A warning sounds when a hunter picks up your tracks.	사냥꾼이 당신 발자국을 쫓기 시작하면 경고음이 울려요.
+Carry while fishing the Glades for more Pocket Pike.	달빛 숲마당에서 낚시할 때 지니고 있으면 주머니 꼬치고기가 더 잘 잡혀요.
+Carry while fishing the Glades for more Chimney Eels.	달빛 숲마당에서 낚시할 때 지니고 있으면 굴뚝 뱀장어가 더 잘 잡혀요.
+Listen for a second click when a large fish strains the line.	큰 고기가 줄을 당기면 딸깍 소리가 한 번 더 나요. 귀 기울여 봐요.
+Carry on a boat for quicker turns.	배에 실어 두면 더 빨리 방향을 틀어요.
+Drop one to shake off a wolf or a Late Traveler.	하나 내려놓으면 늑대나 때늦은 나그네를 따돌릴 수 있어요.
+Drop near Old Gulp to stop his charge.	꿀꺽 영감 근처에 내려놓으면 돌진을 멈춰요.
+Follow the masked thieves. Drop a stolen lamp here and I'll light the bridge.	가면 쓴 도둑들을 따라가요. 훔친 등불을 여기 내려놓으면 제가 다리에 불을 밝힐게요.
+Follow little hoofprints north to the tower at dusk. Bring the bronze tongue back to our bridge.	해 질 녘에 작은 발굽 자국을 따라 북쪽 탑으로 가 봐요. 청동 종추를 우리 다리로 가져와 줘요.
+Grind a cradle acorn into flour. Drop some here and I'll open the bakery window.	요람 도토리를 갈아 가루로 만들어요. 여기 조금 내려놓으면 빵집 창문을 열게요.
+My star fell down the well. Look east for a cracked white dome. There's a stair beneath it.	제 별이 우물에 빠졌어요. 동쪽에서 금 간 하얀 둥근 지붕을 찾아봐요. 그 밑에 계단이 있어요.
+Square heels are travelers. Two long toes mean hare. Four toes pointing in? That's no fawn.	네모난 뒤꿈치는 나그네예요. 긴 발가락 두 개는 토끼고요. 발가락 네 개가 안쪽을 향한다고요? 그건 아기사슴이 아니에요.
+I traded my boat for a turtle. Have a look beneath the pear tree.	제 배를 거북이랑 바꿨어요. 배나무 밑을 한번 봐요.
+White Boughs	하얀 가지숲
+Lantern Meadows	초롱 들판
+Mirrorwater	거울물
+Folded Hills	주름 언덕
+Hushwood	고요숲
+Starfall Hollows	별똥 골짜기
+Wickwater	심지물
+The Drowned Bell Tower	물에 잠긴 종탑
+The Orchard Under the Hill	언덕 밑 과수원
+The Observatory Below	땅 밑 천문대
+Palace of Empty Coats	빈 외투의 궁전
+The Hollow Crown	텅 빈 왕관
+The Inn with Two Front Doors	앞문이 둘인 여관
+The Upside-Down Orchard	거꾸로 과수원
+Seven Sleepers	일곱 잠꾸러기
+The Crow Exchange	까마귀 우편소
+The Dry Ferry	마른 나루
+The Crooked Mile	꼬부랑 고갯길
+The Bathhouse Spring	목욕탕 샘
+The Moth Loom	나방 베틀
+The Last Picnic	마지막 소풍
+The Split Star	갈라진 별
+The Reed Organ	갈대 오르간
+The Painted Ford	색칠한 여울
+The Hundred-Footed Bandit	백족 도적
+The Great Crossing	큰 건널목
+A Night Without Lamps	등불 없는 밤
+The Falling Garden	떨어지는 정원
+The Fog Choir	안개 합창단
+Breakfast for a Giant	거인의 아침밥
+The Lantern Regatta	초롱 뱃놀이
+Needs a heart.	심장이 필요해요.
+(heart required)	(심장 필요)
+Reforge to level {0}	레벨 {0}(으)로 재단조
+Raise rarity one tier with gemstones	보석으로 희귀도 한 단계 올리기
+Moonlit Glades - {0}	달빛 숲마당 - {0}
+I've an order in for trailrunner boots, and roadside vervain steeped into the leather is what keeps feet from blistering on long roads. Could you pick {0} and bring them to the hall?	길달림 장화 주문이 들어왔는데, 길가 마편초를 가죽에 우려 넣어야 먼 길에도 발에 물집이 안 잡혀요. {0}개 따다가 회관으로 가져다줄 수 있어요?
+My dye vats need roadside vervain to set a fast blue, and the market's only three days off. Please gather {0} and bring them to the hall.	제 염료 통에 바래지 않는 파란색을 내려면 길가 마편초가 필요한데, 장이 겨우 사흘 남았어요. {0}개 모아다 회관으로 가져다주세요. 부탁해요.
+I'm stitching waterproof cloaks for the coming rains and I've run out of amber resin to seal the seams. Could you gather {0} and bring them to the hall?	다가오는 장마에 대비해 방수 망토를 짓고 있는데, 솔기를 메울 호박 송진이 다 떨어졌어요. {0}개 모아다 회관으로 가져다줄 수 있어요?
+Amber resin sets the stones in my echo pendants, and my last jar has gone cloudy on me. Would you collect {0} and bring them to the hall?	메아리 펜던트에 보석을 박을 땐 호박 송진을 쓰는데, 마지막 병이 그만 뿌옇게 변해 버렸어요. {0}개 모아다 회관으로 가져다줄래요?
+I bake for the whole lane, and nobody buys my honeyed seedcakes without larkspur seed on top. Could you gather {0} seed heads and bring them to the hall?	저는 골목 전체에 빵을 구워 주는데, 꿀 바른 씨앗떡은 위에 참제비고깔 씨앗이 없으면 아무도 안 사요. 씨앗 송이를 {0}개 모아다 회관으로 가져다줄 수 있어요?
+My hives sicken in damp weather, and a little larkspur seed in the smoker settles the bees. Please gather {0} and bring them to the hall before the rains come.	습한 날씨엔 제 벌통이 병드는데, 훈연기에 참제비고깔 씨앗을 조금 넣으면 벌들이 진정돼요. 장마가 오기 전에 {0}개 모아다 회관으로 가져다주세요.
+The last fever used up every nettle poultice in the sick room at the back of the hall. Could you cut {0} wind nettle and bring them to the hall? Do wear gloves.	지난번 열병 때 회관 뒤편 병실의 쐐기풀 찜질약을 몽땅 써 버렸어요. 바람 쐐기풀 {0}개를 베어다 회관으로 가져다줄 수 있어요? 장갑은 꼭 끼고요.
+Wind nettle spins into the strongest thread there is, and I've a sail to finish on my loom before the boats go out. Please gather {0} and bring them to the hall.	바람 쐐기풀로 자은 실은 세상에서 제일 질긴데, 배들이 나가기 전에 베틀에서 돛 하나를 마무리해야 해요. {0}개 모아다 회관으로 가져다주세요. 부탁해요.
+The guards drink my clearwater tonic on night watch, and the road crew finished off the last batch. Could you cut {0} birch polypore and bring them to the hall?	경비병들은 야간 근무 때 제가 끓인 맑은물 강장제를 마시는데, 지난번 것은 길 일꾼들이 다 마셔 버렸어요. 자작나무 구멍장이버섯 {0}개를 따다가 회관으로 가져다줄 수 있어요?
+Dried birch polypore holds an ember for a whole day, and the lamps I keep for the hall keep going out on the road. Please bring {0} to the hall.	말린 자작나무 구멍장이버섯은 불씨를 하루 종일 품고 있는데, 제가 회관을 위해 돌보는 등불들이 길에서 자꾸 꺼져요. {0}개 회관으로 가져다주세요. 부탁해요.
+Marsh saffron makes the only gold ink that won't fade on the guild's charters, and my pot has run dry. Could you pick {0} and bring them to the hall?	길드 헌장에 쓸 바래지 않는 금빛 잉크는 늪 사프란으로만 만들 수 있는데, 제 잉크 단지가 말라 버렸어요. {0}개 따다가 회관으로 가져다줄 수 있어요?
+There's a wedding feast in the hall this week and the rice needs marsh saffron. Please gather {0} and bring them to my kitchen at the hall, and I'll save you a plate.	이번 주 회관에서 결혼 잔치가 열리는데 밥에 늪 사프란이 들어가야 해요. {0}개 모아다 회관 부엌으로 가져다주면, 당신 몫으로 한 접시 남겨 둘게요.
+A courier has ordered trailrunner boots from me, and only greywolf sinew stitches a sole that lasts the long roads. Could you take {0} from the wolves and bring it to the hall?	전령 한 분이 길달림 장화를 주문했는데, 먼 길에도 버티는 밑창은 회색늑대 힘줄로 꿰매야만 해요. 늑대들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+An echo pendant lets a lost child hear their mother's call, and I've a worried mother waiting on one at my bench. Could you take {0} echo membrane from the bats and bring it to the hall?	메아리 펜던트가 있으면 길 잃은 아이도 엄마가 부르는 소리를 들을 수 있는데, 그걸 애타게 기다리는 엄마가 제 작업대 앞에 있어요. 박쥐들에게서 메아리 막 {0}개를 얻어다 회관으로 가져다줄 수 있어요?
+The harvest fair wants my honeyed seedcakes, and hornet honeycomb is the sweetest there is, if you can get it. Could you take {0} from the hornets and bring it to the hall?	추수 장터에서 제 꿀 바른 씨앗떡을 찾는데, 구할 수만 있다면 말벌 벌집만큼 단 게 없어요. 말벌들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+We've had a fire on the lane, and meadow gel cools a nettle poultice enough to soothe the burns. Could you take {0} meadow gel from the green slimes and bring it to the sick room at the hall?	골목에 불이 났었는데, 풀밭 젤로 쐐기풀 찜질약을 식히면 화상이 한결 가라앉아요. 초록 슬라임들에게서 풀밭 젤 {0}개를 얻어다 회관 병실로 가져다줄 수 있어요?
+Springwater gel is what keeps the clearwater tonic I brew for the fever ward clear. Could you take {0} from the blue slimes and bring it to the hall?	제가 열병 병동에 쓰려고 끓이는 맑은물 강장제는 샘물 젤이 있어야 맑게 유지돼요. 파란 슬라임들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+The town needs a new scrivener's signet, and unless I carve it from scriven bone the seal won't hold. Could you take {0} from the skeletons and bring it to the hall?	마을에 새 필경사의 인장 반지가 필요한데, 필경 뼈로 깎지 않으면 인장이 제대로 안 찍혀요. 해골들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+The quarry crew want lodestone gauntlets from my forge to catch falling tools, and that takes real rockling lodestone. Could you take {0} from the rocklings and bring it to the hall?	채석장 일꾼들이 떨어지는 연장을 잡아 줄 자철석 건틀릿을 제 대장간에 주문했는데, 그러려면 진짜 돌멩이 자철석이 있어야 해요. 돌멩이들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+The harbour pilot has ordered a tidebreak mantle from me before the storms, and it's sewn with tideplate shell. Could you take {0} from the crabs and bring it to the hall?	항구 도선사가 폭풍 철 전에 파도막이 망토를 주문했는데, 그건 물결판 껍데기로 꿰매요. 게들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+The town's scouts have asked me to weave them a veilweave coat that hides its wearer at dusk. Could you take {0} vesper veil from the frighteners and bring it to the hall?	마을 정찰병들이 해 질 녘에 입은 사람을 감춰 주는 장막직 외투를 짜 달라고 부탁했어요. 놀래미들에게서 저녁별 장막 {0}개를 얻어다 회관으로 가져다줄 수 있어요?
+The caravans leave next week and want wayfarer's wraps, and only gnoll braid makes a wrap that never frays. Could you take {0} from the gnolls and bring it to the hall?	대상들이 다음 주에 떠나면서 나그네의 손싸개를 원하는데, 절대 해지지 않는 손싸개는 놀 땋은 머리로만 만들 수 있어요. 놀들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+The guard captain wants a knucklebone collar from me to turn a blade at the throat, and it's set with ogre knucklestone. Could you take {0} from the ogres and bring it to the hall?	경비대장님이 목을 노리는 칼날을 막아 줄 복사뼈 목걸이를 주문했는데, 거기엔 오우거 주먹돌이 박혀요. 오우거들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+Two guards are waiting on me for elmward cuirasses, light as wood and hard as iron. Could you take {0} elm carapace from the bark beetles and bring it to the hall?	나무처럼 가볍고 쇠처럼 단단한 느릅수호 흉갑을 경비병 둘이 기다리고 있어요. 나무껍질 딱정벌레들에게서 느릅나무 갑각 {0}개를 얻어다 회관으로 가져다줄 수 있어요?
+My firekeeper's cordial keeps the night watch warm through winter, and coalheart wax is the heart of it. Could you take {0} from the fire beetles and bring it to the hall?	제 불지기의 강장주는 야경꾼들을 겨우내 따뜻하게 해 주는데, 그 핵심이 숯심장 밀랍이에요. 불 딱정벌레들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+In a dry spell nothing lifts the farmhands I cook for like rainsong broth, and that needs rain bladder. Could you take {0} from the spitters and bring it to the hall?	가뭄 때 제가 밥을 해 주는 농장 일꾼들 기운을 북돋는 데는 빗노래 수프만 한 게 없는데, 거기엔 빗물 주머니가 들어가요. 침뱉이들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+The ferryman's boots keep splitting in the water, and only soles of river scute will last him. Could you take {0} from the crocodiles and bring it to my bench at the hall?	뱃사공 장화가 물에서 자꾸 터지는데, 강 비늘판으로 만든 밑창이라야 버텨요. 악어들에게서 {0}개 얻어다 회관의 제 작업대로 가져다줄 수 있어요?
+The gravewort broth I cook for the sick gets the weakest back on their feet, and its secret is grave mycelium. Could you take {0} from the zombies and bring it to the hall?	제가 아픈 사람들에게 끓여 주는 무덤풀 수프는 제일 약한 사람도 털고 일어나게 하는데, 그 비결은 무덤 균사예요. 좀비들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+The gatewright's ring that opens the old town gates has worn out, and I can't make another without a rune bearing. Could you take {0} from the golems and bring it to the hall?	마을의 옛 성문을 여는 문지기 장인의 반지가 닳아 버렸는데, 룬 베어링 없이는 새로 만들 수가 없어요. 골렘들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+A last-light amulet keeps the dead from waking, and the graveyard by my shrine badly needs one. Could you take {0} phylactery shard from the liches and bring it to the hall?	마지막 빛 부적은 망자가 깨어나지 못하게 해 주는데, 제 사당 옆 묘지엔 그게 몹시 필요해요. 리치들에게서 성물함 조각 {0}개를 얻어다 회관으로 가져다줄 수 있어요?
+The pass guides need frostpath cloaks from me before the snow, and nothing is warmer than winter fleece. Could you take {0} from the mammoths and bring it to the hall?	고갯길 안내인들은 눈이 오기 전에 제가 만든 서리길 망토가 있어야 하는데, 겨울 양털보다 따뜻한 건 없어요. 매머드들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+My furnaceworker's mitts have burned through at the forge, and only a crucible heart makes a pair that holds. Could you take {0} from the ember golems and bring it to the hall?	대장간에서 제 화로공의 벙어리장갑이 타서 구멍이 났는데, 도가니 심장으로 만들어야만 버티는 장갑이 돼요. 잉걸불 골렘들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+A snowblind signet keeps a traveller's eyes safe on glaring snow, and I cut them from a rime lens. Could you take {0} from the snow golems and bring it to the hall?	설맹 인장 반지는 눈부신 눈밭에서 나그네의 눈을 지켜 주는데, 저는 그걸 서릿발 렌즈를 깎아서 만들어요. 눈 골렘들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+My oracle's tisane brings clear dreams to the troubled, and it's brewed from oracle reed. Could you take {0} from the mire oracles and bring it to the hall?	제 예언자의 약초차는 마음이 괴로운 사람에게 맑은 꿈을 꾸게 해 주는데, 예언자 갈대로 우려요. 늪 예언자들에게서 {0}개 얻어다 회관으로 가져다줄 수 있어요?
+The fire watch has ordered a set of ember runner's mail from me, the kind a runner can pass through fire in. Could you take {0} cindered tine from the cinder harts and bring it to the hall?	화재 감시대가 불 속도 지나갈 수 있는 불씨 전령의 사슬 갑옷을 한 벌 주문했어요. 잿불 사슴들에게서 잿불 뿔끝 {0}개를 얻어다 회관으로 가져다줄 수 있어요?
+The night nurse has asked me for a mothlight stole that glows softly in the dark. Could you take {0} lantern silk from the lumen moths and bring it to the hall?	야간 간호사가 어둠 속에서 은은하게 빛나는 나방불 숄을 부탁했어요. 빛나방들에게서 등불 비단 {0}개를 얻어다 회관으로 가져다줄 수 있어요?
+I blow the glass for the town's lanterns, and prism salt is what makes it clear. My last crate cracked in the cold. Could you chip out {0} and bring it to the hall?	저는 마을 등불에 쓸 유리를 부는데, 프리즘 소금이 있어야 유리가 맑아져요. 마지막 상자가 추위에 금이 가 버렸어요. {0}개 떼어다 회관으로 가져다줄 수 있어요?
+Vein violet steadies shaking hands, and half the miners' families have come to me asking for it. Please pick {0} and bring them to the hall.	광맥 제비꽃은 떨리는 손을 진정시켜 주는데, 광부 가족 절반이 그걸 찾아 제게 왔어요. {0}개 따다가 회관으로 가져다주세요. 부탁해요.
+I weave the burial linen for the town, and only tomb flax lasts in the ground. Could you cut {0} and bring it to the hall?	저는 마을의 수의를 짜는데, 땅속에서 버티는 건 무덤 아마뿐이에요. {0}개 베어다 회관으로 가져다줄 수 있어요?
+Cipher amber has tiny letters caught inside it, and I think they finish a sentence of the old script I've chased for years. Please bring {0} pieces to the hall.	수수께끼 호박 속엔 작은 글자들이 갇혀 있는데, 제가 몇 년째 쫓아온 옛 문자 문장을 그 글자들이 마저 채워 줄 것 같아요. {0}조각 회관으로 가져다주세요. 부탁해요.
+I keep the signal lamp on the tower, and its lens has lost a facet. Mirror pearl ground fine mends it like nothing else. Could you find {0} and bring them to the hall?	저는 탑의 신호등을 지키는데, 렌즈 한 면이 떨어져 나갔어요. 거울 진주를 곱게 갈아 쓰면 그보다 좋은 땜질이 없어요. {0}개 찾아다 회관으로 가져다줄 수 있어요?
+I make the night tea the watchmen drink to stay sharp, and moonwater cress is the only leaf that works. Please gather {0} and bring them to the hall.	저는 야경꾼들이 정신 바짝 차리려고 마시는 밤 차를 끓이는데, 효과 있는 잎은 달물 냉이뿐이에요. {0}개 모아서 회관으로 가져다주세요.
+A fever is going round the children I deliver, and feverfew of the deep brings it down in a night. Could you pick {0} and bring them to the hall quickly?	제가 받아 낸 아이들 사이에 열병이 돌고 있는데, 심층 화란국화면 하룻밤 새 열이 내려요. {0}개 따다가 서둘러 회관으로 가져다줄 수 있어요?
+Merchants pay double for blind morel stew in the inn's kitchen, and I've promised one for the market dinner. Please find {0} and bring them to the hall.	상인들은 여관 부엌의 눈먼 곰보버섯 스튜라면 값을 두 배로 쳐 주는데, 장터 만찬에 하나 내기로 약속해 버렸어요. 부디 {0}개 찾아다 회관으로 가져다주세요.
+A pinch of ember clove keeps my forge hot through the night, and my last jar is empty. Could you gather {0} and bring them to the hall?	잉걸 정향 한 줌이면 밤새 화로가 뜨겁게 유지되는데, 마지막 병이 비었어요. {0}개 모아다 회관으로 가져다줄 수 있어요?
+Kiln mica makes my bowls shine like river stones, and I've a big order from the capital to fire. Please dig out {0} and bring it to the hall.	가마 운모를 쓰면 제 그릇이 강가 조약돌처럼 반짝이는데, 수도에서 큰 주문이 들어와 구울 게 많아요. {0}개 캐다가 회관으로 가져다주세요. 부탁해요.
+Night balm rubbed on the temples gives rest to the old folk I sit with when they can't sleep. Could you pick {0} and bring them to the hall?	잠 못 드는 밤이면 제가 곁을 지키는 어르신들 관자놀이에 밤 향유를 발라 드리는데, 그러면 편히 쉬세요. {0}개 따다가 회관으로 가져다줄 수 있어요?
+I make compasses for the caravans, and a sliver of star quartz is what points them true. Please bring {0} pieces to the hall.	저는 대상들에게 나침반을 만들어 주는데, 별 석영 한 조각이 있어야 바늘이 똑바로 가리켜요. {0}조각 회관으로 가져다주세요.
+My {0} has burned with fever for three nights, and the mender says only {1} will break it. Please bring me {3} measures, and quickly.	우리 {0}의 열이 사흘 밤째 펄펄 끓고 있는데, 치유사 말로는 {1}만이 열을 내릴 수 있대요. 제발 {3}단위를 가져다주세요. 서둘러서요.
+I've sat up every night with my {0}. Her fever won't break, and the herbalist's shelf is bare. Could you find {3} measures of {1} and bring them back to me?	매일 밤 우리 {0} 곁을 지키고 있어요. 열은 내리질 않는데, 약초상 선반은 텅 비었어요. {1} {3}단위를 찾아서 저한테 가져다줄 수 있어요?
+Please, my {0} is getting worse. The mender says {1} is the only cure. Could you bring me {3} measures before it's too late?	제발요, 우리 {0}의 상태가 점점 나빠져요. 치유사 말로는 약은 {1}뿐이래요. 너무 늦기 전에 {3}단위를 가져다줄 수 있어요?
+My {0} gave all her herbs to the neighbours when the fever came round, and now she has it herself. Could you gather {3} measures of {1} and bring them to me?	열병이 돌 때 이웃들에게 약초를 몽땅 나눠 준 우리 {0}, 이제는 본인이 열병에 걸렸어요. {1} {3}단위를 모아서 저한테 가져다줄 수 있어요?
+I work the guild bench, and the {0} I'm making needs {1}. Could you hunt the {2} and bring the samples back to the hall?	저는 길드 작업대에서 일하는데, 지금 만드는 {0}에 {1}가 필요해요. {2} 사냥을 해서 견본을 회관으로 가져다줄 수 있어요?
+I've promised a delver the {0} by the end of the week, but I still need {1}. Please hunt the {2} and bring the samples to the hall.	탐험가 한 분께 이번 주 안에 {0} 하나를 만들어 드리기로 했는데, 아직 {1}가 더 필요해요. {2} 사냥을 해서 견본을 회관으로 가져다주세요.
+Nobody in town has {1}, and without it I can't finish the {0}. Could you track the {2} and bring the samples back to the hall?	마을 누구에게도 {1}가 없는데, 그게 없으면 {0} 완성을 못 해요. {2}의 뒤를 쫓아 견본을 회관으로 가져다줄 수 있어요?
+The {0} on my bench at the guild is waiting on {1}, from the {2}. Will you hunt it and bring the samples back to the hall?	길드 제 작업대 위의 {0} 작업이 {2}에게서 얻을 {1}만 기다리고 있어요. 사냥해서 견본을 회관으로 가져다줄래요?
+Look for {0} in {1}. Bring me {2}.	{1}에서 찾아봐요: {0}. {2}개 가져다줘요.
+I'm the herbalist, and my shelf is bare of {0}. Could you gather {1} and bring them to the hall?	저는 약초상인데, 선반에서 {0} 칸이 텅 비었어요. {1}개 모아다 회관으로 가져다줄 수 있어요?
+Look in {0}.	{0}에서 찾아봐요.
+Inside the town dungeon	마을 던전 안
+{0} by the entrance	입구 쪽 {0}
+{0}, {1} by the entrance	{0}, 입구 쪽 {1}
+I'm free! Walk me home?	풀려났어요! 집까지 데려다줄래요?
+Home at last! Collect your pay at the guild.	드디어 집이에요! 길드에서 보수를 받아 가세요.
+Worn 1	착용 1
+Worn 2	착용 2
+Worn	착용
+Upgrade complete.	강화 완료.
+Could not save that upgrade. Nothing spent.	강화를 저장하지 못했어요. 아무것도 쓰지 않았어요.
+Materials changed. Review the new cost.	재료가 바뀌었어요. 새 비용을 확인해 주세요.
+Select gear on the left	왼쪽에서 장비를 고르세요
+{0} / {1} cubes	{0} / {1} 큐브
+No further upgrades for this piece.	이 장비는 더 강화할 수 없어요.
+Pick a piece from Equipped or In Bag to see the upgrades it can take.	장착 중이나 가방 속 장비를 골라 받을 수 있는 강화를 확인하세요.
+Weapon preview	무기 미리보기
+Prev	이전
+Cost {0} copper	비용 동화 {0}
+Purse {0} copper	소지금 동화 {0}
+Remove a plain cube to make room.	자리를 만들려면 일반 큐브를 하나 빼세요.
+Missing materials. Point at an ingredient to see its name.	재료가 부족해요. 재료를 가리키면 이름이 보여요.
+Not enough copper.	동화가 부족해요.
+Pick a color and place cubes on the model. Apply to pay.	색을 고르고 모델에 큐브를 놓으세요. 적용하면 값을 치러요.
+Infuse to place new colors or use cubes from your bag.	주입하면 새 색을 놓거나 가방의 큐브를 쓸 수 있어요.
+Apply upgrade	강화 적용
+Infuse	주입
+Example {0}	예시: {0}
+BAG CUBES	가방 큐브
+No loose cubes in your bag.	가방에 낱개 큐브가 없어요.
+Select a weapon to place cubes.	큐브를 놓을 무기를 고르세요.
+Take off	떼어 내기
+Grid on	격자 켬
+Grid off	격자 끔
+IN BAG	가방 속
+Drop coins	동전 내려놓기
+Drop {0}	{0}개 내려놓기
+Too little	부족함
+{0}  Lvl {1}	{0}  LV {1}
+Interface	인터페이스
+Updater unavailable	업데이터 사용 불가
+Update available	업데이트 가능
+Update	업데이트
+Choose a weapon, armour, jewellery or lamp.	무기, 방어구, 장신구, 등불 중에서 고르세요.
+That cube is no longer in the bag.	그 큐브는 이제 가방에 없어요.
+Inlays stay on the piece. Pick one up to move it.	상감은 장비에 그대로 남아요. 옮기려면 하나를 집어 드세요.
+{0} went back into the bag.	가방으로 돌아감: {0}
+Click a set cube on the piece first, then Take off.	먼저 장비에 박힌 큐브를 클릭한 다음, 떼어 내기를 누르세요.
+Pick a set cube up off the piece with A first, then Take off.	먼저 A로 장비에서 박힌 큐브를 집어 든 다음, 떼어 내기를 누르세요.
+This piece takes spirits of level {0} to {1}.	이 장비에는 레벨 {0}~{1}의 영혼만 박을 수 있어요.
+Level {0}  >  {1}	레벨 {0}  >  {1}
+{0}Press Enter to close this window.{1}	{0}Enter 키를 누르면 이 창이 닫혀요.{1}
+{0}Cube World Nova server{1}	{0}Cube World Nova 서버{1}
+Saved.{0}	저장했어요.{0}
+The server has stopped.{0}	서버가 멈췄어요.{0}
 Chamber of Names	이름의 방
 Lizardman	리자드맨
 Skeleton	해골
@@ -14803,9 +15384,6 @@ Melon Ice Cream	멜론 아이스크림
 Bloodorange Juice	블러드오렌지 주스
 Biscuit Role	롤케이크
 Pineapple Slice	파인애플 조각
-Life Potion	생명 물약
-Cactus Potion	선인장 물약
-Mana Potion	마나 물약
 Iceflower	얼음꽃
 Radish Slice	무 조각
 Onion Slice	양파 조각
@@ -15291,6 +15869,7 @@ ENEMY	적
 {0}, a short walk {1} of town	{0}, 마을에서 {1}으로 조금만 걸으면 되는 곳
 Accept  {0}	수락  {0}
 Finish quest  {0}	의뢰 완료  {0}
+{0} ({1})	{0} ({1}){!1}
 {0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp	{0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp
 {0}\\crash.log	{0}\\crash.log
 {0}\\{1}.log	{0}\\{1}.log

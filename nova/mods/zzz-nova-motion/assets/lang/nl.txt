@@ -10174,7 +10174,7 @@ Left Shift	Linker Shift
 Left Alt	Linker Alt
 RB+	RB+
 Shift+	Shift+
-{0} (hold {1})	{0} (houd {1})
+{0} (hold {1})	{0} (houd {1}){!1}
 Interact (hold {0})	Interactie (houd {0})
 Interact ({0})	Interactie ({0})
 Descend	Afdalen
@@ -13374,6 +13374,587 @@ item:legendary	item:legendary
 item:fabulous	item:fabulous
 Quest Items	Opdrachtvoorwerpen
 Up for about six days	Hangt er zo'n zes dagen
+I counted the rings on a root down here. It's older than my grandmother, and she still corrects my posture.	Ik heb hier beneden de jaarringen van een wortel geteld. Hij is ouder dan mijn oma, en die verbetert nog altijd mijn houding.
+Would you look at my ear? Something bit the tip, and I can't see that far round.	Wil je even naar mijn oor kijken? Er heeft iets in het puntje gebeten, en zo ver om het hoekje kan ik niet kijken.
+I miss leaves. I've started saying good morning to the moss.	Ik mis bladeren. Ik ben begonnen het mos goedemorgen te wensen.
+Everyone says elves see in the dark. I walked into the same rock twice before lunch.	Iedereen zegt dat elfen in het donker kunnen zien. Ik ben voor de lunch al twee keer tegen dezelfde rots gelopen.
+I braided my hair to keep it out of the fire. Now there's a twig in the braid and I've grown fond of it.	Ik heb mijn haar gevlochten om het uit het vuur te houden. Nu zit er een takje in de vlecht, en ik ben eraan gehecht geraakt.
+I heard your boots a long way off. It's a comfort, honestly. Most things down here don't wear any.	Ik hoorde je laarzen al van ver. Eerlijk gezegd is dat een troost. De meeste dingen hier beneden dragen er geen.
+I promised I'd write home every week. So far I've got 'Dear Mum, it's dark,' three times.	Ik had beloofd elke week naar huis te schrijven. Tot nu toe heb ik drie keer ‘Lieve mam, het is donker’ op papier gezet.
+Is it morning up top? I've been guessing by how hungry I am.	Is het boven al ochtend? Ik gok het aan de hand van mijn honger.
+I keep reaching for my hat when I stand up. There's no sun to keep off, but my hand doesn't know that.	Als ik opsta, grijp ik steeds naar mijn hoed. Er is geen zon om tegen te houden, maar dat weet mijn hand niet.
+My sister bet me a week's chores I'd be home in two days. I'm staying down here out of spite.	Mijn zus heeft om een week klusjes gewed dat ik binnen twee dagen thuis zou zijn. Uit pure koppigheid blijf ik hier beneden.
+I've worn through one sock and I'm rationing the other.	Ik heb één sok doorgesleten en ik rantsoeneer de andere.
+Somebody told me to pack light. I'd give a good deal for the pillow I left behind.	Iemand zei dat ik licht moest inpakken. Ik zou heel wat geven voor het kussen dat ik thuis heb laten liggen.
+Don't sit on that sack. It's all my best finds, and one of them is sharp.	Ga niet op die zak zitten. Daar zitten al mijn mooiste vondsten in, en eentje is scherp.
+I fixed the kettle with a spoon. Now we're a spoon short, but the kettle whistles two notes.	Ik heb de ketel gerepareerd met een lepel. Nu komen we een lepel tekort, maar de ketel fluit wel twee tonen.
+Tall folk always put the good shelves up high. Down here everything's low. I might stay.	Lange mensen hangen de goede planken altijd hoog. Hier beneden is alles laag. Misschien blijf ik wel.
+I'll swap you a button for a look at your knife. No? Two buttons. They're nearly a pair.	Ik ruil een knoop voor een blik op je mes. Nee? Twee knopen. Het is bijna een paar.
+I've been sharpening this since supper. It was a bigger sword when I started.	Ik slijp dit al sinds het avondeten. Het was een groter zwaard toen ik begon.
+Somebody keeps moving my boots nearer the fire. I think they're being kind. I think they're also hinting.	Iemand zet mijn laarzen steeds dichter bij het vuur. Ik denk dat het lief bedoeld is. Ik denk ook dat het een hint is.
+Shift over a little? You're sitting on the warm stone, and I'm the one who needs it.	Schuif je een stukje op? Je zit op de warme steen, en ik ben degene die hem nodig heeft.
+I shed a claw on the climb. If you find it, it isn't treasure. Well. Keep it if you like it.	Ik ben bij het klimmen een klauw kwijtgeraakt. Als je hem vindt: het is geen schat. Nou ja. Hou hem maar als je hem mooi vindt.
+Everyone else complains about the cold. I just go quiet and slow. Nudge me if I stop halfway through a sentence.	Iedereen klaagt over de kou. Ik word gewoon stil en traag. Geef me een por als ik midden in een zin stilval.
+My tail knocked the pot over again. It's very sorry. I'm less sorry. It was only turnip.	Mijn staart heeft de pan weer omgestoten. Hij heeft er veel spijt van. Ik minder. Het was maar raap.
+I tasted this fire on the air from three bends away. That's how I found my way back. Twice.	Ik proefde dit vuur op drie bochten afstand al in de lucht. Zo vond ik de weg terug. Twee keer.
+Don't worry if I don't blink. I'm listening.	Maak je geen zorgen als ik niet knipper. Ik luister.
+Knock on that wall for me. No, lower. Hear it? Solid all the way through. Lovely.	Klop eens op die muur voor me. Nee, lager. Hoor je dat? Massief, helemaal door. Heerlijk.
+I combed a pebble out of my beard this morning. I've no idea how long it had been lodging there.	Ik heb vanochtend een kiezel uit mijn baard gekamd. Geen idee hoe lang die daar al logeerde.
+They said I'd feel at home underground. I do. That's why I'm complaining about the roof.	Ze zeiden dat ik me ondergronds thuis zou voelen. Dat doe ik ook. Daarom klaag ik over het plafond.
+I brought one barrel for the whole trip. It lasted as far as the first landing.	Ik had één vat meegenomen voor de hele tocht. Het hield het tot de eerste overloop.
+My mother dug further than this before breakfast. She'd want to know why I stopped.	Mijn moeder groef nog verder dan dit voor het ontbijt. Ze zou willen weten waarom ik gestopt ben.
+Hold the lamp to this pick, would you? I want to see if that's a chip or a crumb.	Wil je de lamp even bij dit houweel houden? Ik wil zien of dat een schilfer is of een kruimel.
+I asked for a second helping and they handed me the pot. I think they meant it kindly.	Ik vroeg om een tweede portie en ze gaven me de hele pan. Ik denk dat het vriendelijk bedoeld was.
+Careful where you sit. I cracked that log just leaning on it.	Kijk uit waar je gaat zitten. Ik heb die boomstam gebroken door er alleen tegenaan te leunen.
+They gave me the heavy pack because I didn't ask what was in it. It's the kettle. And the other kettle.	Ze gaven mij de zware rugzak omdat ik niet vroeg wat erin zat. Het is de ketel. En de andere ketel.
+I hum when I walk, and it comes back off the rock as a growl. I've been frightening myself all day.	Ik neurie als ik loop, en van de rotsen komt het terug als gegrom. Ik maak mezelf al de hele dag bang.
+I can carry you over the next stream if you like. I carried the last three and nobody's complained yet.	Ik kan je over de volgende beek dragen als je wilt. De vorige drie heb ik ook gedragen, en nog niemand heeft geklaagd.
+Small fire, this. Back home we'd call it a candle. It's a nice candle.	Klein vuurtje, dit. Bij ons thuis zouden we het een kaars noemen. Een fijne kaars.
+Somewhere properly damp at last. The others keep drying my bedroll. I keep wetting it again.	Eindelijk een lekker vochtige plek. De anderen blijven mijn slaaprol drogen. Ik blijf hem weer nat maken.
+I sit a little back from the fire. It's lovely to look at, but my skin has opinions.	Ik zit een eindje van het vuur af. Het is mooi om naar te kijken, maar mijn huid heeft er zo haar mening over.
+I sang this evening and something sang back from the pool. Nice voice. I didn't ask whose.	Ik zong vanavond en iets in de poel zong terug. Mooie stem. Ik heb maar niet gevraagd van wie.
+Was that a fly? Sorry. I lose the thread of things when there's a fly.	Was dat een vlieg? Sorry. Ik raak de draad kwijt als er een vlieg is.
+I jumped the stream instead of taking the bridge. They've asked me to stop showing off.	Ik ben over de beek gesprongen in plaats van de brug te nemen. Ze hebben me gevraagd niet meer op te scheppen.
+Splash a little water on my back if you pass the bucket. No, really. It's the polite thing where I'm from.	Spat een beetje water op mijn rug als je de emmer doorgeeft. Nee, echt. Waar ik vandaan kom, hoort dat zo.
+If something follows you back to this fire, shout. I've been sitting long enough to want the exercise.	Als er iets achter je aan komt naar dit vuur, roep dan. Ik zit hier al lang genoeg om wel wat beweging te kunnen gebruiken.
+I'm knocking the dents out of this. Each one's a story, and most of the stories are me not ducking.	Ik klop de deuken hieruit. Elke deuk is een verhaal, en in de meeste verhalen duik ik niet op tijd weg.
+Stand behind me if it comes to it. That's what the shoulders are for.	Ga achter me staan als het erop aankomt. Daar zijn de schouders voor.
+I've oiled these straps twice tonight. It's that, or think about what's past the lamplight.	Ik heb deze riemen vanavond al twee keer ingevet. Het is dat, of nadenken over wat er voorbij het lamplicht zit.
+Trouble near this fire is my trouble too. Just don't lead it far. I'm not built for running.	Ellende bij dit vuur is ook mijn ellende. Lok het alleen niet te ver weg. Ik ben niet gebouwd om te rennen.
+I've an arrow in one hand and my supper in the other. Call out if you need the arrow.	Ik heb een pijl in de ene hand en mijn avondeten in de andere. Roep maar als je de pijl nodig hebt.
+I counted my arrows after the last scrap and came out one over. I'm trying not to think whose it is.	Ik telde mijn pijlen na het laatste gevecht en kwam er één te veel uit. Ik probeer niet te bedenken van wie hij is.
+I can cover you from here to about that far rock. Past that you're on your own, and I'll feel bad about it.	Ik kan je dekken van hier tot ongeveer die rots daarginds. Daarna sta je er alleen voor, en dan voel ik me schuldig.
+Don't step on those. I'm fletching, and feathers travel.	Stap daar niet op. Ik zit pijlen te bevederen, en veertjes gaan graag op reis.
+I scratch the ways I've walked. A mark at shoulder height is me saying it was fine yesterday.	Ik kras tekens langs de wegen die ik gelopen heb. Een streep op schouderhoogte betekent: gisteren was het hier in orde.
+I lit the fire with a word, and then spent an hour getting it small enough to cook on.	Ik stak het vuur aan met één woord, en was daarna een uur bezig het klein genoeg te krijgen om op te koken.
+Fight close to the fire and I'll lend a hand. Fight far off and I'll lend my good wishes.	Vecht dicht bij het vuur en ik help een handje. Vecht ver weg en ik wens je het allerbeste.
+Mind the book. The damp's got into it, and two of the pages have started agreeing with each other.	Pas op het boek. Het vocht is erin gekropen, en twee bladzijden beginnen het roerend met elkaar eens te worden.
+I keep a little light in my sleeve for reading. It's sulking, so I'm reading by the fire like everyone else.	Ik heb een lichtje in mijn mouw om bij te lezen. Het zit te mokken, dus lees ik bij het vuur, net als iedereen.
+Don't stand in front of me if something comes. I point first and say sorry after.	Ga niet voor me staan als er iets komt. Ik wijs eerst en zeg daarna sorry.
+I wasn't going through your pack. I was admiring the knots. Lovely knots.	Ik zat niet in je rugzak te snuffelen. Ik bewonderde de knopen. Mooie knopen.
+If you get into a scrap near here, I'll come. You won't see me come, but I'll be there.	Als je hier in de buurt in een gevecht raakt, kom ik. Je ziet me niet komen, maar ik ben er.
+I've found three ways out of this cavern, and I'm sitting nearest the best one.	Ik heb drie uitgangen uit deze grot gevonden, en ik zit het dichtst bij de beste.
+It's sharp enough. I only test it on my thumb when nobody's watching. You weren't watching.	Hij is scherp genoeg. Ik test hem alleen op mijn duim als niemand kijkt. Jij keek niet.
+I walk quiet out of habit. Cough or something when you come up behind me. I startle badly.	Ik loop uit gewoonte zachtjes. Kuch even of zo als je achter me komt. Ik schrik me anders rot.
+Don't look at the bandage. It's mostly my spare shirt, and it was a good shirt.	Kijk niet naar het verband. Het is grotendeels mijn reservehemd, en het was een goed hemd.
+I can still keep watch sitting down. I've got very good at sitting down.	Ik kan ook zittend de wacht houden. Ik ben heel goed geworden in zitten.
+If you're going on past the lamps, go careful. I went quick, and look at me.	Als je voorbij de lampen verder gaat, doe dan voorzichtig. Ik ging snel, en kijk mij nou.
+It only hurts when I laugh, so of course everyone's been funny all evening.	Het doet alleen pijn als ik lach, dus natuurlijk is iedereen de hele avond grappig geweest.
+Behind me if you need a breath. I've got the front.	Achter me als je even op adem moet komen. Ik neem de voorkant.
+Room for one more? Good. I was going stiff by that fire.	Plek voor nog één? Mooi. Ik werd stijf bij dat vuur.
+Keep it busy. I'll put one where it isn't looking.	Hou hem bezig. Ik raak hem waar hij niet kijkt.
+I heard that from the fire. Which one's bothering you?	Ik hoorde dat vanaf het vuur. Welke zit je dwars?
+Step left a little. I'd rather not singe a friend.	Stap eens een stukje naar links. Ik schroei liever geen vriend.
+You've been making a racket. Let me help you finish it.	Je maakt een hoop herrie. Laat me je helpen het af te maken.
+Don't mind me. I'll be round the back of it.	Let maar niet op mij. Ik neem de achterkant.
+Hold its eyes for me. I only need a second.	Hou zijn blik voor me vast. Ik heb maar een tel nodig.
+I heard you from the fire. Thought you'd want company.	Ik hoorde je vanaf het vuur. Ik dacht dat je wel gezelschap kon gebruiken.
+Hold on, I'm with you!	Hou vol, ik ben bij je!
+That's the last of it. The kettle's still on if you want to sit.	Dat was de laatste. De ketel staat nog op als je wilt komen zitten.
+Back to the fire for me. Shout if anything else follows you in.	Terug naar het vuur voor mij. Roep als er nog iets achter je aan komt.
+Good work. I'll go and see what's left of my supper.	Goed werk. Ik ga eens kijken wat er van mijn avondeten over is.
+You'd have managed. Still, it was nice to stretch.	Je had het zelf ook wel gered. Toch was het fijn om de benen te strekken.
+That's my limit. I'm going back to the fire while I can still walk.	Dit is mijn grens. Ik ga terug naar het vuur zolang ik nog kan lopen.
+I'm no use to you bleeding. Back to camp for me.	Bloedend heb je niks aan me. Terug naar het kamp voor mij.
+That one hits harder than I do. I'm going to sit down before I fall down.	Die slaat harder dan ik. Ik ga zitten voordat ik omval.
+I need a bowl of something hot. I'll come out again when my hands stop shaking.	Ik heb een kom met iets warms nodig. Ik kom weer tevoorschijn als mijn handen niet meer trillen.
+A cloudy green draught of polypore and vervain. Bitter enough to make the eyes water.	Een troebel groen drankje van berkenzwam en bermijzerhard. Zo bitter dat je ogen ervan tranen.
+Ends poison	Heft vergiftiging op
+No poison takes hold	Geen gif krijgt vat op je
+Fireward Potion	Vuurschilddrank{=c}
+Fireward	Vuurschild
+A pale blue draught of snow berries and frozen heartflower. The bottle is cold to hold.	Een lichtblauw drankje van sneeuwbessen en bevroren hartbloem. Het flesje voelt ijskoud aan.
+Fire and hot ground deal 50% less	Vuur en hete grond doen 50% minder schade
+Frostward Potion	Vorstschilddrank{=c}
+Frostward	Vorstschild
+A deep orange draught of prickly pear and ginseng. It warms the hand through the glass.	Een dieporanje drankje van cactusvijg en ginseng. Het verwarmt je hand door het glas heen.
+Frost deals 50% less	Vorst doet 50% minder schade
+Slows do not take hold	Vertraging krijgt geen vat op je
+Ironhide Potion	IJzerhuiddrank{=c}
+Ironhide	IJzerhuid
+A thick brown draught of ground elm carapace bound in resin. It smells of bark and sap.	Een dik bruin drankje van gemalen olmschild, gebonden in hars. Het ruikt naar schors en sap.
+Armor +30%	Pantser +30%
+Spellward Potion	Spreukschilddrank{=c}
+Spellward	Spreukschild
+A violet draught of soulflower in springwater gel. Faint lights drift inside it.	Een violet drankje van zielbloem in bronwatergelei. Er zweven vage lichtjes in.
+Resistance +30%	Weerstand +30%
+Might Potion	Krachtdrank{=c}
+A dark red draught of ginseng and wolf sinew, boiled down strong. It smells of iron.	Een donkerrood drankje van ginseng en wolvenpees, flink ingekookt. Het ruikt naar ijzer.
+Damage +12%	Schade +12%
+Swiftness Potion	Vlugheidsdrank{=c}
+A light green draught of wind nettle and larkspur. It fizzes softly against the glass.	Een lichtgroen drankje van windnetel en ridderspoor. Het bruist zachtjes tegen het glas.
+Run 12% faster	Je rent 12% sneller
+Hawkeye Potion	Haviksoogdrank{=c}
+Hawkeye	Haviksoog
+A clear golden draught of carrot and marsh saffron. It catches every bit of light.	Een helder goudkleurig drankje van wortel en moerassaffraan. Het vangt elk sprankje licht.
+Critical chance +8%	Kans op kritiek +8%
+Lasts {0} min	Duurt {0} min
+Requires Level {0}	Vereist niveau {0}
+Vanilla	Origineel
+Heel Hook	Hielhaak
+Hamstring draws fleeing foes back toward you by %1.	Peesbreker trekt vluchtende vijanden %1 naar je terug.
+Brace, then rush up to 14 blocks along your aim. Only foes in your path are bowled aside.	Zet je schrap en storm dan tot 14 blokken vooruit in de richting waarin je mikt. Alleen vijanden op je pad worden omvergeworpen.
+Cut the Tendon	Pees doorsnijden
+Hamstring has an extra %1 chance to stun and recovers %2 sooner.	Peesbreker heeft %1 extra kans om te verdoven en herstelt %2 eerder.
+Draw a rising cleave across the pack. Recover 30% of damage as health.	Trek een opwaartse houw door de troep. Herstel 30% van de schade als gezondheid.
+Stone Knuckle	Stenen knokkel
+Rock Fist gains %1 skill and recovers %2 sooner.	Rotsvuist krijgt %1 vaardigheid erbij en herstelt %2 eerder.
+Fault Hammer	Breukhamer
+Rock Fist strikes %1 harder and costs %2 less mana.	Rotsvuist slaat %1 harder toe en kost %2 minder mana.
+Set a snare ahead. It waits up to six seconds to catch and slow intruders.	Zet een strik voor je neer. Hij wacht maximaal zes seconden om indringers te vangen en te vertragen.
+Pick off a single target up to 30 blocks away. A shot against a foe below one third health resets half its cooldown.	Schiet één doelwit neer op maximaal 30 blokken afstand. Een schot op een vijand met minder dan een derde van zijn gezondheid zet de helft van de afkoeltijd terug.
+Hold Breath	Adem inhouden
+Steady Aim lasts %1 longer and grants a ward worth %2 of your health.	Vaste hand duurt %1 langer en geeft een schild ter waarde van %2 van je gezondheid.
+Freeze nearby foes in place, then leave them slowed for 3 s.	Bevries vijanden in de buurt op hun plek en vertraag ze daarna 3 s lang.
+Ricochet	Ketsschot
+Each wave of Arcane Missiles finds %1 more nearby foe.	Elke golf Mystieke schichten vindt %1 vijand extra in de buurt.
+Refracting Shell	Prismaschaal
+Casting Arcane Missiles wards you for %1 of your health.	Mystieke schichten afvuren beschermt je voor %1 van je gezondheid.
+A column of fire erupts ahead for 2 s. Each beat lifts enemies off their feet.	Een zuil van vuur barst 2 s lang voor je uit. Elke stoot tilt vijanden van de grond.
+Bellows	Blaasbalg
+Widen the breath cone and extend its reach by %1.	Verbreed de ademkegel en vergroot het bereik met %1.
+An orbiting band of flame burns foes between 2 and 6 blocks away for 4 s. Keep them on its rim.	Een draaiende vlammenband verbrandt 4 s lang vijanden tussen 2 en 6 blokken afstand. Hou ze op de rand.
+Kiln Skin	Ovenhuid
+Ward yourself for %1 of your health as you breathe fire.	Bescherm jezelf voor %1 van je gezondheid terwijl je vuur spuwt.
+The fire pushes enemies back by %1 and returns %2 of damage as health.	Het vuur duwt vijanden %1 terug en geeft %2 van de schade terug als gezondheid.
+A vortex pulls enemies in a spiral toward the eye, slowing them for your next spell.	Een maalstroom trekt vijanden in een spiraal naar het oog en vertraagt ze voor je volgende spreuk.
+Raise a wide barrier across your aim for 5 s. It pushes enemies back to the far side.	Trek 5 s lang een brede barrière op in de richting waarin je mikt. Hij duwt vijanden terug naar de andere kant.
+Basalt Shell	Basaltschaal
+Casting a technique grants a ward worth %1 of your health.	Een techniek gebruiken geeft je een schild ter waarde van %1 van je gezondheid.
+Gatehouse	Poortgebouw
+Earthen Wall holds enemies for %1 longer with a %2 chance to stun on contact.	Aarden muur houdt vijanden %1 langer tegen, met %2 kans om ze bij aanraking te verdoven.
+Slipstream	Kielzog
+Spark Dash leaves pursuers slowed for %1 and costs %2 less mana.	Vonkensprint vertraagt achtervolgers %1 lang en kost %2 minder mana.
+Open Wound	Open wond
+Gouge has a %1 chance to leave a bleeding wound.	Steekstoot heeft %1 kans om een bloedende wond achter te laten.
+Leave smoke for 8 s. You and allies inside can attack at full stealth. Slows nearby foes.	Laat 8 s lang rook achter. Jij en je bondgenoten erin kunnen met volle sluipkracht aanvallen. Vertraagt vijanden in de buurt.
+Gouge returns %1 of damage as health and recovers %2 sooner.	Steekstoot geeft %1 van de schade terug als gezondheid en herstelt %2 eerder.
+Pinning Needles	Vastpinnaalden
+Each kunai has a %1 chance to stun a pursuer.	Elke kunai heeft %1 kans om een achtervolger te verdoven.
+A sweeping inscription restores mana for each foe hit, up to three.	Een vegende inscriptie herstelt mana voor elke geraakte vijand, tot maximaal drie.
+Repulsion	Afstoting
+Rune Blade drives foes back by %1 to make space.	Runenkling drijft vijanden %1 terug om ruimte te maken.
+Rune Blade reaches %1 further and stuns %2 more often.	Runenkling reikt %1 verder en verdooft %2 vaker.
+Call four falling stars. Each impact also mends allies in the impact zone.	Roep vier vallende sterren op. Elke inslag heelt ook bondgenoten in het inslaggebied.
+A world needs a name.	Een wereld heeft een naam nodig.
+A name cannot end with a dot.	Een naam mag niet op een punt eindigen.
+"Short by three bars. Again."	"Drie staven tekort. Alweer."
+"Rest a while."	"Rust wat uit."
+"Bitey. Bitey Two. Big Bitey. Lunch."	"Bijtertje. Bijtertje Twee. Grote Bijter. Lunch."
+"Hob's turnips. Not for the market."	"Hobs knollen. Niet voor de markt."
+"High. High. Low. The year the lake came up to the door."	"Hoog. Hoog. Laag. Het jaar dat het meer tot aan de deur kwam."
+We will be the cathedral.	Wij zullen de kathedraal zijn.
+Keep the thorns on your left.	Hou de doorns aan je linkerhand.
+The Walled Vault	De Ingemetselde Kluis
+The Hidden Geode	De Verborgen Geode
+The Starlit Hollow	De Sterrenlichtholte
+Keep the water clear.	Hou het water helder.
+Read the caver's note	Het briefje van de grotverkenner lezen
+The rope was old but it was all I had. Tell the cistern keepers the lower hall is dry.	Het touw was oud, maar het was alles wat ik had. Zeg tegen de cisternehoeders dat de lagere hal droog is.
+Go softly under the caps, for they are listening.	Loop zachtjes onder de hoeden, want ze luisteren.
+The big one breathes out her children when she is hurt.	De grote blaast haar kinderen uit als ze gewond is.
+Step on all three plates within ten seconds to open the puffball.	Stap binnen tien seconden op alle drie de platen om de stuifzwam te openen.
+It was a tree once, and it remembers being cut.	Het was ooit een boom, en hij weet nog hoe het voelde om omgehakt te worden.
+Rest here, and let the moss mend what it can. Take nothing you cannot give back.	Rust hier, en laat het mos herstellen wat het kan. Neem niets wat je niet terug kunt geven.
+Something big walks past at night, slow as a hill, smelling of rot. Tonight I follow it.	Er loopt 's nachts iets groots voorbij, traag als een heuvel, met een geur van verrotting. Vannacht ga ik het achterna.
+Hold the gate until relieved.	Houd de poort tot je wordt afgelost.
+He held the bridge.	Hij hield de brug.
+Life Potion	Levensdrank{=c}
+Cactus Potion	Cactusdrank{=c}
+Mana Potion	Manadrank{=c}
+Travel remedy	Reisremedie
+{0} meal	Maaltijd: {0}
+Meal	Maaltijd
+Companion	Metgezel
+Return - {0}	Terug - {0}
+{0} steps   +{1}	{0} stappen   +{1}
+{0} steps{1}	{0} stappen{1}
+Beacon	Baken
+Hits mend the most wounded nearby ally, including pets.	Treffers helen de zwaarst gewonde bondgenoot in de buurt, ook huisdieren.
+Reversal	Ommekeer
+Strike while hurt to shove surrounding foes away.	Sla toe terwijl je gewond bent om omringende vijanden weg te duwen.
+Gather nearby enemies around the one you strike.	Trek vijanden in de buurt samen rond degene die je raakt.
+Grapnel	Enterhaak
+Drag a distant enemy toward you on hit.	Trek bij een treffer een vijand op afstand naar je toe.
+Wildfire	Lopend vuur
+Hit a poisoned foe to spread the burn to its neighbors.	Raak een vergiftigde vijand om de brand naar zijn buren te verspreiden.
+Ambush	Hinderlaag
+Open on a healthy foe with a stunning critical hit.	Open de aanval op een gezonde vijand met een verdovende kritieke treffer.
+Nightshade	Nachtschade
+Poison healthy targets on your opening strike.	Vergiftig gezonde doelwitten met je openingsslag.
+Shatter	Verbrijzelen
+Burst a slowed or stunned target for area damage.	Laat een vertraagd of verdoofd doelwit openbarsten voor schade in een gebied.
+Critical hits throw a foe upward for a follow-up.	Kritieke treffers werpen een vijand omhoog voor een vervolgaanval.
+Pursuit	Achtervolging
+Snag a fleeing foe and slow it to a crawl.	Grijp een vluchtende vijand en vertraag hem tot een slakkengang.
+Fault	Breuk
+Heavy blows stagger the pack around your target.	Zware klappen doen de troep rond je doelwit wankelen.
+Split a hit between up to two additional foes.	Verdeel een treffer over maximaal twee extra vijanden.
+Draw a foe attacking an ally onto yourself.	Trek een vijand die een bondgenoot aanvalt naar jezelf toe.
+Lifetide	Levensgetij
+Critical hits heal you and nearby party members.	Kritieke treffers helen jou en groepsleden in de buurt.
+Snare	Strik
+Ground airborne foes and pin them briefly.	Haal vliegende vijanden neer en pin ze kort vast.
+Hits on a wounded foe ignite a blast around it.	Treffers op een gewonde vijand ontsteken een explosie om hem heen.
+Silence	Stilte
+Interrupt a foe during its attack windup.	Onderbreek een vijand terwijl hij een aanval voorbereidt.
+Siphon	Hevel
+Below half life, steal health with a hit.	Onder de helft van je gezondheid steel je gezondheid met een treffer.
+Whiteout	Sneeuwjacht
+Slow your target and nearby enemies in a frost field.	Vertraag je doelwit en vijanden in de buurt in een vorstveld.
+Plunge	Duikvlucht
+Strike while falling to slam nearby enemies outward.	Sla toe tijdens het vallen om vijanden in de buurt weg te slingeren.
+Crosswind	Zijwind
+Moving strikes sweep enemies sideways out of your path.	Slagen in beweging vegen vijanden zijwaarts uit je pad.
+Aftershock	Naschok
+Every fifth hit echoes through the target and its pack.	Elke vijfde treffer galmt na door het doelwit en zijn troep.
+{0} {1}  {2}  {3}.{4}s cooldown	{0} {1}  {2}  Afkoeltijd {3},{4} s
+This world is open in NovaServer on this PC. Leave through the Start Menu.\n	Deze wereld is geopend in NovaServer op deze pc. Verlaat hem via het Startmenu.\n
+NovaServer has this world open. Stop the server before deleting it.	NovaServer heeft deze wereld open. Stop de server voordat je hem verwijdert.
+NovaServer on this PC has that world open but is not ready yet. Try again in a moment.	NovaServer op deze pc heeft die wereld open, maar is nog niet klaar. Probeer het zo nog eens.
+Puffling	Stuifzwammetje{=n}
+Tap {0} to hook or detach. Steer to swing. Hold {1} to reel in.	Druk kort op {0} om vast te haken of los te laten. Stuur om te slingeren. Houd {1} ingedrukt om in te halen.
+{0} of {1} gathered	{0} van {1} verzameld
+{0} of {1} cooked	{0} van {1} gekookt
+Deliver supplies	Voorraad afleveren
+Collect supplies	Voorraad ophalen
+Gather in {0}	Verzamelen in {0}
+BRING TO	BRENGEN NAAR
+The one who asked{0}	De vrager{0}
+The one who asked in {0}	De vrager in {0}
+The guild hall{0}	De gildehal{0}
+The guild hall in {0}	De gildehal in {0}
+Dungeon quests	Kerkeropdrachten
+Hall and dungeon quests	Hal- en kerkeropdrachten
+({0} already handed over)	({0} al afgegeven)
+. Take them back to the one who asked	. Breng ze terug naar wie het vroeg
+. Take them back to the hall	. Breng ze terug naar de hal
+An orange, honeycombed cap that grows in the dark.	Een oranje hoed vol honingraatgaatjes die in het donker groeit.
+See the lamps along the bank? Follow their reflection to the ferry.	Zie je de lampen langs de oever? Volg hun weerspiegeling naar het veer.
+The ferry runs again. Step aboard at either landing past the bridge.	Het veer vaart weer. Stap in bij een van de steigers voorbij de brug.
+The shutters are up! I kept a tray of biscuits for the sheep.	De luiken zijn open! Ik heb een bakblik koekjes bewaard voor de schapen.
+The crow got home safely. Mind those inward tracks by the water.	De kraai is veilig thuisgekomen. Pas op voor die sporen met de tenen naar binnen, daar bij het water.
+Birch Curls	Berkenkrullen{=p}
+Bell Pods	Klokpeulen{=p}
+Night Pear	Nachtpeer{=c}
+Cradle Acorn	Wiegeikel{=c}
+Pine Tears	Dennentranen{=p}
+Moonprint Moss	Maanspoormos{=n}
+Fiddleheads	Varenkrullen{=p}
+Lily Dew	Leliedauw{=c}
+Thimblecap	Vingerhoedje{=n}
+Brush Tails	Kwaststaarten{=p}
+Hearthberries	Haardbessen{=p}
+Clover Fiber	Klavervezel{=c}
+Puff Down	Pluisdons{=n}
+Window Ivy	Vensterklimop{=c}
+Shed Crown	Afwerpkroon{=c}
+Moth Silk	Motzijde{=c}
+Lake Glass	Meerglas{=n}
+Star Iron	Sterijzer{=n}
+Honeycomb	Honingraat{=c}
+Pillow Wool	Kussenwol{=c}
+Wick Tuft	Lontpluim{=c}
+Knotted Heartwood	Knoestig kernhout{=n}
+Spring Silk	Veerzijde{=c}
+Hollow Heel	Holle hak{=c}
+Glasswing Pane	Glasvleugelruitje{=n}
+Braided Bell Rope	Gevlochten klokkentouw{=n}
+Skater Fin	Schaatservin{=c}
+Empty Swarm Cage	Lege zwermkooi{=c}
+Etched Chalk	Gegrift krijt{=n}
+Spare Shadow	Reserveschaduw{=c}
+Stolen Lamp	Gestolen lamp{=c}
+Butterfin	Botervin{=c}
+Pocket Pike	Zaksnoek{=c}
+Moon Saucer	Maanschoteltje{=n}
+Chimney Eel	Schoorsteenpaling{=c}
+Grandfather's Button	Opa's knoop{=c}
+Cradle Flour	Wiegemeel{=n}
+Hearthberry Jam	Haardbessenjam{=c}
+Chimney Oil	Schoorsteenolie{=c}
+Pear Pocket	Perenflap{=c}
+Honey Carrot	Honingwortel{=c}
+Nectar Drop	Nectardruppel{=c}
+Butterfin Roll	Botervinrolletje{=n}
+Shepherd's Biscuit	Herderskoekje{=n}
+Ferryman's Stew	Veermansstoofpot{=c}
+Dewglass Lantern	Dauwglaslantaarn{=c}
+Crow's Postbag	Kraaienposttas{=c}
+Stargazer's Reel	Sterrenkijkersmolen{=c}
+Tracker's Scarf	Spoorzoekerssjaal{=c}
+Wooden Decoy	Houten lokpop{=c}
+Folding Hammock	Vouwhangmat{=c}
+Hollow Clogs	Holle klompen{=p}
+Viewing Box	Kijkdoos{=c}
+Climbing Line	Klimlijn{=c}
+Skater Rudder	Schaatsersroer{=n}
+Moth Lantern	Motlantaarn{=c}
+Trail Chalk	Spoorkrijt{=n}
+Stitched Shadow	Gestikte schaduw{=c}
+Bronze Tongue	Bronzen klepel{=c}
+Orchard Basket	Boomgaardmand{=c}
+Surveyor's Lens	Landmeterslens{=c}
+Guest's Cape	Gastencape{=c}
+Mothwing Sail	Motvleugelzeil{=n}
+Old Gulp's Pearl	Parel van Ouwe Slokop{=c}
+Toll Chest	Tolkist{=c}
+Night Mail Scarf	Nachtpostsjaal{=c}
+Burrow Chart	Holenkaart{=c}
+Bell Diver's Boots	Klokduikerslaarzen{=p}
+Pippin Hat	Pitjeshoed{=c}
+Tiny Carved Cup	Gesneden bekertje{=n}
+Waterproof Map Case	Waterdichte kaartkoker{=c}
+Foxbrush Lure	Vossenkwastaas{=n}
+Bell Rattle	Klokjesratel{=c}
+Smoked Pike	Gerookte snoek{=c}
+Night Pear Tart	Nachtperentaart{=c}
+Fiddlehead Soup	Varenkrullensoep{=c}
+Thimble Skewer	Vingerhoedspies{=c}
+Camp Pillow	Kampkussen{=n}
+Button Hare	Knoopjeshaas{=c}
+Candle Fawn	Kaarsreekalf{=n}
+Pillow Sheep	Kussenschaap{=n}
+Inkwell Snail	Inktpotslak{=c}
+Lantern Moth	Lantaarnmot{=c}
+Teacup Toad	Theekopjespad{=c}
+Pearmouse	Perenmuis{=c}
+Ribbon Otter	Lintotter{=c}
+Bellbill	Klokbek{=c}
+Dandelion Bat	Pluisbolvleermuis{=c}
+Pondback Turtle	Vijverrugschildpad{=c}
+Letter Crow	Brievenkraai{=c}
+Crown Stag	Kroonhert{=n}
+Bramble Sow	Braamzeug{=c}
+Orchard Bear	Boomgaardbeer{=c}
+Cathedral Owl	Kathedraaluil{=c}
+Bell Crab	Klokkrab{=c}
+Moss Giant	Mosreus{=c}
+Wick Wolf	Lontwolf{=c}
+Velvet Lynx	Fluwelen lynx{=c}
+False Fawn	Vals reekalf{=n}
+Thimble Spider	Vingerhoedspin{=c}
+Hollow Jack	Holle Jan{=c}
+Briar Shepherd	Doornherder{=c}
+Burrling	Klitje{=n}
+Glasswing Hornet	Glasvleugelhoornaar{=c}
+Lily Maw	Leliemuil{=c}
+Drowned Bellman	Verdronken klokluider{=c}
+Silt Skater	Slibschaatser{=c}
+Mirror Carp	Spiegelkarper{=c}
+Lantern Thief	Lantaarndief{=c}
+Mothkeeper	Mottenhoeder{=c}
+Chalk Knight	Krijtridder{=c}
+The Late Traveler	De Late Reiziger
+The Long Hare	De Lange Haas
+Nine-Lantern Doe	Negenlantaarnhinde{=c}
+Traveling Orchard	Wandelende Boomgaard{=c}
+The Empty Suit	Het Lege Harnas
+Mother Clapper	Moeder Klepel
+Duke Pippin	Hertog Pitje
+The Missing Star	De Vermiste Ster
+The Last Guest	De Laatste Gast
+Last Brood Queen	Laatste Broedkoningin{=c}
+Old Gulp	Ouwe Slokop
+The Antler Gate	De Geweipoort
+Hundred Feet	Honderdvoet
+Hobb	Hobb
+Miri	Miri
+Orro	Orro
+Aunt Nettle	Tante Netel
+Old Wick	Ouwe Lont
+Smoke Pump	Rookpomp
+From milk birches. Seal a map case with pine tears.	Van melkberken. Dicht een kaartkoker met dennentranen.
+Pair this with a reed pipe to make a fishing rattle.	Combineer dit met een rietfluit voor een visratel.
+Leave one at the Last Picnic or distract an orchard bear.	Leg er een neer bij de Laatste Picknick, of leid er een boomgaardbeer mee af.
+Prints shine at dusk. Cross water to lose a hunting wolf.	De afdrukken glanzen in de schemering. Steek water over om een jagende wolf kwijt te raken.
+Moon Saucers rise to nectar, even before sunset.	Maanschoteltjes komen af op nectar, zelfs al voor zonsondergang.
+The living fan springs back under a falling traveler.	De levende waaier veert terug onder een vallende reiziger.
+Gather at dawn for an extra drop. Useful for lanterns.	Verzamel bij dageraad voor een extra druppel. Handig voor lantaarns.
+Drop one at the Reed Organ to mend its highest note.	Leg er een neer bij het Rietorgel om de hoogste toon te herstellen.
+Drop at the Moth Loom to mend its spindle.	Leg neer bij het Motweefgetouw om de spil te herstellen.
+Drop in Wickwater to open the bakery window.	Leg neer in Lontwater om het bakkersluik te openen.
+Drop in Wickwater to finish a Letter Crow's delivery.	Leg neer in Lontwater om de bezorging van een brievenkraai af te ronden.
+Drop in Wickwater to restore Pella's lamplights.	Leg neer in Lontwater om de lantaarns van Pella weer te laten branden.
+Drop by the ferry in Wickwater to restore its chime.	Leg neer bij het veer in Lontwater om de bel weer te laten klinken.
+The Late Traveler leaves this behind. Stitch with silk.	De Late Reiziger laat dit achter. Stik het met zijde.
+Drop at the inn to rehang the landing bell.	Leg neer bij de herberg om de steigerbel weer op te hangen.
+Gather with a Dewglass Lantern for a second shard.	Verzamel met een dauwglaslantaarn voor een tweede scherf.
+Roll in fiddleheads for an otter or simmer in stew.	Rol het door varenkrullen voor een otter, of laat het sudderen in stoofpot.
+Smoke over a fire to make travel rations.	Rook het boven een vuur voor reisrantsoenen.
+Press for oil. A rattling line brings more to the hook.	Pers het uit voor olie. Een ratelende lijn brengt er meer aan de haak.
+Offer this to a Pearmouse.	Geef dit aan een perenmuis.
+Offer this to a Button Hare.	Geef dit aan een knoopjeshaas.
+Offer this to a Teacup Toad.	Geef dit aan een theekopjespad.
+Offer this to a Ribbon Otter.	Geef dit aan een lintotter.
+Feed a Pillow Sheep or drop at the giant's breakfast.	Voer het aan een kussenschaap, of leg het neer bij het ontbijt van de reus.
+Drop to point out a route to the party.	Laat vallen om je gezelschap een route te wijzen.
+Walk the lake bed. Jump to swim up.	Loop over de bodem van het meer. Spring om omhoog te zwemmen.
+Extra pears when gathering. Drop at the mill below to start the lift.	Extra peren bij het plukken. Leg neer bij de molen beneden om de lift te starten.
+Petals follow your dodge.	Bloemblaadjes dwarrelen je ontwijking achterna.
+Pin the Last Guest's hem and repel a Mothkeeper.	Speld de zoom van de Laatste Gast vast en verdrijf een mottenhoeder.
+A warning sounds when a hunter picks up your tracks.	Je hoort een waarschuwing als een jager je spoor oppikt.
+Carry while fishing the Glades for more Pocket Pike.	Draag dit bij je als je in de Maanlichtweiden vist, voor meer zaksnoeken.
+Carry while fishing the Glades for more Chimney Eels.	Draag dit bij je als je in de Maanlichtweiden vist, voor meer schoorsteenpalingen.
+Listen for a second click when a large fish strains the line.	Let op een tweede klik als een grote vis aan de lijn trekt.
+Carry on a boat for quicker turns.	Neem mee aan boord om sneller te draaien.
+Drop one to shake off a wolf or a Late Traveler.	Laat er een vallen om een wolf of een Late Reiziger af te schudden.
+Drop near Old Gulp to stop his charge.	Laat vallen bij Ouwe Slokop om zijn stormloop te stoppen.
+Follow the masked thieves. Drop a stolen lamp here and I'll light the bridge.	Volg de gemaskerde dieven. Leg hier een gestolen lamp neer, dan steek ik de lichten op de brug aan.
+Follow little hoofprints north to the tower at dusk. Bring the bronze tongue back to our bridge.	Volg in de schemering de kleine hoefafdrukken naar het noorden, naar de toren. Breng de bronzen klepel terug naar onze brug.
+Grind a cradle acorn into flour. Drop some here and I'll open the bakery window.	Maal een wiegeikel tot meel. Leg hier wat neer, dan zet ik het bakkersluik open.
+My star fell down the well. Look east for a cracked white dome. There's a stair beneath it.	Mijn ster is in de put gevallen. Zoek in het oosten naar een gebarsten witte koepel. Daaronder zit een trap.
+Square heels are travelers. Two long toes mean hare. Four toes pointing in? That's no fawn.	Vierkante hakken zijn reizigers. Twee lange tenen: een haas. Vier tenen naar binnen? Dat is geen reekalf.
+I traded my boat for a turtle. Have a look beneath the pear tree.	Ik heb mijn boot geruild voor een schildpad. Kijk eens onder de perenboom.
+White Boughs	Witte Twijgen
+Lantern Meadows	Lantaarnvelden
+Mirrorwater	Spiegelwater
+Folded Hills	Gevouwen Heuvels
+Hushwood	Stilwoud
+Starfall Hollows	Sterrenvalholten
+Wickwater	Lontwater
+The Drowned Bell Tower	De Verdronken Klokkentoren
+The Orchard Under the Hill	De Boomgaard onder de Heuvel
+The Observatory Below	De Sterrenwacht Beneden
+Palace of Empty Coats	Paleis van de Lege Jassen
+The Hollow Crown	De Holle Kroon
+The Inn with Two Front Doors	De Herberg met Twee Voordeuren
+The Upside-Down Orchard	De Omgekeerde Boomgaard
+Seven Sleepers	Zevenslapers
+The Crow Exchange	De Kraaienbeurs
+The Dry Ferry	Het Droge Veer
+The Crooked Mile	De Kromme Mijl
+The Bathhouse Spring	De Badhuisbron
+The Moth Loom	Het Motweefgetouw
+The Last Picnic	De Laatste Picknick
+The Split Star	De Gespleten Ster
+The Reed Organ	Het Rietorgel
+The Painted Ford	De Beschilderde Voorde
+The Hundred-Footed Bandit	De Honderdvoetige Bandiet
+The Great Crossing	De Grote Oversteek
+A Night Without Lamps	Een Nacht zonder Lampen
+The Falling Garden	De Vallende Tuin
+The Fog Choir	Het Mistkoor
+Breakfast for a Giant	Ontbijt voor een Reus
+The Lantern Regatta	De Lantaarnregatta
+Needs a heart.	Heeft een hart nodig.
+(heart required)	(hart vereist)
+Reforge to level {0}	Omsmeden tot niveau {0}
+Raise rarity one tier with gemstones	Verhoog de zeldzaamheid één trap met edelstenen
+Moonlit Glades - {0}	Maanlichtweiden - {0}
+I've an order in for trailrunner boots, and roadside vervain steeped into the leather is what keeps feet from blistering on long roads. Could you pick {0} and bring them to the hall?	Ik heb een bestelling voor spoorloperlaarzen liggen, en bermijzerhard dat in het leer is getrokken, voorkomt blaren op lange tochten. Zou je er {0} willen plukken en ze naar het gildehuis brengen?
+My dye vats need roadside vervain to set a fast blue, and the market's only three days off. Please gather {0} and bring them to the hall.	Mijn verfkuipen hebben bermijzerhard nodig voor een blauw dat niet verbleekt, en over drie dagen is het al markt. Verzamel er alsjeblieft {0} en breng ze naar het gildehuis.
+I'm stitching waterproof cloaks for the coming rains and I've run out of amber resin to seal the seams. Could you gather {0} and bring them to the hall?	Ik naai waterdichte mantels voor de komende regen, en mijn amberhars om de naden te dichten is op. Zou je er {0} willen verzamelen en ze naar het gildehuis brengen?
+Amber resin sets the stones in my echo pendants, and my last jar has gone cloudy on me. Would you collect {0} and bring them to the hall?	Amberhars zet de stenen vast in mijn echohangers, en mijn laatste pot is troebel geworden. Wil je er {0} verzamelen en ze naar het gildehuis brengen?
+I bake for the whole lane, and nobody buys my honeyed seedcakes without larkspur seed on top. Could you gather {0} seed heads and bring them to the hall?	Ik bak voor de hele steeg, en niemand koopt mijn honingzoete zaadkoekjes zonder ridderspoorzaad erop. Zou je {0} {0|zaadhoofdje|zaadhoofdjes} willen verzamelen en ze naar het gildehuis brengen?
+My hives sicken in damp weather, and a little larkspur seed in the smoker settles the bees. Please gather {0} and bring them to the hall before the rains come.	Mijn korven kwijnen weg bij vochtig weer, en een beetje ridderspoorzaad in de beroker kalmeert de bijen. Verzamel er alsjeblieft {0} en breng ze naar het gildehuis voordat de regen komt.
+The last fever used up every nettle poultice in the sick room at the back of the hall. Could you cut {0} wind nettle and bring them to the hall? Do wear gloves.	De laatste koorts heeft alle netelkompressen in de ziekenkamer achter in het gildehuis opgebruikt. Zou je {0} {0|windnetel|windnetels} willen snijden en ze naar het gildehuis brengen? Draag wel handschoenen.
+Wind nettle spins into the strongest thread there is, and I've a sail to finish on my loom before the boats go out. Please gather {0} and bring them to the hall.	Windnetel spint tot de sterkste draad die er is, en ik moet een zeil afmaken op mijn weefgetouw voordat de boten uitvaren. Verzamel er alsjeblieft {0} en breng ze naar het gildehuis.
+The guards drink my clearwater tonic on night watch, and the road crew finished off the last batch. Could you cut {0} birch polypore and bring them to the hall?	De wachters drinken mijn helderwatertonicum op nachtwacht, en de wegploeg heeft de laatste partij opgemaakt. Zou je {0} {0|berkenzwam|berkenzwammen} willen snijden en ze naar het gildehuis brengen?
+Dried birch polypore holds an ember for a whole day, and the lamps I keep for the hall keep going out on the road. Please bring {0} to the hall.	Gedroogde berkenzwam houdt een hele dag een gloeiend kooltje vast, en de lampen die ik voor het gildehuis bijhoud, gaan onderweg steeds uit. Breng er alsjeblieft {0} naar het gildehuis.
+Marsh saffron makes the only gold ink that won't fade on the guild's charters, and my pot has run dry. Could you pick {0} and bring them to the hall?	Moerassaffraan geeft de enige gouden inkt die op de oorkonden van het gilde niet verbleekt, en mijn pot is leeg. Zou je er {0} willen plukken en ze naar het gildehuis brengen?
+There's a wedding feast in the hall this week and the rice needs marsh saffron. Please gather {0} and bring them to my kitchen at the hall, and I'll save you a plate.	Deze week is er een bruiloftsfeest in het gildehuis, en de rijst heeft moerassaffraan nodig. Verzamel er alsjeblieft {0} en breng ze naar mijn keuken in het gildehuis, dan houd ik een bordje voor je apart.
+A courier has ordered trailrunner boots from me, and only greywolf sinew stitches a sole that lasts the long roads. Could you take {0} from the wolves and bring it to the hall?	Een koerier heeft spoorloperlaarzen bij me besteld, en alleen grijswolfpees naait een zool die de lange wegen uithoudt. Zou je er {0} willen halen bij de wolven en naar het gildehuis brengen?
+An echo pendant lets a lost child hear their mother's call, and I've a worried mother waiting on one at my bench. Could you take {0} echo membrane from the bats and bring it to the hall?	Met een echohanger hoort een verdwaald kind de roep van zijn moeder, en aan mijn werkbank wacht een bezorgde moeder op zo'n hanger. Zou je {0} {0|echovlies|echovliezen} willen halen bij de vleermuizen en naar het gildehuis brengen?
+The harvest fair wants my honeyed seedcakes, and hornet honeycomb is the sweetest there is, if you can get it. Could you take {0} from the hornets and bring it to the hall?	De oogstmarkt wil mijn honingzoete zaadkoekjes, en hoornaarsraat is het zoetste wat er is, als je eraan kunt komen. Zou je er {0} willen halen bij de hoornaars en naar het gildehuis brengen?
+We've had a fire on the lane, and meadow gel cools a nettle poultice enough to soothe the burns. Could you take {0} meadow gel from the green slimes and bring it to the sick room at the hall?	Er is brand geweest in de steeg, en weidegelei koelt een netelkompres genoeg om de brandwonden te verzachten. Zou je {0} {0|klodder|klodders} weidegelei willen halen bij de groene slijmen en naar de ziekenkamer in het gildehuis brengen?
+Springwater gel is what keeps the clearwater tonic I brew for the fever ward clear. Could you take {0} from the blue slimes and bring it to the hall?	Bronwatergelei houdt het helderwatertonicum dat ik voor de koortszaal brouw, mooi helder. Zou je er {0} willen halen bij de blauwe slijmen en naar het gildehuis brengen?
+The town needs a new scrivener's signet, and unless I carve it from scriven bone the seal won't hold. Could you take {0} from the skeletons and bring it to the hall?	De stad heeft een nieuwe schrijverszegelring nodig, en als ik hem niet uit kerfbot snijd, houdt het zegel niet. Zou je er {0} willen halen bij de skeletten en naar het gildehuis brengen?
+The quarry crew want lodestone gauntlets from my forge to catch falling tools, and that takes real rockling lodestone. Could you take {0} from the rocklings and bring it to the hall?	De groefploeg wil magneetsteenhandschoenen uit mijn smidse om vallend gereedschap te vangen, en daarvoor is echte keienkindmagneetsteen nodig. Zou je er {0} willen halen bij de keienkinderen en naar het gildehuis brengen?
+The harbour pilot has ordered a tidebreak mantle from me before the storms, and it's sewn with tideplate shell. Could you take {0} from the crabs and bring it to the hall?	De havenloods heeft voor de stormen een golfbrekermantel bij me besteld, en die wordt genaaid met getijdeschild. Zou je er {0} willen halen bij de krabben en naar het gildehuis brengen?
+The town's scouts have asked me to weave them a veilweave coat that hides its wearer at dusk. Could you take {0} vesper veil from the frighteners and bring it to the hall?	De verkenners van de stad hebben me gevraagd een sluierweefjas voor ze te weven die de drager in de schemering verbergt. Zou je {0} {0|vespersluier|vespersluiers} willen halen bij de schrikkers en naar het gildehuis brengen?
+The caravans leave next week and want wayfarer's wraps, and only gnoll braid makes a wrap that never frays. Could you take {0} from the gnolls and bring it to the hall?	De karavanen vertrekken volgende week en willen zwerverswindsels, en alleen gnollvlecht maakt een windsel dat nooit rafelt. Zou je er {0} willen halen bij de gnolls en naar het gildehuis brengen?
+The guard captain wants a knucklebone collar from me to turn a blade at the throat, and it's set with ogre knucklestone. Could you take {0} from the ogres and bring it to the hall?	De kapitein van de wacht wil van mij een bikkelkraag die een kling bij de keel afweert, en die wordt gezet met ogerknokkelsteen. Zou je er {0} willen halen bij de ogers en naar het gildehuis brengen?
+Two guards are waiting on me for elmward cuirasses, light as wood and hard as iron. Could you take {0} elm carapace from the bark beetles and bring it to the hall?	Twee wachters rekenen op mij voor olmschutkurassen, licht als hout en hard als ijzer. Zou je {0} {0|olmschild|olmschilden} willen halen bij de schorskevers en naar het gildehuis brengen?
+My firekeeper's cordial keeps the night watch warm through winter, and coalheart wax is the heart of it. Could you take {0} from the fire beetles and bring it to the hall?	Mijn vuurhoederslikeur houdt de nachtwacht de hele winter warm, en kolenhartwas is het hart ervan. Zou je er {0} willen halen bij de vuurkevers en naar het gildehuis brengen?
+In a dry spell nothing lifts the farmhands I cook for like rainsong broth, and that needs rain bladder. Could you take {0} from the spitters and bring it to the hall?	In een droge tijd fleurt niets de knechten voor wie ik kook zo op als regenliedbouillon, en daar is regenblaas voor nodig. Zou je er {0} willen halen bij de spugers en naar het gildehuis brengen?
+The ferryman's boots keep splitting in the water, and only soles of river scute will last him. Could you take {0} from the crocodiles and bring it to my bench at the hall?	De laarzen van de veerman scheuren steeds in het water, en alleen zolen van rivierschub houden het bij hem uit. Zou je er {0} willen halen bij de krokodillen en naar mijn werkbank in het gildehuis brengen?
+The gravewort broth I cook for the sick gets the weakest back on their feet, and its secret is grave mycelium. Could you take {0} from the zombies and bring it to the hall?	De grafkruidbouillon die ik voor de zieken kook, helpt de zwaksten weer op de been, en het geheim ervan is grafzwamvlok. Zou je er {0} willen halen bij de zombies en naar het gildehuis brengen?
+The gatewright's ring that opens the old town gates has worn out, and I can't make another without a rune bearing. Could you take {0} from the golems and bring it to the hall?	De poortmakersring die de oude stadspoorten opent, is versleten, en zonder runenlager kan ik geen nieuwe maken. Zou je er {0} willen halen bij de golems en naar het gildehuis brengen?
+A last-light amulet keeps the dead from waking, and the graveyard by my shrine badly needs one. Could you take {0} phylactery shard from the liches and bring it to the hall?	Een avondschemeramulet houdt de doden in hun graf, en het kerkhof bij mijn schrijn heeft er hard een nodig. Zou je {0} {0|zielsvatscherf|zielsvatscherven} willen halen bij de liches en naar het gildehuis brengen?
+The pass guides need frostpath cloaks from me before the snow, and nothing is warmer than winter fleece. Could you take {0} from the mammoths and bring it to the hall?	De pasgidsen hebben voor de sneeuw vorstpadmantels van me nodig, en niets is warmer dan wintervacht. Zou je er {0} willen halen bij de mammoeten en naar het gildehuis brengen?
+My furnaceworker's mitts have burned through at the forge, and only a crucible heart makes a pair that holds. Could you take {0} from the ember golems and bring it to the hall?	Mijn ovenstokerswanten zijn in de smidse doorgebrand, en alleen een smeltkroeshart maakt een paar dat het houdt. Zou je er {0} willen halen bij de gloedgolems en naar het gildehuis brengen?
+A snowblind signet keeps a traveller's eyes safe on glaring snow, and I cut them from a rime lens. Could you take {0} from the snow golems and bring it to the hall?	Een sneeuwblindzegelring beschermt de ogen van een reiziger op verblindende sneeuw, en ik slijp ze uit een rijplens. Zou je er {0} willen halen bij de sneeuwgolems en naar het gildehuis brengen?
+My oracle's tisane brings clear dreams to the troubled, and it's brewed from oracle reed. Could you take {0} from the mire oracles and bring it to the hall?	Mijn orakelthee geeft onrustige mensen heldere dromen, en hij wordt gezet van orakelriet. Zou je er {0} willen halen bij de moerasorakels en naar het gildehuis brengen?
+The fire watch has ordered a set of ember runner's mail from me, the kind a runner can pass through fire in. Could you take {0} cindered tine from the cinder harts and bring it to the hall?	De brandwacht heeft bij mij een set gloedlopersmaliënkolders besteld, het soort waarmee een loper door vuur kan gaan. Zou je {0} {0|verkoolde geweitak|verkoolde geweitakken} willen halen bij de sintelherten en naar het gildehuis brengen?
+The night nurse has asked me for a mothlight stole that glows softly in the dark. Could you take {0} lantern silk from the lumen moths and bring it to the hall?	De nachtverpleegster heeft me gevraagd om een motlichtstola die zacht gloeit in het donker. Zou je {0} {0|lapje|lapjes} lantaarnzijde willen halen bij de lichtmotten en naar het gildehuis brengen?
+I blow the glass for the town's lanterns, and prism salt is what makes it clear. My last crate cracked in the cold. Could you chip out {0} and bring it to the hall?	Ik blaas het glas voor de lantaarns van de stad, en prismazout maakt het helder. Mijn laatste krat is in de kou gebarsten. Zou je er {0} willen afhakken en naar het gildehuis brengen?
+Vein violet steadies shaking hands, and half the miners' families have come to me asking for it. Please pick {0} and bring them to the hall.	Aderviooltje kalmeert trillende handen, en de helft van de mijnwerkersgezinnen is er bij mij om komen vragen. Pluk er alsjeblieft {0} en breng ze naar het gildehuis.
+I weave the burial linen for the town, and only tomb flax lasts in the ground. Could you cut {0} and bring it to the hall?	Ik weef het lijkwadelinnen voor de stad, en alleen grafvlas houdt het uit in de grond. Zou je er {0} willen snijden en naar het gildehuis brengen?
+Cipher amber has tiny letters caught inside it, and I think they finish a sentence of the old script I've chased for years. Please bring {0} pieces to the hall.	In geheimschriftamber zitten piepkleine letters gevangen, en ik denk dat ze een zin in het oude schrift afmaken waar ik al jaren achteraan zit. Breng alsjeblieft {0} {0|stuk|stuks} naar het gildehuis.
+I keep the signal lamp on the tower, and its lens has lost a facet. Mirror pearl ground fine mends it like nothing else. Could you find {0} and bring them to the hall?	Ik zorg voor de signaallamp op de toren, en de lens is een facet kwijt. Fijngemalen spiegelparel herstelt hem als niets anders. Zou je er {0} willen vinden en ze naar het gildehuis brengen?
+I make the night tea the watchmen drink to stay sharp, and moonwater cress is the only leaf that works. Please gather {0} and bring them to the hall.	Ik zet de nachtthee die de wachters drinken om scherp te blijven, en maanwaterkers is het enige blad dat werkt. Verzamel er alsjeblieft {0} en breng ze naar het gildehuis.
+A fever is going round the children I deliver, and feverfew of the deep brings it down in a night. Could you pick {0} and bring them to the hall quickly?	Er gaat een koorts rond onder de kinderen die ik ter wereld heb geholpen, en moederkruid der diepte brengt die in één nacht omlaag. Zou je er {0} willen plukken en ze snel naar het gildehuis brengen?
+Merchants pay double for blind morel stew in the inn's kitchen, and I've promised one for the market dinner. Please find {0} and bring them to the hall.	Kooplieden betalen in de keuken van de herberg het dubbele voor stoofpot van blinde morieljes, en ik heb er een beloofd voor het marktdiner. Zoek er alsjeblieft {0} en breng ze naar het gildehuis.
+A pinch of ember clove keeps my forge hot through the night, and my last jar is empty. Could you gather {0} and bring them to the hall?	Een snufje gloedkruidnagel houdt mijn smidsvuur de hele nacht heet, en mijn laatste pot is leeg. Zou je er {0} willen verzamelen en ze naar het gildehuis brengen?
+Kiln mica makes my bowls shine like river stones, and I've a big order from the capital to fire. Please dig out {0} and bring it to the hall.	Ovenmica laat mijn kommen glanzen als riviersteentjes, en ik moet een grote bestelling uit de hoofdstad bakken. Graaf er alsjeblieft {0} uit en breng het naar het gildehuis.
+Night balm rubbed on the temples gives rest to the old folk I sit with when they can't sleep. Could you pick {0} and bring them to the hall?	Nachtbalsem op de slapen geeft rust aan de oudjes bij wie ik waak als ze niet kunnen slapen. Zou je er {0} willen plukken en ze naar het gildehuis brengen?
+I make compasses for the caravans, and a sliver of star quartz is what points them true. Please bring {0} pieces to the hall.	Ik maak kompassen voor de karavanen, en een splintertje sterkwarts laat ze zuiver wijzen. Breng alsjeblieft {0} {0|stuk|stuks} naar het gildehuis.
+My {0} has burned with fever for three nights, and the mender says only {1} will break it. Please bring me {3} measures, and quickly.	Mijn {0} ligt al drie nachten te gloeien van de koorts, en de heler zegt dat alleen {1} die kan breken. Breng me alsjeblieft {3} {3|portie|porties}, en snel.
+I've sat up every night with my {0}. Her fever won't break, and the herbalist's shelf is bare. Could you find {3} measures of {1} and bring them back to me?	Ik heb elke nacht bij mijn {0} gewaakt. Haar koorts wil niet zakken, en de plank van de kruidkundige is leeg. Zou je {3} {3|portie|porties} {1} willen zoeken en ze naar mij brengen?
+Please, my {0} is getting worse. The mender says {1} is the only cure. Could you bring me {3} measures before it's too late?	Alsjeblieft, mijn {0} wordt steeds zieker. De heler zegt dat {1} het enige middel is. Kun je me {3} {3|portie|porties} brengen voordat het te laat is?
+My {0} gave all her herbs to the neighbours when the fever came round, and now she has it herself. Could you gather {3} measures of {1} and bring them to me?	Mijn {0} gaf al haar kruiden aan de buren toen de koorts rondging, en nu heeft ze het zelf. Zou je {3} {3|portie|porties} {1} willen verzamelen en ze naar mij brengen?
+I work the guild bench, and the {0} I'm making needs {1}. Could you hunt the {2} and bring the samples back to the hall?	Ik werk aan de gildewerkbank, en voor mijn {0} heb ik {1} nodig. Zou je op {2} willen jagen en de monsters terugbrengen naar het gildehuis?
+I've promised a delver the {0} by the end of the week, but I still need {1}. Please hunt the {2} and bring the samples to the hall.	Ik heb een dieptezoeker beloofd: {0}, klaar voor het eind van de week. Maar ik heb nog {1} nodig. Jaag alsjeblieft op {2} en breng de monsters naar het gildehuis.
+Nobody in town has {1}, and without it I can't finish the {0}. Could you track the {2} and bring the samples back to the hall?	Niemand in de stad heeft {1}, en zonder dat kan ik mijn {0} niet afmaken. Zou je het spoor van {2} willen volgen en de monsters terugbrengen naar het gildehuis?
+The {0} on my bench at the guild is waiting on {1}, from the {2}. Will you hunt it and bring the samples back to the hall?	Mijn {0} op de werkbank in het gilde wacht op {1}, van {2}. Wil je erop jagen en de monsters terugbrengen naar het gildehuis?
+Look for {0} in {1}. Bring me {2}.	Zoek naar {0} in {1}. Breng me er {2}.
+I'm the herbalist, and my shelf is bare of {0}. Could you gather {1} and bring them to the hall?	Ik ben de kruidkundige, en mijn plank is leeg: geen {0} meer. Zou je er {1} willen verzamelen en ze naar het gildehuis brengen?
+Look in {0}.	Zoek in {0}.
+Inside the town dungeon	In de stadskerker
+{0} by the entrance	{0} bij de ingang
+{0}, {1} by the entrance	{0}, {1} bij de ingang
+I'm free! Walk me home?	Ik ben vrij! Breng je me naar huis?
+Home at last! Collect your pay at the guild.	Eindelijk thuis! Haal je loon op bij het gilde.
+Worn 1	Gedragen 1
+Worn 2	Gedragen 2
+Worn	Gedragen
+Upgrade complete.	Verbetering voltooid.
+Could not save that upgrade. Nothing spent.	Kon die verbetering niet opslaan. Er is niets uitgegeven.
+Materials changed. Review the new cost.	Materialen gewijzigd. Bekijk de nieuwe kosten.
+Select gear on the left	Kies links een uitrustingsstuk
+{0} / {1} cubes	{0} / {1} kubussen
+No further upgrades for this piece.	Geen verdere verbeteringen voor dit stuk.
+Pick a piece from Equipped or In Bag to see the upgrades it can take.	Kies een stuk bij Uitgerust of In tas om te zien welke verbeteringen het kan krijgen.
+Weapon preview	Wapenvoorbeeld
+Prev	Vorige
+Cost {0} copper	Kosten {0} koper
+Purse {0} copper	Beurs {0} koper
+Remove a plain cube to make room.	Haal een gewone kubus weg om ruimte te maken.
+Missing materials. Point at an ingredient to see its name.	Materialen ontbreken. Wijs een ingrediënt aan om de naam te zien.
+Not enough copper.	Niet genoeg koper.
+Pick a color and place cubes on the model. Apply to pay.	Kies een kleur en zet kubussen op het model. Toepassen om te betalen.
+Infuse to place new colors or use cubes from your bag.	Bezielen om nieuwe kleuren te zetten of kubussen uit je tas te gebruiken.
+Apply upgrade	Verbetering toepassen
+Infuse	Bezielen
+Example {0}	Voorbeeld: {0}
+BAG CUBES	KUBUSSEN IN TAS
+No loose cubes in your bag.	Geen losse kubussen in je tas.
+Select a weapon to place cubes.	Kies een wapen om kubussen te zetten.
+Take off	Losmaken
+Grid on	Raster aan
+Grid off	Raster uit
+IN BAG	IN TAS
+Drop coins	Munten laten vallen
+Drop {0}	{0} laten vallen
+Too little	Te weinig
+{0}  Lvl {1}	{0}  Niv {1}
+Interface	Interface
+Updater unavailable	Updater niet beschikbaar
+Update available	Update beschikbaar
+Update	Bijwerken
+Choose a weapon, armour, jewellery or lamp.	Kies een wapen, harnas, sieraad of lamp.
+That cube is no longer in the bag.	Die kubus zit niet meer in je tas.
+Inlays stay on the piece. Pick one up to move it.	Inlegwerk blijft op het stuk zitten. Pak een kubus op om hem te verplaatsen.
+{0} went back into the bag.	{0} is terug in je tas.
+Click a set cube on the piece first, then Take off.	Klik eerst op een gezette kubus op het stuk, en daarna op Losmaken.
+Pick a set cube up off the piece with A first, then Take off.	Pak eerst met A een gezette kubus van het stuk, en kies daarna Losmaken.
+This piece takes spirits of level {0} to {1}.	Op dit stuk passen geesten van niveau {0} tot {1}.
+Level {0}  >  {1}	Niveau {0}  >  {1}
+{0}Press Enter to close this window.{1}	{0}Druk op Enter om dit venster te sluiten.{1}
+{0}Cube World Nova server{1}	{0}Cube World Nova-server{1}
+Saved.{0}	Opgeslagen.{0}
+The server has stopped.{0}	De server is gestopt.{0}
 Chamber of Names	Zaal der Namen{=c}
 Lizardman	Hagedisman{=c}
 Skeleton	Skelet{=n}
@@ -14729,11 +15310,8 @@ Pineapples	Ananassen{=p}
 Pineapple Slice	Ananasschijf{=c}
 Pineapple Slices	Ananasschijven{=p}
 Pumpkin Muffins	Pompoenmuffins{=p}
-Life Potion	Levensdrank{=c}
 Life Potions	Levensdranken{=p}
-Cactus Potion	Cactusdrank{=c}
 Cactus Potions	Cactusdranken{=p}
-Mana Potion	Manadrank{=c}
 Mana Potions	Manadranken{=p}
 Heartflowers	Hartbloemen{=p}
 Prickly Pears	Cactusvijgen{=p}
@@ -15013,6 +15591,7 @@ ENEMY	Vijand
 {0}, a short walk {1} of town	{0}, een klein stukje lopen ten {1} van de stad
 Accept  {0}	Aannemen  {0}
 Finish quest  {0}	Opdracht voltooien  {0}
+{0} ({1})	{0} ({1}){!1}
 {0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp	{0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp
 {0}\\crash.log	{0}\\crash.log
 {0}\\{1}.log	{0}\\{1}.log
@@ -15037,6 +15616,7 @@ Nobody walks {0} of here any more. Not far, they say; just far enough.	Niemand l
 There's something out to the {0}. A long walk, but you can feel it from here on a quiet night.	Er is iets daarginds in het {0}. Een lange wandeling, maar op een stille nacht voel je het van hieruit.
 Ask anyone who went {0} of here what they found. Well, you can't.	Vraag maar aan wie er naar het {0} trok wat ze vonden. Nou ja, dat kan dus niet.
 Out {0}, past where the road gives up, there's a place folk don't name.	Ver in het {0}, voorbij waar de weg ophoudt, ligt een plek die niemand bij naam noemt.
+Run 12{0}aster	Je rent 12{0}neller
 abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`1234567890 .,-_:!?<>/\\|()=+~@#$%^&*()'"|°	abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`1234567890 .,-_:!?<>/\\|()=+~@#$%^&*()'"|°
 aMy little one said a new word yesterday. It was 'no'.	aMijn kleintje zei gisteren een nieuw woord. Het was 'nee'.
 YMy knees know rain before the sky does.	YMijn knieën voelen regen eerder dan de lucht.

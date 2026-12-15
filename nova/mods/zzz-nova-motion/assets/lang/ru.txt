@@ -10453,7 +10453,7 @@ Left Shift	Левый Shift
 Left Alt	Левый Alt
 RB+	RB+
 Shift+	Shift+
-{0} (hold {1})	{0} (удерживай {1})
+{0} (hold {1})	{0} (удерживай {1}){!1}
 Interact (hold {0})	Действие (удерживай {0})
 Interact ({0})	Действие ({0})
 Descend	Спуститься
@@ -13653,6 +13653,587 @@ item:legendary	Легендарный
 item:fabulous	Сказочный
 Quest Items	Предметы заданий
 Up for about six days	Висит около шести дней
+I counted the rings on a root down here. It's older than my grandmother, and she still corrects my posture.	Я тут посчитал кольца на корне. Он старше моей бабушки, а она до сих пор поправляет мне осанку.
+Would you look at my ear? Something bit the tip, and I can't see that far round.	Глянешь на моё ухо? Что-то откусило кончик, а мне так далеко не обернуться.
+I miss leaves. I've started saying good morning to the moss.	Скучаю по листьям. Теперь вот желаю мху доброго утра.
+Everyone says elves see in the dark. I walked into the same rock twice before lunch.	Все говорят, что эльфы видят в темноте. А мой лоб до обеда дважды встретил один и тот же камень.
+I braided my hair to keep it out of the fire. Now there's a twig in the braid and I've grown fond of it.	Волосы у меня в косе, чтобы не лезли в огонь. Теперь в косе застряла веточка, и она мне уже дорога.
+I heard your boots a long way off. It's a comfort, honestly. Most things down here don't wear any.	Твои сапоги было слышно издалека. Честно, это успокаивает. Большинство здешних тварей сапог не носит.
+I promised I'd write home every week. So far I've got 'Dear Mum, it's dark,' three times.	Я обещал писать домой каждую неделю. Пока что у меня трижды: «Дорогая мама, тут темно».
+Is it morning up top? I've been guessing by how hungry I am.	Наверху уже утро? Я угадываю по тому, как сильно хочу есть.
+I keep reaching for my hat when I stand up. There's no sun to keep off, but my hand doesn't know that.	Всё тянусь к шляпе, когда встаю. Солнца тут нет, но руке-то это невдомёк.
+My sister bet me a week's chores I'd be home in two days. I'm staying down here out of spite.	Сестра поспорила со мной на неделю домашних дел, что через два дня я буду дома. Сижу тут назло.
+I've worn through one sock and I'm rationing the other.	Один носок я уже протёр насквозь, а второй берегу как зеницу ока.
+Somebody told me to pack light. I'd give a good deal for the pillow I left behind.	Кто-то посоветовал мне взять поменьше вещей. Многое бы отдал за подушку, что осталась дома.
+Don't sit on that sack. It's all my best finds, and one of them is sharp.	Не садись на этот мешок. Там все мои лучшие находки, и одна из них острая.
+I fixed the kettle with a spoon. Now we're a spoon short, but the kettle whistles two notes.	Я починил чайник ложкой. Теперь у нас на одну ложку меньше, зато чайник свистит в две ноты.
+Tall folk always put the good shelves up high. Down here everything's low. I might stay.	Высокий народ вечно ставит хорошие полки повыше. А тут, внизу, всё низенькое. Может, останусь.
+I'll swap you a button for a look at your knife. No? Two buttons. They're nearly a pair.	Дам тебе пуговицу, если покажешь нож. Нет? Две пуговицы. Они почти парные.
+I've been sharpening this since supper. It was a bigger sword when I started.	Точу его с самого ужина. Когда начинал, это был меч побольше.
+Somebody keeps moving my boots nearer the fire. I think they're being kind. I think they're also hinting.	Кто-то всё двигает мои сапоги поближе к огню. Думаю, по доброте. А ещё, думаю, намекают.
+Shift over a little? You're sitting on the warm stone, and I'm the one who needs it.	Подвинешься чуток? Ты сидишь на тёплом камне, а нужен он как раз мне.
+I shed a claw on the climb. If you find it, it isn't treasure. Well. Keep it if you like it.	У меня на подъёме отвалился коготь. Если найдёшь — это не сокровище. Ну… оставь себе, если нравится.
+Everyone else complains about the cold. I just go quiet and slow. Nudge me if I stop halfway through a sentence.	Все остальные жалуются на холод. А я просто затихаю и замедляюсь. Толкни меня, если замру посреди фразы.
+My tail knocked the pot over again. It's very sorry. I'm less sorry. It was only turnip.	Мой хвост опять опрокинул котелок. Ему очень стыдно. Мне — поменьше. Там была всего лишь репа.
+I tasted this fire on the air from three bends away. That's how I found my way back. Twice.	Вкус этого костра я поймал в воздухе за три поворота отсюда. Так и нашёл дорогу обратно. Дважды.
+Don't worry if I don't blink. I'm listening.	Не волнуйся, что я не моргаю. Я слушаю.
+Knock on that wall for me. No, lower. Hear it? Solid all the way through. Lovely.	Постучи-ка по этой стене. Нет, пониже. Слышишь? Сплошной камень, насквозь. Красота.
+I combed a pebble out of my beard this morning. I've no idea how long it had been lodging there.	Утром вычесал из бороды камешек. Понятия не имею, сколько он там прожил.
+They said I'd feel at home underground. I do. That's why I'm complaining about the roof.	Говорили, что под землёй я буду как дома. Так и есть. Потому и ворчу на потолок.
+I brought one barrel for the whole trip. It lasted as far as the first landing.	Взял одну бочку на весь поход. Её хватило до первой площадки.
+My mother dug further than this before breakfast. She'd want to know why I stopped.	Моя мать ещё до завтрака прокапывала дальше, чем тут. Она бы спросила, чего это я остановился.
+Hold the lamp to this pick, would you? I want to see if that's a chip or a crumb.	Посвети-ка лампой на эту кирку. Хочу понять, скол это или крошка.
+I asked for a second helping and they handed me the pot. I think they meant it kindly.	Я попросил добавки, а мне вручили весь котёл. Думаю, от чистого сердца.
+Careful where you sit. I cracked that log just leaning on it.	Осторожнее, куда садишься. Я это бревно расколол, просто облокотившись.
+They gave me the heavy pack because I didn't ask what was in it. It's the kettle. And the other kettle.	Мне дали тяжёлый мешок, потому что я не спросил, что в нём. Там чайник. И ещё один чайник.
+I hum when I walk, and it comes back off the rock as a growl. I've been frightening myself all day.	Я напеваю на ходу, а от скал возвращается рычание. Весь день сам себя пугаю.
+I can carry you over the next stream if you like. I carried the last three and nobody's complained yet.	Могу перенести тебя через следующий ручей, если хочешь. Последних троих перенёс — пока никто не жаловался.
+Small fire, this. Back home we'd call it a candle. It's a nice candle.	Маленький костерок. У нас дома такое назвали бы свечкой. Хорошая свечка.
+Somewhere properly damp at last. The others keep drying my bedroll. I keep wetting it again.	Наконец-то место по-настоящему сырое. Остальные всё сушат мой спальник. А я всё снова его мочу.
+I sit a little back from the fire. It's lovely to look at, but my skin has opinions.	Я сижу чуть поодаль от огня. На него приятно смотреть, но у моей кожи своё мнение.
+I sang this evening and something sang back from the pool. Nice voice. I didn't ask whose.	Вечером я пел, и что-то подпело мне из пруда. Хороший голос. Я не стал спрашивать чей.
+Was that a fly? Sorry. I lose the thread of things when there's a fly.	Это была муха? Прости. Когда рядом муха, я теряю нить.
+I jumped the stream instead of taking the bridge. They've asked me to stop showing off.	Я перепрыгнул ручей, а не пошёл по мосту. Меня попросили перестать красоваться.
+Splash a little water on my back if you pass the bucket. No, really. It's the polite thing where I'm from.	Плесни мне немного воды на спину, когда будешь передавать ведро. Нет, правда. У нас так принято из вежливости.
+If something follows you back to this fire, shout. I've been sitting long enough to want the exercise.	Если за тобой к этому костру что-то увяжется — кричи. Я тут так засиделся, что не прочь размяться.
+I'm knocking the dents out of this. Each one's a story, and most of the stories are me not ducking.	Выправляю вмятины. У каждой своя история, и в большинстве историй я просто не пригнулся.
+Stand behind me if it comes to it. That's what the shoulders are for.	Если дойдёт до дела — вставай за мной. Для того плечи и нужны.
+I've oiled these straps twice tonight. It's that, or think about what's past the lamplight.	Я за вечер дважды смазал эти ремни. Либо так, либо думать о том, что там, за светом лампы.
+Trouble near this fire is my trouble too. Just don't lead it far. I'm not built for running.	Беда у этого костра — и моя беда. Только далеко её не уводи. Я не создан для бега.
+I've an arrow in one hand and my supper in the other. Call out if you need the arrow.	В одной руке у меня стрела, в другой — ужин. Крикни, если понадобится стрела.
+I counted my arrows after the last scrap and came out one over. I'm trying not to think whose it is.	После последней стычки пересчитал стрелы, и одна оказалась лишней. Стараюсь не думать, чья она.
+I can cover you from here to about that far rock. Past that you're on your own, and I'll feel bad about it.	Отсюда я прикрою тебя примерно до вон того дальнего камня. Дальше ты сам по себе, и мне будет совестно.
+Don't step on those. I'm fletching, and feathers travel.	Не наступи на них. Я оперяю стрелы, а перья разлетаются.
+I scratch the ways I've walked. A mark at shoulder height is me saying it was fine yesterday.	Я царапаю метки на пройденных путях. Метка на уровне плеча значит: вчера тут было спокойно.
+I lit the fire with a word, and then spent an hour getting it small enough to cook on.	Я разжёг костёр одним словом, а потом целый час уменьшал его, чтобы на нём можно было готовить.
+Fight close to the fire and I'll lend a hand. Fight far off and I'll lend my good wishes.	Дерись поближе к костру — подсоблю. Дерись подальше — пожелаю удачи.
+Mind the book. The damp's got into it, and two of the pages have started agreeing with each other.	Осторожнее с книгой. В неё пробралась сырость, и две страницы начали соглашаться друг с другом.
+I keep a little light in my sleeve for reading. It's sulking, so I'm reading by the fire like everyone else.	Я держу в рукаве маленький огонёк для чтения. Он дуется, так что читаю у костра, как все.
+Don't stand in front of me if something comes. I point first and say sorry after.	Не стой передо мной, если что-то нападёт. Я сначала целюсь, а извиняюсь потом.
+I wasn't going through your pack. I was admiring the knots. Lovely knots.	Я не рылся в твоём мешке. Я любовался узлами. Чудесные узлы.
+If you get into a scrap near here, I'll come. You won't see me come, but I'll be there.	Если ввяжешься в драку поблизости, я приду. Ты не увидишь, как я подойду, но я буду рядом.
+I've found three ways out of this cavern, and I'm sitting nearest the best one.	Я нашёл три выхода из этой пещеры и сижу ближе всех к лучшему.
+It's sharp enough. I only test it on my thumb when nobody's watching. You weren't watching.	Он достаточно острый. Я пробую его на пальце, только когда никто не смотрит. Вот как сейчас.
+I walk quiet out of habit. Cough or something when you come up behind me. I startle badly.	Хожу тихо по привычке. Кашляни, что ли, когда подходишь сзади. А то я страшно вздрагиваю.
+Don't look at the bandage. It's mostly my spare shirt, and it was a good shirt.	Не смотри на повязку. Это в основном моя запасная рубаха, а рубаха была хорошая.
+I can still keep watch sitting down. I've got very good at sitting down.	Я и сидя могу стоять на часах. Сидеть у меня теперь получается отлично.
+If you're going on past the lamps, go careful. I went quick, and look at me.	Если идёшь дальше, за фонари, — осторожнее. Я вот спешил, и посмотри на меня.
+It only hurts when I laugh, so of course everyone's been funny all evening.	Больно, только когда смеюсь, так что, конечно, все весь вечер шутят.
+Behind me if you need a breath. I've got the front.	Встань за мной, если надо отдышаться. Я держу удар.
+Room for one more? Good. I was going stiff by that fire.	Найдётся место ещё для одного? Отлично. А то я у того костра совсем задеревенел.
+Keep it busy. I'll put one where it isn't looking.	Займи его. А я всажу туда, куда он не смотрит.
+I heard that from the fire. Which one's bothering you?	Я услышал это у костра. Кто из них тебе докучает?
+Step left a little. I'd rather not singe a friend.	Шагни чуть влево. Не хочу подпалить друга.
+You've been making a racket. Let me help you finish it.	Шуму от тебя! Давай помогу закончить.
+Don't mind me. I'll be round the back of it.	Не обращай на меня внимания. Я зайду ему со спины.
+Hold its eyes for me. I only need a second.	Отвлеки его взгляд. Мне нужна всего секунда.
+I heard you from the fire. Thought you'd want company.	Услышал тебя от костра. Подумал, что тебе пригодится компания.
+Hold on, I'm with you!	Держись, я с тобой!
+That's the last of it. The kettle's still on if you want to sit.	Вот и всё. Чайник ещё горячий, если хочешь посидеть.
+Back to the fire for me. Shout if anything else follows you in.	А я обратно к костру. Кричи, если за тобой ещё что-нибудь увяжется.
+Good work. I'll go and see what's left of my supper.	Хорошая работа. Пойду посмотрю, что осталось от моего ужина.
+You'd have managed. Still, it was nice to stretch.	Тебе и без меня было по силам. Но размяться было приятно.
+That's my limit. I'm going back to the fire while I can still walk.	С меня хватит. Пойду к костру, пока ещё ноги держат.
+I'm no use to you bleeding. Back to camp for me.	Раз я истекаю кровью, толку от меня нет. Я обратно в лагерь.
+That one hits harder than I do. I'm going to sit down before I fall down.	Этот бьёт сильнее меня. Сяду, пока не упал.
+I need a bowl of something hot. I'll come out again when my hands stop shaking.	Мне нужна миска чего-нибудь горячего. Выйду снова, когда перестанут трястись руки.
+A cloudy green draught of polypore and vervain. Bitter enough to make the eyes water.	Мутно-зелёный настой из трутовика и вербены. Такой горький, что слёзы наворачиваются.
+Ends poison	Снимает отравление
+No poison takes hold	Яд не действует
+Fireward Potion	Зелье огнестойкости{=n}
+Fireward	Огнестойкость
+A pale blue draught of snow berries and frozen heartflower. The bottle is cold to hold.	Бледно-голубой настой из снежники и ледоцвета. Флакон холодит руку.
+Fire and hot ground deal 50% less	Огонь и раскалённая земля наносят на 50% меньше урона
+Frostward Potion	Зелье морозостойкости{=n}
+Frostward	Морозостойкость
+A deep orange draught of prickly pear and ginseng. It warms the hand through the glass.	Тёмно-оранжевый настой из опунции и женьшеня. Греет ладонь даже сквозь стекло.
+Frost deals 50% less	Мороз наносит на 50% меньше урона
+Slows do not take hold	Замедление не действует
+Ironhide Potion	Зелье железной кожи{=n}
+Ironhide	Железная кожа
+A thick brown draught of ground elm carapace bound in resin. It smells of bark and sap.	Густой бурый настой из толчёного вязового надкрылья на смоле. Пахнет корой и живицей.
+Armor +30%	Броня +30%
+Spellward Potion	Зелье чаростойкости{=n}
+Spellward	Чаростойкость
+A violet draught of soulflower in springwater gel. Faint lights drift inside it.	Фиолетовый настой из душецвета в родниковом студне. Внутри плывут слабые огоньки.
+Resistance +30%	Сопротивление +30%
+Might Potion	Зелье мощи{=n}
+A dark red draught of ginseng and wolf sinew, boiled down strong. It smells of iron.	Тёмно-красный настой из женьшеня и волчьей жилы, крепко уваренный. Пахнет железом.
+Damage +12%	Урон +12%
+Swiftness Potion	Зелье проворства{=n}
+A light green draught of wind nettle and larkspur. It fizzes softly against the glass.	Светло-зелёный настой из ветровой крапивы и живокости. Тихо шипит о стенки флакона.
+Run 12% faster	Бег на 12% быстрее
+Hawkeye Potion	Зелье соколиного глаза{=n}
+Hawkeye	Соколиный глаз
+A clear golden draught of carrot and marsh saffron. It catches every bit of light.	Прозрачный золотистый настой из моркови и болотного шафрана. Ловит каждый лучик света.
+Critical chance +8%	Шанс крита +8%
+Lasts {0} min	Действует {0} мин
+Requires Level {0}	Нужен уровень {0}
+Vanilla	Классический
+Heel Hook	Зацеп за пятку
+Hamstring draws fleeing foes back toward you by %1.	«Подсечка» подтягивает убегающих врагов к тебе на %1.
+Brace, then rush up to 14 blocks along your aim. Only foes in your path are bowled aside.	Упрись и рвани на расстояние до 14 блоков вдоль прицела. Расшвыривает только врагов на твоём пути.
+Cut the Tendon	Перерезать сухожилие
+Hamstring has an extra %1 chance to stun and recovers %2 sooner.	«Подсечка» получает дополнительно %1 к шансу оглушения и перезаряжается на %2 быстрее.
+Draw a rising cleave across the pack. Recover 30% of damage as health.	Рубани восходящим ударом по всей стае. Возвращает 30% урона здоровьем.
+Stone Knuckle	Каменные костяшки
+Rock Fist gains %1 skill and recovers %2 sooner.	«Каменный кулак» получает +%1 к навыку и перезаряжается на %2 быстрее.
+Fault Hammer	Молот разлома
+Rock Fist strikes %1 harder and costs %2 less mana.	«Каменный кулак» бьёт на %1 сильнее и стоит на %2 меньше маны.
+Set a snare ahead. It waits up to six seconds to catch and slow intruders.	Поставь силок впереди. До шести секунд он ждёт, чтобы поймать и замедлить незваных гостей.
+Pick off a single target up to 30 blocks away. A shot against a foe below one third health resets half its cooldown.	Сними одну цель на расстоянии до 30 блоков. Выстрел по врагу, у которого меньше трети здоровья, сбрасывает половину перезарядки.
+Hold Breath	Задержать дыхание
+Steady Aim lasts %1 longer and grants a ward worth %2 of your health.	«Твёрдая рука» длится на %1 дольше и даёт защиту в %2 здоровья.
+Freeze nearby foes in place, then leave them slowed for 3 s.	Заморозь ближайших врагов на месте, а потом они ещё 3 с остаются замедленными.
+Ricochet	Рикошет
+Each wave of Arcane Missiles finds %1 more nearby foe.	Каждая волна «Чародейских снарядов» находит на %1 больше врагов поблизости.
+Refracting Shell	Преломляющая оболочка
+Casting Arcane Missiles wards you for %1 of your health.	Применение «Чародейских снарядов» защищает тебя на %1 здоровья.
+A column of fire erupts ahead for 2 s. Each beat lifts enemies off their feet.	Впереди на 2 с вырывается столп огня. Каждый толчок подбрасывает врагов в воздух.
+Bellows	Мехи
+Widen the breath cone and extend its reach by %1.	Расширь конус дыхания и увеличь его дальность на %1.
+An orbiting band of flame burns foes between 2 and 6 blocks away for 4 s. Keep them on its rim.	Кружащее кольцо пламени 4 с жжёт врагов на расстоянии от 2 до 6 блоков. Держи их на его кромке.
+Kiln Skin	Печная кожа
+Ward yourself for %1 of your health as you breathe fire.	Пока ты дышишь огнём, ты получаешь защиту в %1 здоровья.
+The fire pushes enemies back by %1 and returns %2 of damage as health.	Огонь отбрасывает врагов на %1 и возвращает %2 урона здоровьем.
+A vortex pulls enemies in a spiral toward the eye, slowing them for your next spell.	Вихрь по спирали затягивает врагов к своему центру и замедляет их, готовя к твоему следующему заклинанию.
+Raise a wide barrier across your aim for 5 s. It pushes enemies back to the far side.	Подними широкую преграду поперёк прицела на 5 с. Она отталкивает врагов на дальнюю сторону.
+Basalt Shell	Базальтовый панцирь
+Casting a technique grants a ward worth %1 of your health.	Применение техники даёт защиту в %1 здоровья.
+Gatehouse	Надвратная башня
+Earthen Wall holds enemies for %1 longer with a %2 chance to stun on contact.	«Земляная стена» держит врагов на %1 дольше, а при касании оглушает с шансом %2.
+Slipstream	Попутный поток
+Spark Dash leaves pursuers slowed for %1 and costs %2 less mana.	«Искровой рывок» замедляет преследователей на %1 и стоит на %2 меньше маны.
+Open Wound	Открытая рана
+Gouge has a %1 chance to leave a bleeding wound.	«Рассечение» с шансом %1 оставляет кровоточащую рану.
+Leave smoke for 8 s. You and allies inside can attack at full stealth. Slows nearby foes.	Оставь дым на 8 с. Ты и союзники внутри атакуете в полной скрытности. Замедляет врагов рядом.
+Gouge returns %1 of damage as health and recovers %2 sooner.	«Рассечение» возвращает %1 урона здоровьем и перезаряжается на %2 быстрее.
+Pinning Needles	Пригвождающие иглы
+Each kunai has a %1 chance to stun a pursuer.	Каждый кунай с шансом %1 оглушает преследователя.
+A sweeping inscription restores mana for each foe hit, up to three.	Размашистая надпись восстанавливает ману за каждого задетого врага, но не больше чем за трёх.
+Repulsion	Отталкивание
+Rune Blade drives foes back by %1 to make space.	«Рунный клинок» отбрасывает врагов на %1, расчищая место.
+Rune Blade reaches %1 further and stuns %2 more often.	«Рунный клинок» достаёт на %1 дальше и оглушает на %2 чаще.
+Call four falling stars. Each impact also mends allies in the impact zone.	Призови четыре падающие звезды. Каждый удар ещё и лечит союзников в зоне падения.
+A world needs a name.	Миру нужно имя.
+A name cannot end with a dot.	Имя не может заканчиваться точкой.
+"Short by three bars. Again."	«Недостача — три слитка. Опять.»
+"Rest a while."	«Отдохни немного.»
+"Bitey. Bitey Two. Big Bitey. Lunch."	«Кусака. Кусака Второй. Большой Кусака. Обед.»
+"Hob's turnips. Not for the market."	«Репа Хоба. Не для рынка.»
+"High. High. Low. The year the lake came up to the door."	«Высоко. Высоко. Низко. Год, когда озеро дошло до двери.»
+We will be the cathedral.	Мы станем собором.
+Keep the thorns on your left.	Держи колючки слева.
+The Walled Vault	Замурованное хранилище{=n}{:loc=в Замурованном хранилище}
+The Hidden Geode	Тайная жеода{=f}{:acc=Тайную жеоду}{:loc=в Тайной жеоде}
+The Starlit Hollow	Звёздная пещерка{=f}{:acc=Звёздную пещерку}{:loc=в Звёздной пещерке}
+Keep the water clear.	Держи воду чистой.
+Read the caver's note	Прочитать записку спелеолога
+The rope was old but it was all I had. Tell the cistern keepers the lower hall is dry.	Верёвка была старая, но другой у меня не было. Скажи хранителям цистерны, что нижний зал сухой.
+Go softly under the caps, for they are listening.	Ступай под шляпками тихо, ибо они слушают.
+The big one breathes out her children when she is hurt.	Если большую ранить, она выдыхает своих детей.
+Step on all three plates within ten seconds to open the puffball.	Наступи на все три плиты за десять секунд, чтобы открыть дождевик.
+It was a tree once, and it remembers being cut.	Когда-то это было деревом, и оно помнит, как его срубили.
+Rest here, and let the moss mend what it can. Take nothing you cannot give back.	Отдохни здесь, и пусть мох исцелит, что может. Не бери ничего, что не сможешь вернуть.
+Something big walks past at night, slow as a hill, smelling of rot. Tonight I follow it.	Ночью мимо проходит что-то большое, медленное, как холм, и пахнет гнилью. Сегодня пойду за ним.
+Hold the gate until relieved.	Держать ворота до смены.
+He held the bridge.	Он удержал мост.
+Life Potion	Зелье жизни{=n}
+Cactus Potion	Кактусовое зелье{=n}
+Mana Potion	Зелье маны{=n}
+Travel remedy	Дорожное снадобье
+{0} meal	{0} обед
+Meal	Еда
+Companion	Спутник
+Return - {0}	Сдать — {0}
+{0} steps   +{1}	{0} {0|шаг|шага|шагов}   +{1}
+{0} steps{1}	{0} {0|шаг|шага|шагов}{1}
+Beacon	Маяк
+Hits mend the most wounded nearby ally, including pets.	Удары лечат самого раненого союзника рядом, включая питомцев.
+Reversal	Отпор
+Strike while hurt to shove surrounding foes away.	Бей, когда ранен, чтобы отшвырнуть врагов вокруг.
+Gather nearby enemies around the one you strike.	Стягивает ближних врагов к тому, кого ты бьёшь.
+Grapnel	Крюк
+Drag a distant enemy toward you on hit.	При попадании подтягивает далёкого врага к тебе.
+Wildfire	Пожар
+Hit a poisoned foe to spread the burn to its neighbors.	Ударь отравленного врага, чтобы ожог перекинулся на его соседей.
+Ambush	Засада
+Open on a healthy foe with a stunning critical hit.	Первый удар по невредимому врагу — оглушающий критический удар.
+Nightshade	Паслён
+Poison healthy targets on your opening strike.	Первый удар отравляет невредимые цели.
+Shatter	Раскол
+Burst a slowed or stunned target for area damage.	Взрывает замедленную или оглушённую цель, нанося урон по области.
+Critical hits throw a foe upward for a follow-up.	Критические удары подбрасывают врага вверх для добивания.
+Pursuit	Погоня
+Snag a fleeing foe and slow it to a crawl.	Цепляет убегающего врага и замедляет его до черепашьего шага.
+Fault	Разлом
+Heavy blows stagger the pack around your target.	Тяжёлые удары ошеломляют стаю вокруг твоей цели.
+Split a hit between up to two additional foes.	Делит удар ещё на одного-двух врагов.
+Draw a foe attacking an ally onto yourself.	Переключает на тебя врага, который атакует союзника.
+Lifetide	Прилив жизни
+Critical hits heal you and nearby party members.	Критические удары лечат тебя и ближних членов отряда.
+Snare	Путы
+Ground airborne foes and pin them briefly.	Сбивает врагов в воздухе на землю и ненадолго обездвиживает.
+Hits on a wounded foe ignite a blast around it.	Удары по раненому врагу вызывают взрыв вокруг него.
+Silence	Безмолвие
+Interrupt a foe during its attack windup.	Прерывает врага, пока он замахивается для атаки.
+Siphon	Пиявка
+Below half life, steal health with a hit.	Когда здоровья меньше половины, удар крадёт здоровье.
+Whiteout	Белая мгла
+Slow your target and nearby enemies in a frost field.	Замедляет цель и врагов рядом в морозном поле.
+Plunge	Пике
+Strike while falling to slam nearby enemies outward.	Удар в падении расшвыривает ближних врагов.
+Crosswind	Боковой ветер
+Moving strikes sweep enemies sideways out of your path.	Удары на ходу сметают врагов с твоего пути в сторону.
+Aftershock	Отголосок
+Every fifth hit echoes through the target and its pack.	Каждый пятый удар отзывается в цели и её стае.
+{0} {1}  {2}  {3}.{4}s cooldown	{0} {1}  {2}  Перезарядка {3},{4} с
+This world is open in NovaServer on this PC. Leave through the Start Menu.\n	Этот мир открыт в NovaServer на этом ПК. Выйди через главное меню.\n
+NovaServer has this world open. Stop the server before deleting it.	Этот мир открыт в NovaServer. Останови сервер, прежде чем удалять мир.
+NovaServer on this PC has that world open but is not ready yet. Try again in a moment.	NovaServer на этом ПК открыл этот мир, но ещё не готов. Попробуй чуть позже.
+Puffling	Дождевичок{=m}{:acc=Дождевичка}
+Tap {0} to hook or detach. Steer to swing. Hold {1} to reel in.	Нажми {0}, чтобы зацепиться или отцепиться. Управляй, чтобы раскачиваться. Удерживай {1}, чтобы подтянуться.
+{0} of {1} gathered	Собрано: {0} из {1}
+{0} of {1} cooked	Приготовлено: {0} из {1}
+Deliver supplies	Доставить припасы
+Collect supplies	Забрать припасы
+Gather in {0}	Собирать: {0}
+BRING TO	КУДА НЕСТИ
+The one who asked{0}	Тот, кто просил{0}
+The one who asked in {0}	Тот, кто просил, в {0}
+The guild hall{0}	Зал гильдии{0}
+The guild hall in {0}	Зал гильдии в {0}
+Dungeon quests	Задания подземелья
+Hall and dungeon quests	Задания зала и подземелья
+({0} already handed over)	(уже сдано: {0})
+. Take them back to the one who asked	. Отнеси тому, кто просил
+. Take them back to the hall	. Отнеси в зал
+An orange, honeycombed cap that grows in the dark.	Оранжевая ноздреватая шляпка, что растёт в темноте.
+See the lamps along the bank? Follow their reflection to the ferry.	Видишь фонари вдоль берега? Иди по их отражению к парому.
+The ferry runs again. Step aboard at either landing past the bridge.	Паром снова ходит. Садись на любой пристани за мостом.
+The shutters are up! I kept a tray of biscuits for the sheep.	Ставни подняты! Я приберегла поднос печенья для овечек.
+The crow got home safely. Mind those inward tracks by the water.	Ворона благополучно добралась домой. А у воды берегись следов носками внутрь.
+Birch Curls	Берёзовые завитки{=p}
+Bell Pods	Бубенцовые стручки{=p}
+Night Pear	Ночная груша{=f}{:acc=Ночную грушу}
+Cradle Acorn	Колыбельный жёлудь{=m}
+Pine Tears	Сосновые слёзки{=p}
+Moonprint Moss	Мох-лунослед{=m}
+Fiddleheads	Папоротнички{=p}
+Lily Dew	Лилейная роса{=f}{:acc=Лилейную росу}
+Thimblecap	Напёрсточник{=m}
+Brush Tails	Хвосты-кисточки{=p}
+Hearthberries	Тепляника{=f}{:acc=Теплянику}
+Clover Fiber	Клеверное волокно{=n}
+Puff Down	Летучий пух{=m}
+Window Ivy	Оконный плющ{=m}
+Shed Crown	Сброшенный венец{=m}
+Moth Silk	Мотыльковый шёлк{=m}
+Lake Glass	Озёрное стекло{=n}
+Star Iron	Звёздное железо{=n}
+Honeycomb	Медовые соты{=p}
+Pillow Wool	Подушечная шерсть{=f}{:acc=Подушечную шерсть}
+Wick Tuft	Клок-фитилёк{=m}
+Knotted Heartwood	Узловатая сердцевина{=f}{:acc=Узловатую сердцевину}
+Spring Silk	Пружинный шёлк{=m}
+Hollow Heel	Полый каблук{=m}
+Glasswing Pane	Оконце стеклокрыла{=n}
+Braided Bell Rope	Плетёная верёвка колокола{=f}{:acc=Плетёную верёвку колокола}
+Skater Fin	Плавник водомерки{=m}
+Empty Swarm Cage	Пустая клетка роя{=f}{:acc=Пустую клетку роя}
+Etched Chalk	Резной мел{=m}
+Spare Shadow	Запасная тень{=f}{:acc=Запасную тень}
+Stolen Lamp	Краденый фонарь{=m}
+Butterfin	Маслопёрка{=f}{:acc=Маслопёрку}
+Pocket Pike	Карманная щучка{=f}{:acc=Карманную щучку}
+Moon Saucer	Лунное блюдце{=n}
+Chimney Eel	Угорь-трубочист{=m}{:acc=Угря-трубочиста}
+Grandfather's Button	Дедушкина пуговица{=f}{:acc=Дедушкину пуговицу}
+Cradle Flour	Колыбельная мука{=f}{:acc=Колыбельную муку}
+Hearthberry Jam	Тепляничное варенье{=n}
+Chimney Oil	Масло трубочиста{=n}
+Pear Pocket	Грушевый пирожок{=m}
+Honey Carrot	Медовая морковка{=f}{:acc=Медовую морковку}
+Nectar Drop	Нектарный леденец{=m}
+Butterfin Roll	Рулет из маслопёрки{=m}
+Shepherd's Biscuit	Пастушье печенье{=n}
+Ferryman's Stew	Рагу паромщика{=n}
+Dewglass Lantern	Росный фонарь{=m}
+Crow's Postbag	Сумка почтовой вороны{=f}{:acc=Сумку почтовой вороны}
+Stargazer's Reel	Катушка звездочёта{=f}{:acc=Катушку звездочёта}
+Tracker's Scarf	Шарф следопыта{=m}
+Wooden Decoy	Деревянная обманка{=f}{:acc=Деревянную обманку}
+Folding Hammock	Складной гамак{=m}
+Hollow Clogs	Полые башмаки{=p}
+Viewing Box	Смотровой короб{=m}
+Climbing Line	Лазальная верёвка{=f}{:acc=Лазальную верёвку}
+Skater Rudder	Руль водомерки{=m}
+Moth Lantern	Мотыльковый фонарь{=m}
+Trail Chalk	Путевой мел{=m}
+Stitched Shadow	Сшитая тень{=f}{:acc=Сшитую тень}
+Bronze Tongue	Бронзовый язычок{=m}
+Orchard Basket	Садовая корзина{=f}{:acc=Садовую корзину}
+Surveyor's Lens	Линза землемера{=f}{:acc=Линзу землемера}
+Guest's Cape	Плащ гостя{=m}
+Mothwing Sail	Парус-мотылёк{=m}
+Old Gulp's Pearl	Жемчужина Старого Глотуна{=f}{:acc=Жемчужину Старого Глотуна}
+Toll Chest	Сундук с пошлиной{=m}
+Night Mail Scarf	Шарф ночной почты{=m}
+Burrow Chart	Карта нор{=f}{:acc=Карту нор}
+Bell Diver's Boots	Сапоги колокольного ныряльщика{=p}
+Pippin Hat	Шляпа Ранета{=f}{:acc=Шляпу Ранета}
+Tiny Carved Cup	Резная чашечка{=f}{:acc=Резную чашечку}
+Waterproof Map Case	Непромокаемый тубус для карт{=m}
+Foxbrush Lure	Приманка-кисточка{=f}{:acc=Приманку-кисточку}
+Bell Rattle	Бубенцовая трещотка{=f}{:acc=Бубенцовую трещотку}
+Smoked Pike	Копчёная щука{=f}{:acc=Копчёную щуку}
+Night Pear Tart	Пирог с ночной грушей{=m}
+Fiddlehead Soup	Суп из папоротничков{=m}
+Thimble Skewer	Шпажка напёрсточников{=f}{:acc=Шпажку напёрсточников}
+Camp Pillow	Походная подушка{=f}{:acc=Походную подушку}
+Button Hare	Пуговичный зайчик{=m}{:acc=Пуговичного зайчика}
+Candle Fawn	Свечной оленёнок{=m}{:acc=Свечного оленёнка}
+Pillow Sheep	Подушечная овечка{=f}{:acc=Подушечную овечку}
+Inkwell Snail	Улитка-чернильница{=f}{:acc=Улитку-чернильницу}
+Lantern Moth	Фонарный мотылёк{=m}{:acc=Фонарного мотылька}
+Teacup Toad	Чайная жабка{=f}{:acc=Чайную жабку}
+Pearmouse	Грушемышка{=f}{:acc=Грушемышку}
+Ribbon Otter	Ленточная выдра{=f}{:acc=Ленточную выдру}
+Bellbill	Звонклюв{=m}{:acc=Звонклюва}
+Dandelion Bat	Одуванчиковый нетопырь{=m}{:acc=Одуванчикового нетопыря}
+Pondback Turtle	Прудоспинная черепаха{=f}{:acc=Прудоспинную черепаху}
+Letter Crow	Почтовая ворона{=f}{:acc=Почтовую ворону}
+Crown Stag	Венценосный олень{=m}{:acc=Венценосного оленя}
+Bramble Sow	Ежевичная свинка{=f}{:acc=Ежевичную свинку}
+Orchard Bear	Садовый медведь{=m}{:acc=Садового медведя}
+Cathedral Owl	Соборная сова{=f}{:acc=Соборную сову}
+Bell Crab	Колокольный краб{=m}{:acc=Колокольного краба}
+Moss Giant	Моховой великан{=m}{:acc=Мохового великана}
+Wick Wolf	Фитильный волк{=m}{:acc=Фитильного волка}
+Velvet Lynx	Бархатная рысь{=f}{:acc=Бархатную рысь}
+False Fawn	Лжеоленёнок{=m}{:acc=Лжеоленёнка}
+Thimble Spider	Паук-напёрсток{=m}{:acc=Паука-напёрстка}
+Hollow Jack	Полый Ванька{=m}{:acc=Полого Ваньку}
+Briar Shepherd	Терновый пастух{=m}{:acc=Тернового пастуха}
+Burrling	Колючонок{=m}{:acc=Колючонка}
+Glasswing Hornet	Шершень-стеклокрыл{=m}{:acc=Шершня-стеклокрыла}
+Lily Maw	Лилейная пасть{=f}{:acc=Лилейную пасть}
+Drowned Bellman	Утопший звонарь{=m}{:acc=Утопшего звонаря}
+Silt Skater	Илистая водомерка{=f}{:acc=Илистую водомерку}
+Mirror Carp	Зеркальный карп{=m}{:acc=Зеркального карпа}
+Lantern Thief	Вор фонарей{=m}{:acc=Вора фонарей}
+Mothkeeper	Мотыльница{=f}{:acc=Мотыльницу}
+Chalk Knight	Меловой рыцарь{=m}{:acc=Мелового рыцаря}
+The Late Traveler	Запоздалый путник{=m}{:acc=Запоздалого путника}
+The Long Hare	Длинный заяц{=m}{:acc=Длинного зайца}
+Nine-Lantern Doe	Лань девяти фонарей{=f}{:acc=Лань девяти фонарей}
+Traveling Orchard	Бродячий сад{=m}{:acc=Бродячий сад}
+The Empty Suit	Пустой доспех{=m}{:acc=Пустой доспех}
+Mother Clapper	Матушка Колотушка{=f}{:acc=Матушку Колотушку}
+Duke Pippin	Герцог Ранет{=m}{:acc=Герцога Ранета}
+The Missing Star	Пропавшая звезда{=f}{:acc=Пропавшую звезду}
+The Last Guest	Последний гость{=m}{:acc=Последнего гостя}
+Last Brood Queen	Последняя королева выводка{=f}{:acc=Последнюю королеву выводка}
+Old Gulp	Старый Глотун{=m}{:acc=Старого Глотуна}
+The Antler Gate	Рогатые врата{=p}{:acc=Рогатые врата}
+Hundred Feet	Стоног{=m}{:acc=Стонога}
+Hobb	Хобб{=m}{:acc=Хобба}
+Miri	Мири{=f}{:acc=Мири}
+Orro	Орро{=m}{:acc=Орро}
+Aunt Nettle	Тётушка Крапива{=f}{:acc=Тётушку Крапиву}
+Old Wick	Старый Фитиль{=m}{:acc=Старого Фитиля}
+Smoke Pump	Дымарь{=m}{:acc=Дымаря}
+From milk birches. Seal a map case with pine tears.	Из молочных берёз. Запечатай тубус для карт сосновыми слёзками.
+Pair this with a reed pipe to make a fishing rattle.	Вместе с тростниковой дудочкой из этого выйдет рыбацкая трещотка.
+Leave one at the Last Picnic or distract an orchard bear.	Оставь одну у Последнего пикника или отвлеки ею садового медведя.
+Prints shine at dusk. Cross water to lose a hunting wolf.	Следы светятся в сумерках. Перейди воду, чтобы сбить со следа охотящегося волка.
+Moon Saucers rise to nectar, even before sunset.	Лунные блюдца поднимаются к нектару ещё до заката.
+The living fan springs back under a falling traveler.	Живой веер пружинит под падающим путником.
+Gather at dawn for an extra drop. Useful for lanterns.	Собирай на рассвете — будет лишняя капля. Пригодится для фонарей.
+Drop one at the Reed Organ to mend its highest note.	Оставь одну у Тростникового органа, чтобы починить его самую высокую ноту.
+Drop at the Moth Loom to mend its spindle.	Оставь у Мотылькового станка, чтобы починить его веретено.
+Drop in Wickwater to open the bakery window.	Оставь в Фитилёвке, чтобы открылось окно пекарни.
+Drop in Wickwater to finish a Letter Crow's delivery.	Оставь в Фитилёвке, чтобы почтовая ворона закончила доставку.
+Drop in Wickwater to restore Pella's lamplights.	Оставь в Фитилёвке, чтобы снова зажечь фонари Пеллы.
+Drop by the ferry in Wickwater to restore its chime.	Оставь у парома в Фитилёвке, чтобы вернуть ему звон.
+The Late Traveler leaves this behind. Stitch with silk.	Запоздалый путник оставляет это после себя. Прошей шёлком.
+Drop at the inn to rehang the landing bell.	Оставь у гостиницы, чтобы снова повесить колокол на пристани.
+Gather with a Dewglass Lantern for a second shard.	Собирай с росным фонарём — получишь второй осколок.
+Roll in fiddleheads for an otter or simmer in stew.	Обваляй в папоротничках для выдры или потуши в рагу.
+Smoke over a fire to make travel rations.	Закопти над костром, чтобы получились дорожные пайки.
+Press for oil. A rattling line brings more to the hook.	Выжми из него масло. Леска с трещоткой приманит к крючку больше.
+Offer this to a Pearmouse.	Угости этим грушемышку.
+Offer this to a Button Hare.	Угости этим пуговичного зайчика.
+Offer this to a Teacup Toad.	Угости этим чайную жабку.
+Offer this to a Ribbon Otter.	Угости этим ленточную выдру.
+Feed a Pillow Sheep or drop at the giant's breakfast.	Накорми подушечную овечку или оставь к завтраку великана.
+Drop to point out a route to the party.	Брось, чтобы указать отряду путь.
+Walk the lake bed. Jump to swim up.	Ходи по дну озера. Прыгни, чтобы всплыть.
+Extra pears when gathering. Drop at the mill below to start the lift.	Больше груш при сборе. Оставь у мельницы внизу, чтобы запустить подъёмник.
+Petals follow your dodge.	Когда ты уклоняешься, следом летят лепестки.
+Pin the Last Guest's hem and repel a Mothkeeper.	Пришпиль подол Последнего гостя и отпугни мотыльницу.
+A warning sounds when a hunter picks up your tracks.	Звучит предупреждение, когда охотник берёт твой след.
+Carry while fishing the Glades for more Pocket Pike.	Держи при себе, рыбача на Лунных полянах, — будет больше карманных щучек.
+Carry while fishing the Glades for more Chimney Eels.	Держи при себе, рыбача на Лунных полянах, — будет больше угрей-трубочистов.
+Listen for a second click when a large fish strains the line.	Прислушайся ко второму щелчку, когда крупная рыба натягивает леску.
+Carry on a boat for quicker turns.	Возьми в лодку — она будет разворачиваться быстрее.
+Drop one to shake off a wolf or a Late Traveler.	Брось одну, чтобы отделаться от волка или Запоздалого путника.
+Drop near Old Gulp to stop his charge.	Брось рядом со Старым Глотуном, чтобы остановить его натиск.
+Follow the masked thieves. Drop a stolen lamp here and I'll light the bridge.	Иди за воришками в масках. Оставь здесь краденый фонарь, и я зажгу огни на мосту.
+Follow little hoofprints north to the tower at dusk. Bring the bronze tongue back to our bridge.	Иди в сумерках по маленьким следам копыт на север, к башне. Принеси бронзовый язычок обратно к нашему мосту.
+Grind a cradle acorn into flour. Drop some here and I'll open the bakery window.	Смели колыбельный жёлудь в муку. Оставь немного здесь, и я открою окно пекарни.
+My star fell down the well. Look east for a cracked white dome. There's a stair beneath it.	Моя звезда упала в колодец. Ищи на востоке треснувший белый купол. Под ним есть лестница.
+Square heels are travelers. Two long toes mean hare. Four toes pointing in? That's no fawn.	Квадратные пятки — это путники. Два длинных пальца — заяц. Четыре пальца смотрят внутрь? Это не оленёнок.
+I traded my boat for a turtle. Have a look beneath the pear tree.	Я променял лодку на черепаху. Загляни под грушу.
+White Boughs	Беловетвье{=n}{:loc=в Беловетвье}
+Lantern Meadows	Фонарные луга{=p}{:loc=на Фонарных лугах}
+Mirrorwater	Зеркальная гладь{=f}{:acc=Зеркальную гладь}{:loc=на Зеркальной глади}
+Folded Hills	Складчатые холмы{=p}{:loc=в Складчатых холмах}
+Hushwood	Тихолесье{=n}{:loc=в Тихолесье}
+Starfall Hollows	Звездопадные лощины{=p}{:loc=в Звездопадных лощинах}
+Wickwater	Фитилёвка{=f}{:acc=Фитилёвку}{:loc=в Фитилёвке}
+The Drowned Bell Tower	Утонувшая колокольня{=f}{:acc=Утонувшую колокольню}{:loc=у Утонувшей колокольни}
+The Orchard Under the Hill	Сад под холмом{=m}{:loc=в Саду под холмом}
+The Observatory Below	Подземная обсерватория{=f}{:acc=Подземную обсерваторию}{:loc=в Подземной обсерватории}
+Palace of Empty Coats	Дворец пустых кафтанов{=m}{:loc=во Дворце пустых кафтанов}
+The Hollow Crown	Полая корона{=f}{:acc=Полую корону}{:loc=у Полой короны}
+The Inn with Two Front Doors	Гостиница о двух дверях{=f}{:acc=Гостиницу о двух дверях}{:loc=в Гостинице о двух дверях}
+The Upside-Down Orchard	Перевёрнутый сад{=m}{:loc=в Перевёрнутом саду}
+Seven Sleepers	Семь спящих{=p}{:loc=у Семи спящих}
+The Crow Exchange	Воронья почта{=f}{:acc=Воронью почту}{:loc=на Вороньей почте}
+The Dry Ferry	Сухой паром{=m}{:loc=у Сухого парома}
+The Crooked Mile	Кривая верста{=f}{:acc=Кривую версту}{:loc=на Кривой версте}
+The Bathhouse Spring	Банный родник{=m}{:loc=у Банного родника}
+The Moth Loom	Мотыльковый станок{=m}{:loc=у Мотылькового станка}
+The Last Picnic	Последний пикник{=m}{:loc=у Последнего пикника}
+The Split Star	Расколотая звезда{=f}{:acc=Расколотую звезду}{:loc=у Расколотой звезды}
+The Reed Organ	Тростниковый орган{=m}{:loc=у Тростникового органа}
+The Painted Ford	Расписной брод{=m}{:loc=у Расписного брода}
+The Hundred-Footed Bandit	Стоногий разбойник{=m}{:loc=у Стоногого разбойника}
+The Great Crossing	Великая переправа{=f}{:acc=Великую переправу}{:loc=на Великой переправе}
+A Night Without Lamps	Ночь без фонарей{=f}{:acc=Ночь без фонарей}{:loc=в Ночь без фонарей}
+The Falling Garden	Падающий сад{=m}{:loc=в Падающем саду}
+The Fog Choir	Туманный хор{=m}{:loc=у Туманного хора}
+Breakfast for a Giant	Завтрак для великана{=m}{:loc=на Завтраке для великана}
+The Lantern Regatta	Фонарная регата{=f}{:acc=Фонарную регату}{:loc=на Фонарной регате}
+Needs a heart.	Нужно сердце.
+(heart required)	(нужно сердце)
+Reforge to level {0}	Перековать до уровня {0}
+Raise rarity one tier with gemstones	Поднять редкость на ступень самоцветами
+Moonlit Glades - {0}	Лунные поляны — {0}
+I've an order in for trailrunner boots, and roadside vervain steeped into the leather is what keeps feet from blistering on long roads. Could you pick {0} and bring them to the hall?	У меня заказ на тропобежные сапоги, а придорожная вербена, вымоченная в коже, бережёт ноги от мозолей в долгой дороге. Сможешь нарвать {0} {0|стебель|стебля|стеблей} и принести их в зал?
+My dye vats need roadside vervain to set a fast blue, and the market's only three days off. Please gather {0} and bring them to the hall.	Моим красильным чанам нужна придорожная вербена, чтобы синий цвет держался крепко, а до ярмарки всего три дня. Пожалуйста, собери {0} {0|стебель|стебля|стеблей} и принеси в зал.
+I'm stitching waterproof cloaks for the coming rains and I've run out of amber resin to seal the seams. Could you gather {0} and bring them to the hall?	Я шью непромокаемые плащи к сезону дождей, и у меня кончилась янтарная смола, чтобы промазать швы. Сможешь собрать {0} {0|комок|комка|комков} и принести в зал?
+Amber resin sets the stones in my echo pendants, and my last jar has gone cloudy on me. Would you collect {0} and bring them to the hall?	Янтарная смола держит камни в моих подвесках эха, а последняя банка у меня взяла да помутнела. Не соберёшь ли {0} {0|комок|комка|комков} и не принесёшь ли в зал?
+I bake for the whole lane, and nobody buys my honeyed seedcakes without larkspur seed on top. Could you gather {0} seed heads and bring them to the hall?	Я пеку на весь переулок, и мои медовые зерновые лепёшки никто не берёт без семян живокости сверху. Сможешь собрать {0} {0|семенную головку|семенные головки|семенных головок} и принести в зал?
+My hives sicken in damp weather, and a little larkspur seed in the smoker settles the bees. Please gather {0} and bring them to the hall before the rains come.	В сырую погоду мои ульи хворают, а щепотка семян живокости в дымаре успокаивает пчёл. Пожалуйста, собери {0} {0|горсть|горсти|горстей} и принеси в зал, пока не пошли дожди.
+The last fever used up every nettle poultice in the sick room at the back of the hall. Could you cut {0} wind nettle and bring them to the hall? Do wear gloves.	Прошлая лихорадка извела все крапивные припарки в лазарете в задней комнате зала. Сможешь нарезать {0} {0|стебель|стебля|стеблей} ветровой крапивы и принести в зал? Только перчатки надень, пожалуйста.
+Wind nettle spins into the strongest thread there is, and I've a sail to finish on my loom before the boats go out. Please gather {0} and bring them to the hall.	Из ветровой крапивы прядётся самая крепкая нить на свете, а мне нужно доткать парус, пока лодки не вышли в море. Пожалуйста, собери {0} {0|стебель|стебля|стеблей} и принеси в зал.
+The guards drink my clearwater tonic on night watch, and the road crew finished off the last batch. Could you cut {0} birch polypore and bring them to the hall?	Стража пьёт мой чистоводный тоник в ночном дозоре, а последнюю партию прикончила дорожная артель. Сможешь срезать {0} {0|берёзовый трутовик|берёзовых трутовика|берёзовых трутовиков} и принести в зал?
+Dried birch polypore holds an ember for a whole day, and the lamps I keep for the hall keep going out on the road. Please bring {0} to the hall.	Сушёный берёзовый трутовик держит уголёк целый день, а фонари, за которыми я смотрю для зала, всё гаснут в дороге. Пожалуйста, принеси в зал {0} {0|трутовик|трутовика|трутовиков}.
+Marsh saffron makes the only gold ink that won't fade on the guild's charters, and my pot has run dry. Could you pick {0} and bring them to the hall?	Только из болотного шафрана получаются золотые чернила, которые не выцветают на грамотах гильдии, а моя чернильница опустела. Сможешь нарвать {0} {0|цветок|цветка|цветков} и принести в зал?
+There's a wedding feast in the hall this week and the rice needs marsh saffron. Please gather {0} and bring them to my kitchen at the hall, and I'll save you a plate.	На этой неделе в зале свадебный пир, и для риса нужен болотный шафран. Пожалуйста, собери {0} {0|цветок|цветка|цветков} и принеси ко мне на кухню в зале, а я оставлю тебе тарелочку.
+A courier has ordered trailrunner boots from me, and only greywolf sinew stitches a sole that lasts the long roads. Could you take {0} from the wolves and bring it to the hall?	Гонец заказал у меня тропобежные сапоги, а подошву, что выдержит долгие дороги, сшивает только жила серого волка. Сможешь добыть {0} {0|жилу|жилы|жил} у волков и принести в зал?
+An echo pendant lets a lost child hear their mother's call, and I've a worried mother waiting on one at my bench. Could you take {0} echo membrane from the bats and bring it to the hall?	Подвеска эха помогает потерявшемуся ребёнку услышать мамин зов, и у моего верстака как раз ждёт такую встревоженная мать. Сможешь добыть {0} {0|эхо-перепонку|эхо-перепонки|эхо-перепонок} у летучих мышей и принести в зал?
+The harvest fair wants my honeyed seedcakes, and hornet honeycomb is the sweetest there is, if you can get it. Could you take {0} from the hornets and bring it to the hall?	На осеннюю ярмарку ждут моих медовых зерновых лепёшек, а слаще шершневых сот ничего нет — если сумеешь их достать. Сможешь добыть {0} {0|кусок|куска|кусков} сот у шершней и принести в зал?
+We've had a fire on the lane, and meadow gel cools a nettle poultice enough to soothe the burns. Could you take {0} meadow gel from the green slimes and bring it to the sick room at the hall?	У нас в переулке был пожар, а луговой студень так охлаждает крапивную припарку, что она унимает ожоги. Сможешь добыть {0} {0|комок|комка|комков} лугового студня у зелёных слизней и принести в лазарет при зале?
+Springwater gel is what keeps the clearwater tonic I brew for the fever ward clear. Could you take {0} from the blue slimes and bring it to the hall?	Чистоводный тоник, что я варю для лихорадочной палаты, остаётся прозрачным только благодаря родниковому студню. Сможешь добыть {0} {0|комок|комка|комков} у синих слизней и принести в зал?
+The town needs a new scrivener's signet, and unless I carve it from scriven bone the seal won't hold. Could you take {0} from the skeletons and bring it to the hall?	Городу нужна новая писарская печатка, и если не вырезать её из письменной кости, печать не удержит. Сможешь добыть {0} {0|кость|кости|костей} у скелетов и принести в зал?
+The quarry crew want lodestone gauntlets from my forge to catch falling tools, and that takes real rockling lodestone. Could you take {0} from the rocklings and bring it to the hall?	Артель с каменоломни ждёт из моей кузни магнитные перчатки, чтобы ловить падающие инструменты, а для них нужен настоящий магнитный камень камнёнка. Сможешь добыть {0} {0|камень|камня|камней} у камнят и принести в зал?
+The harbour pilot has ordered a tidebreak mantle from me before the storms, and it's sewn with tideplate shell. Could you take {0} from the crabs and bring it to the hall?	Портовый лоцман заказал у меня к штормам волнорезную накидку, а шьют её из приливного панциря. Сможешь добыть {0} {0|панцирь|панциря|панцирей} у крабов и принести в зал?
+The town's scouts have asked me to weave them a veilweave coat that hides its wearer at dusk. Could you take {0} vesper veil from the frighteners and bring it to the hall?	Городские разведчики попросили меня соткать им вуалевый кафтан, который прячет владельца в сумерках. Сможешь добыть {0} {0|вечернюю вуаль|вечерние вуали|вечерних вуалей} у пугателей и принести в зал?
+The caravans leave next week and want wayfarer's wraps, and only gnoll braid makes a wrap that never frays. Could you take {0} from the gnolls and bring it to the hall?	Караваны уходят на следующей неделе и ждут дорожных обмоток, а обмотки, что никогда не истреплются, выходят только из косиц гноллов. Сможешь добыть {0} {0|косицу|косицы|косиц} у гноллов и принести в зал?
+The guard captain wants a knucklebone collar from me to turn a blade at the throat, and it's set with ogre knucklestone. Could you take {0} from the ogres and bring it to the hall?	Капитан стражи ждёт от меня ожерелье из бабок, что отводит клинок от горла, а в него вставляют кулачный камень огра. Сможешь добыть {0} {0|камень|камня|камней} у огров и принести в зал?
+Two guards are waiting on me for elmward cuirasses, light as wood and hard as iron. Could you take {0} elm carapace from the bark beetles and bring it to the hall?	Двое стражников ждут от меня вязовые кирасы, лёгкие, как дерево, и крепкие, как железо. Сможешь добыть {0} {0|вязовое надкрылье|вязовых надкрылья|вязовых надкрыльев} у короедов и принести в зал?
+My firekeeper's cordial keeps the night watch warm through winter, and coalheart wax is the heart of it. Could you take {0} from the fire beetles and bring it to the hall?	Моя настойка хранителя огня согревает ночной дозор всю зиму, а её сердце — воск угольного сердца. Сможешь добыть {0} {0|кусок|куска|кусков} воска у огненных жуков и принести в зал?
+In a dry spell nothing lifts the farmhands I cook for like rainsong broth, and that needs rain bladder. Could you take {0} from the spitters and bring it to the hall?	В засуху ничто так не бодрит батраков, для которых я готовлю, как бульон дождевой песни, а для него нужен дождевой пузырь. Сможешь добыть {0} {0|пузырь|пузыря|пузырей} у плевунов и принести в зал?
+The ferryman's boots keep splitting in the water, and only soles of river scute will last him. Could you take {0} from the crocodiles and bring it to my bench at the hall?	Сапоги паромщика всё лопаются в воде, а выдержат только подошвы из речного щитка. Сможешь добыть {0} {0|щиток|щитка|щитков} у крокодилов и принести к моему верстаку в зале?
+The gravewort broth I cook for the sick gets the weakest back on their feet, and its secret is grave mycelium. Could you take {0} from the zombies and bring it to the hall?	Бульон из могильника, который я варю для больных, ставит на ноги даже самых слабых, а его секрет — могильная грибница. Сможешь добыть {0} {0|клочок|клочка|клочков} грибницы у зомби и принести в зал?
+The gatewright's ring that opens the old town gates has worn out, and I can't make another without a rune bearing. Could you take {0} from the golems and bring it to the hall?	Кольцо мастера врат, что открывает старые городские ворота, совсем износилось, а без рунного подшипника нового мне не сделать. Сможешь добыть {0} {0|подшипник|подшипника|подшипников} у големов и принести в зал?
+A last-light amulet keeps the dead from waking, and the graveyard by my shrine badly needs one. Could you take {0} phylactery shard from the liches and bring it to the hall?	Амулет последнего света не даёт мёртвым пробуждаться, и кладбищу у моего святилища такой очень нужен. Сможешь добыть {0} {0|осколок|осколка|осколков} филактерии у личей и принести в зал?
+The pass guides need frostpath cloaks from me before the snow, and nothing is warmer than winter fleece. Could you take {0} from the mammoths and bring it to the hall?	Проводникам на перевале до снегов нужны мои морозные плащи, а теплее зимнего руна ничего нет. Сможешь добыть {0} {0|клок|клока|клоков} руна у мамонтов и принести в зал?
+My furnaceworker's mitts have burned through at the forge, and only a crucible heart makes a pair that holds. Could you take {0} from the ember golems and bring it to the hall?	Мои горновые рукавицы прогорели насквозь, а пару, что выдержит, можно сделать только с тигельным сердцем. Сможешь добыть {0} {0|тигельное сердце|тигельных сердца|тигельных сердец} у угольных големов и принести в зал?
+A snowblind signet keeps a traveller's eyes safe on glaring snow, and I cut them from a rime lens. Could you take {0} from the snow golems and bring it to the hall?	Печатка снежной слепоты бережёт глаза путника на слепящем снегу, а вытачиваю я её из инеевой линзы. Сможешь добыть {0} {0|линзу|линзы|линз} у снежных големов и принести в зал?
+My oracle's tisane brings clear dreams to the troubled, and it's brewed from oracle reed. Could you take {0} from the mire oracles and bring it to the hall?	Мой отвар оракула дарит встревоженным ясные сны, а заваривают его из тростинки оракула. Сможешь добыть {0} {0|тростинку|тростинки|тростинок} у болотных оракулов и принести в зал?
+The fire watch has ordered a set of ember runner's mail from me, the kind a runner can pass through fire in. Could you take {0} cindered tine from the cinder harts and bring it to the hall?	Пожарный дозор заказал у меня жаробежную кольчугу — такую, в которой бегун пройдёт сквозь огонь. Сможешь добыть {0} {0|опалённый отросток|опалённых отростка|опалённых отростков} рога у тлеющих оленей и принести в зал?
+The night nurse has asked me for a mothlight stole that glows softly in the dark. Could you take {0} lantern silk from the lumen moths and bring it to the hall?	Ночная сиделка попросила меня сшить мотыльковый палантин, что мягко светится в темноте. Сможешь добыть {0} {0|моток|мотка|мотков} фонарного шёлка у люмен-мотыльков и принести в зал?
+I blow the glass for the town's lanterns, and prism salt is what makes it clear. My last crate cracked in the cold. Could you chip out {0} and bring it to the hall?	Я выдуваю стекло для городских фонарей, и прозрачным его делает призменная соль. Последний ящик треснул на морозе. Сможешь наколоть {0} {0|кусок|куска|кусков} соли и принести в зал?
+Vein violet steadies shaking hands, and half the miners' families have come to me asking for it. Please pick {0} and bring them to the hall.	Жильная фиалка унимает дрожь в руках, и за ней ко мне пришла уже половина шахтёрских семей. Пожалуйста, нарви {0} {0|цветок|цветка|цветков} и принеси в зал.
+I weave the burial linen for the town, and only tomb flax lasts in the ground. Could you cut {0} and bring it to the hall?	Я тку погребальные пелены для города, и в земле не истлевает только могильный лён. Сможешь нарезать {0} {0|пучок|пучка|пучков} и принести в зал?
+Cipher amber has tiny letters caught inside it, and I think they finish a sentence of the old script I've chased for years. Please bring {0} pieces to the hall.	В тайнописном янтаре застыли крошечные буквы, и мне кажется, они заканчивают фразу древнего письма, за которой я гоняюсь годами. Пожалуйста, принеси в зал {0} {0|кусок|куска|кусков}.
+I keep the signal lamp on the tower, and its lens has lost a facet. Mirror pearl ground fine mends it like nothing else. Could you find {0} and bring them to the hall?	Я смотрю за сигнальным огнём на башне, а его линза лишилась грани. Тонко смолотая зеркальная жемчужина чинит её как ничто другое. Сможешь найти {0} {0|жемчужину|жемчужины|жемчужин} и принести в зал?
+I make the night tea the watchmen drink to stay sharp, and moonwater cress is the only leaf that works. Please gather {0} and bring them to the hall.	Я завариваю ночной чай, чтобы дозорные не клевали носом, и годится для него только лунноводный кресс. Пожалуйста, собери {0} {0|пучок|пучка|пучков} и принеси в зал.
+A fever is going round the children I deliver, and feverfew of the deep brings it down in a night. Could you pick {0} and bring them to the hall quickly?	Среди детей, которых я принимала, ходит лихорадка, а глубинный пиретрум сбивает её за одну ночь. Сможешь нарвать {0} {0|стебель|стебля|стеблей} и поскорее принести в зал?
+Merchants pay double for blind morel stew in the inn's kitchen, and I've promised one for the market dinner. Please find {0} and bring them to the hall.	Купцы платят вдвое за рагу из слепых сморчков на кухне постоялого двора, а я обещал такое к рыночному ужину. Пожалуйста, найди {0} {0|сморчок|сморчка|сморчков} и принеси в зал.
+A pinch of ember clove keeps my forge hot through the night, and my last jar is empty. Could you gather {0} and bring them to the hall?	Щепотка угольной гвоздики держит мой горн горячим всю ночь, а последняя банка опустела. Сможешь собрать {0} {0|бутон|бутона|бутонов} и принести в зал?
+Kiln mica makes my bowls shine like river stones, and I've a big order from the capital to fire. Please dig out {0} and bring it to the hall.	Печная слюда заставляет мои миски сиять, как речная галька, а мне нужно обжечь большой заказ из столицы. Пожалуйста, выкопай {0} {0|пласт|пласта|пластов} и принеси в зал.
+Night balm rubbed on the temples gives rest to the old folk I sit with when they can't sleep. Could you pick {0} and bring them to the hall?	Ночной бальзам, втёртый в виски, дарит покой старикам, с которыми я сижу, когда им не спится. Сможешь нарвать {0} {0|пучок|пучка|пучков} и принести в зал?
+I make compasses for the caravans, and a sliver of star quartz is what points them true. Please bring {0} pieces to the hall.	Я делаю компасы для караванов, и верный путь им указывает осколок звёздного кварца. Пожалуйста, принеси в зал {0} {0|кусок|куска|кусков}.
+My {0} has burned with fever for three nights, and the mender says only {1} will break it. Please bring me {3} measures, and quickly.	Моя {0} третью ночь горит в лихорадке, и лекарь говорит, что жар собьёт только одно: {1}. Пожалуйста, принеси мне {3} {3|меру|меры|мер}, и поскорее.
+I've sat up every night with my {0}. Her fever won't break, and the herbalist's shelf is bare. Could you find {3} measures of {1} and bring them back to me?	Моя {0} в лихорадке, и я сижу с ней каждую ночь. Жар не спадает, а полка травницы пуста. Сможешь найти и принести мне {3} {3|меру|меры|мер}? Нужно вот что: {1}.
+Please, my {0} is getting worse. The mender says {1} is the only cure. Could you bring me {3} measures before it's too late?	Пожалуйста, помоги — моя {0} совсем плоха. Лекарь говорит, что вылечит только одно: {1}. Сможешь принести мне {3} {3|меру|меры|мер}, пока не поздно?
+My {0} gave all her herbs to the neighbours when the fever came round, and now she has it herself. Could you gather {3} measures of {1} and bring them to me?	Моя {0} раздала все свои травы соседям, когда пришла лихорадка, а теперь слегла сама. Сможешь собрать {3} {3|меру|меры|мер} и принести мне? Нужно вот что: {1}.
+I work the guild bench, and the {0} I'm making needs {1}. Could you hunt the {2} and bring the samples back to the hall?	Я работаю за верстаком гильдии, и у меня в работе вещь: {0}. Для неё нужно вот что: {1}. Сможешь поохотиться — добыча: {2} — и принести образцы в зал?
+I've promised a delver the {0} by the end of the week, but I still need {1}. Please hunt the {2} and bring the samples to the hall.	Я пообещал глубиннику к концу недели вещь: {0}, но мне всё ещё не хватает вот чего: {1}. Пожалуйста, выследи добычу — {2} — и принеси образцы в зал.
+Nobody in town has {1}, and without it I can't finish the {0}. Could you track the {2} and bring the samples back to the hall?	Ни у кого в городе нет того, что мне нужно: {1}. А без этого мне не закончить вещь: {0}. Сможешь выследить добычу — {2} — и принести образцы в зал?
+The {0} on my bench at the guild is waiting on {1}, from the {2}. Will you hunt it and bring the samples back to the hall?	Вещь у меня на верстаке в гильдии — {0} — всё ждёт вот чего: {1}. Добыча — {2}. Выследишь её и принесёшь образцы в зал?
+Look for {0} in {1}. Bring me {2}.	Ищи вот что: {0}. Где: {1}. Принеси мне {2}.
+I'm the herbalist, and my shelf is bare of {0}. Could you gather {1} and bring them to the hall?	Я травница, и у меня на полке закончилось вот что: {0}. Сможешь собрать {1} {1|пучок|пучка|пучков} и принести в зал?
+Look in {0}.	Искать здесь: {0}.
+Inside the town dungeon	Внутри городского подземелья
+{0} by the entrance	{0}, у входа
+{0}, {1} by the entrance	{0}, {1}, у входа
+I'm free! Walk me home?	Свобода! Проводишь меня домой?
+Home at last! Collect your pay at the guild.	Наконец-то дома! Забери награду в гильдии.
+Worn 1	Надето 1
+Worn 2	Надето 2
+Worn	Надето
+Upgrade complete.	Улучшение готово.
+Could not save that upgrade. Nothing spent.	Не удалось сохранить улучшение. Ничего не потрачено.
+Materials changed. Review the new cost.	Материалы изменились. Проверь новую цену.
+Select gear on the left	Выбери снаряжение слева
+{0} / {1} cubes	Кубов: {0} / {1}
+No further upgrades for this piece.	Для этой вещи улучшений больше нет.
+Pick a piece from Equipped or In Bag to see the upgrades it can take.	Выбери вещь в разделе «Надето» или «В сумке», чтобы увидеть, какие улучшения ей доступны.
+Weapon preview	Предпросмотр оружия
+Prev	Назад
+Cost {0} copper	Цена: {0} {0|медяк|медяка|медяков}
+Purse {0} copper	В кошельке: {0} {0|медяк|медяка|медяков}
+Remove a plain cube to make room.	Убери простой куб, чтобы освободить место.
+Missing materials. Point at an ingredient to see its name.	Не хватает материалов. Наведи на ингредиент, чтобы увидеть его название.
+Not enough copper.	Не хватает медяков.
+Pick a color and place cubes on the model. Apply to pay.	Выбери цвет и расставь кубы на модели. Нажми «Применить улучшение», чтобы заплатить.
+Infuse to place new colors or use cubes from your bag.	Нажми «Насытить», чтобы ставить новые цвета или кубы из сумки.
+Apply upgrade	Применить улучшение
+Infuse	Насытить
+Example {0}	Пример: {0}
+BAG CUBES	КУБЫ В СУМКЕ
+No loose cubes in your bag.	В сумке нет свободных кубов.
+Select a weapon to place cubes.	Выбери оружие, чтобы ставить кубы.
+Take off	Снять
+Grid on	Сетка: вкл.
+Grid off	Сетка: выкл.
+IN BAG	В СУМКЕ
+Drop coins	Выбросить монеты
+Drop {0}	Выбросить {0}
+Too little	Мало
+{0}  Lvl {1}	{0}  УР. {1}
+Interface	Интерфейс
+Updater unavailable	Обновление недоступно
+Update available	Доступно обновление
+Update	Обновить
+Choose a weapon, armour, jewellery or lamp.	Выбери оружие, броню, украшение или лампу.
+That cube is no longer in the bag.	Этого куба больше нет в сумке.
+Inlays stay on the piece. Pick one up to move it.	Вставки остаются на вещи. Подними одну, чтобы переместить.
+{0} went back into the bag.	{0}: возвращено в сумку.
+Click a set cube on the piece first, then Take off.	Сначала щёлкни по установленному кубу на вещи, затем нажми «Снять».
+Pick a set cube up off the piece with A first, then Take off.	Сначала подними установленный куб с вещи кнопкой A, затем нажми «Снять».
+This piece takes spirits of level {0} to {1}.	Эта вещь принимает духов уровня от {0} до {1}.
+Level {0}  >  {1}	Уровень {0}  >  {1}
+{0}Press Enter to close this window.{1}	{0}Нажми Enter, чтобы закрыть это окно.{1}
+{0}Cube World Nova server{1}	{0}Сервер Cube World Nova{1}
+Saved.{0}	Сохранено.{0}
+The server has stopped.{0}	Сервер остановлен.{0}
 Chamber of Names	Палата Имён{=f}{:acc=Палату Имён}{:loc=в Палате Имён}
 Lizardman	Ящеролюд{=m}{:acc=Ящеролюда}
 Skeleton	Скелет{=m}{:acc=Скелета}
@@ -15008,11 +15589,8 @@ Pineapples	Ананасы{=p}
 Pineapple Slice	Ломтик ананаса{=m}
 Pineapple Slices	Ломтики ананаса{=p}
 Pumpkin Muffins	Тыквенные маффины{=p}
-Life Potion	Зелье жизни{=n}
 Life Potions	Зелья жизни{=p}
-Cactus Potion	Кактусовое зелье{=n}
 Cactus Potions	Кактусовые зелья{=p}
-Mana Potion	Зелье маны{=n}
 Mana Potions	Зелья маны{=p}
 Heartflowers	Сердцецветы{=p}
 Prickly Pears	Опунции{=p}
@@ -15292,6 +15870,7 @@ ENEMY	Враг
 {0}, a short walk {1} of town	{0}, рукой подать от города на {1}
 Accept  {0}	Принять  {0}
 Finish quest  {0}	Завершить задание  {0}
+{0} ({1})	{0} ({1}){!1}
 {0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp	{0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp
 {0}\\crash.log	{0}\\crash.log
 {0}\\{1}.log	{0}\\{1}.log

@@ -10452,7 +10452,7 @@ Left Shift	左Shift
 Left Alt	左Alt
 RB+	RB+
 Shift+	Shift+
-{0} (hold {1})	{0} ({1}長押し)
+{0} (hold {1})	{0} ({1}長押し){!1}
 Interact (hold {0})	調べる ({0}長押し)
 Interact ({0})	調べる ({0})
 Descend	下りる
@@ -13652,6 +13652,587 @@ item:legendary	伝説の
 item:fabulous	夢のような
 Quest Items	クエストアイテム
 Up for about six days	掲示は約六日間
+I counted the rings on a root down here. It's older than my grandmother, and she still corrects my posture.	ここの根っこの年輪を数えてみたの。うちのおばあさまより年上だった。そのおばあさまは、今でもわたしの姿勢を直してくるけど。
+Would you look at my ear? Something bit the tip, and I can't see that far round.	わたしの耳を見てくれない？ 何かに先っぽをかじられたんだけど、そこまでは目が届かないの。
+I miss leaves. I've started saying good morning to the moss.	木の葉が恋しい。とうとうコケに「おはよう」って言いはじめちゃった。
+Everyone says elves see in the dark. I walked into the same rock twice before lunch.	エルフは暗くても目が見えるってみんな言うけど、わたし、お昼までに同じ岩に二回もぶつかったわ。
+I braided my hair to keep it out of the fire. Now there's a twig in the braid and I've grown fond of it.	火にかからないように髪を編んだの。そしたら編み目に小枝がはさまって、なんだか愛着がわいちゃった。
+I heard your boots a long way off. It's a comfort, honestly. Most things down here don't wear any.	ずっと遠くから、きみのブーツの音が聞こえてた。正直ほっとするの。ここらのものはたいてい、靴なんてはいてないから。
+I promised I'd write home every week. So far I've got 'Dear Mum, it's dark,' three times.	毎週家に手紙を書くって約束したんだ。今のところ「母さんへ、暗いです」を三回書いた。
+Is it morning up top? I've been guessing by how hungry I am.	上はもう朝かな？ 腹の減りぐあいで見当をつけてるんだ。
+I keep reaching for my hat when I stand up. There's no sun to keep off, but my hand doesn't know that.	立ち上がるたびに帽子に手がいっちゃうんだ。よける日ざしなんてないのに、手のほうはそれを知らなくてさ。
+My sister bet me a week's chores I'd be home in two days. I'm staying down here out of spite.	姉さんに、ぼくが二日で帰ってくるほうに一週間分の家事を賭けられたんだ。意地でもここに残ってやる。
+I've worn through one sock and I'm rationing the other.	靴下が片方すり切れちゃって、もう片方を大事に大事に使ってる。
+Somebody told me to pack light. I'd give a good deal for the pillow I left behind.	荷物は軽くしろって言われたんだ。置いてきたまくらのためなら、なんだって差し出すのに。
+Don't sit on that sack. It's all my best finds, and one of them is sharp.	その袋に座るなよ。おいらのとっておきの拾いもんが全部入ってて、ひとつはとがってるからな。
+I fixed the kettle with a spoon. Now we're a spoon short, but the kettle whistles two notes.	やかんをスプーンで直したんだ。おかげでスプーンがひとつ足りないけど、やかんは二つの音で鳴くようになった。
+Tall folk always put the good shelves up high. Down here everything's low. I might stay.	背の高い連中って、いい棚をいつも高いとこにつけるだろ。ここじゃなんでも低いんだ。住みついちゃおうかな。
+I'll swap you a button for a look at your knife. No? Two buttons. They're nearly a pair.	ボタンひとつで、そのナイフをちょっと見せてくれよ。だめ？ じゃあボタンふたつ。ほとんどおそろいだぜ。
+I've been sharpening this since supper. It was a bigger sword when I started.	晩めしからずっとこれを研いでるんだ。研ぎはじめは、もっとでかい剣だったんだけどな。
+Somebody keeps moving my boots nearer the fire. I think they're being kind. I think they're also hinting.	だれかがおいらのブーツを火のそばに寄せてくれるんだ。親切なんだと思う。それと、遠回しに何か言いたいんだとも思う。
+Shift over a little? You're sitting on the warm stone, and I'm the one who needs it.	ちょっと詰めてくれる？ きみが座ってるのはあったかい石で、それが要るのはこっちなんだ。
+I shed a claw on the climb. If you find it, it isn't treasure. Well. Keep it if you like it.	登ってくるとちゅうでツメが一本抜けたんだ。見つけても宝物じゃないよ。まあ……気に入ったなら持ってていいけど。
+Everyone else complains about the cold. I just go quiet and slow. Nudge me if I stop halfway through a sentence.	みんな寒い寒いって文句を言うけど、わたしは静かにのろくなるだけ。話の途中で止まったら、つついてね。
+My tail knocked the pot over again. It's very sorry. I'm less sorry. It was only turnip.	また尻尾で鍋をひっくり返しちゃった。尻尾はすごく反省してる。わたしはそうでもない。カブだったし。
+I tasted this fire on the air from three bends away. That's how I found my way back. Twice.	この火のにおいを、三つ先の曲がり角から舌で感じたんだ。それで帰り道がわかった。二回もね。
+Don't worry if I don't blink. I'm listening.	まばたきしなくても気にしないで。ちゃんと聞いてるから。
+Knock on that wall for me. No, lower. Hear it? Solid all the way through. Lovely.	その壁をたたいてみてくれ。いや、もっと下だ。聞こえたか？ 芯までぎっしりだ。いいねえ。
+I combed a pebble out of my beard this morning. I've no idea how long it had been lodging there.	けさヒゲから小石をすき出したんだ。いつからそこに住みついてたのか、見当もつかん。
+They said I'd feel at home underground. I do. That's why I'm complaining about the roof.	地下なら落ち着くだろうって言われたよ。落ち着くとも。だから天井に文句をつけてるのさ。
+I brought one barrel for the whole trip. It lasted as far as the first landing.	旅のぶんにと樽をひとつ持ってきたんだが、最初の踊り場までしかもたなかった。
+My mother dug further than this before breakfast. She'd want to know why I stopped.	おふくろは朝めし前にここより深く掘ってたもんだ。なんで手を止めたんだって言われちまうな。
+Hold the lamp to this pick, would you? I want to see if that's a chip or a crumb.	このつるはしにランプを近づけてくれないか？ 刃が欠けたのか、パンくずなのか見たいんだ。
+I asked for a second helping and they handed me the pot. I think they meant it kindly.	おかわりを頼んだら、鍋ごと渡された。親切のつもりだったんだと思う。
+Careful where you sit. I cracked that log just leaning on it.	座るとこには気をつけな。その丸太、おれがもたれただけで割れたんだ。
+They gave me the heavy pack because I didn't ask what was in it. It's the kettle. And the other kettle.	何が入ってるか聞かなかったから、重い荷物を任されたんだ。中身はやかんだった。あと、もうひとつのやかん。
+I hum when I walk, and it comes back off the rock as a growl. I've been frightening myself all day.	歩くときに鼻歌を歌うんだが、岩にはねかえるとうなり声になって返ってくる。一日じゅう自分にびびってたよ。
+I can carry you over the next stream if you like. I carried the last three and nobody's complained yet.	よかったら次の小川、おぶって渡してやるぞ。前の三つもみんなおぶったが、まだ文句は出てない。
+Small fire, this. Back home we'd call it a candle. It's a nice candle.	ちっちゃい火だな、これ。おれの故郷じゃ、ろうそくって呼ぶぞ。いいろうそくだ。
+Somewhere properly damp at last. The others keep drying my bedroll. I keep wetting it again.	やっとちゃんとじめじめした場所に来た。みんながぼくの寝袋を乾かしてくれるんだけど、ぼくはまたぬらしてる。
+I sit a little back from the fire. It's lovely to look at, but my skin has opinions.	火からはちょっと離れて座るんだ。見てるぶんにはすてきなんだけど、ぼくの肌には言い分があってね。
+I sang this evening and something sang back from the pool. Nice voice. I didn't ask whose.	今晩歌ったら、池から何かが歌い返してきたんだ。いい声だったよ。だれの声かは聞かなかった。
+Was that a fly? Sorry. I lose the thread of things when there's a fly.	今のってハエ？ ごめん。ハエがいると、話の筋がわからなくなっちゃうんだ。
+I jumped the stream instead of taking the bridge. They've asked me to stop showing off.	橋を渡らないで小川を跳びこえたんだ。見せびらかすのはやめてって言われちゃった。
+Splash a little water on my back if you pass the bucket. No, really. It's the polite thing where I'm from.	バケツが回ってきたら、ぼくの背中にちょっと水をかけてくれる？ いや、ほんとに。ぼくの故郷じゃ、それが礼儀なんだ。
+If something follows you back to this fire, shout. I've been sitting long enough to want the exercise.	何かがこの火まできみについてきたら、叫んでくれ。座りっぱなしで、そろそろ体を動かしたくなってたんだ。
+I'm knocking the dents out of this. Each one's a story, and most of the stories are me not ducking.	こいつのへこみをたたき直してるんだ。へこみひとつひとつに話があって、たいていはおれがかがまなかった話さ。
+Stand behind me if it comes to it. That's what the shoulders are for.	いざとなったら、おれの後ろに立て。肩はそのためにあるんだ。
+I've oiled these straps twice tonight. It's that, or think about what's past the lamplight.	今夜はもうこの革ひもに二度も油をさした。そうでもしないと、ランプの光の向こうのことを考えちまうからな。
+Trouble near this fire is my trouble too. Just don't lead it far. I'm not built for running.	この火のそばの面倒ごとは、おれの面倒ごとでもある。ただ、遠くまで引っぱっていくなよ。走るようにはできてないんだ。
+I've an arrow in one hand and my supper in the other. Call out if you need the arrow.	片手に矢、もう片手に晩ごはんを持ってるの。矢が要るときは声をかけて。
+I counted my arrows after the last scrap and came out one over. I'm trying not to think whose it is.	さっきの小競り合いのあと矢を数えたら、一本多かったの。だれのか考えないようにしてる。
+I can cover you from here to about that far rock. Past that you're on your own, and I'll feel bad about it.	ここからあの遠くの岩あたりまでなら援護できる。その先はきみひとりだ。そうなったら、わたしは気がとがめるだろうけど。
+Don't step on those. I'm fletching, and feathers travel.	それ、踏まないで。矢羽をつけてるところで、羽根はすぐ飛んでいっちゃうの。
+I scratch the ways I've walked. A mark at shoulder height is me saying it was fine yesterday.	歩いた道にはしるしを刻んでるの。肩の高さのしるしは、「きのうは大丈夫だった」って意味。
+I lit the fire with a word, and then spent an hour getting it small enough to cook on.	ひと言で火をつけたんだけど、料理できるくらい小さくするのに一時間かかったよ。
+Fight close to the fire and I'll lend a hand. Fight far off and I'll lend my good wishes.	火の近くで戦うなら手を貸そう。遠くで戦うなら、幸運を祈っておこう。
+Mind the book. The damp's got into it, and two of the pages have started agreeing with each other.	その本に気をつけて。湿気がしみこんで、ページが二枚くっついて意気投合しちゃったんだ。
+I keep a little light in my sleeve for reading. It's sulking, so I'm reading by the fire like everyone else.	読書用に、袖に小さな明かりを入れてるんだ。今はすねてるから、みんなと同じく火の明かりで読んでる。
+Don't stand in front of me if something comes. I point first and say sorry after.	何か来ても、わたしの前には立たないでね。わたしは先に撃って、あとで謝るたちだから。
+I wasn't going through your pack. I was admiring the knots. Lovely knots.	きみの荷物をあさってたわけじゃないよ。結び目に見とれてたんだ。いい結び目だね。
+If you get into a scrap near here, I'll come. You won't see me come, but I'll be there.	このへんでもめごとになったら、行くよ。行くところは見えないだろうけど、ちゃんといるから。
+I've found three ways out of this cavern, and I'm sitting nearest the best one.	この洞窟の出口を三つ見つけた。で、いちばんいい出口のすぐそばに座ってる。
+It's sharp enough. I only test it on my thumb when nobody's watching. You weren't watching.	切れ味は十分さ。親指で試すのは、だれも見てないときだけ。きみは見てなかったよね。
+I walk quiet out of habit. Cough or something when you come up behind me. I startle badly.	くせで足音を立てずに歩くんだ。後ろから来るときは、せきばらいでもしてくれ。ものすごくびっくりするから。
+Don't look at the bandage. It's mostly my spare shirt, and it was a good shirt.	包帯は見ないで。ほとんど替えのシャツなんだ。いいシャツだったのに。
+I can still keep watch sitting down. I've got very good at sitting down.	座ったままでも見張りはできるよ。座るのはすっかり得意になったからね。
+If you're going on past the lamps, go careful. I went quick, and look at me.	ランプの先へ行くなら、気をつけてね。わたしは急いで行って、このありさまだよ。
+It only hurts when I laugh, so of course everyone's been funny all evening.	笑うときだけ痛むんだ。だから当然、今夜はみんなずっとおもしろいことばかり言ってる。
+Behind me if you need a breath. I've got the front.	ひと息つきたいなら後ろへ。前はおれが受けもつ。
+Room for one more? Good. I was going stiff by that fire.	もうひとり入れる？ よし。あの火のそばで体がかたまりかけてたんだ。
+Keep it busy. I'll put one where it isn't looking.	そいつの気を引いといて。見てないところに一発入れるから。
+I heard that from the fire. Which one's bothering you?	火のところまで聞こえたよ。どいつが困らせてるの？
+Step left a little. I'd rather not singe a friend.	ちょっと左へよけて。仲間をこがしたくないから。
+You've been making a racket. Let me help you finish it.	ずいぶんにぎやかにやってるね。片づけるのを手伝うよ。
+Don't mind me. I'll be round the back of it.	気にしないで。そいつの後ろに回るから。
+Hold its eyes for me. I only need a second.	そいつの目を引きつけておいて。ほんの一瞬でいいから。
+I heard you from the fire. Thought you'd want company.	火のところで声が聞こえたんだ。仲間がほしいかと思ってね。
+Hold on, I'm with you!	待って、加勢するよ！
+That's the last of it. The kettle's still on if you want to sit.	これで最後だ。やかんはまだ火にかかってるから、よかったら座っていって。
+Back to the fire for me. Shout if anything else follows you in.	わたしは火のところへ戻るよ。ほかに何かついてきたら叫んでね。
+Good work. I'll go and see what's left of my supper.	お見事。晩ごはんがどれだけ残ってるか見てくるよ。
+You'd have managed. Still, it was nice to stretch.	きみならなんとかなっただろうね。でも、いい運動になったよ。
+That's my limit. I'm going back to the fire while I can still walk.	もう限界だ。歩けるうちに火のところへ戻るよ。
+I'm no use to you bleeding. Back to camp for me.	血を流してちゃ役に立てない。野営地へ戻るよ。
+That one hits harder than I do. I'm going to sit down before I fall down.	あいつはおれより強く殴ってくる。倒れる前に座っておくよ。
+I need a bowl of something hot. I'll come out again when my hands stop shaking.	何かあったかいものを一杯もらわないと。手のふるえが止まったら、また出てくるよ。
+A cloudy green draught of polypore and vervain. Bitter enough to make the eyes water.	サルノコシカケとクマツヅラで作った、にごった緑の水薬。涙が出るほど苦い。
+Ends poison	毒を消す
+No poison takes hold	毒にかからない
+Fireward Potion	火よけのポーション
+Fireward	火よけ
+A pale blue draught of snow berries and frozen heartflower. The bottle is cold to hold.	雪いちごとアイスフラワーで作った、淡い青の水薬。持つと瓶がひんやりする。
+Fire and hot ground deal 50% less	火と熱い地面から受けるダメージが50%減る
+Frostward Potion	霜よけのポーション
+Frostward	霜よけ
+A deep orange draught of prickly pear and ginseng. It warms the hand through the glass.	ウチワサボテンの実と高麗人参で作った、濃いオレンジ色の水薬。ガラスごしに手があたたまる。
+Frost deals 50% less	冷気から受けるダメージが50%減る
+Slows do not take hold	鈍足にかからない
+Ironhide Potion	鉄皮のポーション
+Ironhide	鉄皮
+A thick brown draught of ground elm carapace bound in resin. It smells of bark and sap.	すりつぶしたニレの甲殻を樹脂で固めた、どろりとした茶色の水薬。樹皮と樹液のにおいがする。
+Armor +30%	防御力+30%
+Spellward Potion	魔よけのポーション
+Spellward	魔よけ
+A violet draught of soulflower in springwater gel. Faint lights drift inside it.	わき水のゼリーにソウルフラワーを溶かした、すみれ色の水薬。中でかすかな光がただよっている。
+Resistance +30%	耐性+30%
+Might Potion	剛力のポーション
+A dark red draught of ginseng and wolf sinew, boiled down strong. It smells of iron.	高麗人参とオオカミの腱を濃く煮つめた、暗い赤の水薬。鉄のにおいがする。
+Damage +12%	ダメージ+12%
+Swiftness Potion	俊足のポーション
+A light green draught of wind nettle and larkspur. It fizzes softly against the glass.	風イラクサとヒエンソウで作った、明るい緑の水薬。ガラスに当たってしゅわしゅわと泡立つ。
+Run 12% faster	走る速さが12%上がる
+Hawkeye Potion	タカの目のポーション
+Hawkeye	タカの目
+A clear golden draught of carrot and marsh saffron. It catches every bit of light.	ニンジンと湿地のサフランで作った、澄んだ金色の水薬。どんな光もきらりと受けとめる。
+Critical chance +8%	クリティカル率+8%
+Lasts {0} min	効果時間 {0}分
+Requires Level {0}	必要レベル {0}
+Vanilla	バニラ
+Heel Hook	かかとがけ
+Hamstring draws fleeing foes back toward you by %1.	足斬りで、逃げる敵をきみのほうへ%1引き戻す。
+Brace, then rush up to 14 blocks along your aim. Only foes in your path are bowled aside.	身構えてから、狙った方向へ最大14ブロック突進する。はじき飛ばすのは進路上の敵だけ。
+Cut the Tendon	腱断ち
+Hamstring has an extra %1 chance to stun and recovers %2 sooner.	足斬りのスタン確率がさらに%1上がり、再使用が%2早くなる。
+Draw a rising cleave across the pack. Recover 30% of damage as health.	群れを薙ぐように斬り上げる。与えたダメージの30%を体力として回復する。
+Stone Knuckle	石のこぶし
+Rock Fist gains %1 skill and recovers %2 sooner.	岩の拳のスキル+%1、再使用が%2早くなる。
+Fault Hammer	断層ハンマー
+Rock Fist strikes %1 harder and costs %2 less mana.	岩の拳の威力が%1上がり、消費マナが%2減る。
+Set a snare ahead. It waits up to six seconds to catch and slow intruders.	前方にわなを仕掛ける。最大6秒待ちかまえ、踏みこんだ敵を捕らえて遅くする。
+Pick off a single target up to 30 blocks away. A shot against a foe below one third health resets half its cooldown.	30ブロック先までの敵一体を狙い撃つ。体力が3分の1未満の敵に当てると、クールダウンが半分戻る。
+Hold Breath	息止め
+Steady Aim lasts %1 longer and grants a ward worth %2 of your health.	落ち着いた狙いの効果が%1長くなり、体力の%2分の守りを得る。
+Freeze nearby foes in place, then leave them slowed for 3 s.	近くの敵をその場に凍りつかせ、そのあと3秒間遅くする。
+Ricochet	跳弾
+Each wave of Arcane Missiles finds %1 more nearby foe.	秘術の矢の一波ごとに、近くの敵を%1体多く狙う。
+Refracting Shell	屈折の殻
+Casting Arcane Missiles wards you for %1 of your health.	秘術の矢を唱えると、体力の%1分の守りに包まれる。
+A column of fire erupts ahead for 2 s. Each beat lifts enemies off their feet.	前方に2秒間、火柱が噴き上がる。脈打つたびに敵を宙に浮かせる。
+Bellows	ふいご
+Widen the breath cone and extend its reach by %1.	吐く炎の範囲を広げ、届く距離を%1伸ばす。
+An orbiting band of flame burns foes between 2 and 6 blocks away for 4 s. Keep them on its rim.	2～6ブロック先の敵を、周回する炎の輪が4秒間焼く。敵を輪のふちに留めよう。
+Kiln Skin	窯の肌
+Ward yourself for %1 of your health as you breathe fire.	炎を吐くあいだ、体力の%1分の守りに包まれる。
+The fire pushes enemies back by %1 and returns %2 of damage as health.	炎が敵を%1押し返し、与えたダメージの%2を体力として回復する。
+A vortex pulls enemies in a spiral toward the eye, slowing them for your next spell.	渦が敵をらせん状に中心へ引きよせ、次の呪文に備えて遅くする。
+Raise a wide barrier across your aim for 5 s. It pushes enemies back to the far side.	狙った方向に5秒間、幅広い壁を立てる。壁は敵を向こう側へ押し返す。
+Basalt Shell	玄武岩の殻
+Casting a technique grants a ward worth %1 of your health.	技を使うと、体力の%1分の守りを得る。
+Gatehouse	門楼
+Earthen Wall holds enemies for %1 longer with a %2 chance to stun on contact.	大地の壁が敵を%1長く食い止め、触れた敵を%2の確率でスタンさせる。
+Slipstream	スリップストリーム
+Spark Dash leaves pursuers slowed for %1 and costs %2 less mana.	スパークダッシュが追っ手を%1のあいだ遅くし、消費マナが%2減る。
+Open Wound	深手
+Gouge has a %1 chance to leave a bleeding wound.	えぐりが%1の確率で、出血する傷を残す。
+Leave smoke for 8 s. You and allies inside can attack at full stealth. Slows nearby foes.	8秒間煙を残す。中にいるきみと仲間は、完全なステルス状態で攻撃できる。近くの敵を遅くする。
+Gouge returns %1 of damage as health and recovers %2 sooner.	えぐりで与えたダメージの%1を体力として回復し、再使用が%2早くなる。
+Pinning Needles	縫いとめ針
+Each kunai has a %1 chance to stun a pursuer.	クナイ1本ごとに、%1の確率で追っ手をスタンさせる。
+A sweeping inscription restores mana for each foe hit, up to three.	なぎはらうように刻む呪文。当たった敵1体ごとにマナを回復する（最大3体）。
+Repulsion	反発
+Rune Blade drives foes back by %1 to make space.	ルーンの刃が敵を%1押し返し、間合いをつくる。
+Rune Blade reaches %1 further and stuns %2 more often.	ルーンの刃の届く距離が%1伸び、スタン確率が%2上がる。
+Call four falling stars. Each impact also mends allies in the impact zone.	星を四つ降らせる。着弾するたびに、範囲内の仲間も回復する。
+A world needs a name.	ワールドには名前が必要です。
+A name cannot end with a dot.	名前の最後を「.」にすることはできません。
+"Short by three bars. Again."	「延べ棒が三本足りない。またか」
+"Rest a while."	「ひと休みしていって」
+"Bitey. Bitey Two. Big Bitey. Lunch."	「カミカミ。カミカミ二号。デカカミカミ。オヒルゴハン」
+"Hob's turnips. Not for the market."	「ホブのカブ。市場には出さない」
+"High. High. Low. The year the lake came up to the door."	「高い。高い。低い。湖が戸口まで上がってきた年」
+We will be the cathedral.	われらは大聖堂となる。
+Keep the thorns on your left.	イバラを左手に見て進め。
+The Walled Vault	塗りこめられた宝物庫
+The Hidden Geode	隠されたジオード
+The Starlit Hollow	星明かりのくぼ地
+Keep the water clear.	水を澄んだままに保て。
+Read the caver's note	洞窟探検家のメモを読む
+The rope was old but it was all I had. Tell the cistern keepers the lower hall is dry.	古いロープだったが、これしかなかった。貯水槽の番人たちに、下の広間は干上がっていると伝えてくれ。
+Go softly under the caps, for they are listening.	カサの下ではそっと歩け。彼らは聞いている。
+The big one breathes out her children when she is hurt.	大きいのは、傷つくと子どもたちを吐き出す。
+Step on all three plates within ten seconds to open the puffball.	10秒以内に3枚の踏み板をすべて踏んで、ホコリタケを開こう。
+It was a tree once, and it remembers being cut.	かつては木だった。切られたことを、今も覚えている。
+Rest here, and let the moss mend what it can. Take nothing you cannot give back.	ここで休み、コケに癒せるものを癒させよ。返せないものは何ひとつ持ち去るな。
+Something big walks past at night, slow as a hill, smelling of rot. Tonight I follow it.	夜になると、何か大きなものが丘のようにゆっくりと、腐ったにおいをさせて通りすぎる。今夜、あとをつけてみる。
+Hold the gate until relieved.	交代が来るまで門を守れ。
+He held the bridge.	彼は橋を守りぬいた。
+Life Potion	ライフポーション
+Cactus Potion	サボテンポーション
+Mana Potion	マナポーション
+Travel remedy	旅の薬
+{0} meal	{0}食事
+Meal	食事
+Companion	仲間
+Return - {0}	報告 - {0}
+{0} steps   +{1}	{0}歩   +{1}
+{0} steps{1}	{0}歩{1}
+Beacon	かがり火
+Hits mend the most wounded nearby ally, including pets.	攻撃が当たると、近くでいちばん傷ついた仲間を癒す（ペットも含む）。
+Reversal	逆転
+Strike while hurt to shove surrounding foes away.	傷ついているときに攻撃すると、まわりの敵を押しのける。
+Gather nearby enemies around the one you strike.	近くの敵を、攻撃した相手のまわりに引きよせる。
+Grapnel	かぎなわ
+Drag a distant enemy toward you on hit.	攻撃が当たると、離れた敵を手もとへ引きよせる。
+Wildfire	野火
+Hit a poisoned foe to spread the burn to its neighbors.	毒に侵された敵を攻撃すると、その毒が近くの敵へ燃え広がる。
+Ambush	待ち伏せ
+Open on a healthy foe with a stunning critical hit.	体力の多い敵に、スタン効果のあるクリティカルで先制する。
+Nightshade	宵の毒
+Poison healthy targets on your opening strike.	体力の多い相手への最初の一撃で、毒を与える。
+Shatter	粉砕
+Burst a slowed or stunned target for area damage.	鈍足かスタン状態の相手を破裂させ、範囲ダメージを与える。
+Critical hits throw a foe upward for a follow-up.	クリティカルで敵を打ち上げ、追撃につなげる。
+Pursuit	追撃
+Snag a fleeing foe and slow it to a crawl.	逃げる敵を引っかけ、のろのろ歩きになるまで遅くする。
+Fault	断層
+Heavy blows stagger the pack around your target.	重い一撃で、狙った敵のまわりの群れをよろめかせる。
+Split a hit between up to two additional foes.	攻撃を、最大2体の別の敵にも分けて当てる。
+Draw a foe attacking an ally onto yourself.	仲間を攻撃している敵を、自分に引きつける。
+Lifetide	命の潮
+Critical hits heal you and nearby party members.	クリティカルで、自分と近くのパーティーの仲間を回復する。
+Snare	わな
+Ground airborne foes and pin them briefly.	空中の敵を地面に落とし、しばらく動けなくする。
+Hits on a wounded foe ignite a blast around it.	傷ついた敵への攻撃で、そのまわりに爆発を起こす。
+Silence	沈黙
+Interrupt a foe during its attack windup.	攻撃の構えに入った敵の動きを中断させる。
+Siphon	吸い取り
+Below half life, steal health with a hit.	体力が半分未満のとき、攻撃で体力を奪う。
+Whiteout	ホワイトアウト
+Slow your target and nearby enemies in a frost field.	霜の領域で、狙った敵と近くの敵を遅くする。
+Plunge	急降下
+Strike while falling to slam nearby enemies outward.	落下中に攻撃すると、近くの敵を外へたたき飛ばす。
+Crosswind	横風
+Moving strikes sweep enemies sideways out of your path.	移動しながらの攻撃で、進路上の敵を横へ払いのける。
+Aftershock	余震
+Every fifth hit echoes through the target and its pack.	5回目の攻撃ごとに、相手とその群れに衝撃が響きわたる。
+{0} {1}  {2}  {3}.{4}s cooldown	{0} {1}  {2}  クールダウン{3}.{4}秒
+This world is open in NovaServer on this PC. Leave through the Start Menu.\n	このワールドは、このPCのNovaServerで開かれています。スタートメニューから退出してください。\n
+NovaServer has this world open. Stop the server before deleting it.	NovaServerがこのワールドを開いています。削除する前にサーバーを停止してください。
+NovaServer on this PC has that world open but is not ready yet. Try again in a moment.	このPCのNovaServerがそのワールドを開いていますが、まだ準備ができていません。少ししてからもう一度お試しください。
+Puffling	プクっこ
+Tap {0} to hook or detach. Steer to swing. Hold {1} to reel in.	{0}で引っかける・外す。移動して揺れを操る。{1}長押しで巻き上げる。
+{0} of {1} gathered	採集 {0}/{1}
+{0} of {1} cooked	料理 {0}/{1}
+Deliver supplies	物資を届ける
+Collect supplies	物資を受け取る
+Gather in {0}	{0}で採集
+BRING TO	届け先
+The one who asked{0}	依頼人{0}
+The one who asked in {0}	{0}の依頼人
+The guild hall{0}	ギルド会館{0}
+The guild hall in {0}	{0}のギルド会館
+Dungeon quests	ダンジョンの依頼
+Hall and dungeon quests	会館とダンジョンの依頼
+({0} already handed over)	（{0}個は渡し済み）
+. Take them back to the one who asked	。依頼人のところへ持っていこう
+. Take them back to the hall	。会館へ持っていこう
+An orange, honeycombed cap that grows in the dark.	暗がりに生える、ハチの巣のような穴のあいたオレンジ色のカサ。
+See the lamps along the bank? Follow their reflection to the ferry.	岸ぞいのランプが見える？ 水に映った灯りをたどれば、渡し場に着くわ。
+The ferry runs again. Step aboard at either landing past the bridge.	渡し舟がまた動きだしたよ。橋の先にある、どちらの船着き場からでも乗れるからな。
+The shutters are up! I kept a tray of biscuits for the sheep.	窓の戸が開いたよ！ ヒツジたちにビスケットをひと皿とっておいたんだ。
+The crow got home safely. Mind those inward tracks by the water.	カラスは無事に家に着いたわ。水辺の、つま先が内を向いた足あとには気をつけてね。
+Birch Curls	シラカバのまき皮
+Bell Pods	スズサヤ
+Night Pear	ヨルナシ
+Cradle Acorn	ゆりかごドングリ
+Pine Tears	松のなみだ
+Moonprint Moss	ツキアシゴケ
+Fiddleheads	ゼンマイ
+Lily Dew	ユリのしずく
+Thimblecap	ユビヌキダケ
+Brush Tails	フデシッポ
+Hearthberries	ロバタイチゴ
+Clover Fiber	クローバーの繊維
+Puff Down	ふわふわの綿毛
+Window Ivy	まどツタ
+Shed Crown	ぬけ落ちた冠
+Moth Silk	ガの絹
+Lake Glass	みずうみガラス
+Star Iron	星鉄
+Honeycomb	ハチの巣板
+Pillow Wool	まくらウール
+Wick Tuft	ともしの房
+Knotted Heartwood	こぶ結びの心材
+Spring Silk	はずみ糸
+Hollow Heel	うつろのかかと
+Glasswing Pane	ガラスバネの板
+Braided Bell Rope	三つ編みの鐘ひも
+Skater Fin	スベリのひれ
+Empty Swarm Cage	からっぽの虫かご
+Etched Chalk	きざみチョーク
+Spare Shadow	予備の影
+Stolen Lamp	ぬすまれたランプ
+Butterfin	バタービレ
+Pocket Pike	ポケットカマス
+Moon Saucer	ツキザラ
+Chimney Eel	エントツウナギ
+Grandfather's Button	おじいちゃんのボタン
+Cradle Flour	ゆりかご粉
+Hearthberry Jam	ロバタイチゴのジャム
+Chimney Oil	エントツ油
+Pear Pocket	ナシのつつみ焼き
+Honey Carrot	ハチミツニンジン
+Nectar Drop	みつドロップ
+Butterfin Roll	バタービレのロール
+Shepherd's Biscuit	羊飼いのビスケット
+Ferryman's Stew	渡し守のシチュー
+Dewglass Lantern	つゆガラスのランタン
+Crow's Postbag	カラスの郵便袋
+Stargazer's Reel	星見のリール
+Tracker's Scarf	足あと読みのスカーフ
+Wooden Decoy	木のおとり
+Folding Hammock	おりたたみハンモック
+Hollow Clogs	うつろの木ぐつ
+Viewing Box	のぞき箱
+Climbing Line	登りなわ
+Skater Rudder	スベリのかじ
+Moth Lantern	ガのランタン
+Trail Chalk	道しるべチョーク
+Stitched Shadow	ぬいあわせた影
+Bronze Tongue	青銅の舌
+Orchard Basket	果樹園のかご
+Surveyor's Lens	測量士のレンズ
+Guest's Cape	客人のケープ
+Mothwing Sail	ガの羽の帆
+Old Gulp's Pearl	ゴクリ翁の真珠
+Toll Chest	通行料の箱
+Night Mail Scarf	夜便のスカーフ
+Burrow Chart	巣穴の地図
+Bell Diver's Boots	鐘もぐりのブーツ
+Pippin Hat	ピピン帽
+Tiny Carved Cup	ちいさな彫りカップ
+Waterproof Map Case	防水の地図入れ
+Foxbrush Lure	キツネしっぽのルアー
+Bell Rattle	鈴のガラガラ
+Smoked Pike	カマスのくんせい
+Night Pear Tart	ヨルナシのタルト
+Fiddlehead Soup	ゼンマイのスープ
+Thimble Skewer	ユビヌキダケの串焼き
+Camp Pillow	野営まくら
+Button Hare	ボタンウサギ
+Candle Fawn	ロウソクコジカ
+Pillow Sheep	まくらヒツジ
+Inkwell Snail	インクつぼカタツムリ
+Lantern Moth	ランタンガ
+Teacup Toad	ティーカップガエル
+Pearmouse	ナシネズミ
+Ribbon Otter	リボンカワウソ
+Bellbill	スズバシ
+Dandelion Bat	タンポポコウモリ
+Pondback Turtle	イケセオイガメ
+Letter Crow	てがみガラス
+Crown Stag	かんむりジカ
+Bramble Sow	イバラブタ
+Orchard Bear	果樹園グマ
+Cathedral Owl	大聖堂フクロウ
+Bell Crab	カネガニ
+Moss Giant	コケの巨人
+Wick Wolf	ともしオオカミ
+Velvet Lynx	ビロードオオヤマネコ
+False Fawn	にせ子ジカ
+Thimble Spider	ユビヌキグモ
+Hollow Jack	うつろジャック
+Briar Shepherd	イバラの羊飼い
+Burrling	イガっこ
+Glasswing Hornet	ガラスバネのスズメバチ
+Lily Maw	ユリアギト
+Drowned Bellman	おぼれた鐘つき
+Silt Skater	ドロスベリ
+Mirror Carp	カガミゴイ
+Lantern Thief	ランタンどろぼう
+Mothkeeper	ガの番人
+Chalk Knight	チョークの騎士
+The Late Traveler	遅れてきた旅人
+The Long Hare	のっぽウサギ
+Nine-Lantern Doe	九つ灯の雌ジカ
+Traveling Orchard	旅する果樹園
+The Empty Suit	からっぽのよろい
+Mother Clapper	カランかあさん
+Duke Pippin	ピピン公爵
+The Missing Star	まいごの星
+The Last Guest	最後の客
+Last Brood Queen	最後の巣の女王
+Old Gulp	ゴクリ翁
+The Antler Gate	枝角の門
+Hundred Feet	百本足
+Hobb	ホッブ
+Miri	ミリ
+Orro	オロ
+Aunt Nettle	イラクサおばさん
+Old Wick	ともしじいさん
+Smoke Pump	けむりポンプ
+From milk birches. Seal a map case with pine tears.	ミルクシラカバからとれる。地図入れは松のなみだで封をしよう。
+Pair this with a reed pipe to make a fishing rattle.	アシ笛と組みあわせると、釣り用のガラガラができる。
+Leave one at the Last Picnic or distract an orchard bear.	最後のピクニックに置いていくか、果樹園グマの気をそらすのに使おう。
+Prints shine at dusk. Cross water to lose a hunting wolf.	足あとは夕暮れに光る。狩りをするオオカミをまくには、水を渡ろう。
+Moon Saucers rise to nectar, even before sunset.	ツキザラは、日が沈む前でもみつに食いついてくる。
+The living fan springs back under a falling traveler.	生きたシダの葉が、落ちてくる旅人をはね返す。
+Gather at dawn for an extra drop. Useful for lanterns.	夜明けに集めると、しずくがひとつ多くとれる。ランタンに役立つ。
+Drop one at the Reed Organ to mend its highest note.	アシのオルガンにひとつ置くと、いちばん高い音が直る。
+Drop at the Moth Loom to mend its spindle.	ガのはた織り機に置くと、つむが直る。
+Drop in Wickwater to open the bakery window.	ともし川で置くと、パン屋の窓が開く。
+Drop in Wickwater to finish a Letter Crow's delivery.	ともし川で置くと、てがみガラスの配達が終わる。
+Drop in Wickwater to restore Pella's lamplights.	ともし川で置くと、ペラのランプがまた灯る。
+Drop by the ferry in Wickwater to restore its chime.	ともし川の渡し場のそばに置くと、鐘の音がよみがえる。
+The Late Traveler leaves this behind. Stitch with silk.	遅れてきた旅人が落としていく。絹でぬいあわせよう。
+Drop at the inn to rehang the landing bell.	宿に置くと、船着き場の鐘をかけ直せる。
+Gather with a Dewglass Lantern for a second shard.	つゆガラスのランタンを持って集めると、かけらがもうひとつとれる。
+Roll in fiddleheads for an otter or simmer in stew.	ゼンマイをまぶしてカワウソにあげるか、シチューで煮こもう。
+Smoke over a fire to make travel rations.	火でいぶすと、旅の携帯食になる。
+Press for oil. A rattling line brings more to the hook.	しぼって油をとろう。ガラガラ鳴る釣り糸だと、もっと食いつく。
+Offer this to a Pearmouse.	ナシネズミにあげよう。
+Offer this to a Button Hare.	ボタンウサギにあげよう。
+Offer this to a Teacup Toad.	ティーカップガエルにあげよう。
+Offer this to a Ribbon Otter.	リボンカワウソにあげよう。
+Feed a Pillow Sheep or drop at the giant's breakfast.	まくらヒツジに食べさせるか、巨人の朝ごはんに置こう。
+Drop to point out a route to the party.	置くと、パーティーに道すじを示せる。
+Walk the lake bed. Jump to swim up.	湖の底を歩ける。ジャンプで泳いで浮かびあがる。
+Extra pears when gathering. Drop at the mill below to start the lift.	採集のときナシが多くとれる。下の水車小屋に置くと、昇降機が動きだす。
+Petals follow your dodge.	回避すると、花びらがあとをついてくる。
+Pin the Last Guest's hem and repel a Mothkeeper.	最後の客のすそを縫いとめ、ガの番人を追いはらう。
+A warning sounds when a hunter picks up your tracks.	狩人に足あとをかぎつけられると、警告が鳴る。
+Carry while fishing the Glades for more Pocket Pike.	月あかりの森で釣りをするとき持っていると、ポケットカマスがよく釣れる。
+Carry while fishing the Glades for more Chimney Eels.	月あかりの森で釣りをするとき持っていると、エントツウナギがよく釣れる。
+Listen for a second click when a large fish strains the line.	大きな魚が糸を引っぱると、もう一度カチッと鳴る。耳をすませよう。
+Carry on a boat for quicker turns.	舟に積んでおくと、すばやく曲がれる。
+Drop one to shake off a wolf or a Late Traveler.	置くと、オオカミや遅れてきた旅人をまける。
+Drop near Old Gulp to stop his charge.	ゴクリ翁の近くに置くと、突進を止められる。
+Follow the masked thieves. Drop a stolen lamp here and I'll light the bridge.	仮面の盗賊たちを追って。ぬすまれたランプをここに置いてくれたら、橋に灯りをともすわ。
+Follow little hoofprints north to the tower at dusk. Bring the bronze tongue back to our bridge.	夕暮れに、小さなひづめのあとを北の塔までたどってくれ。青銅の舌を、おれたちの橋に持ち帰ってほしいんだ。
+Grind a cradle acorn into flour. Drop some here and I'll open the bakery window.	ゆりかごドングリをひいて粉にして。少しここに置いてくれたら、パン屋の窓を開けるよ。
+My star fell down the well. Look east for a cracked white dome. There's a stair beneath it.	おいらの星が井戸に落っこちたんだ。東のほうで、ひびの入った白い丸屋根を探してくれ。その下に階段があるからさ。
+Square heels are travelers. Two long toes mean hare. Four toes pointing in? That's no fawn.	かかとが四角いのは旅人。長い指が二本ならウサギ。指が四本、内を向いてたら？ それは子ジカじゃないわ。
+I traded my boat for a turtle. Have a look beneath the pear tree.	舟をカメと取りかえちゃったんだ。ナシの木の下をのぞいてごらん。
+White Boughs	白えだの森
+Lantern Meadows	ランタン野原
+Mirrorwater	かがみ水
+Folded Hills	たたみ丘
+Hushwood	しじまの森
+Starfall Hollows	星ふるくぼ地
+Wickwater	ともし川
+The Drowned Bell Tower	しずんだ鐘の塔
+The Orchard Under the Hill	丘の下の果樹園
+The Observatory Below	地下の天文台
+Palace of Empty Coats	からっぽコートの宮殿
+The Hollow Crown	うつろの王冠
+The Inn with Two Front Doors	玄関がふたつある宿
+The Upside-Down Orchard	さかさまの果樹園
+Seven Sleepers	七人のねぼすけ
+The Crow Exchange	カラス交換所
+The Dry Ferry	水のない渡し場
+The Crooked Mile	くねくね一里道
+The Bathhouse Spring	湯屋のいずみ
+The Moth Loom	ガのはた織り機
+The Last Picnic	最後のピクニック
+The Split Star	割れ星
+The Reed Organ	アシのオルガン
+The Painted Ford	絵の具の浅瀬
+The Hundred-Footed Bandit	百本足の盗賊
+The Great Crossing	大わたり
+A Night Without Lamps	灯りのない夜
+The Falling Garden	落ちていく庭
+The Fog Choir	霧の合唱団
+Breakfast for a Giant	巨人の朝ごはん
+The Lantern Regatta	ランタンの舟祭り
+Needs a heart.	心臓が必要です。
+(heart required)	（心臓が必要）
+Reforge to level {0}	レベル{0}に鍛え直す
+Raise rarity one tier with gemstones	宝石でレアリティを一段階上げる
+Moonlit Glades - {0}	月あかりの森 - {0}
+I've an order in for trailrunner boots, and roadside vervain steeped into the leather is what keeps feet from blistering on long roads. Could you pick {0} and bring them to the hall?	山駆けのブーツの注文が入っててね、革に道ばたのクマツヅラをしみこませると、長い道でも足にまめができないんだ。{0}本摘んで、集会所まで持ってきてくれないかな？
+My dye vats need roadside vervain to set a fast blue, and the market's only three days off. Please gather {0} and bring them to the hall.	うちの染めおけで色落ちしない青を出すには道ばたのクマツヅラが要るんだけど、市場まであと三日しかないんだ。どうか{0}本集めて、集会所まで持ってきてくれ。
+I'm stitching waterproof cloaks for the coming rains and I've run out of amber resin to seal the seams. Could you gather {0} and bring them to the hall?	もうすぐ来る雨の季節に向けて防水マントを縫ってるんだけど、縫い目をふさぐ琥珀の樹脂を切らしちゃってね。{0}個集めて、集会所まで持ってきてくれないか？
+Amber resin sets the stones in my echo pendants, and my last jar has gone cloudy on me. Would you collect {0} and bring them to the hall?	こだまのペンダントの石は琥珀の樹脂で留めるんだけど、最後のびんがにごっちゃってね。{0}個集めて、集会所まで持ってきてもらえないかな？
+I bake for the whole lane, and nobody buys my honeyed seedcakes without larkspur seed on top. Could you gather {0} seed heads and bring them to the hall?	通りのみんなのためにパンを焼いてるんだけど、ヒエンソウの種がのってないと、ハチミツがけの種ケーキはだれも買ってくれないんだ。種の房を{0}つ集めて、集会所まで持ってきてくれないかな？
+My hives sicken in damp weather, and a little larkspur seed in the smoker settles the bees. Please gather {0} and bring them to the hall before the rains come.	じめじめした天気だとうちの巣箱が弱っちゃうんだけど、いぶし器にヒエンソウの種を少し入れるとミツバチが落ち着くんだ。どうか雨が来る前に{0}個集めて、集会所まで持ってきてくれ。
+The last fever used up every nettle poultice in the sick room at the back of the hall. Could you cut {0} wind nettle and bring them to the hall? Do wear gloves.	このあいだの熱病で、集会所の奥の病室にあったイラクサの湿布をぜんぶ使いきっちゃってね。風イラクサを{0}本刈って、集会所まで持ってきてくれないか？ 手袋はちゃんとはめてね。
+Wind nettle spins into the strongest thread there is, and I've a sail to finish on my loom before the boats go out. Please gather {0} and bring them to the hall.	風イラクサを紡ぐといちばん丈夫な糸になるんだけど、舟が出る前に、はた織り機で帆をひとつ仕上げなきゃいけないんだ。どうか{0}本集めて、集会所まで持ってきてくれ。
+The guards drink my clearwater tonic on night watch, and the road crew finished off the last batch. Could you cut {0} birch polypore and bring them to the hall?	衛兵たちは夜警のときにわたしの清水の強壮薬を飲むんだけど、この前の分は街道の作業員たちが飲みきっちゃってね。シラカバのサルノコシカケを{0}個切って、集会所まで持ってきてくれないか？
+Dried birch polypore holds an ember for a whole day, and the lamps I keep for the hall keep going out on the road. Please bring {0} to the hall.	干したシラカバのサルノコシカケは種火をまる一日もたせてくれるのに、わたしが集会所のために預かってるランプが道中で消えてばかりでね。どうか{0}個、集会所まで持ってきてくれ。
+Marsh saffron makes the only gold ink that won't fade on the guild's charters, and my pot has run dry. Could you pick {0} and bring them to the hall?	ギルドの証書に使う色あせない金のインクは湿地のサフランでしか作れないんだけど、インクつぼが空っぽになっちゃってね。{0}本摘んで、集会所まで持ってきてくれないか？
+There's a wedding feast in the hall this week and the rice needs marsh saffron. Please gather {0} and bring them to my kitchen at the hall, and I'll save you a plate.	今週、集会所で婚礼のごちそうがあって、お米に湿地のサフランが要るんだ。どうか{0}本集めて、集会所のわたしの厨房まで持ってきてくれ。きみの分のお皿も取っておくからさ。
+A courier has ordered trailrunner boots from me, and only greywolf sinew stitches a sole that lasts the long roads. Could you take {0} from the wolves and bring it to the hall?	飛脚から山駆けのブーツの注文が入ったんだけど、長い道にも負けない靴底を縫えるのはハイイロオオカミの腱だけなんだ。オオカミから{0}本取って、集会所まで持ってきてくれないか？
+An echo pendant lets a lost child hear their mother's call, and I've a worried mother waiting on one at my bench. Could you take {0} echo membrane from the bats and bring it to the hall?	こだまのペンダントがあれば、迷子が母親の呼ぶ声を聞けるんだ。うちの作業台でひとつ、心配そうなお母さんが待ってるんだよ。コウモリからこだまの膜を{0}枚取って、集会所まで持ってきてくれないか？
+The harvest fair wants my honeyed seedcakes, and hornet honeycomb is the sweetest there is, if you can get it. Could you take {0} from the hornets and bring it to the hall?	収穫祭でわたしのハチミツがけの種ケーキを出すことになってね、スズメバチの巣板がいちばん甘いんだ、手に入ればだけど。スズメバチから{0}個取って、集会所まで持ってきてくれないか？
+We've had a fire on the lane, and meadow gel cools a nettle poultice enough to soothe the burns. Could you take {0} meadow gel from the green slimes and bring it to the sick room at the hall?	通りで火事があってね、草原のゼリーでイラクサの湿布を冷やすと、やけどがすっと楽になるんだ。緑スライムから草原のゼリーを{0}個取って、集会所の病室まで持ってきてくれないか？
+Springwater gel is what keeps the clearwater tonic I brew for the fever ward clear. Could you take {0} from the blue slimes and bring it to the hall?	熱病の病棟のために作ってる清水の強壮薬をにごらせないのは、わき水のゼリーなんだ。青スライムから{0}個取って、集会所まで持ってきてくれないかな？
+The town needs a new scrivener's signet, and unless I carve it from scriven bone the seal won't hold. Could you take {0} from the skeletons and bring it to the hall?	町に新しい書記の印章指輪が要るんだけど、書きつけ骨から彫らないと封印がちゃんと効かないんだ。スケルトンから{0}個取って、集会所まで持ってきてくれないか？
+The quarry crew want lodestone gauntlets from my forge to catch falling tools, and that takes real rockling lodestone. Could you take {0} from the rocklings and bring it to the hall?	石切り場の作業員たちが、落ちてくる道具を受け止める天然磁石のこてをうちの鍛冶場に頼んできてね、それには本物のイワっこの磁石が要るんだ。イワっこから{0}個取って、集会所まで持ってきてくれないか？
+The harbour pilot has ordered a tidebreak mantle from me before the storms, and it's sewn with tideplate shell. Could you take {0} from the crabs and bring it to the hall?	港の水先案内人から、嵐の前に防波のマントを頼まれてね、潮板の甲羅を縫いつけて作るんだ。カニから{0}枚取って、集会所まで持ってきてくれないか？
+The town's scouts have asked me to weave them a veilweave coat that hides its wearer at dusk. Could you take {0} vesper veil from the frighteners and bring it to the hall?	町の斥候たちに、夕暮れに着た人の姿を隠してくれるヴェール織りのコートを織ってほしいって頼まれたんだ。オドカシから宵のヴェールを{0}枚取って、集会所まで持ってきてくれないか？
+The caravans leave next week and want wayfarer's wraps, and only gnoll braid makes a wrap that never frays. Could you take {0} from the gnolls and bring it to the hall?	来週出発する隊商が旅人の巻き布を欲しがってるんだけど、絶対にほつれない巻き布を作れるのはノールの三つ編みだけなんだ。ノールから{0}本取って、集会所まで持ってきてくれないか？
+The guard captain wants a knucklebone collar from me to turn a blade at the throat, and it's set with ogre knucklestone. Could you take {0} from the ogres and bring it to the hall?	衛兵隊長に、のどへの刃を防ぐ指骨の首飾りを頼まれてね、オーガのこぶし石をはめこんで作るんだ。オーガから{0}個取って、集会所まで持ってきてくれないかな？
+Two guards are waiting on me for elmward cuirasses, light as wood and hard as iron. Could you take {0} elm carapace from the bark beetles and bring it to the hall?	衛兵がふたり、木のように軽くて鉄のようにかたいニレの守りの胴よろいができあがるのを待ってるんだ。キクイムシからニレの甲殻を{0}枚取って、集会所まで持ってきてくれないか？
+My firekeeper's cordial keeps the night watch warm through winter, and coalheart wax is the heart of it. Could you take {0} from the fire beetles and bring it to the hall?	わたしの火守りのコーディアルを飲めば夜警も冬じゅう温かくいられるんだけど、その決め手が炭心のろうなんだ。ファイアビートルから{0}個取って、集会所まで持ってきてくれないか？
+In a dry spell nothing lifts the farmhands I cook for like rainsong broth, and that needs rain bladder. Could you take {0} from the spitters and bring it to the hall?	日照りのときは、わたしが作る雨うたのスープほど作男たちを元気づけるものはないんだけど、それには雨袋が要るんだ。ツバハキから{0}個取って、集会所まで持ってきてくれないか？
+The ferryman's boots keep splitting in the water, and only soles of river scute will last him. Could you take {0} from the crocodiles and bring it to my bench at the hall?	渡し守のブーツが水の中で裂けてばかりでね、あの人の足に長くもつのは川のうろこ板の靴底だけなんだ。ワニから{0}枚取って、集会所のわたしの作業台まで持ってきてくれないかな？
+The gravewort broth I cook for the sick gets the weakest back on their feet, and its secret is grave mycelium. Could you take {0} from the zombies and bring it to the hall?	わたしが病人に作る墓草のスープは、いちばん弱った人も立ち上がらせてくれるんだけど、その秘密は墓場の菌糸なんだ。ゾンビから{0}個取って、集会所まで持ってきてくれないか？
+The gatewright's ring that opens the old town gates has worn out, and I can't make another without a rune bearing. Could you take {0} from the golems and bring it to the hall?	町の古い門を開ける門大工の指輪がすり減っちゃってね、ルーンの軸受けがないと新しいのを作れないんだ。ゴーレムから{0}個取って、集会所まで持ってきてくれないかな？
+A last-light amulet keeps the dead from waking, and the graveyard by my shrine badly needs one. Could you take {0} phylactery shard from the liches and bring it to the hall?	残照のお守りがあれば死者が目を覚まさないんだけど、うちのほこらのそばの墓地にはそれがどうしても要るんだ。リッチから魂の器のかけらを{0}個取って、集会所まで持ってきてくれないか？
+The pass guides need frostpath cloaks from me before the snow, and nothing is warmer than winter fleece. Could you take {0} from the mammoths and bring it to the hall?	峠の案内人たちに、雪が降る前に霜の道のマントを仕立ててあげなきゃいけないんだけど、冬毛ほど温かいものはないんだ。マンモスから{0}束取って、集会所まで持ってきてくれないか？
+My furnaceworker's mitts have burned through at the forge, and only a crucible heart makes a pair that holds. Could you take {0} from the ember golems and bring it to the hall?	鍛冶場で炉番のミトンが焼けて穴があいちゃってね、もつ一組を作れるのは、るつぼの心臓だけなんだ。燃えさしゴーレムから{0}個取って、集会所まで持ってきてくれないか？
+A snowblind signet keeps a traveller's eyes safe on glaring snow, and I cut them from a rime lens. Could you take {0} from the snow golems and bring it to the hall?	雪まぶしの印章指輪は、ぎらつく雪から旅人の目を守ってくれるんだけど、わたしはそれを霧氷のレンズから削り出してるんだ。スノーゴーレムから{0}個取って、集会所まで持ってきてくれないか？
+My oracle's tisane brings clear dreams to the troubled, and it's brewed from oracle reed. Could you take {0} from the mire oracles and bring it to the hall?	わたしの巫女のハーブティーは悩める人に澄んだ夢を見せてくれるんだけど、それは巫女のアシから煎じるんだ。泥沼の巫女から{0}本取って、集会所まで持ってきてくれないか？
+The fire watch has ordered a set of ember runner's mail from me, the kind a runner can pass through fire in. Could you take {0} cindered tine from the cinder harts and bring it to the hall?	火の見張り番から、火の中も駆け抜けられる火走りのメイルを一式頼まれたんだ。燃えさしジカから焦げた枝角を{0}本取って、集会所まで持ってきてくれないかな？
+The night nurse has asked me for a mothlight stole that glows softly in the dark. Could you take {0} lantern silk from the lumen moths and bring it to the hall?	夜勤の看護人から、暗がりでやさしく光る蛾の灯のストールを頼まれたんだ。ヒカリガからランタン絹を{0}巻き取って、集会所まで持ってきてくれないか？
+I blow the glass for the town's lanterns, and prism salt is what makes it clear. My last crate cracked in the cold. Could you chip out {0} and bring it to the hall?	町のランタンのガラスを吹いてるんだけど、ガラスを透きとおらせるのはプリズム塩なんだ。最後の木箱が寒さで割れちゃって。{0}個削り取って、集会所まで持ってきてくれないかな？
+Vein violet steadies shaking hands, and half the miners' families have come to me asking for it. Please pick {0} and bring them to the hall.	ミャクスミレは震える手をしずめてくれるから、鉱夫の家族の半分がわたしのところへ欲しいって来てるんだ。どうか{0}本摘んで、集会所まで持ってきてくれ。
+I weave the burial linen for the town, and only tomb flax lasts in the ground. Could you cut {0} and bring it to the hall?	町の弔いの布を織ってるんだけど、土の中でもつのは墓亜麻だけなんだ。{0}束刈って、集会所まで持ってきてくれないかな？
+Cipher amber has tiny letters caught inside it, and I think they finish a sentence of the old script I've chased for years. Please bring {0} pieces to the hall.	暗号琥珀の中には小さな文字が閉じこめられていて、何年も追いかけてる古い文字の文の続きなんじゃないかと思うんだ。どうか{0}個、集会所まで持ってきてくれ。
+I keep the signal lamp on the tower, and its lens has lost a facet. Mirror pearl ground fine mends it like nothing else. Could you find {0} and bring them to the hall?	塔の合図灯の番をしてるんだけど、レンズの面がひとつ欠けちゃってね。鏡真珠を細かくひいて使えば、何よりきれいに直るんだ。{0}個見つけて、集会所まで持ってきてくれないかな？
+I make the night tea the watchmen drink to stay sharp, and moonwater cress is the only leaf that works. Please gather {0} and bring them to the hall.	夜警が目をさえておくために飲む夜のお茶を作ってるんだ。効き目があるのはツキミズクレソンの葉だけなんだよ。どうか{0}束集めて、集会所まで持ってきてくれ。
+A fever is going round the children I deliver, and feverfew of the deep brings it down in a night. Could you pick {0} and bring them to the hall quickly?	わたしが取り上げた子どもたちのあいだで熱病がはやってるんだけど、深みのナツシロギクならひと晩で熱が下がるの。{0}本摘んで、急いで集会所まで持ってきてくれないかしら？
+Merchants pay double for blind morel stew in the inn's kitchen, and I've promised one for the market dinner. Please find {0} and bring them to the hall.	商人たちは宿の厨房のヤミアミガサのシチューに倍の値を払うんだけど、市場の晩さん会に出すって約束しちゃってね。どうか{0}個見つけて、集会所まで持ってきてくれ。
+A pinch of ember clove keeps my forge hot through the night, and my last jar is empty. Could you gather {0} and bring them to the hall?	火種クローブをひとつまみ入れると、うちの炉はひと晩じゅう熱いままなんだけど、最後のびんが空っぽでね。{0}個集めて、集会所まで持ってきてくれないか？
+Kiln mica makes my bowls shine like river stones, and I've a big order from the capital to fire. Please dig out {0} and bring it to the hall.	窯の雲母を使うと器が川の石みたいにつやつや光るんだけど、王都から大口の注文が来て、どっさり焼かなきゃいけないんだ。どうか{0}個掘り出して、集会所まで持ってきてくれ。
+Night balm rubbed on the temples gives rest to the old folk I sit with when they can't sleep. Could you pick {0} and bring them to the hall?	わたしが付き添ってるお年寄りたちは眠れない夜があってね、夜のバームをこめかみにすりこむと、ぐっすり休めるんだ。{0}本摘んで、集会所まで持ってきてくれないかな？
+I make compasses for the caravans, and a sliver of star quartz is what points them true. Please bring {0} pieces to the hall.	隊商のために羅針盤を作ってるんだけど、針をまっすぐ向かせるのは星水晶のかけらなんだ。どうか{0}個、集会所まで持ってきてくれ。
+My {0} has burned with fever for three nights, and the mender says only {1} will break it. Please bring me {3} measures, and quickly.	うちの{0}が三晩も熱にうなされてるの。治療師さんは、{1}でなきゃ熱は下がらないって。{3}束持ってきてちょうだい、急いでね。
+I've sat up every night with my {0}. Her fever won't break, and the herbalist's shelf is bare. Could you find {3} measures of {1} and bring them back to me?	毎晩、うちの{0}につきっきりなの。熱が下がらないのに、薬草屋の棚は空っぽで。{1}を{3}束見つけて、わたしのところまで持ってきてくれないかしら？
+Please, my {0} is getting worse. The mender says {1} is the only cure. Could you bring me {3} measures before it's too late?	お願い、うちの{0}がどんどん悪くなってるの。治療師さんは、{1}しか効く薬はないって。手遅れになる前に、{3}束持ってきてくれないかしら？
+My {0} gave all her herbs to the neighbours when the fever came round, and now she has it herself. Could you gather {3} measures of {1} and bring them to me?	うちの{0}は熱病がはやったとき、薬草をぜんぶご近所に分けてあげたの。そしたら今度は自分がかかっちゃって。{1}を{3}束集めて、わたしのところまで持ってきてくれないかしら？
+I work the guild bench, and the {0} I'm making needs {1}. Could you hunt the {2} and bring the samples back to the hall?	ギルドの作業台で働いてるんだけど、作ってる{0}には{1}が要るんだ。{2}を狩って、見本を集会所まで持って帰ってきてくれないかな？
+I've promised a delver the {0} by the end of the week, but I still need {1}. Please hunt the {2} and bring the samples to the hall.	週末までに探窟家に{0}を渡すって約束したのに、まだ{1}が足りないんだ。どうか{2}を狩って、見本を集会所まで持ってきてくれ。
+Nobody in town has {1}, and without it I can't finish the {0}. Could you track the {2} and bring the samples back to the hall?	町じゅうさがしても{1}がなくて、それがないと{0}を仕上げられないんだ。{2}を追って、見本を集会所まで持って帰ってきてくれないかな？
+The {0} on my bench at the guild is waiting on {1}, from the {2}. Will you hunt it and bring the samples back to the hall?	ギルドのわたしの作業台で、作りかけの{0}が{1}を待ちわびてるんだ。{2}からとれるんだよ。狩りに行って、見本を集会所まで持って帰ってきてくれないか？
+Look for {0} in {1}. Bring me {2}.	{1}で{0}を探してね。{2}個持ってきてくれ。
+I'm the herbalist, and my shelf is bare of {0}. Could you gather {1} and bring them to the hall?	薬草屋なんだけど、棚の{0}が切れちゃってね。{1}束集めて、集会所まで持ってきてくれないかな？
+Look in {0}.	{0}を探してみて。
+Inside the town dungeon	町のダンジョンの中
+{0} by the entrance	{0}の入り口近く
+{0}, {1} by the entrance	{0}（{1}）の入り口近く
+I'm free! Walk me home?	自由になった！ 家まで送ってくれる？
+Home at last! Collect your pay at the guild.	やっと家に着いた！ 報酬はギルドで受け取ってね。
+Worn 1	装備中1
+Worn 2	装備中2
+Worn	装備中
+Upgrade complete.	強化が完了しました。
+Could not save that upgrade. Nothing spent.	強化を保存できませんでした。何も消費していません。
+Materials changed. Review the new cost.	素材が変わりました。新しい費用を確認してください。
+Select gear on the left	左から装備を選んでください
+{0} / {1} cubes	キューブ {0} / {1}
+No further upgrades for this piece.	この品にはこれ以上の強化はありません。
+Pick a piece from Equipped or In Bag to see the upgrades it can take.	「装備中」か「かばんの中」から品を選ぶと、できる強化が表示されます。
+Weapon preview	武器のプレビュー
+Prev	前へ
+Cost {0} copper	費用：銅貨{0}枚
+Purse {0} copper	所持金：銅貨{0}枚
+Remove a plain cube to make room.	空きを作るには、ふつうのキューブを外してください。
+Missing materials. Point at an ingredient to see its name.	素材が足りません。材料にカーソルを合わせると名前が表示されます。
+Not enough copper.	銅貨が足りません。
+Pick a color and place cubes on the model. Apply to pay.	色を選んでモデルにキューブを置いてください。「強化を適用」で支払います。
+Infuse to place new colors or use cubes from your bag.	「注入」で新しい色を置いたり、かばんのキューブを使ったりできます。
+Apply upgrade	強化を適用
+Infuse	注入
+Example {0}	例：{0}
+BAG CUBES	かばんのキューブ
+No loose cubes in your bag.	かばんにばらのキューブがありません。
+Select a weapon to place cubes.	キューブを置く武器を選んでください。
+Take off	外す
+Grid on	グリッド オン
+Grid off	グリッド オフ
+IN BAG	かばんの中
+Drop coins	コインを捨てる
+Drop {0}	{0}枚捨てる
+Too little	足りません
+{0}  Lvl {1}	{0}  LV {1}
+Interface	インターフェース
+Updater unavailable	アップデーターを利用できません
+Update available	アップデートがあります
+Update	アップデート
+Choose a weapon, armour, jewellery or lamp.	武器、防具、アクセサリー、ランプのどれかを選んでください。
+That cube is no longer in the bag.	そのキューブはもうかばんにありません。
+Inlays stay on the piece. Pick one up to move it.	はめこみはこの品に残ります。動かすときは拾い上げてください。
+{0} went back into the bag.	{0}はかばんに戻りました。
+Click a set cube on the piece first, then Take off.	先に品の上のはめたキューブをクリックしてから、「外す」を押してください。
+Pick a set cube up off the piece with A first, then Take off.	先にAで品の上のはめたキューブを拾い上げてから、「外す」を押してください。
+This piece takes spirits of level {0} to {1}.	この品にはレベル{0}～{1}のスピリットをはめられます。
+Level {0}  >  {1}	レベル {0}  >  {1}
+{0}Press Enter to close this window.{1}	{0}Enterキーを押すと、このウィンドウを閉じます。{1}
+{0}Cube World Nova server{1}	{0}Cube World Nova サーバー{1}
+Saved.{0}	保存しました。{0}
+The server has stopped.{0}	サーバーが停止しました。{0}
 Chamber of Names	名の間
 Lizardman	リザードマン
 Skeleton	スケルトン
@@ -14803,9 +15384,6 @@ Melon Ice Cream	メロンアイス
 Bloodorange Juice	ブラッドオレンジジュース
 Biscuit Role	ロールケーキ
 Pineapple Slice	パイナップルの輪切り
-Life Potion	ライフポーション
-Cactus Potion	サボテンポーション
-Mana Potion	マナポーション
 Iceflower	アイスフラワー
 Radish Slice	ラディッシュの薄切り
 Onion Slice	タマネギの薄切り
@@ -15291,6 +15869,7 @@ ENEMY	敵
 {0}, a short walk {1} of town	{0}、町から{1}へ少し歩いたところ
 Accept  {0}	受ける  {0}
 Finish quest  {0}	依頼を完了する  {0}
+{0} ({1})	{0}（{1}）{!1}
 {0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp	{0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp
 {0}\\crash.log	{0}\\crash.log
 {0}\\{1}.log	{0}\\{1}.log

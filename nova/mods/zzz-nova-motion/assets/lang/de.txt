@@ -10963,7 +10963,7 @@ Left Shift	Umschalt links
 Left Alt	Alt links
 RB+	RB+
 Shift+	Umschalt+
-{0} (hold {1})	{0} ({1} halten)
+{0} (hold {1})	{0} ({1} halten){!1}
 Interact (hold {0})	Interagieren ({0} halten)
 Interact ({0})	Interagieren ({0})
 Descend	Hinabsteigen
@@ -14095,6 +14095,584 @@ item:legendary	legendär
 item:fabulous	sagenhaft
 Quest Items	Questgegenstände
 Up for about six days	Etwa sechs Tage ausgehängt
+I counted the rings on a root down here. It's older than my grandmother, and she still corrects my posture.	Ich habe hier unten die Ringe an einer Wurzel gezählt. Sie ist älter als meine Großmutter, und die korrigiert immer noch meine Haltung.
+Would you look at my ear? Something bit the tip, and I can't see that far round.	Schaust du dir mal mein Ohr an? Irgendwas hat mir in die Spitze gebissen, und so weit herum kann ich nicht gucken.
+I miss leaves. I've started saying good morning to the moss.	Mir fehlen die Blätter. Inzwischen sage ich dem Moos guten Morgen.
+Everyone says elves see in the dark. I walked into the same rock twice before lunch.	Alle sagen, Elfen sehen im Dunkeln. Ich bin vor dem Mittagessen zweimal gegen denselben Felsen gelaufen.
+I braided my hair to keep it out of the fire. Now there's a twig in the braid and I've grown fond of it.	Ich habe mir die Haare geflochten, damit sie nicht ins Feuer hängen. Jetzt steckt ein Zweig im Zopf, und ich habe ihn liebgewonnen.
+I heard your boots a long way off. It's a comfort, honestly. Most things down here don't wear any.	Ich habe deine Stiefel schon von Weitem gehört. Ehrlich, das beruhigt. Das meiste hier unten trägt keine.
+I promised I'd write home every week. So far I've got 'Dear Mum, it's dark,' three times.	Ich habe versprochen, jede Woche nach Hause zu schreiben. Bisher steht da dreimal: ‚Liebe Mama, es ist dunkel.‘
+Is it morning up top? I've been guessing by how hungry I am.	Ist oben schon Morgen? Ich rate nach meinem Hunger.
+I keep reaching for my hat when I stand up. There's no sun to keep off, but my hand doesn't know that.	Beim Aufstehen greife ich immer nach meinem Hut. Hier gibt es keine Sonne, aber das weiß meine Hand nicht.
+My sister bet me a week's chores I'd be home in two days. I'm staying down here out of spite.	Meine Schwester hat um eine Woche Abwasch gewettet, dass ich in zwei Tagen wieder daheim bin. Ich bleibe hier unten, aus reinem Trotz.
+I've worn through one sock and I'm rationing the other.	Eine Socke habe ich schon durchgelaufen, die andere teile ich mir jetzt gut ein.
+Somebody told me to pack light. I'd give a good deal for the pillow I left behind.	Jemand hat gesagt, ich soll leicht packen. Für das Kissen, das ich daheim gelassen habe, gäbe ich jetzt einiges.
+Don't sit on that sack. It's all my best finds, and one of them is sharp.	Setz dich nicht auf den Sack. Da sind meine besten Funde drin, und einer davon ist spitz.
+I fixed the kettle with a spoon. Now we're a spoon short, but the kettle whistles two notes.	Ich hab den Kessel mit einem Löffel repariert. Jetzt fehlt uns ein Löffel, aber der Kessel pfeift zweistimmig.
+Tall folk always put the good shelves up high. Down here everything's low. I might stay.	Große Leute stellen die guten Regale immer ganz nach oben. Hier unten ist alles niedrig. Vielleicht bleib ich.
+I'll swap you a button for a look at your knife. No? Two buttons. They're nearly a pair.	Ich tausch dir einen Knopf gegen einen Blick auf dein Messer. Nein? Zwei Knöpfe. Die sind fast ein Paar.
+I've been sharpening this since supper. It was a bigger sword when I started.	Ich schleife das hier seit dem Abendessen. Als ich angefangen hab, war es ein größeres Schwert.
+Somebody keeps moving my boots nearer the fire. I think they're being kind. I think they're also hinting.	Irgendwer stellt meine Stiefel immer näher ans Feuer. Ich glaube, das ist nett gemeint. Ich glaube, es ist auch ein Wink.
+Shift over a little? You're sitting on the warm stone, and I'm the one who needs it.	Rückst du ein Stück? Du sitzt auf dem warmen Stein, und ich brauche ihn dringender.
+I shed a claw on the climb. If you find it, it isn't treasure. Well. Keep it if you like it.	Beim Klettern habe ich eine Kralle verloren. Falls du sie findest: Das ist kein Schatz. Na ja. Behalt sie, wenn sie dir gefällt.
+Everyone else complains about the cold. I just go quiet and slow. Nudge me if I stop halfway through a sentence.	Alle anderen jammern über die Kälte. Ich werde bloß still und langsam. Stups mich an, wenn ich mitten im Satz aufhöre.
+My tail knocked the pot over again. It's very sorry. I'm less sorry. It was only turnip.	Mein Schwanz hat den Topf schon wieder umgeworfen. Es tut ihm sehr leid. Mir weniger. Waren nur Rüben.
+I tasted this fire on the air from three bends away. That's how I found my way back. Twice.	Ich habe dieses Feuer drei Biegungen entfernt in der Luft geschmeckt. So habe ich zurückgefunden. Zweimal.
+Don't worry if I don't blink. I'm listening.	Keine Sorge, wenn ich nicht blinzle. Ich höre zu.
+Knock on that wall for me. No, lower. Hear it? Solid all the way through. Lovely.	Klopf mal für mich an die Wand. Nein, tiefer. Hörst du? Durch und durch massiv. Herrlich.
+I combed a pebble out of my beard this morning. I've no idea how long it had been lodging there.	Heute Morgen habe ich einen Kiesel aus meinem Bart gekämmt. Keine Ahnung, wie lange der da schon gewohnt hat.
+They said I'd feel at home underground. I do. That's why I'm complaining about the roof.	Man hat mir gesagt, unter der Erde würde ich mich wie zu Hause fühlen. Tu ich auch. Darum meckere ich ja über die Decke.
+I brought one barrel for the whole trip. It lasted as far as the first landing.	Ich habe ein Fass für die ganze Reise mitgenommen. Es hat bis zum ersten Treppenabsatz gereicht.
+My mother dug further than this before breakfast. She'd want to know why I stopped.	Meine Mutter hat vor dem Frühstück tiefer gegraben als das hier. Sie würde wissen wollen, warum ich aufgehört habe.
+Hold the lamp to this pick, would you? I want to see if that's a chip or a crumb.	Halt mal die Lampe an die Spitzhacke, ja? Ich will sehen, ob das eine Scharte ist oder ein Krümel.
+I asked for a second helping and they handed me the pot. I think they meant it kindly.	Ich habe um einen Nachschlag gebeten, und sie haben mir den Topf gegeben. Ich glaube, das war nett gemeint.
+Careful where you sit. I cracked that log just leaning on it.	Pass auf, wo du dich hinsetzt. Den Baumstamm da hab ich schon durchs bloße Anlehnen angeknackst.
+They gave me the heavy pack because I didn't ask what was in it. It's the kettle. And the other kettle.	Sie haben mir das schwere Gepäck gegeben, weil ich nicht gefragt habe, was drin ist. Es ist der Kessel. Und der andere Kessel.
+I hum when I walk, and it comes back off the rock as a growl. I've been frightening myself all day.	Beim Gehen summe ich, und vom Fels kommt es als Knurren zurück. Ich habe mich den ganzen Tag selbst erschreckt.
+I can carry you over the next stream if you like. I carried the last three and nobody's complained yet.	Ich kann dich über den nächsten Bach tragen, wenn du willst. Die letzten drei habe ich getragen, und noch hat sich keiner beschwert.
+Small fire, this. Back home we'd call it a candle. It's a nice candle.	Kleines Feuer, das. Bei uns zu Hause hieße das Kerze. Ist aber eine schöne Kerze.
+Somewhere properly damp at last. The others keep drying my bedroll. I keep wetting it again.	Endlich mal ein richtig feuchtes Plätzchen. Die anderen trocknen dauernd meine Schlafrolle. Und ich mache sie dauernd wieder nass.
+I sit a little back from the fire. It's lovely to look at, but my skin has opinions.	Ich sitze ein Stück weg vom Feuer. Es ist schön anzusehen, aber meine Haut hat da ihre eigene Meinung.
+I sang this evening and something sang back from the pool. Nice voice. I didn't ask whose.	Heute Abend habe ich gesungen, und aus dem Teich hat etwas zurückgesungen. Schöne Stimme. Ich habe nicht gefragt, wessen.
+Was that a fly? Sorry. I lose the thread of things when there's a fly.	War das eine Fliege? Entschuldige. Wenn eine Fliege da ist, verliere ich den Faden.
+I jumped the stream instead of taking the bridge. They've asked me to stop showing off.	Ich bin über den Bach gesprungen, statt die Brücke zu nehmen. Man hat mich gebeten, mit der Angeberei aufzuhören.
+Splash a little water on my back if you pass the bucket. No, really. It's the polite thing where I'm from.	Spritz mir ein bisschen Wasser auf den Rücken, wenn du am Eimer vorbeikommst. Nein, wirklich. Bei uns gehört sich das so.
+If something follows you back to this fire, shout. I've been sitting long enough to want the exercise.	Wenn dir etwas bis zu diesem Feuer folgt, ruf. Ich sitze schon lange genug, um mich nach Bewegung zu sehnen.
+I'm knocking the dents out of this. Each one's a story, and most of the stories are me not ducking.	Ich klopfe hier die Dellen raus. Jede ist eine Geschichte, und in den meisten habe ich mich nicht geduckt.
+Stand behind me if it comes to it. That's what the shoulders are for.	Stell dich hinter mich, wenn es drauf ankommt. Dafür sind die Schultern da.
+I've oiled these straps twice tonight. It's that, or think about what's past the lamplight.	Die Riemen habe ich heute Abend schon zweimal geölt. Entweder das, oder ich denke darüber nach, was hinter dem Lampenschein liegt.
+Trouble near this fire is my trouble too. Just don't lead it far. I'm not built for running.	Ärger an diesem Feuer ist auch mein Ärger. Lock ihn nur nicht zu weit weg. Zum Rennen bin ich nicht gebaut.
+I've an arrow in one hand and my supper in the other. Call out if you need the arrow.	Ich habe einen Pfeil in der einen Hand und mein Abendessen in der anderen. Ruf, wenn du den Pfeil brauchst.
+I counted my arrows after the last scrap and came out one over. I'm trying not to think whose it is.	Nach der letzten Rauferei habe ich meine Pfeile gezählt und hatte einen zu viel. Ich versuche, nicht darüber nachzudenken, wem er gehört.
+I can cover you from here to about that far rock. Past that you're on your own, and I'll feel bad about it.	Von hier aus kann ich dir Deckung geben, bis ungefähr zu dem Felsen dahinten. Dahinter bist du auf dich gestellt, und das täte mir leid.
+Don't step on those. I'm fletching, and feathers travel.	Tritt nicht da drauf. Ich befiedere Pfeile, und Federn fliegen gern davon.
+I scratch the ways I've walked. A mark at shoulder height is me saying it was fine yesterday.	Ich ritze die Wege an, die ich gegangen bin. Ein Strich auf Schulterhöhe heißt: Gestern war hier noch alles in Ordnung.
+I lit the fire with a word, and then spent an hour getting it small enough to cook on.	Ich habe das Feuer mit einem Wort entzündet und dann eine Stunde gebraucht, um es klein genug zum Kochen zu kriegen.
+Fight close to the fire and I'll lend a hand. Fight far off and I'll lend my good wishes.	Kämpf nah am Feuer, dann helfe ich mit. Kämpf weit weg, dann helfe ich mit guten Wünschen.
+Mind the book. The damp's got into it, and two of the pages have started agreeing with each other.	Vorsicht mit dem Buch. Die Feuchtigkeit ist reingezogen, und zwei Seiten sind sich inzwischen einig geworden.
+I keep a little light in my sleeve for reading. It's sulking, so I'm reading by the fire like everyone else.	Ich trage ein kleines Licht im Ärmel, zum Lesen. Es schmollt, also lese ich wie alle anderen am Feuer.
+Don't stand in front of me if something comes. I point first and say sorry after.	Stell dich nicht vor mich, wenn was kommt. Ich ziele zuerst und entschuldige mich danach.
+I wasn't going through your pack. I was admiring the knots. Lovely knots.	Ich habe nicht in deinem Rucksack gewühlt. Ich habe die Knoten bewundert. Schöne Knoten.
+If you get into a scrap near here, I'll come. You won't see me come, but I'll be there.	Wenn du hier in der Nähe in eine Rauferei gerätst, komme ich. Du wirst mich nicht kommen sehen, aber ich werde da sein.
+I've found three ways out of this cavern, and I'm sitting nearest the best one.	Ich habe drei Wege aus dieser Höhle gefunden, und ich sitze dem besten am nächsten.
+It's sharp enough. I only test it on my thumb when nobody's watching. You weren't watching.	Scharf genug ist es. Ich teste es nur am Daumen, wenn keiner hinsieht. Du hast nicht hingesehen.
+I walk quiet out of habit. Cough or something when you come up behind me. I startle badly.	Ich gehe aus Gewohnheit leise. Huste oder so, wenn du hinter mir auftauchst. Ich erschrecke furchtbar.
+Don't look at the bandage. It's mostly my spare shirt, and it was a good shirt.	Schau nicht auf den Verband. Das ist größtenteils mein Ersatzhemd, und es war ein gutes Hemd.
+I can still keep watch sitting down. I've got very good at sitting down.	Wache halten kann ich auch im Sitzen. Im Sitzen bin ich richtig gut geworden.
+If you're going on past the lamps, go careful. I went quick, and look at me.	Wenn du hinter die Lampen weitergehst, sei vorsichtig. Ich war schnell, und sieh mich an.
+It only hurts when I laugh, so of course everyone's been funny all evening.	Es tut nur weh, wenn ich lache, also waren natürlich alle den ganzen Abend witzig.
+Behind me if you need a breath. I've got the front.	Hinter mich, wenn du Luft holen musst. Ich halte vorne die Stellung.
+Room for one more? Good. I was going stiff by that fire.	Noch Platz für einen? Gut. An dem Feuer wurde ich schon steif.
+Keep it busy. I'll put one where it isn't looking.	Halt das Vieh beschäftigt. Ich setze einen dahin, wo es nicht hinschaut.
+I heard that from the fire. Which one's bothering you?	Das habe ich bis zum Feuer gehört. Welches davon macht dir Ärger?
+Step left a little. I'd rather not singe a friend.	Geh ein Stück nach links. Ich will ungern einen Freund ansengen.
+You've been making a racket. Let me help you finish it.	Du hast ganz schön Lärm gemacht. Lass mich helfen, das zu Ende zu bringen.
+Don't mind me. I'll be round the back of it.	Achte nicht auf mich. Ich schleiche mich hinter das Vieh.
+Hold its eyes for me. I only need a second.	Lenk seinen Blick auf dich. Ich brauche nur einen Moment.
+I heard you from the fire. Thought you'd want company.	Ich habe dich vom Feuer aus gehört. Dachte, du willst Gesellschaft.
+Hold on, I'm with you!	Halt durch, ich bin bei dir!
+That's the last of it. The kettle's still on if you want to sit.	Das war der Letzte. Der Kessel ist noch heiß, falls du dich setzen willst.
+Back to the fire for me. Shout if anything else follows you in.	Für mich geht es zurück ans Feuer. Ruf, wenn dir noch was folgt.
+Good work. I'll go and see what's left of my supper.	Gute Arbeit. Ich schau mal, was von meinem Abendessen übrig ist.
+You'd have managed. Still, it was nice to stretch.	Du hättest es auch allein geschafft. Trotzdem, war schön, sich mal zu strecken.
+That's my limit. I'm going back to the fire while I can still walk.	Mehr geht nicht. Ich gehe zurück ans Feuer, solange ich noch laufen kann.
+I'm no use to you bleeding. Back to camp for me.	Blutend nütze ich dir nichts. Für mich geht es zurück ins Lager.
+That one hits harder than I do. I'm going to sit down before I fall down.	Der schlägt härter zu als ich. Ich setze mich hin, bevor ich umfalle.
+I need a bowl of something hot. I'll come out again when my hands stop shaking.	Ich brauche eine Schüssel mit etwas Heißem. Ich komme wieder raus, wenn meine Hände aufhören zu zittern.
+A cloudy green draught of polypore and vervain. Bitter enough to make the eyes water.	Ein trüber grüner Trank aus Porling und Eisenkraut. So bitter, dass einem die Augen tränen.
+Ends poison	Beendet Vergiftungen
+No poison takes hold	Kein Gift kann wirken
+Fireward Potion	Feuerschutztrank{=m}{:den=den Feuerschutztrank}
+Fireward	Feuerschutz
+A pale blue draught of snow berries and frozen heartflower. The bottle is cold to hold.	Ein blassblauer Trank aus Schneebeeren und Eisblume. Die Flasche ist kalt in der Hand.
+Fire and hot ground deal 50% less	Feuer und heißer Boden verursachen 50% weniger Schaden
+Frostward Potion	Frostschutztrank{=m}{:den=den Frostschutztrank}
+Frostward	Frostschutz
+A deep orange draught of prickly pear and ginseng. It warms the hand through the glass.	Ein tieforangefarbener Trank aus Kaktusfeige und Ginseng. Er wärmt die Hand durchs Glas.
+Frost deals 50% less	Frost verursacht 50% weniger Schaden
+Slows do not take hold	Verlangsamungen wirken nicht
+Ironhide Potion	Eisenhauttrank{=m}{:den=den Eisenhauttrank}
+Ironhide	Eisenhaut
+A thick brown draught of ground elm carapace bound in resin. It smells of bark and sap.	Ein dicker brauner Trank aus gemahlenem Ulmenpanzer, in Harz gebunden. Er riecht nach Rinde und Baumsaft.
+Armor +30%	Rüstung +30%
+Spellward Potion	Zauberschutztrank{=m}{:den=den Zauberschutztrank}
+Spellward	Zauberschutz
+A violet draught of soulflower in springwater gel. Faint lights drift inside it.	Ein violetter Trank aus Seelenblume in Quellwassergallerte. Schwache Lichter treiben darin.
+Resistance +30%	Widerstand +30%
+Might Potion	Krafttrank{=m}{:den=den Krafttrank}
+A dark red draught of ginseng and wolf sinew, boiled down strong. It smells of iron.	Ein dunkelroter Trank aus Ginseng und Wolfssehne, kräftig eingekocht. Er riecht nach Eisen.
+Damage +12%	Schaden +12%
+Swiftness Potion	Eiltrank{=m}{:den=den Eiltrank}
+A light green draught of wind nettle and larkspur. It fizzes softly against the glass.	Ein hellgrüner Trank aus Windnessel und Rittersporn. Er prickelt leise am Glas.
+Run 12% faster	12% schneller laufen
+Hawkeye Potion	Falkenaugentrank{=m}{:den=den Falkenaugentrank}
+Hawkeye	Falkenauge
+A clear golden draught of carrot and marsh saffron. It catches every bit of light.	Ein klarer goldener Trank aus Karotte und Marschsafran. Er fängt jedes bisschen Licht ein.
+Critical chance +8%	Kritische Trefferchance +8%
+Lasts {0} min	Wirkt {0} Min.
+Requires Level {0}	Benötigt Stufe {0}
+Vanilla	Vanilla
+Heel Hook	Fersenhaken
+Hamstring draws fleeing foes back toward you by %1.	Sehnenschnitt zieht fliehende Feinde um %1 zu dir zurück.
+Brace, then rush up to 14 blocks along your aim. Only foes in your path are bowled aside.	Mach dich bereit und stürme bis zu 14 Blöcke in Zielrichtung. Nur Feinde auf deinem Weg werden beiseitegeschleudert.
+Cut the Tendon	Sehne durchtrennen
+Hamstring has an extra %1 chance to stun and recovers %2 sooner.	Sehnenschnitt hat zusätzlich %1 Chance zu betäuben und ist %2 schneller wieder bereit.
+Draw a rising cleave across the pack. Recover 30% of damage as health.	Zieh einen aufsteigenden Hieb durch das Rudel. Du erhältst 30% des Schadens als Gesundheit zurück.
+Stone Knuckle	Steinknöchel
+Rock Fist gains %1 skill and recovers %2 sooner.	Felsfaust erhält %1 Fertigkeit und ist %2 schneller wieder bereit.
+Fault Hammer	Verwerfungshammer
+Rock Fist strikes %1 harder and costs %2 less mana.	Felsfaust trifft %1 härter und kostet %2 weniger Mana.
+Set a snare ahead. It waits up to six seconds to catch and slow intruders.	Leg eine Schlinge vor dir aus. Sie wartet bis zu sechs Sekunden, um Eindringlinge zu fangen und zu verlangsamen.
+Pick off a single target up to 30 blocks away. A shot against a foe below one third health resets half its cooldown.	Schalte ein einzelnes Ziel in bis zu 30 Blöcken Entfernung aus. Ein Schuss auf einen Feind unter einem Drittel Gesundheit setzt die halbe Abklingzeit zurück.
+Hold Breath	Atem anhalten
+Steady Aim lasts %1 longer and grants a ward worth %2 of your health.	Ruhige Hand hält %1 länger an und gewährt einen Schutz in Höhe von %2 deiner Gesundheit.
+Freeze nearby foes in place, then leave them slowed for 3 s.	Friere Feinde in der Nähe ein und verlangsame sie danach 3 s lang.
+Ricochet	Abpraller
+Each wave of Arcane Missiles finds %1 more nearby foe.	Arkane Geschosse finden pro Welle %1 weiteren Feind in der Nähe.
+Refracting Shell	Prismenhülle
+Casting Arcane Missiles wards you for %1 of your health.	Wenn du Arkane Geschosse wirkst, erhältst du einen Schutz in Höhe von %1 deiner Gesundheit.
+A column of fire erupts ahead for 2 s. Each beat lifts enemies off their feet.	Vor dir bricht 2 s lang eine Feuersäule hervor. Jeder Stoß hebt Feinde von den Füßen.
+Bellows	Blasebalg
+Widen the breath cone and extend its reach by %1.	Verbreitere den Atemkegel und erhöhe seine Reichweite um %1.
+An orbiting band of flame burns foes between 2 and 6 blocks away for 4 s. Keep them on its rim.	Ein kreisendes Flammenband verbrennt 4 s lang Feinde in 2 bis 6 Blöcken Entfernung. Halte sie an seinem Rand.
+Kiln Skin	Brennofenhaut
+Ward yourself for %1 of your health as you breathe fire.	Hülle dich in einen Schutz in Höhe von %1 deiner Gesundheit, während du Feuer speist.
+The fire pushes enemies back by %1 and returns %2 of damage as health.	Das Feuer stößt Feinde um %1 zurück und gibt dir %2 des Schadens als Gesundheit zurück.
+A vortex pulls enemies in a spiral toward the eye, slowing them for your next spell.	Ein Wirbel zieht Feinde in einer Spirale zum Auge und verlangsamt sie für deinen nächsten Zauber.
+Raise a wide barrier across your aim for 5 s. It pushes enemies back to the far side.	Errichte 5 s lang eine breite Barriere quer zu deiner Zielrichtung. Sie stößt Feinde auf die andere Seite zurück.
+Basalt Shell	Basaltschale
+Casting a technique grants a ward worth %1 of your health.	Das Wirken einer Technik gewährt einen Schutz in Höhe von %1 deiner Gesundheit.
+Gatehouse	Torhaus
+Earthen Wall holds enemies for %1 longer with a %2 chance to stun on contact.	Erdwall hält Feinde %1 länger auf und hat bei Berührung %2 Chance zu betäuben.
+Slipstream	Windschatten
+Spark Dash leaves pursuers slowed for %1 and costs %2 less mana.	Funkensprint verlangsamt Verfolger für %1 und kostet %2 weniger Mana.
+Open Wound	Offene Wunde
+Gouge has a %1 chance to leave a bleeding wound.	Ausstechen hat %1 Chance, eine blutende Wunde zu hinterlassen.
+Leave smoke for 8 s. You and allies inside can attack at full stealth. Slows nearby foes.	Hinterlasse 8 s lang Rauch. Du und Verbündete darin könnt mit voller Tarnung angreifen. Verlangsamt Feinde in der Nähe.
+Gouge returns %1 of damage as health and recovers %2 sooner.	Ausstechen gibt dir %1 des Schadens als Gesundheit zurück und ist %2 schneller wieder bereit.
+Pinning Needles	Heftnadeln
+Each kunai has a %1 chance to stun a pursuer.	Jedes Kunai hat %1 Chance, einen Verfolger zu betäuben.
+A sweeping inscription restores mana for each foe hit, up to three.	Eine schwungvolle Inschrift stellt für jeden getroffenen Feind Mana wieder her, bis zu drei.
+Repulsion	Abstoßung
+Rune Blade drives foes back by %1 to make space.	Runenklinge treibt Feinde um %1 zurück, um Platz zu schaffen.
+Rune Blade reaches %1 further and stuns %2 more often.	Runenklinge reicht %1 weiter und betäubt %2 öfter.
+Call four falling stars. Each impact also mends allies in the impact zone.	Ruf vier fallende Sterne herab. Jeder Einschlag heilt auch Verbündete im Einschlagsbereich.
+A world needs a name.	Eine Welt braucht einen Namen.
+A name cannot end with a dot.	Ein Name darf nicht mit einem Punkt enden.
+"Short by three bars. Again."	„Drei Barren zu wenig. Schon wieder.“
+"Rest a while."	„Ruh dich ein wenig aus.“
+"Bitey. Bitey Two. Big Bitey. Lunch."	„Beißi. Beißi Zwei. Großer Beißi. Mittagessen.“
+"Hob's turnips. Not for the market."	„Hobs Rüben. Nicht für den Markt.“
+"High. High. Low. The year the lake came up to the door."	„Hoch. Hoch. Niedrig. Das Jahr, in dem der See bis zur Tür stieg.“
+We will be the cathedral.	Wir werden die Kathedrale sein.
+Keep the thorns on your left.	Die Dornen immer links lassen.
+The Walled Vault	Das Vermauerte Gewölbe{=n}{:den=das Vermauerte Gewölbe}{:wo=im Vermauerten Gewölbe}
+The Hidden Geode	Die Verborgene Geode{=f}{:den=die Verborgene Geode}{:wo=in der Verborgenen Geode}
+The Starlit Hollow	Die Sternenmulde{=f}{:den=die Sternenmulde}{:wo=in der Sternenmulde}
+Keep the water clear.	Halte das Wasser klar.
+Read the caver's note	Notiz des Höhlenforschers lesen
+The rope was old but it was all I had. Tell the cistern keepers the lower hall is dry.	Das Seil war alt, aber es war alles, was ich hatte. Sag den Zisternenwärtern, die untere Halle ist trocken.
+Go softly under the caps, for they are listening.	Geh leise unter den Hüten, denn sie lauschen.
+The big one breathes out her children when she is hurt.	Die Große atmet ihre Kinder aus, wenn sie verletzt ist.
+Step on all three plates within ten seconds to open the puffball.	Tritt innerhalb von zehn Sekunden auf alle drei Platten, um den Bovist zu öffnen.
+It was a tree once, and it remembers being cut.	Es war einst ein Baum, und es erinnert sich daran, gefällt worden zu sein.
+Rest here, and let the moss mend what it can. Take nothing you cannot give back.	Ruh dich hier aus und lass das Moos heilen, was es kann. Nimm nichts, was du nicht zurückgeben kannst.
+Something big walks past at night, slow as a hill, smelling of rot. Tonight I follow it.	Nachts zieht etwas Großes vorbei, langsam wie ein Hügel, und riecht nach Fäulnis. Heute Nacht folge ich ihm.
+Hold the gate until relieved.	Das Tor halten bis zur Ablösung.
+He held the bridge.	Er hielt die Brücke.
+Travel remedy	Reisearznei
+{0} meal	Mahlzeit: {0}
+Meal	Mahlzeit
+Companion	Begleiter
+Return - {0}	Abgeben - {0}
+{0} steps   +{1}	{0} {0|Schritt|Schritte}   +{1}
+{0} steps{1}	{0} {0|Schritt|Schritte}{1}
+Beacon	Leuchtfeuer
+Hits mend the most wounded nearby ally, including pets.	Treffer heilen den am schwersten verwundeten Verbündeten in der Nähe, auch Begleiter.
+Reversal	Umkehr
+Strike while hurt to shove surrounding foes away.	Triff, während du verwundet bist, um umstehende Feinde wegzustoßen.
+Gather nearby enemies around the one you strike.	Zieh Feinde in der Nähe um den zusammen, den du triffst.
+Grapnel	Enterhaken
+Drag a distant enemy toward you on hit.	Zieh bei einem Treffer einen entfernten Feind zu dir heran.
+Wildfire	Lauffeuer
+Hit a poisoned foe to spread the burn to its neighbors.	Triff einen vergifteten Feind, um das Brennen auf seine Nachbarn zu übertragen.
+Ambush	Hinterhalt
+Open on a healthy foe with a stunning critical hit.	Eröffne gegen einen unversehrten Feind mit einem betäubenden kritischen Treffer.
+Nightshade	Nachtschatten
+Poison healthy targets on your opening strike.	Vergifte unversehrte Ziele mit deinem Eröffnungsschlag.
+Shatter	Zerschmettern
+Burst a slowed or stunned target for area damage.	Lass ein verlangsamtes oder betäubtes Ziel bersten und verursache Flächenschaden.
+Critical hits throw a foe upward for a follow-up.	Kritische Treffer schleudern einen Feind für einen Folgeangriff in die Höhe.
+Pursuit	Verfolgung
+Snag a fleeing foe and slow it to a crawl.	Pack einen fliehenden Feind und bremse ihn auf Schneckentempo.
+Fault	Verwerfung
+Heavy blows stagger the pack around your target.	Schwere Schläge bringen das Rudel um dein Ziel ins Taumeln.
+Split a hit between up to two additional foes.	Teile einen Treffer auf bis zu zwei weitere Feinde auf.
+Draw a foe attacking an ally onto yourself.	Lenke einen Feind, der einen Verbündeten angreift, auf dich.
+Lifetide	Lebensflut
+Critical hits heal you and nearby party members.	Kritische Treffer heilen dich und Gruppenmitglieder in der Nähe.
+Snare	Schlinge
+Ground airborne foes and pin them briefly.	Hol fliegende Feinde zu Boden und halte sie kurz fest.
+Hits on a wounded foe ignite a blast around it.	Treffer an einem verwundeten Feind entzünden eine Explosion um ihn herum.
+Silence	Schweigen
+Interrupt a foe during its attack windup.	Unterbrich einen Feind, während er zum Angriff ausholt.
+Siphon	Aderlass
+Below half life, steal health with a hit.	Unter halber Gesundheit stiehlt ein Treffer Leben.
+Whiteout	Weißsturm
+Slow your target and nearby enemies in a frost field.	Verlangsame dein Ziel und Feinde in der Nähe in einem Frostfeld.
+Plunge	Sturzflug
+Strike while falling to slam nearby enemies outward.	Triff im Fallen, um Feinde in der Nähe nach außen zu schleudern.
+Crosswind	Seitenwind
+Moving strikes sweep enemies sideways out of your path.	Treffer in Bewegung fegen Feinde seitlich aus deinem Weg.
+Aftershock	Nachbeben
+Every fifth hit echoes through the target and its pack.	Jeder fünfte Treffer hallt durch das Ziel und sein Rudel.
+{0} {1}  {2}  {3}.{4}s cooldown	{0} {1}  {2}  {3},{4} s Abklingzeit
+This world is open in NovaServer on this PC. Leave through the Start Menu.\n	Diese Welt ist auf diesem PC in NovaServer geöffnet. Verlasse sie über das Startmenü.\n
+NovaServer has this world open. Stop the server before deleting it.	NovaServer hat diese Welt geöffnet. Halte den Server an, bevor du sie löschst.
+NovaServer on this PC has that world open but is not ready yet. Try again in a moment.	NovaServer auf diesem PC hat diese Welt geöffnet, ist aber noch nicht bereit. Versuch es gleich noch einmal.
+Puffling	Bovistchen{=n}{:den=das Bovistchen}
+Tap {0} to hook or detach. Steer to swing. Hold {1} to reel in.	Tippe {0}, um einzuhaken oder zu lösen. Lenke, um zu schwingen. Halte {1}, um das Seil einzuholen.
+{0} of {1} gathered	{0} von {1} gesammelt
+{0} of {1} cooked	{0} von {1} gekocht
+Deliver supplies	Vorräte abliefern
+Collect supplies	Vorräte abholen
+Gather in {0}	Sammelort: {0}
+BRING TO	ABGABE
+The one who asked{0}	Dein Auftraggeber{0}
+The one who asked in {0}	Dein Auftraggeber in {0}
+The guild hall{0}	Die Gildenhalle{0}
+The guild hall in {0}	Die Gildenhalle in {0}
+Dungeon quests	Verliesaufträge
+Hall and dungeon quests	Hallen- und Verliesaufträge
+({0} already handed over)	({0} bereits abgegeben)
+. Take them back to the one who asked	. Bring sie deinem Auftraggeber zurück
+. Take them back to the hall	. Bring sie zurück in die Halle
+An orange, honeycombed cap that grows in the dark.	Ein orangefarbener, wabenartiger Hut, der im Dunkeln wächst.
+See the lamps along the bank? Follow their reflection to the ferry.	Siehst du die Lampen am Ufer? Folge ihrem Spiegelbild zur Fähre.
+The ferry runs again. Step aboard at either landing past the bridge.	Die Fähre fährt wieder. Steig an einem der beiden Anleger hinter der Brücke ein.
+The shutters are up! I kept a tray of biscuits for the sheep.	Die Fensterläden sind auf! Ich habe ein Blech Kekse für die Schafe aufgehoben.
+The crow got home safely. Mind those inward tracks by the water.	Die Krähe ist sicher heimgekommen. Hüte dich vor den Spuren am Wasser, die nach innen zeigen.
+Birch Curls	Birkenlocken{=p}{:den=die Birkenlocken}
+Bell Pods	Glockenschoten{=p}{:den=die Glockenschoten}
+Night Pear	Nachtbirne{=f}{:den=die Nachtbirne}
+Cradle Acorn	Wiegeneichel{=f}{:den=die Wiegeneichel}
+Pine Tears	Kiefertränen{=p}{:den=die Kiefertränen}
+Moonprint Moss	Mondspurmoos{=n}{:den=das Mondspurmoos}
+Fiddleheads	Farnschnecken{=p}{:den=die Farnschnecken}
+Lily Dew	Lilientau{=m}{:den=den Lilientau}
+Thimblecap	Fingerhütchen{=n}{:den=das Fingerhütchen}
+Brush Tails	Pinselschwänze{=p}{:den=die Pinselschwänze}
+Hearthberries	Herdbeeren{=p}{:den=die Herdbeeren}
+Clover Fiber	Kleefaser{=f}{:den=die Kleefaser}
+Puff Down	Pusteflaum{=m}{:den=den Pusteflaum}
+Window Ivy	Fensterefeu{=m}{:den=den Fensterefeu}
+Shed Crown	Abwurfkrone{=f}{:den=die Abwurfkrone}
+Moth Silk	Mottenseide{=f}{:den=die Mottenseide}
+Lake Glass	Seeglas{=n}{:den=das Seeglas}
+Star Iron	Sterneisen{=n}{:den=das Sterneisen}
+Honeycomb	Honigwabe{=f}{:den=die Honigwabe}
+Pillow Wool	Kissenwolle{=f}{:den=die Kissenwolle}
+Wick Tuft	Dochtbüschel{=n}{:den=das Dochtbüschel}
+Knotted Heartwood	Knorriges Kernholz{=n}{:akk=Knorriges Kernholz}{:dat=Knorrigem Kernholz}{:den=das knorrige Kernholz}
+Spring Silk	Federseide{=f}{:den=die Federseide}
+Hollow Heel	Hohlabsatz{=m}{:den=den Hohlabsatz}
+Glasswing Pane	Glasflügelscheibe{=f}{:den=die Glasflügelscheibe}
+Braided Bell Rope	Geflochtenes Glockenseil{=n}{:akk=Geflochtenes Glockenseil}{:dat=Geflochtenem Glockenseil}{:den=das geflochtene Glockenseil}
+Skater Fin	Läuferflosse{=f}{:den=die Läuferflosse}
+Empty Swarm Cage	Leerer Schwarmkäfig{=m}{:akk=Leeren Schwarmkäfig}{:dat=Leerem Schwarmkäfig}{:den=den leeren Schwarmkäfig}
+Etched Chalk	Geritzte Kreide{=f}{:den=die geritzte Kreide}
+Spare Shadow	Ersatzschatten{=m}{:den=den Ersatzschatten}
+Stolen Lamp	Gestohlene Lampe{=f}{:den=die gestohlene Lampe}
+Butterfin	Butterflosse{=f}{:den=die Butterflosse}
+Pocket Pike	Taschenhecht{=m}{:den=den Taschenhecht}
+Moon Saucer	Mondteller{=m}{:den=den Mondteller}
+Chimney Eel	Schornsteinaal{=m}{:den=den Schornsteinaal}
+Grandfather's Button	Großvaters Knopf{=m}{:den=Großvaters Knopf}
+Cradle Flour	Wiegenmehl{=n}{:den=das Wiegenmehl}
+Hearthberry Jam	Herdbeermarmelade{=f}{:den=die Herdbeermarmelade}
+Chimney Oil	Schornsteinöl{=n}{:den=das Schornsteinöl}
+Pear Pocket	Birnentasche{=f}{:den=die Birnentasche}
+Honey Carrot	Honigkarotte{=f}{:den=die Honigkarotte}
+Nectar Drop	Nektartropfen{=m}{:den=den Nektartropfen}
+Butterfin Roll	Butterflossen-Röllchen{=n}{:den=das Butterflossen-Röllchen}
+Shepherd's Biscuit	Hirtenkeks{=m}{:den=den Hirtenkeks}
+Ferryman's Stew	Fährmanns-Eintopf{=m}{:den=den Fährmanns-Eintopf}
+Dewglass Lantern	Tauglaslaterne{=f}{:den=die Tauglaslaterne}
+Crow's Postbag	Krähen-Postbeutel{=m}{:den=den Krähen-Postbeutel}
+Stargazer's Reel	Sternguckerrolle{=f}{:den=die Sternguckerrolle}
+Tracker's Scarf	Fährtenleserschal{=m}{:den=den Fährtenleserschal}
+Wooden Decoy	Holzlockvogel{=m}{:den=den Holzlockvogel}
+Folding Hammock	Falthängematte{=f}{:den=die Falthängematte}
+Hollow Clogs	Hohlklompen{=p}{:den=die Hohlklompen}
+Viewing Box	Guckkasten{=m}{:den=den Guckkasten}
+Climbing Line	Kletterleine{=f}{:den=die Kletterleine}
+Skater Rudder	Läuferruder{=n}{:den=das Läuferruder}
+Moth Lantern	Mottenlaterne{=f}{:den=die Mottenlaterne}
+Trail Chalk	Wegkreide{=f}{:den=die Wegkreide}
+Stitched Shadow	Genähter Schatten{=m}{:akk=Genähten Schatten}{:dat=Genähtem Schatten}{:den=den genähten Schatten}
+Bronze Tongue	Bronzezunge{=f}{:den=die Bronzezunge}
+Orchard Basket	Obstkorb{=m}{:den=den Obstkorb}
+Surveyor's Lens	Vermesserlinse{=f}{:den=die Vermesserlinse}
+Guest's Cape	Gastumhang{=m}{:den=den Gastumhang}
+Mothwing Sail	Mottenflügelsegel{=n}{:den=das Mottenflügelsegel}
+Old Gulp's Pearl	Perle des Alten Schluckers{=f}{:den=die Perle des Alten Schluckers}
+Toll Chest	Zolltruhe{=f}{:den=die Zolltruhe}
+Night Mail Scarf	Nachtpostschal{=m}{:den=den Nachtpostschal}
+Burrow Chart	Erdbaukarte{=f}{:den=die Erdbaukarte}
+Bell Diver's Boots	Glockentaucherstiefel{=p}{:den=die Glockentaucherstiefel}
+Pippin Hat	Boskop-Hut{=m}{:den=den Boskop-Hut}
+Tiny Carved Cup	Winziger Schnitzbecher{=m}{:akk=Winzigen Schnitzbecher}{:dat=Winzigem Schnitzbecher}{:den=den winzigen Schnitzbecher}
+Waterproof Map Case	Wasserdichte Kartentasche{=f}{:den=die wasserdichte Kartentasche}
+Foxbrush Lure	Fuchsschwanzköder{=m}{:den=den Fuchsschwanzköder}
+Bell Rattle	Glockenrassel{=f}{:den=die Glockenrassel}
+Smoked Pike	Räucherhecht{=m}{:den=den Räucherhecht}
+Night Pear Tart	Nachtbirnentarte{=f}{:den=die Nachtbirnentarte}
+Fiddlehead Soup	Farnschneckensuppe{=f}{:den=die Farnschneckensuppe}
+Thimble Skewer	Fingerhütchen-Spieß{=m}{:den=den Fingerhütchen-Spieß}
+Camp Pillow	Lagerkissen{=n}{:den=das Lagerkissen}
+Button Hare	Knopfhase{=m}{:akk=Knopfhasen}{:dat=Knopfhasen}{:den=den Knopfhasen}
+Candle Fawn	Kerzenkitz{=n}{:den=das Kerzenkitz}
+Pillow Sheep	Kissenschaf{=n}{:den=das Kissenschaf}
+Inkwell Snail	Tintenfassschnecke{=f}{:den=die Tintenfassschnecke}
+Lantern Moth	Laternenmotte{=f}{:den=die Laternenmotte}
+Teacup Toad	Teetassenkröte{=f}{:den=die Teetassenkröte}
+Pearmouse	Birnenmaus{=f}{:den=die Birnenmaus}
+Ribbon Otter	Schleifenotter{=m}{:den=den Schleifenotter}
+Bellbill	Glockenschnabel{=m}{:den=den Glockenschnabel}
+Dandelion Bat	Pustefledermaus{=f}{:den=die Pustefledermaus}
+Pondback Turtle	Teichrücken-Schildkröte{=f}{:den=die Teichrücken-Schildkröte}
+Letter Crow	Briefkrähe{=f}{:den=die Briefkrähe}
+Crown Stag	Kronenhirsch{=m}{:den=den Kronenhirsch}
+Bramble Sow	Brombeersau{=f}{:den=die Brombeersau}
+Orchard Bear	Obstgartenbär{=m}{:akk=Obstgartenbären}{:dat=Obstgartenbären}{:den=den Obstgartenbären}
+Cathedral Owl	Kathedraleneule{=f}{:den=die Kathedraleneule}
+Bell Crab	Glockenkrabbe{=f}{:den=die Glockenkrabbe}
+Moss Giant	Moosriese{=m}{:akk=Moosriesen}{:dat=Moosriesen}{:den=den Moosriesen}
+Wick Wolf	Dochtwolf{=m}{:den=den Dochtwolf}
+Velvet Lynx	Samtluchs{=m}{:den=den Samtluchs}
+False Fawn	Trugkitz{=n}{:den=das Trugkitz}
+Thimble Spider	Fingerhutspinne{=f}{:den=die Fingerhutspinne}
+Hollow Jack	Hohlhans{=m}{:den=den Hohlhans}
+Briar Shepherd	Dornhirte{=m}{:akk=Dornhirten}{:dat=Dornhirten}{:den=den Dornhirten}
+Burrling	Klettling{=m}{:den=den Klettling}
+Glasswing Hornet	Glasflügelhornisse{=f}{:den=die Glasflügelhornisse}
+Lily Maw	Lilienschlund{=m}{:den=den Lilienschlund}
+Drowned Bellman	Ertrunkener Glöckner{=m}{:akk=Ertrunkenen Glöckner}{:dat=Ertrunkenem Glöckner}{:den=den Ertrunkenen Glöckner}
+Silt Skater	Schlickläufer{=m}{:den=den Schlickläufer}
+Mirror Carp	Spiegelkarpfen{=m}{:den=den Spiegelkarpfen}
+Lantern Thief	Laternendieb{=m}{:den=den Laternendieb}
+Mothkeeper	Mottenhüterin{=f}{:den=die Mottenhüterin}
+Chalk Knight	Kreideritter{=m}{:den=den Kreideritter}
+The Late Traveler	Der Späte Wanderer{=m}{:akk=Den Späten Wanderer}{:dat=Dem Späten Wanderer}{:den=den Späten Wanderer}
+The Long Hare	Der Lange Hase{=m}{:akk=Den Langen Hasen}{:dat=Dem Langen Hasen}{:den=den Langen Hasen}
+Nine-Lantern Doe	Neunlaternen-Hirschkuh{=f}{:den=die Neunlaternen-Hirschkuh}
+Traveling Orchard	Wandernder Obstgarten{=m}{:akk=Wandernden Obstgarten}{:dat=Wanderndem Obstgarten}{:den=den Wandernden Obstgarten}
+The Empty Suit	Die Leere Rüstung{=f}{:den=die Leere Rüstung}
+Mother Clapper	Mutter Klöppel{=f}{:den=Mutter Klöppel}
+Duke Pippin	Herzog Boskop{=m}{:den=Herzog Boskop}
+The Missing Star	Der Verlorene Stern{=m}{:akk=Den Verlorenen Stern}{:dat=Dem Verlorenen Stern}{:den=den Verlorenen Stern}
+The Last Guest	Der Letzte Gast{=m}{:akk=Den Letzten Gast}{:dat=Dem Letzten Gast}{:den=den Letzten Gast}
+Last Brood Queen	Letzte Brutkönigin{=f}{:den=die Letzte Brutkönigin}
+Old Gulp	Alter Schlucker{=m}{:akk=Alten Schlucker}{:dat=Altem Schlucker}{:den=den Alten Schlucker}{:wo=beim Alten Schlucker}
+The Antler Gate	Das Geweihtor{=n}{:den=das Geweihtor}{:wo=am Geweihtor}
+Hundred Feet	Hundertfuß{=m}{:den=den Hundertfuß}
+Hobb	Hobb{=m}{:den=Hobb}
+Miri	Miri{=f}{:den=Miri}
+Orro	Orro{=m}{:den=Orro}
+Aunt Nettle	Tante Nessel{=f}{:den=Tante Nessel}
+Old Wick	Alter Docht{=m}{:akk=Alten Docht}{:dat=Altem Docht}{:den=den Alten Docht}
+Smoke Pump	Rauchpumpe{=f}{:den=die Rauchpumpe}
+From milk birches. Seal a map case with pine tears.	Von Milchbirken. Versiegle eine Kartentasche mit Kiefertränen.
+Pair this with a reed pipe to make a fishing rattle.	Mit einer Schilfpfeife wird daraus eine Glockenrassel zum Angeln.
+Leave one at the Last Picnic or distract an orchard bear.	Leg eine beim Letzten Picknick ab oder lenk einen Obstgartenbären ab.
+Prints shine at dusk. Cross water to lose a hunting wolf.	Die Spuren leuchten in der Dämmerung. Durchquere Wasser, um einen jagenden Wolf abzuschütteln.
+Moon Saucers rise to nectar, even before sunset.	Mondteller steigen schon vor Sonnenuntergang zum Nektar auf.
+The living fan springs back under a falling traveler.	Der lebende Fächer federt einen fallenden Reisenden ab.
+Gather at dawn for an extra drop. Useful for lanterns.	Im Morgengrauen gesammelt gibt es einen Extratropfen. Nützlich für Laternen.
+Drop one at the Reed Organ to mend its highest note.	Leg eine an der Schilforgel ab, damit ihr höchster Ton wieder klingt.
+Drop at the Moth Loom to mend its spindle.	Leg sie am Mottenwebstuhl ab, um seine Spindel zu reparieren.
+Drop in Wickwater to open the bakery window.	Leg etwas davon in Dochtwasser ab, um das Fenster der Bäckerei zu öffnen.
+Drop in Wickwater to finish a Letter Crow's delivery.	Leg sie in Dochtwasser ab, um die Zustellung einer Briefkrähe abzuschließen.
+Drop in Wickwater to restore Pella's lamplights.	Leg sie in Dochtwasser ab, um Pellas Laternen wieder zum Leuchten zu bringen.
+Drop by the ferry in Wickwater to restore its chime.	Leg sie bei der Fähre in Dochtwasser ab, um ihr Glockenspiel wiederherzustellen.
+The Late Traveler leaves this behind. Stitch with silk.	Der Späte Wanderer lässt das zurück. Mit Seide vernähen.
+Drop at the inn to rehang the landing bell.	Leg es am Gasthaus ab, um die Anlegerglocke wieder aufzuhängen.
+Gather with a Dewglass Lantern for a second shard.	Mit einer Tauglaslaterne gesammelt gibt es eine zweite Scherbe.
+Roll in fiddleheads for an otter or simmer in stew.	Für einen Otter in Farnschnecken wälzen oder im Eintopf köcheln lassen.
+Smoke over a fire to make travel rations.	Über einem Feuer räuchern, um Reiseproviant zu machen.
+Press for oil. A rattling line brings more to the hook.	Zu Öl pressen. Eine rasselnde Leine lockt mehr an den Haken.
+Offer this to a Pearmouse.	Biete das einer Birnenmaus an.
+Offer this to a Button Hare.	Biete das einem Knopfhasen an.
+Offer this to a Teacup Toad.	Biete das einer Teetassenkröte an.
+Offer this to a Ribbon Otter.	Biete das einem Schleifenotter an.
+Feed a Pillow Sheep or drop at the giant's breakfast.	Füttere damit ein Kissenschaf oder leg ihn beim Frühstück des Riesen ab.
+Drop to point out a route to the party.	Leg sie ab, um der Gruppe einen Weg zu zeigen.
+Walk the lake bed. Jump to swim up.	Geh über den Seegrund. Spring, um nach oben zu schwimmen.
+Extra pears when gathering. Drop at the mill below to start the lift.	Mehr Birnen beim Sammeln. Leg ihn an der Mühle unten ab, um den Aufzug zu starten.
+Petals follow your dodge.	Beim Ausweichen folgen dir Blütenblätter.
+Pin the Last Guest's hem and repel a Mothkeeper.	Hefte den Saum des Letzten Gastes fest und vertreibe eine Mottenhüterin.
+A warning sounds when a hunter picks up your tracks.	Eine Warnung ertönt, wenn ein Jäger deine Spur aufnimmt.
+Carry while fishing the Glades for more Pocket Pike.	Trag ihn beim Angeln in den Lichtungen bei dir, um mehr Taschenhechte zu fangen.
+Carry while fishing the Glades for more Chimney Eels.	Trag sie beim Angeln in den Lichtungen bei dir, um mehr Schornsteinaale zu fangen.
+Listen for a second click when a large fish strains the line.	Achte auf ein zweites Klicken, wenn ein großer Fisch an der Leine zerrt.
+Carry on a boat for quicker turns.	Hast du es auf einem Boot dabei, wendest du schneller.
+Drop one to shake off a wolf or a Late Traveler.	Leg einen ab, um einen Wolf oder einen Späten Wanderer abzuschütteln.
+Drop near Old Gulp to stop his charge.	Leg ihn beim Alten Schlucker ab, um seinen Ansturm zu stoppen.
+Follow the masked thieves. Drop a stolen lamp here and I'll light the bridge.	Folge den maskierten Dieben. Leg eine gestohlene Lampe hier ab, dann beleuchte ich die Brücke.
+Follow little hoofprints north to the tower at dusk. Bring the bronze tongue back to our bridge.	Folge in der Dämmerung den kleinen Hufspuren nach Norden zum Turm. Bring die Bronzezunge zurück zu unserer Brücke.
+Grind a cradle acorn into flour. Drop some here and I'll open the bakery window.	Mahl eine Wiegeneichel zu Mehl. Leg etwas davon hier ab, dann öffne ich das Fenster der Bäckerei.
+My star fell down the well. Look east for a cracked white dome. There's a stair beneath it.	Mein Stern ist in den Brunnen gefallen. Such im Osten nach einer gesprungenen weißen Kuppel. Darunter ist eine Treppe.
+Square heels are travelers. Two long toes mean hare. Four toes pointing in? That's no fawn.	Eckige Absätze sind Reisende. Zwei lange Zehen heißen Hase. Vier Zehen, die nach innen zeigen? Das ist kein Kitz.
+I traded my boat for a turtle. Have a look beneath the pear tree.	Ich habe mein Boot gegen eine Schildkröte getauscht. Schau mal unter dem Birnbaum nach.
+White Boughs	Weißgeäst{=n}{:den=das Weißgeäst}{:wo=im Weißgeäst}
+Lantern Meadows	Laternenwiesen{=p}{:den=die Laternenwiesen}{:wo=auf den Laternenwiesen}
+Mirrorwater	Spiegelwasser{=n}{:den=das Spiegelwasser}{:wo=am Spiegelwasser}
+Folded Hills	Faltenhügel{=p}{:den=die Faltenhügel}{:wo=in den Faltenhügeln}
+Hushwood	Stillwald{=m}{:den=den Stillwald}{:wo=im Stillwald}
+Starfall Hollows	Sternenfallmulden{=p}{:den=die Sternenfallmulden}{:wo=in den Sternenfallmulden}
+Wickwater	Dochtwasser{=n}{:den=Dochtwasser}{:wo=in Dochtwasser}
+The Drowned Bell Tower	Der Versunkene Glockenturm{=m}{:akk=Den Versunkenen Glockenturm}{:dat=Dem Versunkenen Glockenturm}{:den=den Versunkenen Glockenturm}{:wo=im Versunkenen Glockenturm}
+The Orchard Under the Hill	Der Obstgarten unterm Hügel{=m}{:den=den Obstgarten unterm Hügel}{:wo=im Obstgarten unterm Hügel}
+The Observatory Below	Die Sternwarte drunten{=f}{:den=die Sternwarte drunten}{:wo=in der Sternwarte drunten}
+Palace of Empty Coats	Palast der Leeren Mäntel{=m}{:den=den Palast der Leeren Mäntel}{:wo=im Palast der Leeren Mäntel}
+The Hollow Crown	Die Hohle Krone{=f}{:den=die Hohle Krone}{:wo=bei der Hohlen Krone}
+The Inn with Two Front Doors	Das Gasthaus mit zwei Vordertüren{=n}{:den=das Gasthaus mit zwei Vordertüren}{:wo=im Gasthaus mit zwei Vordertüren}
+The Upside-Down Orchard	Der Kopfstehende Obstgarten{=m}{:akk=Den Kopfstehenden Obstgarten}{:dat=Dem Kopfstehenden Obstgarten}{:den=den Kopfstehenden Obstgarten}{:wo=im Kopfstehenden Obstgarten}
+Seven Sleepers	Siebenschläfer{=p}{:den=die Siebenschläfer}{:wo=bei den Siebenschläfern}
+The Crow Exchange	Die Krähenbörse{=f}{:den=die Krähenbörse}{:wo=an der Krähenbörse}
+The Dry Ferry	Die Trockene Fähre{=f}{:den=die Trockene Fähre}{:wo=an der Trockenen Fähre}
+The Crooked Mile	Die Krumme Meile{=f}{:den=die Krumme Meile}{:wo=auf der Krummen Meile}
+The Bathhouse Spring	Die Badehausquelle{=f}{:den=die Badehausquelle}{:wo=an der Badehausquelle}
+The Moth Loom	Der Mottenwebstuhl{=m}{:den=den Mottenwebstuhl}{:wo=am Mottenwebstuhl}
+The Last Picnic	Das Letzte Picknick{=n}{:den=das Letzte Picknick}{:wo=beim Letzten Picknick}
+The Split Star	Der Gespaltene Stern{=m}{:akk=Den Gespaltenen Stern}{:dat=Dem Gespaltenen Stern}{:den=den Gespaltenen Stern}{:wo=beim Gespaltenen Stern}
+The Reed Organ	Die Schilforgel{=f}{:den=die Schilforgel}{:wo=an der Schilforgel}
+The Painted Ford	Die Bunte Furt{=f}{:den=die Bunte Furt}{:wo=an der Bunten Furt}
+The Hundred-Footed Bandit	Der Hundertfüßige Bandit{=m}{:akk=Den Hundertfüßigen Banditen}{:dat=Dem Hundertfüßigen Banditen}{:den=den Hundertfüßigen Banditen}{:wo=beim Hundertfüßigen Banditen}
+The Great Crossing	Die Große Überfahrt{=f}{:den=die Große Überfahrt}{:wo=bei der Großen Überfahrt}
+A Night Without Lamps	Eine Nacht ohne Lampen{=f}{:den=eine Nacht ohne Lampen}{:wo=bei der Nacht ohne Lampen}
+The Falling Garden	Der Fallende Garten{=m}{:akk=Den Fallenden Garten}{:dat=Dem Fallenden Garten}{:den=den Fallenden Garten}{:wo=im Fallenden Garten}
+The Fog Choir	Der Nebelchor{=m}{:den=den Nebelchor}{:wo=beim Nebelchor}
+Breakfast for a Giant	Frühstück für einen Riesen{=n}{:den=das Frühstück für einen Riesen}{:wo=beim Frühstück für einen Riesen}
+The Lantern Regatta	Die Laternenregatta{=f}{:den=die Laternenregatta}{:wo=bei der Laternenregatta}
+Needs a heart.	Braucht ein Herz.
+(heart required)	(Herz erforderlich)
+Reforge to level {0}	Auf Stufe {0} umschmieden
+Raise rarity one tier with gemstones	Seltenheit mit Edelsteinen um eine Stufe erhöhen
+Moonlit Glades - {0}	Mondlichtungen - {0}
+I've an order in for trailrunner boots, and roadside vervain steeped into the leather is what keeps feet from blistering on long roads. Could you pick {0} and bring them to the hall?	Ich habe einen Auftrag für Pfadläuferstiefel, und Wegrand-Eisenkraut, ins Leder eingezogen, bewahrt die Füße auf langen Wegen vor Blasen. Könntest du {0} Stück pflücken und in die Halle bringen?
+My dye vats need roadside vervain to set a fast blue, and the market's only three days off. Please gather {0} and bring them to the hall.	Meine Färbebottiche brauchen Wegrand-Eisenkraut, damit das Blau echt hält, und in drei Tagen ist schon Markt. Bitte sammle {0} Stück und bring sie in die Halle.
+I'm stitching waterproof cloaks for the coming rains and I've run out of amber resin to seal the seams. Could you gather {0} and bring them to the hall?	Ich nähe wasserdichte Umhänge für die kommende Regenzeit, und mir ist das Bernsteinharz ausgegangen, mit dem ich die Nähte abdichte. Könntest du {0} Stück sammeln und in die Halle bringen?
+Amber resin sets the stones in my echo pendants, and my last jar has gone cloudy on me. Would you collect {0} and bring them to the hall?	Bernsteinharz hält die Steine in meinen Echoanhängern, und mein letztes Glas ist mir trüb geworden. Würdest du {0} Stück sammeln und in die Halle bringen?
+I bake for the whole lane, and nobody buys my honeyed seedcakes without larkspur seed on top. Could you gather {0} seed heads and bring them to the hall?	Ich backe für die ganze Gasse, und niemand kauft meine Honigsamenkuchen ohne Ritterspornsamen obendrauf. Kannst du {0} {0|Samenkopf|Samenköpfe} sammeln und in die Halle bringen?
+My hives sicken in damp weather, and a little larkspur seed in the smoker settles the bees. Please gather {0} and bring them to the hall before the rains come.	Meine Bienenvölker kränkeln bei feuchtem Wetter, und ein wenig Ritterspornsamen im Smoker beruhigt sie. Bitte sammle {0} Stück und bring sie in die Halle, bevor der Regen kommt.
+The last fever used up every nettle poultice in the sick room at the back of the hall. Could you cut {0} wind nettle and bring them to the hall? Do wear gloves.	Das letzte Fieber hat jeden Nesselumschlag in der Krankenstube hinten in der Halle aufgebraucht. Könntest du {0} Stück Windnessel schneiden und in die Halle bringen? Zieh aber bitte Handschuhe an.
+Wind nettle spins into the strongest thread there is, and I've a sail to finish on my loom before the boats go out. Please gather {0} and bring them to the hall.	Aus Windnessel spinnt man den stärksten Faden, den es gibt, und ich muss auf meinem Webstuhl ein Segel fertig haben, bevor die Boote auslaufen. Bitte sammle {0} Stück und bring sie in die Halle.
+The guards drink my clearwater tonic on night watch, and the road crew finished off the last batch. Could you cut {0} birch polypore and bring them to the hall?	Die Wachen trinken auf Nachtwache mein Klarwassertonikum, und der Straßentrupp hat den letzten Schwung ausgetrunken. Könntest du {0} Stück Birkenporling schneiden und in die Halle bringen?
+Dried birch polypore holds an ember for a whole day, and the lamps I keep for the hall keep going out on the road. Please bring {0} to the hall.	Getrockneter Birkenporling hält eine Glut einen ganzen Tag lang, und die Lampen, die ich für die Halle hüte, gehen unterwegs ständig aus. Bitte bring {0} Stück in die Halle.
+Marsh saffron makes the only gold ink that won't fade on the guild's charters, and my pot has run dry. Could you pick {0} and bring them to the hall?	Aus Marschsafran wird die einzige Goldtinte, die auf den Urkunden der Gilde nicht verblasst, und mein Topf ist leer. Könntest du {0} Stück pflücken und in die Halle bringen?
+There's a wedding feast in the hall this week and the rice needs marsh saffron. Please gather {0} and bring them to my kitchen at the hall, and I'll save you a plate.	Diese Woche gibt es in der Halle ein Hochzeitsfest, und für den Reis brauche ich Marschsafran. Bitte sammle {0} Stück und bring sie mir in die Küche der Halle, dann heb ich dir einen Teller auf.
+A courier has ordered trailrunner boots from me, and only greywolf sinew stitches a sole that lasts the long roads. Could you take {0} from the wolves and bring it to the hall?	Ein Bote hat bei mir Pfadläuferstiefel bestellt, und nur Grauwolfsehne näht eine Sohle, die die langen Wege übersteht. Könntest du {0} Stück von den Wölfen holen und in die Halle bringen?
+An echo pendant lets a lost child hear their mother's call, and I've a worried mother waiting on one at my bench. Could you take {0} echo membrane from the bats and bring it to the hall?	Mit einem Echoanhänger hört ein verirrtes Kind den Ruf seiner Mutter, und an meiner Werkbank wartet schon eine besorgte Mutter auf einen. Könntest du {0} Stück Echomembran von den Fledermäusen holen und in die Halle bringen?
+The harvest fair wants my honeyed seedcakes, and hornet honeycomb is the sweetest there is, if you can get it. Could you take {0} from the hornets and bring it to the hall?	Zum Erntefest wollen alle meine Honigsamenkuchen, und Hornissenwabe ist das Süßeste, was es gibt, wenn man denn rankommt. Könntest du {0} Stück von den Hornissen holen und in die Halle bringen?
+We've had a fire on the lane, and meadow gel cools a nettle poultice enough to soothe the burns. Could you take {0} meadow gel from the green slimes and bring it to the sick room at the hall?	In der Gasse hat es gebrannt, und Wiesengallerte kühlt einen Nesselumschlag so weit, dass er die Verbrennungen lindert. Könntest du {0} Stück Wiesengallerte von den grünen Schleimen holen und in die Krankenstube der Halle bringen?
+Springwater gel is what keeps the clearwater tonic I brew for the fever ward clear. Could you take {0} from the blue slimes and bring it to the hall?	Quellwassergallerte hält das Klarwassertonikum klar, das ich für die Fieberstation braue. Könntest du {0} Stück von den blauen Schleimen holen und in die Halle bringen?
+The town needs a new scrivener's signet, and unless I carve it from scriven bone the seal won't hold. Could you take {0} from the skeletons and bring it to the hall?	Die Stadt braucht einen neuen Schreibersiegelring, und wenn ich ihn nicht aus Schreibknochen schnitze, hält das Siegel nicht. Könntest du {0} Stück von den Skeletten holen und in die Halle bringen?
+The quarry crew want lodestone gauntlets from my forge to catch falling tools, and that takes real rockling lodestone. Could you take {0} from the rocklings and bring it to the hall?	Die Steinbruchleute wollen aus meiner Schmiede Magnetstein-Panzerhandschuhe, die fallendes Werkzeug fangen, und dafür braucht es echten Felsling-Magnetstein. Könntest du {0} Stück von den Felslingen holen und in die Halle bringen?
+The harbour pilot has ordered a tidebreak mantle from me before the storms, and it's sewn with tideplate shell. Could you take {0} from the crabs and bring it to the hall?	Der Hafenlotse hat bei mir vor den Stürmen einen Flutbrechermantel bestellt, und der wird mit Gezeitenschale benäht. Könntest du {0} Stück von den Krabben holen und in die Halle bringen?
+The town's scouts have asked me to weave them a veilweave coat that hides its wearer at dusk. Could you take {0} vesper veil from the frighteners and bring it to the hall?	Die Späher der Stadt haben mich gebeten, ihnen einen Schleiergeweberock zu weben, der seinen Träger in der Dämmerung verbirgt. Könntest du {0} Stück Vesperschleier von den Schrecken holen und in die Halle bringen?
+The caravans leave next week and want wayfarer's wraps, and only gnoll braid makes a wrap that never frays. Could you take {0} from the gnolls and bring it to the hall?	Nächste Woche brechen die Karawanen auf und wollen Wandererbandagen, und nur aus Gnollzopf wird eine Bandage, die nie ausfranst. Könntest du {0} Stück von den Gnollen holen und in die Halle bringen?
+The guard captain wants a knucklebone collar from me to turn a blade at the throat, and it's set with ogre knucklestone. Could you take {0} from the ogres and bring it to the hall?	Der Hauptmann der Wache will von mir einen Knöchelkragen, der eine Klinge an der Kehle abhält, und der ist mit Ogerknöchelstein besetzt. Könntest du {0} Stück von den Ogern holen und in die Halle bringen?
+Two guards are waiting on me for elmward cuirasses, light as wood and hard as iron. Could you take {0} elm carapace from the bark beetles and bring it to the hall?	Zwei Wachen warten bei mir auf ihre Ulmenwehrkürasse, leicht wie Holz und hart wie Eisen. Könntest du {0} Stück Ulmenpanzer von den Borkenkäfern holen und in die Halle bringen?
+My firekeeper's cordial keeps the night watch warm through winter, and coalheart wax is the heart of it. Could you take {0} from the fire beetles and bring it to the hall?	Mein Feuerhüterlikör hält die Nachtwache den Winter über warm, und Kohlherzwachs ist sein Herzstück. Könntest du {0} Stück von den Feuerkäfern holen und in die Halle bringen?
+In a dry spell nothing lifts the farmhands I cook for like rainsong broth, and that needs rain bladder. Could you take {0} from the spitters and bring it to the hall?	In der Dürre muntert die Knechte, für die ich koche, nichts so auf wie Regenliedbrühe, und dafür braucht es Regenblase. Könntest du {0} Stück von den Spuckern holen und in die Halle bringen?
+The ferryman's boots keep splitting in the water, and only soles of river scute will last him. Could you take {0} from the crocodiles and bring it to my bench at the hall?	Die Stiefel des Fährmanns platzen im Wasser ständig auf, und nur Sohlen aus Flussschuppe halten bei ihm. Könntest du {0} Stück von den Krokodilen holen und an meine Werkbank in der Halle bringen?
+The gravewort broth I cook for the sick gets the weakest back on their feet, and its secret is grave mycelium. Could you take {0} from the zombies and bring it to the hall?	Die Grabkrautbrühe, die ich für die Kranken koche, bringt die Schwächsten wieder auf die Beine, und ihr Geheimnis ist Grabmyzel. Könntest du {0} Stück von den Zombies holen und in die Halle bringen?
+The gatewright's ring that opens the old town gates has worn out, and I can't make another without a rune bearing. Could you take {0} from the golems and bring it to the hall?	Der Torbauerring, der die alten Stadttore öffnet, ist abgenutzt, und ohne ein Runenlager kann ich keinen neuen machen. Könntest du {0} Stück von den Golems holen und in die Halle bringen?
+A last-light amulet keeps the dead from waking, and the graveyard by my shrine badly needs one. Could you take {0} phylactery shard from the liches and bring it to the hall?	Ein Letztlicht-Amulett hält die Toten im Schlaf, und der Friedhof bei meinem Schrein braucht dringend eines. Könntest du {0} Stück Phylakteriensplitter von den Lichs holen und in die Halle bringen?
+The pass guides need frostpath cloaks from me before the snow, and nothing is warmer than winter fleece. Could you take {0} from the mammoths and bring it to the hall?	Die Passführer brauchen vor dem Schnee Frostpfadumhänge von mir, und nichts ist wärmer als Wintervlies. Könntest du {0} Stück von den Mammuths holen und in die Halle bringen?
+My furnaceworker's mitts have burned through at the forge, and only a crucible heart makes a pair that holds. Could you take {0} from the ember golems and bring it to the hall?	Meine Ofenarbeiterfäustlinge sind an der Esse durchgebrannt, und nur ein Tiegelherz ergibt ein Paar, das hält. Könntest du {0} Stück von den Glutgolems holen und in die Halle bringen?
+A snowblind signet keeps a traveller's eyes safe on glaring snow, and I cut them from a rime lens. Could you take {0} from the snow golems and bring it to the hall?	Ein Schneeblind-Siegelring schützt die Augen von Reisenden auf gleißendem Schnee, und ich schleife ihn aus einer Raureiflinse. Könntest du {0} Stück von den Schneegolems holen und in die Halle bringen?
+My oracle's tisane brings clear dreams to the troubled, and it's brewed from oracle reed. Could you take {0} from the mire oracles and bring it to the hall?	Mein Orakeltee schenkt Geplagten klare Träume, und ich braue ihn aus Orakelried. Könntest du {0} Stück von den Sumpforakeln holen und in die Halle bringen?
+The fire watch has ordered a set of ember runner's mail from me, the kind a runner can pass through fire in. Could you take {0} cindered tine from the cinder harts and bring it to the hall?	Die Feuerwache hat bei mir ein Glutläuferkettenhemd bestellt, eines, in dem ein Läufer durchs Feuer kommt. Könntest du {0} Stück Glimmsprosse von den Glimmhirschen holen und in die Halle bringen?
+The night nurse has asked me for a mothlight stole that glows softly in the dark. Could you take {0} lantern silk from the lumen moths and bring it to the hall?	Die Nachtschwester hat sich von mir eine Mottenlichtstola gewünscht, die sanft im Dunkeln leuchtet. Könntest du {0} Stück Laternenseide von den Lumenmotten holen und in die Halle bringen?
+I blow the glass for the town's lanterns, and prism salt is what makes it clear. My last crate cracked in the cold. Could you chip out {0} and bring it to the hall?	Ich blase das Glas für die Laternen der Stadt, und erst Prismensalz macht es klar. Meine letzte Kiste ist in der Kälte zersprungen. Kannst du {0} Stück abschlagen und in die Halle bringen?
+Vein violet steadies shaking hands, and half the miners' families have come to me asking for it. Please pick {0} and bring them to the hall.	Adernveilchen beruhigt zitternde Hände, und die halben Bergmannsfamilien sind schon zu mir gekommen und haben danach gefragt. Bitte pflück {0} Stück und bring sie in die Halle.
+I weave the burial linen for the town, and only tomb flax lasts in the ground. Could you cut {0} and bring it to the hall?	Ich webe das Leichenleinen für die Stadt, und nur Grabflachs hält in der Erde. Kannst du {0} Stück schneiden und in die Halle bringen?
+Cipher amber has tiny letters caught inside it, and I think they finish a sentence of the old script I've chased for years. Please bring {0} pieces to the hall.	In Chiffrenbernstein sind winzige Buchstaben eingeschlossen, und ich glaube, sie vollenden einen Satz der alten Schrift, dem ich seit Jahren nachjage. Bitte bring {0} Stück in die Halle.
+I keep the signal lamp on the tower, and its lens has lost a facet. Mirror pearl ground fine mends it like nothing else. Could you find {0} and bring them to the hall?	Ich hüte die Signallampe auf dem Turm, und ihrer Linse fehlt eine Facette. Fein gemahlene Spiegelperle repariert sie wie nichts sonst. Kannst du {0} Stück finden und in die Halle bringen?
+I make the night tea the watchmen drink to stay sharp, and moonwater cress is the only leaf that works. Please gather {0} and bring them to the hall.	Ich koche den Nachttee, den die Wächter trinken, um wach zu bleiben, und nur Mondwasserkresse taugt dafür. Bitte sammle {0} Stück und bring sie in die Halle.
+A fever is going round the children I deliver, and feverfew of the deep brings it down in a night. Could you pick {0} and bring them to the hall quickly?	Unter den Kindern, die ich auf die Welt hole, geht ein Fieber um, und Tiefenmutterkraut senkt es in einer Nacht. Könntest du {0} Stück pflücken und schnell in die Halle bringen?
+Merchants pay double for blind morel stew in the inn's kitchen, and I've promised one for the market dinner. Please find {0} and bring them to the hall.	In der Küche des Gasthauses zahlen Händler das Doppelte für Blindmorchel-Eintopf, und ich habe einen fürs Marktessen versprochen. Bitte finde {0} Stück und bring sie in die Halle.
+A pinch of ember clove keeps my forge hot through the night, and my last jar is empty. Could you gather {0} and bring them to the hall?	Eine Prise Glutnelke hält meine Esse die ganze Nacht heiß, und mein letztes Glas ist leer. Könntest du {0} Stück sammeln und in die Halle bringen?
+Kiln mica makes my bowls shine like river stones, and I've a big order from the capital to fire. Please dig out {0} and bring it to the hall.	Ofenglimmer lässt meine Schalen glänzen wie Flusskiesel, und ich habe einen großen Auftrag aus der Hauptstadt zu brennen. Bitte grab {0} Stück aus und bring sie in die Halle.
+Night balm rubbed on the temples gives rest to the old folk I sit with when they can't sleep. Could you pick {0} and bring them to the hall?	Nachtbalsam, auf die Schläfen gerieben, schenkt den Alten Ruhe, bei denen ich sitze, wenn sie nicht schlafen können. Könntest du {0} Stück pflücken und in die Halle bringen?
+I make compasses for the caravans, and a sliver of star quartz is what points them true. Please bring {0} pieces to the hall.	Ich baue Kompasse für die Karawanen, und erst ein Splitter Sternquarz lässt sie richtig zeigen. Bitte bring {0} Stück in die Halle.
+My {0} has burned with fever for three nights, and the mender says only {1} will break it. Please bring me {3} measures, and quickly.	Meine {0} glüht seit drei Nächten vor Fieber, und der Heiler sagt, dagegen hilft nur eines: {1}. Bitte bring mir {3} Handvoll davon, und zwar schnell.
+I've sat up every night with my {0}. Her fever won't break, and the herbalist's shelf is bare. Could you find {3} measures of {1} and bring them back to me?	Ich habe jede Nacht bei meiner {0} gewacht. Ihr Fieber will nicht sinken, und das Regal der Kräuterkundigen ist leer. Kannst du {3} Handvoll {1} finden und mir bringen?
+Please, my {0} is getting worse. The mender says {1} is the only cure. Could you bring me {3} measures before it's too late?	Bitte, meiner {0} geht es immer schlechter. Der Heiler sagt, nur eines kann sie heilen: {1}. Kannst du mir {3} Handvoll bringen, bevor es zu spät ist?
+My {0} gave all her herbs to the neighbours when the fever came round, and now she has it herself. Could you gather {3} measures of {1} and bring them to me?	Meine {0} hat all ihre Kräuter den Nachbarn gegeben, als das Fieber umging, und jetzt hat sie es selbst. Kannst du {3} Handvoll {1} sammeln und mir bringen?
+I work the guild bench, and the {0} I'm making needs {1}. Could you hunt the {2} and bring the samples back to the hall?	Ich arbeite an der Gildenwerkbank und fertige gerade {0:den} an, aber dafür brauche ich {1}. Kannst du {2:den} jagen und mir die Proben in die Halle bringen?
+I've promised a delver the {0} by the end of the week, but I still need {1}. Please hunt the {2} and bring the samples to the hall.	Ich habe einem Tiefengänger {0:den} bis Ende der Woche versprochen, aber ich brauche noch {1}. Bitte jag {2:den} und bring die Proben in die Halle.
+Nobody in town has {1}, and without it I can't finish the {0}. Could you track the {2} and bring the samples back to the hall?	Niemand in der Stadt hat {1}, und ohne sie kann ich {0:den} nicht fertigstellen. Kannst du {2:den} aufspüren und mir die Proben in die Halle bringen?
+The {0} on my bench at the guild is waiting on {1}, from the {2}. Will you hunt it and bring the samples back to the hall?	Für {0:den} auf meiner Werkbank in der Gilde brauche ich noch {1}, und die bekommt man nur, wenn man {2:den} jagt. Würdest du auf die Jagd gehen und mir die Proben in die Halle bringen?
+Look for {0} in {1}. Bring me {2}.	Such nach {0}. Fundort: {1}. Bring mir {2} davon.
+I'm the herbalist, and my shelf is bare of {0}. Could you gather {1} and bring them to the hall?	Ich kenne mich mit Kräutern aus, und mein Regal ist leer. Ich brauche {0}. Kannst du {1} Stück sammeln und in die Halle bringen?
+Look in {0}.	Fundort: {0}.
+Inside the town dungeon	Im Verlies der Stadt
+{0} by the entrance	{0}, nahe dem Eingang
+{0}, {1} by the entrance	{0}, {1}, nahe dem Eingang
+I'm free! Walk me home?	Ich bin frei! Bringst du mich nach Hause?
+Home at last! Collect your pay at the guild.	Endlich daheim! Hol dir deinen Lohn bei der Gilde ab.
+Worn 1	Getragen 1
+Worn 2	Getragen 2
+Worn	Getragen
+Upgrade complete.	Verbesserung abgeschlossen.
+Could not save that upgrade. Nothing spent.	Die Verbesserung konnte nicht gespeichert werden. Nichts wurde ausgegeben.
+Materials changed. Review the new cost.	Die Materialien haben sich geändert. Prüf die neuen Kosten.
+Select gear on the left	Links Ausrüstung auswählen
+{0} / {1} cubes	{0} / {1} Würfel
+No further upgrades for this piece.	Für dieses Stück gibt es keine weiteren Verbesserungen.
+Pick a piece from Equipped or In Bag to see the upgrades it can take.	Wähl ein Stück unter Ausgerüstet oder Im Beutel, um zu sehen, welche Verbesserungen es annehmen kann.
+Weapon preview	Waffenvorschau
+Prev	Zurück
+Cost {0} copper	Kosten: {0} Kupfer
+Purse {0} copper	Im Geldbeutel: {0} Kupfer
+Remove a plain cube to make room.	Entferne einen schlichten Würfel, um Platz zu schaffen.
+Missing materials. Point at an ingredient to see its name.	Materialien fehlen. Zeig auf eine Zutat, um ihren Namen zu sehen.
+Not enough copper.	Nicht genug Kupfer.
+Pick a color and place cubes on the model. Apply to pay.	Wähl eine Farbe und setz Würfel aufs Modell. Bezahlt wird beim Anwenden.
+Infuse to place new colors or use cubes from your bag.	Mit Infundieren setzt du neue Farben oder nutzt Würfel aus deinem Beutel.
+Apply upgrade	Verbesserung anwenden
+Infuse	Infundieren
+Example {0}	Beispiel: {0}
+BAG CUBES	WÜRFEL IM BEUTEL
+No loose cubes in your bag.	Keine losen Würfel in deinem Beutel.
+Select a weapon to place cubes.	Wähl eine Waffe, um Würfel zu setzen.
+Take off	Abnehmen
+Grid on	Raster an
+Grid off	Raster aus
+IN BAG	IM BEUTEL
+Drop coins	Münzen ablegen
+Drop {0}	{0} ablegen
+Too little	Zu wenig
+{0}  Lvl {1}	{0}  Stufe {1}
+Interface	Oberfläche
+Updater unavailable	Aktualisierung nicht verfügbar
+Update available	Update verfügbar
+Update	Aktualisieren
+Choose a weapon, armour, jewellery or lamp.	Wähl eine Waffe, eine Rüstung, ein Schmuckstück oder eine Lampe.
+That cube is no longer in the bag.	Dieser Würfel ist nicht mehr im Beutel.
+Inlays stay on the piece. Pick one up to move it.	Einlagen bleiben am Stück. Heb eine auf, um sie zu verschieben.
+{0} went back into the bag.	{0} ist wieder im Beutel.
+Click a set cube on the piece first, then Take off.	Klick zuerst auf einen gesetzten Würfel am Stück, dann auf Abnehmen.
+Pick a set cube up off the piece with A first, then Take off.	Heb zuerst mit A einen gesetzten Würfel vom Stück, dann wähl Abnehmen.
+This piece takes spirits of level {0} to {1}.	Dieses Stück nimmt Geisterwürfel der Stufen {0} bis {1} auf.
+Level {0}  >  {1}	Stufe {0}  >  {1}
+{0}Press Enter to close this window.{1}	{0}Drücke Enter, um dieses Fenster zu schließen.{1}
+{0}Cube World Nova server{1}	{0}Server von Cube World Nova{1}
+Saved.{0}	Gespeichert.{0}
+The server has stopped.{0}	Der Server wurde beendet.{0}
 Chamber of Names	Kammer der Namen{=f}{:den=die Kammer der Namen}{:wo=in der Kammer der Namen}
 Nurse Beetle	Ammenkäfer{=m}{:den=den Ammenkäfer}
 Bear	Bär{=m}{:akk=Bären}{:dat=Bären}{:den=den Bären}
@@ -15014,6 +15592,7 @@ ENEMY	Gegner
 {0}, a short walk {1} of town	{0}, ein kurzer Fußmarsch von der Stadt Richtung {1}
 Accept  {0}	Annehmen  {0}
 Finish quest  {0}	Auftrag abschließen  {0}
+{0} ({1})	{0} ({1}){!1}
 {0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp	{0}\\crash-{1}{2}{3}-{4}{5}{6}-{7}.dmp
 {0}\\crash.log	{0}\\crash.log
 {0}\\{1}.log	{0}\\{1}.log
@@ -15047,6 +15626,8 @@ Nobody walks {0} of here any more. Not far, they say; just far enough.	Niemand g
 There's something out to the {0}. A long walk, but you can feel it from here on a quiet night.	Draußen im {0} gibt es etwas. Ein langer Fußmarsch, aber in einer stillen Nacht spürt man es bis hierher.
 Ask anyone who went {0} of here what they found. Well, you can't.	Frag jeden, der von hier Richtung {0} gegangen ist, was er gefunden hat. Na ja, das geht nicht.
 Out {0}, past where the road gives up, there's a place folk don't name.	Draußen im {0}, hinter der Stelle, wo die Straße aufgibt, liegt ein Ort, den niemand beim Namen nennt.
+Run 12{0}aster	12{0}chneller laufen
+Draw a rising cleave across the pack. Recover 30{0}f damage as health.	Zieh einen aufsteigenden Hieb durch das Rudel. Du erhältst 30{0}es Schadens als Gesundheit zurück.
 Berserker Rage: Your attack speed is increased with each hit.	Berserkerwut: Mit jedem Treffer steigt dein Angriffstempo.
 Toughness: Your health is increased by 25%.	Zähigkeit: Deine Gesundheit ist um 25% erhöht.
 Barricade: Your shield block lasts twice as long as normal. Additionally you can parry damage with all weapons.	Barrikade: Dein Schildblock hält doppelt so lange wie üblich. Außerdem kannst du Schaden mit allen Waffen parieren.
