@@ -1,9 +1,9 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-15 12:32:31",
-"commit": "a75ddc268474b78f2d0989210d89598d584f3d61",
-"fingerprint": "a9ab74df47f080447eb4c2a9f82c1db8e5c96954f119c19f50cc82417fd33e38",
+"built": "2026-12-15 12:41:40",
+"commit": "1a971a43d8b26c05cb524911a2e5c040c58a4730",
+"fingerprint": "27899a986f5ffa57915e82b1bda7a552d947c5ac7575c901aaedb2fb9c721eb8",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
@@ -21103,11 +21103,11 @@
 ],
 "nova/content/zzz-nova-motion/assets/lang/de.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/de.txt",
-"f547f99022857dd2c5831604acfddff1073d9cd4af8cf7f46b26df0af1f7c4a6"
+"c42d4c60e21bfa7f882dcdc478222df7600bfa9a76487d6309282b4750243eba"
 ],
 "nova/content/zzz-nova-motion/assets/lang/es.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/es.txt",
-"20171a31b1bae01f048fc8451199ec35ab0fd5faf64e4458dc9ea55d591e7093"
+"abcc6f5cd02ef3160fb199ace7dc5f47b371a57c13a5e487437fd865756bcfec"
 ],
 "nova/content/zzz-nova-motion/assets/lang/fonts.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/fonts.txt",
@@ -21115,7 +21115,7 @@
 ],
 "nova/content/zzz-nova-motion/assets/lang/fr.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/fr.txt",
-"11e6592478cce04725a9c99370537d33ad0a943812d69d0ea87a18ea6402e600"
+"e10aba8ef140432a53947f6ffbee0f1d4636af41e2dda5bdf7279abbfc031de1"
 ],
 "nova/content/zzz-nova-motion/assets/lang/fusion-pixel-OFL.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/fusion-pixel-OFL.txt",
@@ -21139,23 +21139,23 @@
 ],
 "nova/content/zzz-nova-motion/assets/lang/id.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/id.txt",
-"175c9cc276ed8c293e867760f8e53cbd45a460895ca33f9e5dbfaf505f417563"
+"d3bc5b8b9266fe82d571266f280350cb1541e539d472b97e995fc3bff2ed638a"
 ],
 "nova/content/zzz-nova-motion/assets/lang/it.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/it.txt",
-"18bc44715d47435180a0de98578edbc07e94462ddbf1369dda1e4aafbf7095bc"
+"033838b5c0e77b458354c83acacf014cbcafbb8d58e88e6c5406fb4e49e5c785"
 ],
 "nova/content/zzz-nova-motion/assets/lang/ja.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/ja.txt",
-"184adc765c4a7cfdce2034de3de7d846dd162ab56a989865465be300b254cc58"
+"056588cb5d29008f76c85b9b6fe70114bc07f0361f919595f027e710aebc6f88"
 ],
 "nova/content/zzz-nova-motion/assets/lang/ko.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/ko.txt",
-"367b717136f899bebfff9efdd061f6ac026e2fd95f5b6e52aa1c68c2f9f813ba"
+"6c6e50ff0432268c6d0cf8888dfd264d9a753707f114b10ef88b2fcde3ea9dec"
 ],
 "nova/content/zzz-nova-motion/assets/lang/nl.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/nl.txt",
-"76c887140b9a970f95b48ba2b9a85dcc79f90eb2e33c4b65815d7fe8cf454403"
+"3800667a0bb4fac79a68a76d20e9d57e7e8d443e4448cd9bcf9a4da26ded642c"
 ],
 "nova/content/zzz-nova-motion/assets/lang/nova-glyphs.ttf": [
 "nova/mods/zzz-nova-motion/assets/lang/nova-glyphs.ttf",
@@ -21163,39 +21163,39 @@
 ],
 "nova/content/zzz-nova-motion/assets/lang/pl.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/pl.txt",
-"87c57c9715979663fb53b6fc59d57addbad441ab5f7b2877c2010e0707fe907f"
+"bfd3df773c0dd954958e72b53776627c2614a885470e577bb4781dcf7efa987d"
 ],
 "nova/content/zzz-nova-motion/assets/lang/pt.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/pt.txt",
-"32c05fb0f988f348c1dcc61e6c12a77c96bd59232391228d18cd760fb44f21d3"
+"1adf931249bbf71ac520146d1f730e66a91ae01e76ad8826e9140d6477d82662"
 ],
 "nova/content/zzz-nova-motion/assets/lang/ru.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/ru.txt",
-"5d03fcb392cbd9ba08a8b690bfb7e4bc6d90319f1e5ca567cf215bf365a58731"
+"a6f6f9d788cb5d19fbbf8bf03b226d6372193ae8573d1fd0d9eee8f4088098ab"
 ],
 "nova/content/zzz-nova-motion/assets/lang/sv.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/sv.txt",
-"f1b5eb997d28a52d8a79ebdb0a745a3bea3be9c62f1abffe18d92084c6a14681"
+"2343fb527a2baa2b8056b3a57a580b00d4016a003adc650b2339656dad67e2a9"
 ],
 "nova/content/zzz-nova-motion/assets/lang/tr.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/tr.txt",
-"d667063d6295a7b2bb81045d04eb1f55b8278654a260b796ec5067aa7ccd614c"
+"99d7966263cda3f1a0f1aa307e3190b0e75232f395cd47e9b048ec0995d22ae9"
 ],
 "nova/content/zzz-nova-motion/assets/lang/uk.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/uk.txt",
-"7b1d5044da4d64847b3d8ae28d8445876fe65f0894050b35414441544a103486"
+"e905e5d9726d86c70b50b0bc833d2d98d95ccdf6b6de7435feb7013cbb474412"
 ],
 "nova/content/zzz-nova-motion/assets/lang/vi.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/vi.txt",
-"e225161fb8804db9eb9295b0e782e68cb6cd45fb51d003b83ebb85aa0ed0ca5b"
+"664b3a2973923dcb463445aa1fc0d0e83c49ba408a185e1c6b44041238e24d7a"
 ],
 "nova/content/zzz-nova-motion/assets/lang/zh-Hans.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/zh-Hans.txt",
-"a6c8069db0a5671a92b270b72a44c3920c5c907b73d2d5ebb5fe5ea713669403"
+"5f655e44d62acfd793604d1974ce5848c26249f1c615a6c2dd16a9376f8e8a81"
 ],
 "nova/content/zzz-nova-motion/assets/lang/zh-Hant.txt": [
 "nova/mods/zzz-nova-motion/assets/lang/zh-Hant.txt",
-"193e7db9ac4c9e1b93d85718eb8a69c36f831ef871da005c9538ddd437d9b5a4"
+"2a27d55c559403f8dcf9dfa5d7b09f2849c177e5f4db25c3ae404b77bdafda6b"
 ],
 "nova/content/zzz-nova-motion/assets/music/camp/boss.ogg": [
 "nova/mods/zzz-nova-motion/assets/music/camp/boss.ogg",
