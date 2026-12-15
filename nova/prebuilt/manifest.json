@@ -1,17 +1,17 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-13 22:55:08",
-"commit": "2dd2a813f97eab22d1d549325a0a2f3be5e27491",
-"fingerprint": "ecac1e86c252beb7d34fb9f0ecf87c7c40083cc51674c440fb89028e3e3a5689",
+"built": "2026-12-15 12:32:31",
+"commit": "a75ddc268474b78f2d0989210d89598d584f3d61",
+"fingerprint": "a9ab74df47f080447eb4c2a9f82c1db8e5c96954f119c19f50cc82417fd33e38",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
-"a82d47ab04f31d19b6475e4693c5c3f102df52f0c2046ff8ebe5438b6ca9a9f6"
+"39305fa18971569917c950c9995176b43ce7f605e1b95a9ccba018718fe6871a"
 ],
 "NovaServer.exe": [
 "nova/prebuilt/files/NovaServer.exe",
-"3af8e3636637a7f43a5bb6705fbab96e8cf197f05884709e6d7befd0a745e9fc"
+"b63cfca64143110f891fb695785f2135b2a9d1d313289c7ad610b884da08c8ab"
 ],
 "Update Nova.exe": [
 "nova/prebuilt/files/Update Nova.exe",
@@ -511,15 +511,15 @@
 ],
 "nova/content/lantern-vale/vale_client.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_client.dll",
-"819bd59f9f3108358569ff74a9208467bfa968e6336ca5a9ca4a796ff4e7381b"
+"cc19b867031234844534079abcd14d747f4a9378ee6dc24e468efa40fb42fe49"
 ],
 "nova/content/lantern-vale/vale_draw.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_draw.dll",
-"7e09236b33221cfa4f4aea3ebd8c4bdc3566734edb7740e55e6c6563786e4924"
+"336134dbfa762f2f56844be2681841a2b7ea2e32716d42818c0573f63c5e25dc"
 ],
 "nova/content/lantern-vale/vale_server.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_server.dll",
-"2553786098638bed8ec49eb4903c74cee2880aa9decfb00e0adcecdd75feb662"
+"c17bc5c81fcfb781a864972562c283fb773be9a50a5ae27ade766811e4c29126"
 ],
 "nova/content/lantern-vale/vale_visual.lua": [
 "nova/mods/lantern-vale/vale_visual.lua",
@@ -3527,7 +3527,7 @@
 ],
 "nova/content/wollay-quests/quest_client.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_client.dll",
-"7b378f532361f1db49f895f1d1067d20155b9f460b4526b703e25d23ba2de30a"
+"d787c20427f3cb7017f89cd19098ea170ea11e85ff3b3fc564fc4171d9c23b42"
 ],
 "nova/content/wollay-quests/quest_exchange.lua": [
 "nova/mods/wollay-quests/quest_exchange.lua",
@@ -3539,7 +3539,7 @@
 ],
 "nova/content/wollay-quests/quest_server.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_server.dll",
-"cb59156785f88161522f9da3f4cd680d3dda233df7fcc51dc5c67cf0009a9df1"
+"ff714111da1cdefc44a52054229c33a2a2733a913d214809b4a39badddd2a68a"
 ],
 "nova/content/wollay-quests/quest_ui.lua": [
 "nova/mods/wollay-quests/quest_ui.lua",
@@ -22539,7 +22539,7 @@
 ],
 "nova/engine-pack/build-sha256.json": [
 "nova/prebuilt/files/nova/engine-pack/build-sha256.json",
-"a28a83bf5a9e3b9670031039a65d309fa98d9574972001dee54d7047e92f1e07"
+"798ca0eda2eb2e628a7074e0b69c4d8d67b16edcb94ce582cdd099d43bfca015"
 ],
 "nova/engine-pack/pack.json": [
 "nova/prebuilt/files/nova/engine-pack/pack.json",
@@ -22583,7 +22583,7 @@
 ],
 "nova/native/NovaCube.lib": [
 "nova/prebuilt/files/nova/native/NovaCube.lib",
-"2fa075d8b8ac1c02ea1253fb8ae010876ceeb77c3247affb3f261e80de94d928"
+"4a58675affac99da55592fc3678e181d89c3c3b9da2039daf80fafc72fb36d7b"
 ],
 "nova/native/NovaServer.lib": [
 "nova/prebuilt/files/nova/native/NovaServer.lib",
@@ -22935,7 +22935,7 @@
 ],
 "nova/native/include/cube/Chunk.h": [
 "alpha/include/cube/Chunk.h",
-"c3f09608a7b4a4d7c9dbb60ed9547ad1f24f7c28c1e7cddd255416ffbecc11ca"
+"1fc2907eeee0eed8093e28414bbefb4a8d52b579eef7d55a7af2daf0aedaa5b8"
 ],
 "nova/native/include/cube/CinderCrossing.h": [
 "alpha/include/cube/CinderCrossing.h",
@@ -25255,7 +25255,7 @@
 ],
 "nova/native/include/cube/shaders/WorldVertexShader.h": [
 "alpha/include/cube/shaders/WorldVertexShader.h",
-"4fea7dde0c86f904090f7449109b8d2f681b27f3fc07cb20dc0d1f1ea901cc5b"
+"cc32a6d680114879afea449da48ad760c143e86d6d2f6f04306894a3b1feb391"
 ],
 "nova/native/include/cube/widgets/AdaptionWidget.h": [
 "alpha/include/cube/widgets/AdaptionWidget.h",
