@@ -66,8 +66,20 @@ bool handsFree(const Creature &c) {
            !c.m_legacyPassenger && c.m_downSetbackMs==0;
 }
 bool withinReach(World &w,Creature &helper,Creature &patient,float reach) {
-    return gap(helper,patient)<=reach &&
-           w.interactionLine(helper.sightPosition(),patient.m_entityData.position,reach+1.f);
+    if (gap(helper,patient)>reach) return false;
+    // The aiming origin swings forward when a character turns. Aid is a
+    // proximity interaction, so test the bodies themselves from any facing.
+    const auto &from=helper.m_entityData;
+    const auto &to=patient.m_entityData;
+    if (w.interactionLine(from.position,to.position,reach+1.f)) return true;
+    // A low step can hide the center of a downed ally. Try the upper body
+    // as well, still using the same solid terrain and closed door checks.
+    auto upper=[](const auto &body) {
+        auto point=body.position;
+        point[2]+=Fixed(std::clamp(body.appearance.size[2]*.35f,0.f,.75f));
+        return point;
+    };
+    return w.interactionLine(upper(from),upper(to),reach+1.f);
 }
 void releaseHands(World &w,Creature &patient) {
     if(auto *helper=w.creatureByID(patient.m_downReviver);helper && helper->m_downPatient==patient.m_id)
@@ -532,10 +544,10 @@ bool controls(GameController &g,bool held,int ms,bool available,bool pressed) {
         g.m_inputs[InputKeySpace] || g.m_inputs[InputMouseLeft] || g.m_inputs[InputMouseRight] ||
         std::abs(g.m_moveStick[0])>.15f || std::abs(g.m_moveStick[1])>.15f;
     auto standUp=[&]{ask(g,ReviveHold,p->m_downHoldTarget,true);p->m_downHoldTarget=0;p->m_downHoldMs=0;};
-    if(p->m_downHoldTarget && (!available || pressed || moving || !handsFree(*p))) {
-        standUp();
-        if(pressed && available && e.hp>0.f){g.m_livingInteractionHint.clear();return true;}
-    }
+    // Only the downed player's recovery menu uses the press edge. A helper
+    // sends hold packets while the bound input is down, then one release.
+    const bool aiding=available && held && !moving && handsFree(*p);
+    if(p->m_downHoldTarget && !aiding)standUp();
     if(!available)return false;
     if(e.hp<=0.f) {
         if(legacy::immobilized(*p))return false;
@@ -558,7 +570,8 @@ bool controls(GameController &g,bool held,int ms,bool available,bool pressed) {
     p->m_downHoldMs=(std::min)(p->m_downHoldMs,200);
     auto candidate=[&](Creature *ally) {
         return ally && ally!=p && ally->m_downState==Down && member(w,*ally) &&
-               !w.isHostile(p,ally) && withinReach(w,*p,*ally,ReviveReach);
+               !w.isHostile(p,ally) &&
+               withinReach(w,*p,*ally,p->m_downHoldTarget ? ReviveReach+.8f : ReviveReach);
     };
     Creature *best=nullptr;
     if(p->m_downHoldTarget) {
@@ -593,7 +606,7 @@ bool controls(GameController &g,bool held,int ms,bool available,bool pressed) {
         return true;
     }
     const bool free=handsFree(*p);
-    if((p->m_downHoldTarget || (pressed && !moving)) && free) {
+    if(aiding) {
         p->m_downHoldTarget=best->m_id;p->m_downHoldSerial=best->m_downSerial;
         stillThisFrame=true;stillPatient=best->m_id;
         const Dir to(best->m_entityData.position-e.position);
