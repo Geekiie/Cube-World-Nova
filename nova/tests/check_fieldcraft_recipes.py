@@ -29,7 +29,7 @@ def run(composed, build, scenario, extra_includes=(), world_assets=None, area_si
     with tempfile.TemporaryDirectory(prefix="nova-fieldcraft-") as temp:
         work=Path(temp)
         subprocess.run(["cl","/nologo","/c","/EHsc","/O2","/Gy","/MD","/std:c++17","/DNOMINMAX","/DWIN32_LEAN_AND_MEAN",
-            "/DPUGIXML_WCHAR_MODE","/DCUBE_SCRIPTING=1","/I"+str(composed),"/I"+str(composed/"include"),
+            "/DPUGIXML_WCHAR_MODE","/DCUBE_SCRIPTING=1","/DCUBE_SERVER","/I"+str(composed),"/I"+str(composed/"include"),
             *["/I"+p for p in includes],str(fixture),"/Fofixture.obj"],cwd=work,check=True)
         (work/"objects.rsp").write_text("\n".join('"'+p+'"' for p in objects+libs),encoding="utf-8")
         subprocess.run(["link","/nologo","/SUBSYSTEM:CONSOLE","/OPT:REF","fixture.obj","@objects.rsp","/OUT:fixture.exe"],cwd=work,check=True)
@@ -55,7 +55,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--composed",type=Path,required=True)
     parser.add_argument("--server-build",type=Path,required=True)
-    parser.add_argument("--scenario",choices=("cavern_footprint","fieldcraft_recipes","cavern_pressure","cavern_duel","legacy_layout","actor_names","inn_worksite","retired_travelers","zone_furnishing_replay","aquatic_habitat","beacon_wildlife","shore_life","fieldcraft_surface_survey","boat_socket_interval","cinder_bank","foundry_pump","shoal_recovery","sky_net_landing","earth_eruption","basin_workings","mine_counters","scar_pages","scar_crews","witness_register","pond_companion","companion_expedition","hook_and_supper","woodland_footing","red_watch","windglass_clear","guild_workshops","trail_supplies","crown_shops","party_contacts","traveler_arrival","town_arrival","hamlet_gate_yards","smithy_passage","accord_pantry","working_street","household_lanes","wagon_witnesses","cottage_and_gatehouse"),default="fieldcraft_recipes")
+    parser.add_argument("--scenario",choices=("cavern_footprint","fieldcraft_recipes","cavern_pressure","cavern_duel","legacy_layout","actor_names","inn_worksite","retired_travelers","zone_furnishing_replay","aquatic_habitat","beacon_wildlife","shore_life","fieldcraft_surface_survey","boat_socket_interval","cinder_bank","foundry_pump","shoal_recovery","sky_net_landing","earth_eruption","basin_workings","mine_counters","scar_pages","scar_crews","witness_register","pond_companion","companion_expedition","hook_and_supper","woodland_footing","red_watch","windglass_clear","guild_workshops","trail_supplies","crown_shops","party_contacts","traveler_arrival","town_arrival","hamlet_gate_yards","smithy_passage","accord_pantry","working_street","household_lanes","wagon_witnesses","cottage_and_gatehouse","workbench_and_water","pantry_islands"),default="fieldcraft_recipes")
     parser.add_argument("--world-assets",type=Path)
     parser.add_argument("--area-sites",type=Path)
     parser.add_argument("--area-output",type=Path)

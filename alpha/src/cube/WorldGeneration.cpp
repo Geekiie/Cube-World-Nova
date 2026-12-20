@@ -808,6 +808,25 @@ float World::terrainProfile(int x,int y,Zone *zone,float *wildRelief,bool sample
                 height += blend * (4.f + 6.f*ripple);
         }
     }
+    // Sea records can be much deeper than the regional lift, especially when
+    // a flooded valley becomes an island. Raise a dry core at the map pin.
+    if (seaCountry && square && square->kind == Region::Record::SceneryIsland) {
+        const float dx = float(blockX - square->center[0]);
+        const float dy = float(blockY - square->center[1]);
+        const float radius = square->radius * .60f;
+        const float d2 = dx * dx + dy * dy;
+        if (d2 < radius * radius) {
+            const float r = std::sqrt(d2) / radius;
+            const float hills = std::clamp(float(noise(x * .009 + 173., y * .009 + 691.)), -1.f, 1.f);
+            const float coves = std::clamp(float(noise(x * .021 + 831., y * .021 + 347.)), -1.f, 1.f);
+            const float shore = r * (1.f + .20f * hills + .08f * coves);
+            const float top = 17.f + 6.f * hills + 2.f * coves - 32.f * relief::smooth(shore / .97f);
+            // Leave higher natural land intact and taper the submerged shelf
+            // back into the original seabed well inside this record.
+            const float weight = 1.f - relief::smooth((r - .80f) * 5.f);
+            height += weight * (std::max)(0.f, top - height);
+        }
+    }
     if (square && square->kind == Region::Record::SceneryCity && !wollay::organic::bareTerrain()) {
         NOVA_GEN_SPAN(DTown);
         height = wollay::townHeight(height, *square, x, y,m_livingGeography);

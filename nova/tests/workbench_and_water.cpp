@@ -51,6 +51,7 @@ void recipeBook(World &w,Creature &person) {
     auto fiber=material(MaterialItemFiber),log=material(MaterialItemLog),bottle=material(MaterialItemWaterFlask);
     Formula thread;thread.workstationRequired=WorkstationLoom;
     thread.result=material(MaterialItemWaterFlask,3);thread.ingredients={{fiber,2},{log,1},{fiber,3}};
+    person.m_entityData.level = thread.result.level; // Meet the recipe level gate before testing delivery.
     const auto recipe=wollay::recipeForBook(thread);
     require(recipe.ingredients.size()==2 && recipe.ingredients[0].quantity==5,"duplicate line amounts combined");
     auto &bag=person.m_inventory;

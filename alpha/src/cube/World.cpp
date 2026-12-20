@@ -3506,7 +3506,7 @@ bool World::findFormula(const Item &item, Formula &formula)
             formula.ingredients.push_back(ingredient);
         }
         if (item.id <= ConsumableGlowcapBroth) formula.workstationRequired = WorkstationCampfire;
-        benchLevel(formula,m_localPlayer);
+        // Pantry lessons have fixed levels. Keep the exact result taught by RecipeLore.
         return true;
     }
     switch (item.category) {

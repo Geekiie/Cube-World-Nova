@@ -3811,7 +3811,22 @@ void GameController::craft()
 {
     const int pattern=fieldcraft::itemIndex(m_craftingFormula.result);
     fieldcraft::WorkPoint at;
-    if(!m_player->knowsFormula(m_craftingFormula.result) || !fieldcraft::atWork(m_world,*m_player,m_craftingFormula,&at)) {
+    const auto learnedRecipe = [&]() {
+        const Item &result = m_craftingFormula.result;
+        if (m_player->knowsFormula(result)) return true;
+        // Some bench patterns scale their output. Rebuild from a learned key and
+        // verify the entire displayed recipe, including the bound fish or materials.
+        if (!m_player->m_playerData) return false;
+        for (const Item &key : m_player->m_playerData->knownFormulas) {
+            if (key.category != result.category || key.id != result.id ||
+                key.level >= result.level || key.level > m_player->m_entityData.level) continue;
+            Formula rebuilt;
+            if (m_world.findFormula(key, rebuilt) &&
+                wollay::sameRecipe(wollay::recipeForBook(rebuilt), m_craftingFormula)) return true;
+        }
+        return false;
+    };
+    if (!learnedRecipe() || !fieldcraft::atWork(m_world,*m_player,m_craftingFormula,&at)) {
         m_craftStreak=0;
         return;
     }
