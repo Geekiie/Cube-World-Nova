@@ -23,8 +23,7 @@
 #include <vector>
 namespace cube {
 
-// The hair colour starts golden (255, 200, 50). The palette's input area is 300 x 150 pixels (patch 720, was 280: the bars reach x 321) at
-// 10, 200 (2.2.17: 230; 2.2.18: 30, 230, PaletteShift centring it in the wider panel).
+// The hair colour starts golden (255, 200, 50).
 namespace {
 // 2.2.18: the creation panel grew from 300 to 340 pixels (the Weapon row's labels); the hair
 // palette (16 swatches, 285 pixels) moves half of that to stay centred.
@@ -37,8 +36,18 @@ int styleCounts[2] = {0, 0};
 // as a run of strips in the colours it would give, with a knob at the chosen place. A press on a bar
 // takes its value and holding the button drags it.
 constexpr float BarX = 135.0f, BarWidth = 186.0f, BarHeight = 20.0f, BarStrip = 3.0f;
-// (the player: "there's just a lot of empty space at the bottom": the bars are spread down to the panel's foot.)
-constexpr float BarY[3] = {238.0f, 279.0f, 320.0f};
+// The school row belongs with Class, above the palette's pointer surface.
+// Keep the panel height fixed so changing class never moves the Class arrows.
+struct StyleRows {
+    explicit constexpr StyleRows(int choice) : mageRow(choice == CharacterClassChoiceMage) {}
+    bool mageRow;
+    static constexpr float school = 117.f;
+    constexpr float weapon() const { return mageRow ? 147.f : 117.f; }
+    constexpr float face() const { return weapon() + 30.f; }
+    constexpr float haircut() const { return weapon() + 60.f; }
+    constexpr float hairTitle() const { return mageRow ? 234.f : 212.f; }
+    constexpr float bar(int i) const { return 320.f - (2-i) * (mageRow ? 32.f : 41.f); }
+};
 constexpr float DarkestHair = 0.06f;
 constexpr float PanelHeight = 358.0f;
 plasma::Vector<4, float> hsv(float h, float s, float v)
@@ -176,12 +185,13 @@ CharacterStyleWidget::CharacterStyleWidget(plasma::Engine *engine, plasma::Node 
                                   &CharacterStyleWidget::increaseHaircut, true);
 
     plasma::SmoothMeshShape *palette = engine->createSmoothMeshShape();
+    constexpr float paletteHeight = PanelHeight - 230.f;
     palette->m_vertexPositions.resize(4);
     palette->m_vertexColors.resize(4);
     palette->m_vertexPositions.value()[0] = plasma::Vector<2, float>(0.0f, 0.0f);
     palette->m_vertexPositions.value()[1] = plasma::Vector<2, float>(300.0f, 0.0f);
-    palette->m_vertexPositions.value()[2] = plasma::Vector<2, float>(300.0f, 150.0f);
-    palette->m_vertexPositions.value()[3] = plasma::Vector<2, float>(0.0f, 150.0f);
+    palette->m_vertexPositions.value()[2] = plasma::Vector<2, float>(300.0f, paletteHeight);
+    palette->m_vertexPositions.value()[3] = plasma::Vector<2, float>(0.0f, paletteHeight);
     palette->m_vertexColors.value()[0] = plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f);
     palette->m_vertexColors.value()[1] = plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f);
     palette->m_vertexColors.value()[2] = plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f);
@@ -204,14 +214,10 @@ CharacterStyleWidget::CharacterStyleWidget(plasma::Engine *engine, plasma::Node 
     paletteNode->m_transformation->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
 }
 
-// The character creation panel: each row's label at the left and the choice centred between its
-// two arrow buttons (cyan under the pointer), then the hair colour: the title at 212 above the
-// colour bars, three of them (patch 719; hue, saturation, brightness) that replace Alpha's grid
-// of 16 colours in 7 shades. Its layout, in pixels: the labels at x 15 and the values centred in the
-// width less 110 right of x 100, the rows' baselines 30 apart from 27 (2.2.17: Race, Gender, Class,
-// Weapon, Face, Haircut); text 12 high, stroke 3. The panel is 340 x 358 (GameController's 388 cut by this widget; patch 721).
+// Text, arrows and slider hit tests share the same layout in the 340 x 358 panel.
 void CharacterStyleWidget::draw()
 {
+    const StyleRows rows(m_class);
     std::wstringstream text;
     switch (m_race) {
     default:
@@ -305,7 +311,6 @@ void CharacterStyleWidget::draw()
         text << L"Ranger";
         break;
     case CharacterClassChoiceMage:
-        // 2.2.19: the Class row steps through the mage's four schools (MageSchools.h).
         text << L"Mage";
         break;
     case CharacterClassChoiceRogue:
@@ -358,46 +363,47 @@ void CharacterStyleWidget::draw()
                 if (width > box) size = (std::max)(9.0f, size * box / width);
             }
         }
-        fonts->renderText(L"resource1.dat", L"Weapon", 0.0f, 0.0f, 15.0f, 117.0f, 12.0f, 3.0f, ink, black, clear,
+        fonts->renderText(L"resource1.dat", L"Weapon", 0.0f, 0.0f, 15.0f, rows.weapon(), 12.0f, 3.0f, ink, black, clear,
                           plasma::TEXT_FLAGS_NONE, -1.0f, true);
-        fonts->renderText(L"resource1.dat", L"Weapon", 0.0f, 0.0f, 15.0f, 117.0f, 12.0f, 0.0f, ink, clear, clear,
+        fonts->renderText(L"resource1.dat", L"Weapon", 0.0f, 0.0f, 15.0f, rows.weapon(), 12.0f, 0.0f, ink, clear, clear,
                           plasma::TEXT_FLAGS_NONE, -1.0f, true);
-        fonts->renderText(L"resource1.dat", weapon, 0.0f, 0.0f, valueX, 117.0f, size, 3.0f, ink, black, clear,
+        fonts->renderText(L"resource1.dat", weapon, 0.0f, 0.0f, valueX, rows.weapon(), size, 3.0f, ink, black, clear,
                           (1 << plasma::TEXT_CENTER), -1.0f, true);
-        fonts->renderText(L"resource1.dat", weapon, 0.0f, 0.0f, valueX, 117.0f, size, 0.0f, ink, clear, clear,
+        fonts->renderText(L"resource1.dat", weapon, 0.0f, 0.0f, valueX, rows.weapon(), size, 0.0f, ink, clear, clear,
                           (1 << plasma::TEXT_CENTER), -1.0f, true);
-        if (m_class == CharacterClassChoiceMage) {
-        fonts->renderText(L"resource1.dat", L"School", 0.0f, 0.0f, 15.0f, 365.0f, 12.0f, 3.0f, ink, black, clear,
-                          plasma::TEXT_FLAGS_NONE, -1.0f, true);
-        fonts->renderText(L"resource1.dat", L"School", 0.0f, 0.0f, 15.0f, 365.0f, 12.0f, 0.0f, ink, clear, clear,
-                          plasma::TEXT_FLAGS_NONE, -1.0f, true);
-        fonts->renderText(L"resource1.dat", mage::schoolName(mage::specAt(ClassMage,m_school)), 0.0f, 0.0f, valueX, 365.0f, size, 3.0f, ink, black, clear,
-                          (1 << plasma::TEXT_CENTER), -1.0f, true);
-        fonts->renderText(L"resource1.dat", mage::schoolName(mage::specAt(ClassMage,m_school)), 0.0f, 0.0f, valueX, 365.0f, size, 0.0f, ink, clear, clear,
-                          (1 << plasma::TEXT_CENTER), -1.0f, true);
+        if (rows.mageRow) {
+            const auto *school = mage::schoolName(mage::specAt(ClassMage, m_school));
+            fonts->renderText(L"resource1.dat", L"School", 0.0f, 0.0f, 15.0f, rows.school, 12.0f, 3.0f, ink, black, clear,
+                              plasma::TEXT_FLAGS_NONE, -1.0f, true);
+            fonts->renderText(L"resource1.dat", L"School", 0.0f, 0.0f, 15.0f, rows.school, 12.0f, 0.0f, ink, clear, clear,
+                              plasma::TEXT_FLAGS_NONE, -1.0f, true);
+            fonts->renderText(L"resource1.dat", school, 0.0f, 0.0f, valueX, rows.school, 12.0f, 3.0f, ink, black, clear,
+                              (1 << plasma::TEXT_CENTER), -1.0f, true);
+            fonts->renderText(L"resource1.dat", school, 0.0f, 0.0f, valueX, rows.school, 12.0f, 0.0f, ink, clear, clear,
+                              (1 << plasma::TEXT_CENTER), -1.0f, true);
         }
     }
     text.str(L"");
     text << L"Face " << m_face + 1;
     if (styleCounts[0] > 0)
         text << L"/" << styleCounts[0];
-    m_engine->getFontEngine()->renderText(L"resource1.dat", L"Face", 0.0f, 0.0f, 15.0f, 147.0f, 12.0f, 3.0f,
+    m_engine->getFontEngine()->renderText(L"resource1.dat", L"Face", 0.0f, 0.0f, 15.0f, rows.face(), 12.0f, 3.0f,
                                           plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                           plasma::TEXT_FLAGS_NONE, -1.0f, true);
-    m_engine->getFontEngine()->renderText(L"resource1.dat", L"Face", 0.0f, 0.0f, 15.0f, 147.0f, 12.0f, 0.0f,
+    m_engine->getFontEngine()->renderText(L"resource1.dat", L"Face", 0.0f, 0.0f, 15.0f, rows.face(), 12.0f, 0.0f,
                                           plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                           plasma::TEXT_FLAGS_NONE, -1.0f, true);
     m_engine->getFontEngine()->renderText(
-        L"resource1.dat", text.str(), 0.0f, 0.0f, (getContentWidth() - 110.0f) * 0.5f + 100.0f, 147.0f, 12.0f, 3.0f,
+        L"resource1.dat", text.str(), 0.0f, 0.0f, (getContentWidth() - 110.0f) * 0.5f + 100.0f, rows.face(), 12.0f, 3.0f,
         plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER), -1.0f, true);
     m_engine->getFontEngine()->renderText(
-        L"resource1.dat", text.str(), 0.0f, 0.0f, (getContentWidth() - 110.0f) * 0.5f + 100.0f, 147.0f, 12.0f, 0.0f,
+        L"resource1.dat", text.str(), 0.0f, 0.0f, (getContentWidth() - 110.0f) * 0.5f + 100.0f, rows.face(), 12.0f, 0.0f,
         plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER), -1.0f, true);
@@ -405,23 +411,23 @@ void CharacterStyleWidget::draw()
     text << L"Haircut " << m_haircut + 1;
     if (styleCounts[1] > 0)
         text << L"/" << styleCounts[1];
-    m_engine->getFontEngine()->renderText(L"resource1.dat", L"Haircut", 0.0f, 0.0f, 15.0f, 177.0f, 12.0f, 3.0f,
+    m_engine->getFontEngine()->renderText(L"resource1.dat", L"Haircut", 0.0f, 0.0f, 15.0f, rows.haircut(), 12.0f, 3.0f,
                                           plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                           plasma::TEXT_FLAGS_NONE, -1.0f, true);
-    m_engine->getFontEngine()->renderText(L"resource1.dat", L"Haircut", 0.0f, 0.0f, 15.0f, 177.0f, 12.0f, 0.0f,
+    m_engine->getFontEngine()->renderText(L"resource1.dat", L"Haircut", 0.0f, 0.0f, 15.0f, rows.haircut(), 12.0f, 0.0f,
                                           plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                           plasma::TEXT_FLAGS_NONE, -1.0f, true);
     m_engine->getFontEngine()->renderText(
-        L"resource1.dat", text.str(), 0.0f, 0.0f, (getContentWidth() - 110.0f) * 0.5f + 100.0f, 177.0f, 12.0f, 3.0f,
+        L"resource1.dat", text.str(), 0.0f, 0.0f, (getContentWidth() - 110.0f) * 0.5f + 100.0f, rows.haircut(), 12.0f, 3.0f,
         plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER), -1.0f, true);
     m_engine->getFontEngine()->renderText(
-        L"resource1.dat", text.str(), 0.0f, 0.0f, (getContentWidth() - 110.0f) * 0.5f + 100.0f, 177.0f, 12.0f, 0.0f,
+        L"resource1.dat", text.str(), 0.0f, 0.0f, (getContentWidth() - 110.0f) * 0.5f + 100.0f, rows.haircut(), 12.0f, 0.0f,
         plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
         plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements, (1 << plasma::TEXT_CENTER), -1.0f, true);
@@ -443,6 +449,12 @@ void CharacterStyleWidget::draw()
     m_classRight->display()->setFillColor(m_classRight->widget()->isPointerOver()
                                               ? plasma::Vector<4, float>(0.0f, 1.0f, 1.0f, 1.0f)
                                               : plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
+    if (rows.mageRow) {
+        for (auto *arrow : {m_schoolLeft, m_schoolRight})
+            arrow->display()->setFillColor(arrow->widget()->isPointerOver()
+                ? plasma::Vector<4, float>(0.0f, 1.0f, 1.0f, 1.0f)
+                : plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
+    }
     m_weaponLeft->display()->setFillColor(m_weaponLeft->widget()->isPointerOver()
                                               ? plasma::Vector<4, float>(0.0f, 1.0f, 1.0f, 1.0f)
                                               : plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
@@ -464,12 +476,12 @@ void CharacterStyleWidget::draw()
 
     text.str(L"");
     text << L"Hair color";
-    m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, getContentWidth() * 0.5f, 212.0f,
+    m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, getContentWidth() * 0.5f, rows.hairTitle(),
                                           12.0f, 3.0f, plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                           (1 << plasma::TEXT_CENTER), -1.0f, true);
-    m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, getContentWidth() * 0.5f, 212.0f,
+    m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, getContentWidth() * 0.5f, rows.hairTitle(),
                                           12.0f, 0.0f, plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 0.0f).m_elements,
@@ -493,7 +505,7 @@ void CharacterStyleWidget::draw()
     // (the player had the swatch of the chosen colour beside the title removed: the character shows it.)
     static const wchar_t *const barNames[3] = {L"Hue", L"Saturation", L"Brightness"};
     for (int bar = 0; bar < 3; ++bar) {
-        const float y = BarY[bar];
+        const float y = rows.bar(bar);
         m_engine->getFontEngine()->renderText(L"resource1.dat", barNames[bar], 0.0f, 0.0f, 15.0f, y + 15.0f, 12.0f, 3.0f,
                                               white.m_elements, black.m_elements, none.m_elements,
                                               plasma::TEXT_FLAGS_NONE, -1.0f, true);
@@ -525,6 +537,7 @@ void CharacterStyleWidget::decreaseClass()
     m_game->playSound(SoundMenuSelect, m_game->m_cameraPosition, 1.0f, 1.0f);
     if (--m_class < CharacterClassChoiceWarrior) m_class = CharacterClassChoiceRogue;
     starter::choice() = 0;
+    resized();
     updateCreature(false);
 }
 
@@ -533,6 +546,7 @@ void CharacterStyleWidget::increaseClass()
     m_game->playSound(SoundMenuSelect, m_game->m_cameraPosition, 1.0f, 1.0f);
     if (++m_class > CharacterClassChoiceRogue) m_class = CharacterClassChoiceWarrior;
     starter::choice() = 0;
+    resized();
     updateCreature(false);
 }
 
@@ -569,9 +583,10 @@ void CharacterStyleWidget::increaseWeapon()
 // pointer while the button is held (draw).
 void CharacterStyleWidget::selectHairColor()
 {
+    const StyleRows rows(m_class);
     const float x = getPointerOffset()[0], y = getPointerOffset()[1];
     for (int bar = 0; bar < 3; ++bar)
-        if (y >= BarY[bar] - 6.0f && y < BarY[bar] + BarHeight + 6.0f && x >= BarX - 8.0f && x < BarX + BarWidth + 8.0f) {
+        if (y >= rows.bar(bar) - 6.0f && y < rows.bar(bar) + BarHeight + 6.0f && x >= BarX - 8.0f && x < BarX + BarWidth + 8.0f) {
             m_game->playSound(SoundMenuSelect, m_game->m_cameraPosition, 1.0f, 1.0f);
             m_hairDrag = bar;
             setHairBar(bar, (x - BarX) / BarWidth);
@@ -664,26 +679,17 @@ void CharacterStyleWidget::resized()
         plasma::Widget *widget = m_classRight->m_widget;
         widget->moveTo(viewWidth() - widget->viewWidth() - 15.0f, 72.0f, true);
     }
-    m_weaponLeft->m_widget->moveTo(100.0f, 102.0f, true);
-    {
-        plasma::Widget *widget = m_weaponRight->m_widget;
-        widget->moveTo(viewWidth() - widget->viewWidth() - 15.0f, 102.0f, true);
-    }
-    m_schoolLeft->m_widget->moveTo(100.0f, 350.0f, true);
-    {
-        plasma::Widget *widget = m_schoolRight->m_widget;
-        widget->moveTo(viewWidth() - widget->viewWidth() - 15.0f, 350.0f, true);
-    }
-    m_faceLeft->m_widget->moveTo(100.0f, 132.0f, true);
-    {
-        plasma::Widget *widget = m_faceRight->m_widget;
-        widget->moveTo(viewWidth() - widget->viewWidth() - 15.0f, 132.0f, true);
-    }
-    m_haircutLeft->m_widget->moveTo(100.0f, 162.0f, true);
-    {
-        plasma::Widget *widget = m_haircutRight->m_widget;
-        widget->moveTo(viewWidth() - widget->viewWidth() - 15.0f, 162.0f, true);
-    }
+    const StyleRows rows(m_class);
+    auto place = [&](plasma::Node *left, plasma::Node *right, float baseline) {
+        left->m_widget->moveTo(100.f, baseline - 15.f, true);
+        right->m_widget->moveTo(viewWidth() - right->m_widget->viewWidth() - 15.f, baseline - 15.f, true);
+    };
+    m_schoolLeft->setVisible(rows.mageRow);
+    m_schoolRight->setVisible(rows.mageRow);
+    if (rows.mageRow) place(m_schoolLeft, m_schoolRight, rows.school);
+    place(m_weaponLeft, m_weaponRight, rows.weapon());
+    place(m_faceLeft, m_faceRight, rows.face());
+    place(m_haircutLeft, m_haircutRight, rows.haircut());
 }
 
 // The choices of a new character: the first race, class and gender, the first face and haircut,
@@ -701,6 +707,7 @@ void CharacterStyleWidget::reset()
     m_previewHairColor = plasma::Vector<3, unsigned char>(255, 255, 255);
     toHsv(m_hairColor, m_hairHsv);
     m_hairDrag = -1;
+    resized();
 }
 
 // Applies the chosen race, gender, class, face, haircut and hair colour to the player creature and
@@ -743,10 +750,8 @@ void CharacterStyleWidget::updateCreature(bool)
         m_game->m_player->m_entityData.race = m_gender + RaceFrogmanMale;
         break;
     }
-    m_schoolLeft->setVisible(m_class == CharacterClassChoiceMage);
-    m_schoolRight->setVisible(m_class == CharacterClassChoiceMage);
     m_game->m_player->m_entityData.classType = m_class + 1;
-    // 2.2.19: a new mage starts in the school chosen on the Class row; every other class in its first.
+    // Keep the selected school through appearance and weapon changes.
     m_game->m_player->m_entityData.specialization =
         (unsigned char)(m_class == CharacterClassChoiceMage ? mage::specAt(ClassMage, m_school) : 0);
 
