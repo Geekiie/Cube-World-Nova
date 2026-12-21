@@ -1,13 +1,13 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-20 17:35:27",
-"commit": "9961b451055fecdce6c1050591a6d3e1979e2f6b",
-"fingerprint": "2034901e5f576f3d4c18079a93be46bce2807e0d5d6bc180deab29f47270dfd2",
+"built": "2026-12-20 21:21:41",
+"commit": "cb550b7ef1a276d2a0ff006a17526e9fc6824890",
+"fingerprint": "49416cad046e4bd9e96bbd9520deb6f60c3a930553995238bec7f4d07413e079",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
-"13550eacdcec8834eb771d967a99c0681d1543d8e5c5300955e5656372b0dba5"
+"2c8761ddb60039736a14fbedfb96d5cec20e574f0cb4e9902bfd482e6fee4dec"
 ],
 "NovaServer.exe": [
 "nova/prebuilt/files/NovaServer.exe",
@@ -15,7 +15,7 @@
 ],
 "Update Nova.exe": [
 "nova/prebuilt/files/Update Nova.exe",
-"d0a8be8fb0b26e7be051ac052d0cb0ea7a0cf69268b8408d7ad9445251d6ce00"
+"ddf86ea1b8b30452c439f1272a781b61c59a07bc4f63a3cb23804344ba62fa47"
 ],
 "concrt140.dll": [
 "nova/prebuilt/files/concrt140.dll",
@@ -22539,7 +22539,7 @@
 ],
 "nova/engine-pack/build-sha256.json": [
 "nova/prebuilt/files/nova/engine-pack/build-sha256.json",
-"2ce3acaa9e21cca03ffa563e69824f1708e304357b23e8c0f226160e5f491626"
+"871510212541e4e43eb5a44ad34b806cb5f3cdc9c1e06cbb8f84aeb7b6dc0f78"
 ],
 "nova/engine-pack/pack.json": [
 "nova/prebuilt/files/nova/engine-pack/pack.json",
@@ -25979,7 +25979,7 @@
 ],
 "nova/bin/UpdateNova.payload": [
 "nova/prebuilt/files/nova/bin/UpdateNova.payload",
-"d0a8be8fb0b26e7be051ac052d0cb0ea7a0cf69268b8408d7ad9445251d6ce00"
+"ddf86ea1b8b30452c439f1272a781b61c59a07bc4f63a3cb23804344ba62fa47"
 ],
 "nova/native/include/cube/MoonBond.h": [
 "alpha/include/cube/MoonBond.h",
