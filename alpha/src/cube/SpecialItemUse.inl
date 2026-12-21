@@ -81,6 +81,8 @@ inline UseFrame specialItemUse(GameController &g,int ms,bool cursorShown,const p
     const bool tackle=ward && angling::showingTackle(*g.m_player);
     bool line=false;
 
+    // Opening a glider or boarding changes the branch on the very next frame.
+    // Resolve that press now so only a fresh press can fish or leave.
     if (!special.category) {
         if (press) toggleTravelGear(g);
     } else if (slot && special.id==angling::ReedRod) {
@@ -117,7 +119,7 @@ inline UseFrame specialItemUse(GameController &g,int ms,bool cursorShown,const p
             st.shoalCheckMs=330;st.shoal=tackle_menu::skyTarget(g.m_world,*g.m_player)!=0;
         }
         if (!netting) {
-            if (press) toggleTravelGear(g);
+            if (press) { st.resolved=true; toggleTravelGear(g); }
         } else if (tackle) {
             if (press) st.resolved=true;
             line=held;
@@ -128,7 +130,7 @@ inline UseFrame specialItemUse(GameController &g,int ms,bool cursorShown,const p
         }
     } else if (slot && special.id==SpecialItemBoat) {
         if (!ward || e.currentAbility!=AbilitySailBoat) {
-            if (press) toggleTravelGear(g);
+            if (press) { st.resolved=true; toggleTravelGear(g); }
         } else if (tackle) {
             if (press) st.resolved=true;
             line=held;
