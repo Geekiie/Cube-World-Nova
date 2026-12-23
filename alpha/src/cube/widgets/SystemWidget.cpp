@@ -36,10 +36,10 @@ void SystemWidget::draw()
         const wchar_t *names[] = {L"Options", L"Start Menu", L"Exit Game"};
         const int actions[] = {SystemMenuOptions, SystemMenuStartMenu, SystemMenuExit};
         for (int i=0; i<3; ++i) {
-            const float top=10.f+30.f*i;
-            const bool hot=pointer[0]>=0 && pointer[0]<width && pointer[1]>=top && pointer[1]<top+30.f;
+            const float top=(10.f+30.f*i)*k;
+            const bool hot=pointer[0]>=0 && pointer[0]<width && pointer[1]>=top && pointer[1]<top+30.f*k;
             if (hot) m_hoveredButton=actions[i];
-            skin::text(names[i],width*.5f,top+20.f,14.f,skin::rgba(hot?.2f:1.f,1,1),1,false,3.f);
+            skin::text(names[i],width*.5f,top+20.f*k,skin::fitSize(names[i],14.f,width-16.f*k),skin::rgba(hot?.2f:1.f,1,1),1,false,3.f);
         }
         skin::flush(false);
         return;

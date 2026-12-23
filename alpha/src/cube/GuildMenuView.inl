@@ -652,11 +652,11 @@ void drawJournal(GameController &g) {
     const float keepAlpha = st.alpha, keepK = st.k;
     skin::useEngine(g.m_engine);
     const float k = st.k;
-    const float W = (std::min)(720.f * k, float(g.m_windowWidth) - 24.f);
+    const int n = journalCount();
+    const auto panel = alpha_layout::journal(float(g.m_windowWidth),float(g.m_windowHeight),k,n,ui_style::vanilla());
+    const float W = panel.width, H = panel.height;
     const float pad = 14.f * k, headerH = 46.f * k, rowH = 46.f * k;
     const float listW = (std::min)(250.f * k, W * .38f);
-    const int n = journalCount();
-    const float H = (std::min)(float(g.m_windowHeight) - 24.f, headerH + 16.f * k + (std::max)(350.f * k, float(n) * (rowH + 6.f * k)) + 50.f * k);
     const float x = std::floor((float(g.m_windowWidth) - W) * .5f), y = std::floor((std::max)(12.f, (float(g.m_windowHeight) - H) * .45f));
     book.box = skin::Rect{x, y, W, H};
     skin::card(book.box, 0, 4);
@@ -694,7 +694,7 @@ void drawJournal(GameController &g) {
         skin::well(w, false, 0, false);
         if (leadAt(i)) pixel_art::draw(pixel_art::Lens, w.x + 5.f * k, w.y + 5.f * k, w.w - 10.f * k);
     }
-    const float detailX = x + pad + listW + 14.f * k, detailW = x + W - pad - detailX;
+    const float detailX = x + panel.detailInset, detailW = x + W - pad - detailX;
     const float well = 64.f * k;
     const bool any = n > 0;
     const ServerUpdates::ScarPassage *sel = any && book.selected < int(journal.size()) ? &journal[size_t(book.selected)] : nullptr;
@@ -723,7 +723,8 @@ void drawJournal(GameController &g) {
     skin::text(L"Guild jobs", titleX, y + 21.f * k, 12.f, skin::pal::ink, 0, true, 2.f); // 2.2.222: named as on the menu bar and in Controls
     std::wstring standingLine = member() ? std::wstring(guild_emblem::name(mine.rank)) + L" rank, " + std::to_wstring(mine.done) +
                                                (mine.done == 1 ? L" job done" : L" jobs done") : L"Not on the guild roll";
-    skin::text(standingLine, titleX, y + 36.f * k, 9.f, member() ? skin::rgba(1.f, .88f, .58f) : skin::pal::muted, 0, true, 2.f);
+    const float titleRoom = (book.past.ok() ? book.past.x : x + W - pad - badge) - titleX - 8.f*k;
+    skin::text(standingLine, titleX, y + 36.f * k, skin::fitSize(standingLine,9.f,titleRoom), member() ? skin::rgba(1.f, .88f, .58f) : skin::pal::muted, 0, true, 2.f);
     if(book.slice.paged) {
         skin::text(L"Previous",book.previousList.cx(),book.previousList.cy()+3.f*k,8.f,skin::pal::muted,1,true,2.f);
         skin::text(L"Next",book.nextList.cx(),book.nextList.cy()+3.f*k,8.f,skin::pal::muted,1,true,2.f);
@@ -778,9 +779,13 @@ void drawJournal(GameController &g) {
             skin::text(sub[i],tx,listTop+(22.f+float(lines.size())*16.f+float(i)*12.f)*k,9.f,skin::pal::muted,0,true,2.f);
     };
     if (!sel && !lead) {
-        skin::text(L"Nothing in hand.", detailX + detailW * .5f, listTop + 60.f * k, 11.f, skin::pal::ink, 1, true, 2.f);
-        skin::text(L"Notices hang on the board in every guild hall,", detailX + detailW * .5f, listTop + 80.f * k, 9.f, skin::pal::muted, 1, true, 2.f);
-        skin::text(L"and townsfolk hear of things out in the country.", detailX + detailW * .5f, listTop + 94.f * k, 9.f, skin::pal::muted, 1, true, 2.f);
+        const float baseline = listTop + (ui_style::vanilla() ? 32.f : 60.f)*k;
+        auto line = [&](const std::wstring &t,float dy,float size,skin::Color ink) {
+            skin::text(t, detailX + detailW*.5f, baseline + dy*k, skin::fitSize(t,size,detailW-12.f*k), ink, 1, true, 2.f);
+        };
+        line(L"Nothing in hand.",0.f,11.f,skin::pal::ink);
+        line(L"Notices hang on the board in every guild hall,",20.f,9.f,skin::pal::muted);
+        line(L"and townsfolk hear of things out in the country.",34.f,9.f,skin::pal::muted);
     } else if (lead) {
         heading(lead->title, L"Heard from " + lead->from);
         field(L"WHERE", fromYou(g, lead->x, lead->y), skin::pal::ink);
@@ -846,12 +851,15 @@ void drawJournal(GameController &g) {
         for (size_t i = 0; i < story.size(); ++i)
             skin::text(story[i], detailX, row + 4.f * k + float(i) * 14.f * k, 9.f, skin::pal::muted, 0, true, 2.f);
     }
+    auto action = [&](const skin::Rect &r, const std::wstring &label, skin::Color color) {
+        if (r.ok()) skin::text(label,r.cx(),r.cy()+4.f*k,skin::fitSize(label,10.f,r.w-10.f*k),color,1,true,2.f);
+    };
     if (sel || lead)
-        skin::text(book.confirm ? L"Give it up for good?" : (lead ? L"Forget it" : L"Abandon"), book.abandon.cx(), book.abandon.cy() + 4.f * k, 10.f,
-                   book.confirm ? skin::rgba(1.f, .80f, .74f) : skin::pal::ink, 1, true, 2.f);
+        action(book.abandon,book.confirm ? L"Give it up for good?" : (lead ? L"Forget it" : L"Abandon"),
+               book.confirm ? skin::rgba(1.f,.80f,.74f) : skin::pal::ink);
     const std::string keyName = controls::label(controls::binding("quests"));
-    if(book.field.ok()) skin::text(book.field.w>=108.f*k?gamepad::hint(L"Field guide  Tab",L"Field guide  RB"):L"Field guide",book.field.cx(),book.field.cy()+4.f*k,10.f,skin::pal::ink,1,true,2.f);
-    skin::text(L"Close  " + std::wstring(keyName.begin(), keyName.end()), book.close.cx(), book.close.cy() + 4.f * k, 10.f, skin::pal::ink, 1, true, 2.f);
+    action(book.field,book.field.w>=108.f*k ? gamepad::hint(L"Field guide  Tab",L"Field guide  RB") : L"Field guide",skin::pal::ink);
+    action(book.close,L"Close  " + std::wstring(keyName.begin(),keyName.end()),skin::pal::ink);
     st.alpha = keepAlpha;
     st.k = keepK;
     // Pictures.

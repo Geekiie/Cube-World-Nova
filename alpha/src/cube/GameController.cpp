@@ -1256,19 +1256,6 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
     }
     m_engine->deleteNode(equipmentBoxLeft);
     m_engine->deleteNode(equipmentBoxRight);
-    m_equipmentBoxes[EquipmentButtonWeaponLeft]->setText(L"Left\nWeapon");
-    m_equipmentBoxes[EquipmentButtonWeaponRight]->setText(L"Right\nWeapon");
-    m_equipmentBoxes[EquipmentButtonRingLeft]->setText(L"Left Ring");
-    m_equipmentBoxes[EquipmentButtonRingRight]->setText(L"Right Ring");
-    m_equipmentBoxes[EquipmentButtonNeck]->setText(L"Neck");
-    m_equipmentBoxes[EquipmentButtonShoulder]->setText(L"Shoulder");
-    m_equipmentBoxes[EquipmentButtonChest]->setText(L"Chest");
-    m_equipmentBoxes[EquipmentButtonHands]->setText(L"Hands");
-    m_equipmentBoxes[EquipmentButtonFeet]->setText(L"Feet");
-    m_equipmentBoxes[EquipmentButtonLamp]->setText(L"Light");
-    m_equipmentBoxes[EquipmentButtonSpecial]->setText(L"Special");
-    m_equipmentBoxes[EquipmentButtonPet]->setText(L"Pet");
-    m_equipmentBoxes[EquipmentButtonHead]->setText(L"Head");
     m_engine->deleteNode(abilityButton);
     m_engine->deleteNode(menuButton);
 
@@ -8347,6 +8334,7 @@ void GameController::update(int elapsed)
         if (m_cubeWorldLogo)
             m_cubeWorldLogo->setVisible(!m_optionsPanel->isVisible() && !nova_logo::ready(m_engine));
         m_startMenuNode->setVisible(!m_optionsPanel->isVisible());
+        menus::arrange(*this); // interface changes can happen before a world is open
         m_startMenuWidget->place(m_windowWidth, m_windowHeight);
     } else if (m_optionsPanel->m_parent != m_gameScreen) {
         m_optionsPanel->setParent(m_gameScreen);
@@ -9286,8 +9274,6 @@ void GameController::update(int elapsed)
         !(m_tradePanel->isVisible() || m_craftingNode->isVisible() || m_enchantPanel->isVisible() || m_adaptionPanel->isVisible())));
     for (std::vector<plasma::Node *>::iterator it = m_equipmentBoxes.begin(); it != m_equipmentBoxes.end(); it++) {
         (*it)->setVisible(m_equipmentOpen);
-        // The native slot text is hidden by Nova's skin hook and restored
-        // by Plasma automatically when the player selects Vanilla.
     }
     Equipment &equipment = m_player->m_entityData.equipment;
     SpriteManager &sprites = m_world.m_spriteManager;
@@ -9646,7 +9632,7 @@ void GameController::update(int elapsed)
     // has fewer than five points is greyed.
     // 2.2.18: the skill book (SkillTreeView.inl) stands in for Alpha's one-page screen, whose nodes stay hidden.
     const bool skillBook = skill_view::replaces(*this);
-    m_skillPanel->setVisible(m_skillsOpen && (!skillBook || ui_style::vanilla()));
+    m_skillPanel->setVisible(m_skillsOpen && !skillBook);
     m_previewWidget->m_skill = -1;
     m_previewWidget->m_specialization = -1;
     if (m_skillsOpen && !skillBook) {
@@ -9868,8 +9854,6 @@ void GameController::update(int elapsed)
     }
     m_skillButtons[SkillClassAbilityFourth]->setVisible(m_skillsOpen && !skillBook && fourthArt(player.classType, player.specialization) != AbilityNone);
 
-    if (m_skillsOpen && skillBook && ui_style::vanilla())
-        skill_view::prepareAlphaButtons(*this);
 
     // The game menu's buttons brighten under the pointer. 2.2.12: the bar shows the menus that can
     // open now, centred (NovaMenuBar.h).

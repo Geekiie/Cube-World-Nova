@@ -335,8 +335,8 @@ void OptionsWidget::draw()
         const bool over = !m_languageOpen && pointer[0] >= 10.0f * k && pointer[0] < width - 10.0f * k && pointer[1] >= top && pointer[1] < top + 26.0f * k;
         if (ui_style::vanilla()) {
             if (row == OptionRows-1) m_overLanguageField=over;
-            skin::text(OptionNames[row],20.f,top+18.f,11.f,skin::rgba(1,1,1),0,false,2.f);
-            skin::text(values[row],(width+215.f)*.5f,top+18.f,11.f,skin::rgba(over?.2f:1.f,1,1),1,false,2.f);
+            skin::text(OptionNames[row],20.f*k,top+18.f*k,skin::fitSize(OptionNames[row],11.f,200.f*k),skin::rgba(1,1,1),0,false,2.f);
+            skin::text(values[row],(width+215.f*k)*.5f,top+18.f*k,skin::fitSize(values[row],11.f,166.f*k),skin::rgba(over?.2f:1.f,1,1),1,false,2.f);
             continue;
         }
         if (over)

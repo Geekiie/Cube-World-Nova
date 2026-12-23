@@ -97,8 +97,8 @@ void BlueprintPreviewWidget::draw()
     const float k = skin::state().scale;
     const float width = viewWidth(), height = getViewHeight();
     const bool alpha = ui_style::vanilla();
-    const float show = alpha ? 120.f : showcaseHeight(height);
-    const skin::Rect showcase=alpha ? skin::Rect{width*.5f-60.f,50.f,120.f,120.f}
+    const float show = alpha ? (m_formula.ingredients.size()>7 ? 80.f : 120.f)*k : showcaseHeight(height);
+    const skin::Rect showcase=alpha ? skin::Rect{(width-show)*.5f,50.f*k,show,show}
                                     : skin::Rect{14.f * k, 40.f * k, width - 28.f * k, show};
     m_hoveredIngredientIndex = -1;
     m_hoveredItem.category = ItemCategoryNone;
@@ -133,11 +133,11 @@ void BlueprintPreviewWidget::draw()
     const float footTop = height - 64.f * k;
     const int tileRows = (count + 1) / 2;
     const float pitch = tileRows > 0 ? (std::min)(46.f * k, (footTop - tileTop) / float(tileRows)) : 46.f * k;
-    const float tileHeight = alpha ? 40.f : (std::max)(30.f * k, pitch - 6.f * k);
+    const float tileHeight = alpha ? 40.f*k : (std::max)(30.f * k, pitch - 6.f * k);
     // Alpha uses a single 45 px ingredient strip. Share coordinates for
     // hovering, drawing and quantities. Leave room for a second row on long recipes.
     auto ingredient = [&](int i) {
-        if (alpha) return skin::Rect{10.f+45.f*(i%7),height-130.f-60.f*((count-1)/7-i/7),40.f,40.f};
+        if (alpha) return skin::Rect{(20.f+45.f*(i%7))*k,height-(136.f+60.f*((count-1)/7-i/7))*k,tileHeight,tileHeight};
         return skin::Rect{14.f*k+(i%2)*(tileWidth+8.f*k),tileTop+(i/2)*pitch,tileWidth,tileHeight};
     };
     if (!alpha) skin::rounded(showcase, skin::kr(4), skin::rgba(.035f, .040f, .058f, .75f), skin::rgba(.075f, .085f, .115f, .75f));
@@ -174,7 +174,7 @@ void BlueprintPreviewWidget::draw()
     float itemX = position[0] + showcase.cx();
     float itemY = position[1] + showcase.cy();
     int size = std::max(sprite->sizeX(), std::max(sprite->sizeY(), sprite->sizeZ()));
-    float scale = (alpha ? .06f : show >= 130.f * k ? 0.07f : 0.05f) * k / size;
+    float scale = (alpha ? .06f * show/(120.f*k) : show >= 130.f * k ? 0.07f : 0.05f) * k / size;
     plasma::Matrix<float> view;
     view.identity();
     m_resultItemRotation[2] += m_engine->getFrameTime() * 0.02f;
@@ -219,7 +219,7 @@ void BlueprintPreviewWidget::draw()
 
     // The name and the type line.
     bool missingIngredients = m_formula.ingredients.empty();
-    const float nameY = alpha ? 30.f : showcase.b() + 22.f * k;
+    const float nameY = alpha ? 30.f*k : showcase.b() + 22.f * k;
     if (known) {
         std::wstringstream text;
         text << m_game->m_world.createItemName(m_formula.result);
@@ -248,8 +248,8 @@ void BlueprintPreviewWidget::draw()
             amount << held << L" / " << needed;
             if (alpha) {
                 const std::wstring label=std::to_wstring(held)+L"/"+std::to_wstring(needed);
-                const float size=(std::min)(10.f,430.f/(std::max)(1.f,skin::textWidth(label,10.f)));
-                skin::text(label,tx+40.f,ty+55.f,size,held<needed?skin::rgba(1,1,1):skin::rgba(.25f,1,.25f),2,false,2.f);
+                const float size=skin::fitSize(label,10.f,tileHeight+3.f*k);
+                skin::text(label,tx+tileHeight,ty+53.f*k,size,held<needed?skin::rgba(1,1,1):skin::rgba(.25f,1,.25f),2,false,2.f);
                 continue;
             }
             skin::text(amount.str(), tx + tileWidth - 8.f * k, ty + 15.f * k, 11.f, held < needed ? skin::pal::bad : skin::pal::good,
@@ -345,7 +345,7 @@ void BlueprintPreviewWidget::resized()
             m_node->m_parent->insertChild(m_itemShadow, m_node);
         skin::fitLeaf(m_itemShadow);
         plasma::Widget *widget = m_itemShadow->m_widget;
-        const float show = showcaseHeight(getViewHeight());
+        const float show = ui_style::vanilla() ? 130.f*k : showcaseHeight(getViewHeight());
         widget->moveTo((viewWidth() - widget->viewWidth()) * 0.5f, 40.0f * k + show - widget->getViewHeight() - 6.0f * k, true);
     }
     if (m_craftButton) {

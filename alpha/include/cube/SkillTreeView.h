@@ -10,7 +10,6 @@ struct ServerUpdates;
 namespace skill_view {
 bool replaces(GameController &);                 // the book stands in for Alpha's skill screen
 void tick(GameController &, int milliseconds, ServerUpdates &); // every frame, open or not
-void prepareAlphaButtons(GameController &);       // bind the native PLX templates to the active book
 void opened(GameController &);                   // the book was just opened
 bool click(GameController &, int button);        // a press while the book is open (true: taken)
 void release(GameController &, int button);

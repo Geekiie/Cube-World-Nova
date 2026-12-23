@@ -342,7 +342,7 @@ void InventoryWidget::draw()
 
         // The footer: the bag's purse.
         if (m_viewMode == InventoryViewBag && m_footer > 0) {
-            const float y = getViewHeight() - (alpha?10.f:13.f)*k;
+            const float y = getViewHeight() - (alpha?14.f:13.f)*k;
             auto &choice=coin_drop::panel();
             const int balance=m_inventory->m_copperBalance;
             const bool enabled=m_game->m_player && m_inventory==&m_game->m_player->m_inventory &&
@@ -357,7 +357,8 @@ void InventoryWidget::draw()
             };
             if(!choice.open) {
                 skin::coins(balance,viewWidth()-18.f*k,y,10.f,false,true);
-                skin::text(std::to_wstring(m_inventory->m_platinumCoins)+L" platinum",18.f*k,y,10.f,
+                const auto platinum = std::to_wstring(m_inventory->m_platinumCoins)+L" platinum";
+                skin::text(platinum,18.f*k,y,skin::fitSize(platinum,10.f,123.f*k),
                            skin::rgba(.86f,.70f,1.f),0,false,2.f);
                 if(button(162,98,L"Drop coins",enabled && balance>0)) {
                     choice.open=true;
@@ -419,7 +420,8 @@ void InventoryWidget::draw()
                 skin::text(gamepad::hint(L"Right-click to sell", L"X to sell"), 18.f * k, y, 9.f, skin::pal::good, 0, false, 2.f);
                 skin::coins(skill_tree::sellPrice(*m_game->m_player,*sale,sale->price()), viewWidth() - 18.f * k, y, 10.f, false, false);
             } else {
-                skin::text(gamepad::hint(L"Right-click a ware to buy, a bag item to sell", L"X on a ware buys it, on a bag item sells it"), 18.f * k, y, 8.f,
+                const auto hint = gamepad::hint(L"Right-click a ware to buy, a bag item to sell", L"X on a ware buys it, on a bag item sells it");
+                skin::text(hint, 18.f * k, y, skin::fitSize(hint,8.f,viewWidth()-36.f*k),
                            skin::pal::muted, 0, false, 1.5f);
             }
         }

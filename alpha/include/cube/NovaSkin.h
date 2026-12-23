@@ -19,6 +19,7 @@
 // Cost: one DrawPrimitiveUP of pre-coloured triangles per skinned node, no allocation after the
 // first frames (one reserved vertex vector, a fixed table of 64 open tracks), no tree walks.
 #include "cube/GameController.h"
+#include "cube/InterfaceLayout.h"
 #include "cube/InterfaceStyle.h" // patch 757: the vanilla look (NovaSkinVanilla.inl)
 #include "cube/Item.h"
 #include "cube/ItemIds.h"
@@ -562,6 +563,13 @@ inline float textWidth(const std::wstring &text, float size)
     f->measure(text, flat, size * state().k, 0.f, 0.f, 0.f, -1.f, low, high, 0, true, -1, false);
     return high[0] - (std::min)(0.f, low[0]);
 }
+// Room is measured in screen pixels, sizes in menu units. Leave a stroke on each side.
+inline float fitSize(const std::wstring &label, float size, float room)
+{
+    const float width = textWidth(label, size);
+    const float available = (std::max)(1.f, room - 4.f * K());
+    return width > available ? size * available / width : size;
+}
 // Text with its baseline at y: align 0 starts at x, 1 is centred on x, 2 ends at x. Flushes the
 // quads first. window: in window pixels (true) or in the current node's space (a widget's draw).
 inline void text(const std::wstring &s, float x, float y, float size, const Color &ink, int align = 0,
@@ -927,7 +935,7 @@ inline void drawPanel(GameController &g, plasma::Node *n)
             const Rect box{r.x, r.b() + 8.f * k, r.w, 52.f * k};
             card(box, 0, 0);
             text(L"Join code", box.cx(), box.y + 19.f * k, 9.f, rgba(.74f, .80f, .90f), 1, true, 2.f);
-            text(code.c_str(), box.cx(), box.y + 40.f * k, 15.f, rgba(1, 1, 1), 1, true, 2.f);
+            text(code.c_str(), box.cx(), box.y + 40.f * k, fitSize(code,15.f,box.w-12.f*k), rgba(1, 1, 1), 1, true, 2.f);
         }
     }
 }
@@ -975,7 +983,7 @@ inline void drawCell(GameController &g, plasma::Node *n, bool wide)
     const int rarity = filled && rare(&stack->item) ? stack->item.rarity : -1;
     const bool hover = inside(r) && g.isCursorVisible();
     if (!wide) {
-        well(r, hover, rarity, !filled);
+        if (!vanilla::on()) well(r, hover, rarity, !filled);
         if (filled && info.list && g.m_player && info.list->m_inventory == &g.m_player->m_inventory &&
             fresh_pickup::highlighted(stack->item, hover)) {
             auto wash = inset(r, float(kr(2)));
@@ -995,24 +1003,26 @@ inline void drawCell(GameController &g, plasma::Node *n, bool wide)
         if (smithy::forgeRows(g, first, count) && info.index >= (int)first && info.index < (int)(first + count))
             kind = smithy::forgeKind(size_t(info.index) - first);
     }
-    Color top = rgba(.135f, .155f, .205f, filled ? .94f : .40f), low = rgba(.105f, .120f, .160f, filled ? .94f : .40f);
-    if (hover) { top = lift(top, 1.45f); low = lift(low, 1.4f); }
-    if (kind >= 0) { top = mix(top, rgba(.30f, .19f, .12f, .92f), .55f); low = mix(low, rgba(.20f, .12f, .08f, .92f), .55f); }
-    rounded(strip, kr(3), hover ? rgba(.86f, .97f, 1.f) : alpha(pal::edge, .9f));
-    rounded(inset(strip, float(kr(1.5f))), kr(2), top, low);
-    if (filled && !(vanilla::on() && kind < 0)) { // patch 757: Alpha's rows carry no stripe
-        Color stripe = rarity >= 0 ? rarityTone(rarity) : rgba(.42f, .48f, .58f, .8f);
-        if (kind == 0) stripe = pal::good;
-        else if (kind == 1) stripe = pal::muted;
-        else if (kind == 2) stripe = pal::ember;
-        else if (kind == 3) stripe = pal::accent;
-        fill(strip.r() - 6.f * k, strip.y + 4 * k, 3 * k, strip.h - 8 * k, stripe);
+    if (!vanilla::on()) {
+        Color top = rgba(.135f, .155f, .205f, filled ? .94f : .40f), low = rgba(.105f, .120f, .160f, filled ? .94f : .40f);
+        if (hover) { top = lift(top, 1.45f); low = lift(low, 1.4f); }
+        if (kind >= 0) { top = mix(top, rgba(.30f, .19f, .12f, .92f), .55f); low = mix(low, rgba(.20f, .12f, .08f, .92f), .55f); }
+        rounded(strip, kr(3), hover ? rgba(.86f, .97f, 1.f) : alpha(pal::edge, .9f));
+        rounded(inset(strip, float(kr(1.5f))), kr(2), top, low);
+        if (filled) {
+            Color stripe = rarity >= 0 ? rarityTone(rarity) : rgba(.42f, .48f, .58f, .8f);
+            if (kind == 0) stripe = pal::good;
+            else if (kind == 1) stripe = pal::muted;
+            else if (kind == 2) stripe = pal::ember;
+            else if (kind == 3) stripe = pal::accent;
+            fill(strip.r() - 6.f * k, strip.y + 4 * k, 3 * k, strip.h - 8 * k, stripe);
+        }
+        well(socket, hover, rarity, !filled);
+        if (filled) wellAura(socket, &stack->item, info.index * 31 + 7919); // 2.2.39
     }
-    well(socket, hover, rarity, !filled);
-    if (filled) wellAura(socket, &stack->item, info.index * 31 + 7919); // 2.2.39
     if (kind >= 0) {
         static const wchar_t *kinds[] = {L"Ready to collect", L"On the anvil", L"Commission", L"Upgrade"};
-        text(kinds[kind], strip.r() - 12.f * k, strip.y + 12.f * k, 8.f, kind == 0 ? pal::good : kind == 2 ? pal::ember : pal::muted, 2,
+        text(kinds[kind], strip.r() - 12.f * k, strip.y + 12.f * k, fitSize(kinds[kind],8.f,78.f*k), kind == 0 ? pal::good : kind == 2 ? pal::ember : pal::muted, 2,
              true, 1.5f);
     }
 }
@@ -1079,11 +1089,10 @@ inline void drawEdit(plasma::Node *n)
 // gives it Alpha's black ink, made for Alpha's light field; on the skin's dark well it vanished.
 // It is written like every other menu text: the dark stroke first (here), then plasma's own pass
 // draws the fill, which editTextInk keeps white.
-// Patch 757: under the vanilla look the typing is Alpha's black again, on Alpha's light field.
 inline void editTextInk(plasma::TextShape *t)
 {
     const auto &c = t->m_color.value().m_elements;
-    const float want = ui_style::vanilla() ? 0.f : 1.f;
+    const float want = 1.f;
     if (std::fabs(c[0] - want) < .01f && std::fabs(c[1] - want) < .01f && std::fabs(c[2] - want) < .01f && c[3] > .99f) return;
     t->m_color = plasma::Vector<4, float>(want, want, want, 1.f);
     t->m_strokeColor = plasma::Vector<4, float>(0.f, 0.f, 0.f, 1.f);
@@ -1096,7 +1105,7 @@ inline void drawEditText(plasma::Node *n)
     if (!shape || shape->getType() != plasma::SHAPE_TEXT) return;
     auto *t = static_cast<plasma::TextShape *>(shape);
     editTextInk(t);
-    if (!t->m_font || t->m_string.value().empty() || ui_style::vanilla()) return;
+    if (!t->m_font || t->m_string.value().empty()) return;
     // The labels above the fields stroke 3 px at 12 px; the same share at the field's own size.
     const float stroke = (std::max)(2.f, (std::min)(3.f, t->m_pixelSize * .25f));
     const float dark[] = {.02f, .03f, .05f, .90f}, clear[] = {0, 0, 0, 0};
@@ -1124,11 +1133,19 @@ inline void drawEquip(GameController &g, plasma::Node *n)
         // The background's widget is not always a SpriteWidget; only trust a real one.
         if (auto *sprite = dynamic_cast<SpriteWidget *>(bg->widget())) item = sprite->m_item;
     const bool worn = item && item->category != ItemCategoryNone;
-    if (vanilla::on()) vanilla::slot(r, inside(r) && g.isCursorVisible()); // patch 757
-    else well(r, inside(r) && g.isCursorVisible(), worn && rare(item) ? item->rarity : -1, !worn);
+    if (!vanilla::on()) well(r, inside(r) && g.isCursorVisible(), worn && rare(item) ? item->rarity : -1, !worn);
     int index = -1;
     for (int i = 0; i < (int)g.m_equipmentBoxes.size(); ++i)
         if (g.m_equipmentBoxes[i] == n) { index = i; break; }
+    if (vanilla::on()) {
+        if (index < 0) return;
+        static const wchar_t *hands[] = {L"Left Weapon", L"Right Weapon", L"Left Ring", L"Right Ring"};
+        const std::wstring label = index < 4 ? hands[index] : index == 5 ? L"Shoulder" : equipCaption(index);
+        const bool right = (index & 1) != 0;
+        text(label, right ? r.x - 6.f*K() : r.r() + 6.f*K(), r.cy() + 3.f*K(),
+             fitSize(label, 9.f, 106.f*K()), vanilla::tone::white, right ? 2 : 0, true, 2.f);
+        return;
+    }
     if (worn) wellAura(r, item, 4001 + index * 53); // 2.2.39
     if (!worn && !vanilla::on()) {
         // An empty slot shows a faint cross.
@@ -1215,10 +1232,25 @@ inline bool hook(plasma::Node *n)
     if (!game || !s.engine) return false;
     syncLook(); // patch 757
     GameController &g = *game;
-    // Return control to Plasma before suppressing any shape. Alpha's actual
-    // frames, cell meshes, icon borders and text are still in the live PLX tree.
-    if (ui_style::vanilla()) return false;
     const int role = n->skinRole();
+    // Retain the native frames and cells. Dynamic item cards, slot labels
+    // and editable text still need to match the active layout.
+    if (ui_style::vanilla()) {
+        auto dynamicPanel = [&](plasma::Node *p) {
+            return p && (p == g.m_systemPanel || p == g.m_optionsPanel || p == g.m_voxelPanel);
+        };
+        if (role == RoleHidden) {
+            auto *parent = n->getParent();
+            // The original slots have two caption nodes. Only our measured
+            // caption is wanted, even when a template starts out hidden.
+            return (n->getShape() && n->getShape()->getType() == plasma::SHAPE_TEXT) ||
+                   (parent && parent->skinRole() == RoleTooltip) || dynamicPanel(parent);
+        }
+        // Keep Nova's join code, bench and settings titles, new-item
+        // highlights and forge order status alongside the Alpha controls.
+        if (role != RoleEditText && role != RoleTooltip && role != RoleEquipSlot &&
+            role != RoleCell && role != RoleWideCell && !(role == RolePanel && dynamicPanel(n))) return false;
+    }
     if (role == RoleHidden) return true;
     if (role == RoleEditText) {
         // The stroke goes under plasma's own fill pass, which still draws (and the caret with it).
@@ -1240,8 +1272,8 @@ inline bool hook(plasma::Node *n)
     bool skip = true;
     switch (role) {
     case RolePanel: s.alpha = 1.f; drawPanel(g, n); break;
-    case RoleCell: drawCell(g, n, false); break;
-    case RoleWideCell: drawCell(g, n, true); break;
+    case RoleCell: drawCell(g, n, false); skip = !vanilla::on(); break;
+    case RoleWideCell: drawCell(g, n, true); skip = !vanilla::on(); break;
     case RoleSelector: drawSelector(ownRect(n)); break;
     case RoleTab: s.alpha = 1.f; drawTab(g, n); skip = false; break;
     case RoleArrowUp: drawArrow(n, 0); break;
@@ -1259,7 +1291,7 @@ inline bool hook(plasma::Node *n)
         break;
     }
     case RoleEdit: s.alpha = 1.f; drawEdit(n); break;
-    case RoleEquipSlot: s.alpha = 1.f; drawEquip(g, n); break;
+    case RoleEquipSlot: s.alpha = 1.f; drawEquip(g, n); skip = !vanilla::on(); break;
     case RoleIconPlate:
         s.alpha = 1.f;
         drawIconPlate(n);

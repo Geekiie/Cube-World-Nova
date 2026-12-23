@@ -17,9 +17,9 @@ inline bool on() { return ui_style::vanilla(); }
 namespace tone {
 const Color edge{0.f, 0.f, 0.f, .90f};
 const Color white{1.f, 1.f, 1.f, 1.f};
-const Color glass{0.f, 0.f, 0.f, .64f};
+const Color glass{0.f, 0.f, 0.f, .72f};
 const Color darkGlass{0.f, 0.f, 0.f, .78f};
-const Color thinGlass{0.f, 0.f, 0.f, .48f};
+const Color thinGlass{0.f, 0.f, 0.f, .68f};
 const Color cyan{.40f, .96f, 1.f, 1.f};
 const Color green{.28f, .86f, .30f, 1.f};
 const Color slot{.62f, .62f, .62f, .16f};
@@ -120,7 +120,7 @@ inline void tabPlate(const Rect &icon, bool selected, bool hover)
 inline void textTab(const Rect &q, const std::wstring &label, bool selected, bool hover, bool window)
 {
     box(q, selected ? rgba(0, 0, 0, .40f) : tone::glass, selected ? tone::green : hover ? tone::cyan : tone::white, 1.f, 1.f);
-    text(label, q.cx(), q.y + q.h * .5f + 4.f * K(), 10.f, hover && !selected ? tone::cyan : tone::white, 1, window, 2.f);
+    text(label, q.cx(), q.y + q.h * .5f + 4.f * K(), fitSize(label, 10.f, q.w - 6.f*K()), hover && !selected ? tone::cyan : tone::white, 1, window, 2.f);
 }
 // A scroll or step arrow: a white triangle on a black one, cyan under the pointer.
 inline void arrowButton(const Rect &r, int dir, bool hover)

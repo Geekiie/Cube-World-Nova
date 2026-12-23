@@ -5,7 +5,6 @@
 #include "cube/Creature.h"
 #include "cube/StatCurves.h"
 #include "cube/TravelLessons.h"
-#include "cube/InterfaceStyle.h"
 #include "plasma/FontEngine.h"
 #include "plasma/Font.h"
 #include "plasma/Engine.h"
@@ -40,9 +39,6 @@ SkillWidget::SkillWidget(plasma::Engine *engine, plasma::Node *node, GameControl
 // bottom (their hit strips are the bottom 30 pixels); colours RGBA.
 void SkillWidget::draw()
 {
-    // Keep the PLX panel. The skill book draws the current page over it and
-    // owns edits, including the original travel skills on the first page.
-    if (ui_style::vanilla() && m_game->m_player && m_game->m_player->m_playerData) return;
     std::wstringstream text;
     text << L"Skills";
     m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, 15.0f, 25.0f, 12.0f, 3.0f,

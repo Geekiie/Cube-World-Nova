@@ -223,8 +223,6 @@ plasma::Texture *nodeIcon(GameController &g, const Node &n, int spec)
 struct Hit { skin::Rect r; int id = 0; };
 struct View {
     bool wasOpen = false, iconsMade = false;
-    bool overview = false;
-    skin::Rect home;
     int tab = TreeClass;
     Ranks pending{};
     float zoom = 1.f, panX = 0.f, panY = 0.f;
@@ -1273,8 +1271,7 @@ void opened(GameController &g)
     View &v = view();
     v.pending = b->ranks;
     v.reader.remember(*g.m_player,g.m_selectedCharacter);
-    v.overview = ui_style::vanilla();
-    if (v.overview) v.tab = TreeClass;
+    if (ui_style::vanilla()) { v.tab = TreeClass; v.zoom = 1.f; v.panX = v.panY = 0.f; }
     v.focused=0;v.rankKey=0;
     v.confirm = 0;
     v.dragging = false;
@@ -1520,7 +1517,7 @@ bool wheel(GameController &g, int delta)
     View &v = view();
     if (!inside(g, v.box)) return false;
     v.focused=0;
-    if (!ui_style::vanilla() && inside(g, v.canvas)) {
+    if (inside(g, v.canvas)) {
         const float before = v.zoom;
         v.zoom = std::clamp(v.zoom * (delta > 0 ? 1.1f : 1.f / 1.1f), .6f, 1.6f);
         // Zoom about the pointer: the point under it stays put.
@@ -1607,7 +1604,6 @@ bool key(GameController &g, unsigned char key)
     }
     if (v.picking>=0 && (key==VK_RETURN || key==VK_BACK || key==VK_TAB || key==VK_UP || key==VK_DOWN))return true;
     if (key==VK_UP || key==VK_DOWN || key==VK_TAB) {
-        v.overview=false;
         const bool back=key==VK_UP || (key==VK_TAB && (GetKeyState(VK_SHIFT)&0x8000));
         v.focused=book_nav::next(me.m_entityData.classType,v.tab,v.focused?v.focused:v.hovered,back);
         const auto pointer=g.m_engine->getPointer();v.focusMouseX=pointer[0];v.focusMouseY=pointer[1];
@@ -1633,7 +1629,6 @@ bool key(GameController &g, unsigned char key)
         }
     }
     if (key == VK_LEFT || key == VK_RIGHT) {
-        v.overview=false;
         v.tab = nextTab(me, v.tab, key == VK_LEFT ? -1 : 1);
         if(v.focused)v.focused=book_nav::next(me.m_entityData.classType,v.tab,0,false);
         v.hovered=0;v.confirm=0;
@@ -1680,15 +1675,9 @@ bool click(GameController &g, int button)
         v.picking = -1;
         if (onPicker) return true;
     }
-    if (left && ui_style::vanilla() && inside(g,v.home)) {
-        v.overview=true; v.tab=TreeClass; v.confirm=0; v.hovered=0;
-        g.playSound(SoundMenuTab);
-        return true;
-    }
     // Tabs.
     for (int i = 0; i < TreeCount; ++i)
         if (left && inside(g, v.tabs[i])) {
-            v.overview=false;
             if (v.tab != i) { v.tab = i; v.panX = v.panY = 0.f; v.confirm = 0; g.playSound(SoundMenuTab); }
             return true;
         }
@@ -1814,7 +1803,7 @@ bool click(GameController &g, int button)
         return true;
     }
     // A press on the trees' open ground starts a drag.
-    if (!ui_style::vanilla() && inside(g, v.canvas)) {
+    if (inside(g, v.canvas)) {
         v.dragging = true;
         v.dragMoved = false;
         const auto p = g.m_engine->getPointer();
@@ -1860,11 +1849,11 @@ void draw(GameController &g)
     const skin::Rect rail{x + pad, y + headerH + 10.f * k, railW, H - headerH - footH - 20.f * k};
     v.canvas = skin::Rect{rail.r() + 10.f * k, rail.y, x + W - pad - rail.r() - 10.f * k, rail.h};
     const int cls = e.classType, spec = e.specialization;
+    if (!tabShown(me, v.tab)) v.tab = TreeClass;
     const int tree = treeOf(v.tab);
     const int tabSpec = specOfTab(v.tab);
     const bool otherSpec = tabSpec >= 0 && tabSpec != spec;
     // 2.2.19: the pool of the tree shown (the class trees share the level points; a general tree has its own).
-    if (!tabShown(me, v.tab)) v.tab = TreeClass;
     const bool generalTab = general(tree);
     const int earned = generalTab ? generalEarned(me, tree) : classEarned(me);
     const int spentNow = generalTab ? treeSpent(v.pending, tree, cls, spec) : classSpent(v.pending, cls, spec);
@@ -1872,13 +1861,10 @@ void draw(GameController &g)
     // A learned ability pressed in the tree becomes a drag once the pointer moves.
     if (v.dragNode && !v.dragLive && std::fabs(pointer[0] - v.pressX) + std::fabs(pointer[1] - v.pressY) > 6.f) v.dragLive = true;
     auto label = [&](const skin::Rect &r, const std::wstring &t, bool on) {
-        skin::text(t, r.cx(), r.y + r.h * .5f + 4.f * k, 9.f, on ? skin::pal::ink : skin::rgba(.55f, .60f, .68f), 1, true, 2.f);
+        skin::text(t, r.cx(), r.y + r.h * .5f + 4.f * k, skin::fitSize(t,9.f,r.w-8.f*k), on ? skin::pal::ink : skin::rgba(.55f, .60f, .68f), 1, true, 2.f);
     };
     const Node *hoveredNode = nullptr;
     skin::Rect focusRect;
-    if (ui_style::vanilla()) {
-        drawAlphaBook(g, me, b, v, hoveredNode, focusRect);
-    } else {
     // ---- card, banner ----
     skin::card(v.box, 0, 4);
     const float bw = float(skin::kr(1.5f));
@@ -1913,11 +1899,13 @@ void draw(GameController &g)
         const skin::Rect &r = v.tabs[i];
         if (!r.ok()) continue;
         const float is = r.h - 10.f * k;
-        skin::image(icon(g, treeGlyph(i, cls), treeTone(i, cls)), r.x + 9.f * k, r.y + 5.f * k, is, is, 1.f);
         const int ts = specOfTab(i);
+        auto *image = ui_style::vanilla() && ts >= 0 ? g.m_specializationIcons[{cls,ts}] : nullptr;
+        if (!image) image = icon(g, treeGlyph(i, cls), treeTone(i, cls));
+        skin::image(image, r.x + 9.f * k, r.y + 5.f * k, is, is, 1.f);
         const bool dim = ts >= 0 && ts != spec;
         const std::wstring name = treeName(i, cls);
-        skin::text(name, r.x + 14.f * k + is, r.y + r.h * .5f + 4.f * k, 9.f, dim ? skin::rgba(.62f, .66f, .74f) : skin::pal::ink, 0, true, 2.f);
+        skin::text(name, r.x + 14.f * k + is, r.y + r.h * .5f + 4.f * k, skin::fitSize(name,9.f,r.w-is-54.f*k), dim ? skin::rgba(.62f, .66f, .74f) : skin::pal::ink, 0, true, 2.f);
         const int pts = dim ? 0 : treeSpent(v.pending, i, cls, spec);
         // 2.2.19: a general tree with a point to spend shows it ("+2"); its practice fills a thin bar below.
         const int spare = general(i) ? generalEarned(me, i) - pts : 0;
@@ -1938,7 +1926,7 @@ void draw(GameController &g)
     // At zoom 1 the whole tree fits the canvas (seven tiers and the keystones below them; 2.2.222: a class or
     // specialization tree's eighth, the ultimate, below those).
     const int rows = tierRows(tree);
-    const float fitY = (std::min)(70.f * k, (v.canvas.h - 70.f * k) / (float(rows) - .35f));
+    const float fitY = alpha_layout::tierPitch(v.canvas.h, k, rows, b.notice || otherSpec);
     const float sx = (std::min)(104.f * k, v.canvas.w / 5.4f) * z, sy = fitY * z, s = 44.f * k * (fitY / (70.f * k)) * z;
     const float labelW = 70.f * k;
     const float gridW = 4.f * sx;
@@ -2013,27 +2001,31 @@ void draw(GameController &g)
         const bool over = (v.focused?v.focused==n.id:inside(g, q)) && !v.dragging;
         if(v.focused==n.id)focusRect=q;
         if (over) { v.hovered = n.id; hoveredNode = &n; }
-        const int r = skin::kr(n.kind == KindKeystone ? 8 : n.kind == KindActive ? 7 : 5);
-        // The plate: the tree's colour once learned, a quiet pulse while it can be learned.
-        skin::Color rim = rank > 0 ? (rank >= n.ranks ? skin::pal::gold : toneColor(n.tone, 2)) :
-                          open ? skin::mix(skin::rgba(.55f, .62f, .74f), skin::pal::accent, .35f + .35f * skin::pulse(3.f)) :
-                                 skin::rgba(.28f, .31f, .38f);
-        if (over) rim = skin::rgba(.90f, .98f, 1.f);
-        if (n.kind == KindKeystone) skin::rounded(skin::grow(q, 4.f * k), r + 3, skin::rgba(1.f, .84f, .40f, rank > 0 ? .55f : .22f));
-        if (ultimateHere) {
-            // A halo of the tree's own colour (a slow breath while it can be learned) inside a gold band.
-            const float breath = rank > 0 ? .55f : open ? .30f + .25f * skin::pulse(1.6f) : .14f;
-            skin::rounded(skin::grow(q, 7.f * k), r + 6, toneColor(n.tone, 0, breath));
-            skin::rounded(skin::grow(q, 4.f * k), r + 3, skin::rgba(1.f, .84f, .40f, rank > 0 ? .85f : .40f));
+        if (ui_style::vanilla()) {
+            alphaPlate(q, over, open, rank, committed, ultimateHere);
+        } else {
+            const int r = skin::kr(n.kind == KindKeystone ? 8 : n.kind == KindActive ? 7 : 5);
+            // The plate: the tree's colour once learned, a quiet pulse while it can be learned.
+            skin::Color rim = rank > 0 ? (rank >= n.ranks ? skin::pal::gold : toneColor(n.tone, 2)) :
+                              open ? skin::mix(skin::rgba(.55f, .62f, .74f), skin::pal::accent, .35f + .35f * skin::pulse(3.f)) :
+                                     skin::rgba(.28f, .31f, .38f);
+            if (over) rim = skin::rgba(.90f, .98f, 1.f);
+            if (n.kind == KindKeystone) skin::rounded(skin::grow(q, 4.f * k), r + 3, skin::rgba(1.f, .84f, .40f, rank > 0 ? .55f : .22f));
+            if (ultimateHere) {
+                // A halo of the tree's own colour (a slow breath while it can be learned) inside a gold band.
+                const float breath = rank > 0 ? .55f : open ? .30f + .25f * skin::pulse(1.6f) : .14f;
+                skin::rounded(skin::grow(q, 7.f * k), r + 6, toneColor(n.tone, 0, breath));
+                skin::rounded(skin::grow(q, 4.f * k), r + 3, skin::rgba(1.f, .84f, .40f, rank > 0 ? .85f : .40f));
+            }
+            skin::rounded(skin::grow(q, 1.f), r + 1, skin::alpha(skin::pal::edge, .95f));
+            skin::rounded(q, r, rim);
+            const skin::Rect in = skin::inset(q, float(skin::kr(2)));
+            const skin::Color fillTop = rank > 0 ? skin::mix(toneColor(n.tone, 1, .96f), skin::rgba(.05f, .06f, .09f, .96f), .45f) : skin::rgba(.07f, .08f, .11f, .94f);
+            const skin::Color fillLow = rank > 0 ? skin::mix(toneColor(n.tone, 1, .96f), skin::rgba(.02f, .03f, .05f, .96f), .70f) : skin::rgba(.04f, .05f, .07f, .94f);
+            skin::rounded(in, (std::max)(1, r - 2), fillTop, fillLow);
+            if (n.kind == KindActive) skin::outline(skin::inset(q, float(skin::kr(3))), (std::max)(1, r - 3), skin::rgba(1.f, .84f, .40f, rank > 0 ? .85f : .35f));
+            if (rank > committed) skin::rounded(in, (std::max)(1, r - 2), skin::rgba(.45f, .90f, 1.f, .16f), skin::rgba(.45f, .90f, 1.f, .05f));
         }
-        skin::rounded(skin::grow(q, 1.f), r + 1, skin::alpha(skin::pal::edge, .95f));
-        skin::rounded(q, r, rim);
-        const skin::Rect in = skin::inset(q, float(skin::kr(2)));
-        const skin::Color fillTop = rank > 0 ? skin::mix(toneColor(n.tone, 1, .96f), skin::rgba(.05f, .06f, .09f, .96f), .45f) : skin::rgba(.07f, .08f, .11f, .94f);
-        const skin::Color fillLow = rank > 0 ? skin::mix(toneColor(n.tone, 1, .96f), skin::rgba(.02f, .03f, .05f, .96f), .70f) : skin::rgba(.04f, .05f, .07f, .94f);
-        skin::rounded(in, (std::max)(1, r - 2), fillTop, fillLow);
-        if (n.kind == KindActive) skin::outline(skin::inset(q, float(skin::kr(3))), (std::max)(1, r - 3), skin::rgba(1.f, .84f, .40f, rank > 0 ? .85f : .35f));
-        if (rank > committed) skin::rounded(in, (std::max)(1, r - 2), skin::rgba(.45f, .90f, 1.f, .16f), skin::rgba(.45f, .90f, 1.f, .05f));
         if (n.kind == KindUpgrade) {
             const float t = std::floor(7.f * k * z);
             skin::fill(q.x - 2.f * k, q.y - 2.f * k, t + 4.f * k, t + 4.f * k, skin::alpha(skin::pal::edge, .9f));
@@ -2108,7 +2100,8 @@ void draw(GameController &g)
     for (const auto &d : icons) {
         const bool over = d.n == hoveredNode;
         const float held = skin::hoverFor(&v, int(d.n->id), over);
-        plasma::Texture *picture = nodeIcon(g, *d.n, tabSpec >= 0 ? tabSpec : spec);
+        plasma::Texture *picture = ui_style::vanilla() ? alphaTravelIcon(g, *d.n) : nullptr;
+        if (!picture) picture = nodeIcon(g, *d.n, tabSpec >= 0 ? tabSpec : spec);
         if (!over) { skin::image(picture, d.r.x, d.r.y, d.r.w, d.r.h, d.alpha); continue; }
         const float grow = 1.f + .10f * skin::wobblePop(held);
         skin::imageTilted(picture, d.r.cx(), d.r.cy(), d.r.w * grow, d.r.h * grow, skin::wobbleTilt(held), d.alpha);
@@ -2186,14 +2179,16 @@ void draw(GameController &g)
         if (!otherSpec) skin::text(std::to_wstring(pts) + L" points in this tree", v.canvas.r() - 12.f * k, v.canvas.b() - 26.f * k, 8.f, skin::pal::muted, 2, true, 2.f);
     }
     if (b.notice) {
-        skin::text(L"Your skill book was updated: your class points were returned, " + std::to_wstring((std::max)(0, classEarned(me) - classSpent(v.pending, cls, spec))) +
-                       L" to spend. The character trees grow by practice.",
-                   strip.x + 10.f * k, strip.y + 17.f * k, 9.f, skin::rgba(1.f, .92f, .70f), 0, true, 2.f);
+        const auto note = L"Class points returned. " + std::to_wstring((std::max)(0, classEarned(me) - classSpent(v.pending, cls, spec))) +
+                          L" to spend. Character skills grow with practice.";
+        skin::text(note, strip.x + 10.f*k, strip.y + 17.f*k, skin::fitSize(note,9.f,v.ok.x-strip.x-18.f*k),
+                   skin::rgba(1.f,.92f,.70f), 0, true, 2.f);
         label(v.ok, L"OK", true);
     } else if (otherSpec) {
         const int cost = specializationCost(me);
-        skin::text(std::wstring(L"Your specialization is ") + specName(cls, spec) + L"; this tree takes points once you change.",
-                   strip.x + 10.f * k, strip.y + 17.f * k, 9.f, skin::pal::muted, 0, true, 2.f);
+        const auto note = std::wstring(L"You are a ") + specName(cls,spec) + L". Switch to spend points here.";
+        skin::text(note, strip.x + 10.f*k, strip.y + 17.f*k, skin::fitSize(note,9.f,v.choose.x-strip.x-18.f*k),
+                   skin::pal::muted, 0, true, 2.f);
         label(v.choose, v.confirm == 3 ? L"Click again to confirm" : std::wstring(L"Become a ") + specName(cls, tabSpec), cost == 0 || master);
         if (cost > 0) skin::coins(cost, v.choose.r() - 4.f * k, v.choose.b() + 13.f * k, 8.f, true);
     }
@@ -2202,7 +2197,6 @@ void draw(GameController &g)
         // 2.2.222: above the corner's tree title and point count (a long word ran into the title).
         skin::text(dialog_menu::fitLabel(v.note, 9.f, v.canvas.w - 24.f * k), v.canvas.cx(), v.canvas.b() - 44.f * k, 9.f,
                    skin::rgba(1.f, .92f, .70f), 1, true, 2.f);
-    }
     // 2.2.19 the loadout picker: the learned abilities as a grid of icons above the key, with "Auto" and "Empty".
     v.picks.clear();
     v.picker = v.pickAuto = v.pickClear = skin::Rect{};
@@ -2260,7 +2254,7 @@ void draw(GameController &g)
     if (pickHover) tooltip(g, *pickHover, v.pending, b);
     else if (v.dragNode && v.dragLive) {}
     else if (hoveredNode) tooltip(g, *hoveredNode, otherSpec ? Ranks{} : v.pending, b, v.focused?&focusRect:nullptr);
-    else if (!ui_style::vanilla() && v.hoveredTab >= 0) {
+    else if (v.hoveredTab >= 0) {
         const int i = v.hoveredTab;
         std::wstring what;
         switch (i) {
