@@ -170,7 +170,7 @@ void InventoryWidget::draw()
             const float hovered = skin::hoverFor(this, m_tabIndex * 4096 + i, over);
             if (over) {
                 m_hoveredCell = plasma::Vector<2, int>(m_tabIndex, i);
-                scale *= 1.f + .5f * skin::wobblePop(hovered);
+                scale *= ui_style::vanilla() ? 1.5f : 1.f + .5f * skin::wobblePop(hovered);
                 turn[1] += skin::wobbleTilt(hovered);
             }
             if (tab[i].quantity != 0 || m_viewMode == InventoryViewCrafting || m_viewMode == InventoryViewVendor) {
@@ -217,7 +217,8 @@ void InventoryWidget::draw()
             m_game->m_device->SetRenderState(D3DRS_ZENABLE,FALSE);
         }
         // The header: the title at the left.
-        float titleSize = 11.f;
+        const bool alpha=ui_style::vanilla();
+        float titleSize = alpha ? 12.f : 11.f;
         std::wstring title;
         switch (m_viewMode) {
         case InventoryViewBag:
@@ -291,7 +292,7 @@ void InventoryWidget::draw()
             if (width > space)
                 titleSize *= space / width;
         }
-        skin::text(title, 14.f * k, 21.f * k, titleSize, skin::rgba(1.f, 1.f, 1.f), 0, false, 2.f);
+        skin::text(title, (alpha?15.f:14.f)*k, (alpha?25.f:21.f)*k, titleSize, skin::rgba(1.f, 1.f, 1.f), 0, false, alpha?3.f:2.f);
 
         // The header's note at the right: how many things the list holds; a smith's sections.
         if (m_viewMode == InventoryViewVendor && m_forgeCount > 0) {
@@ -311,7 +312,7 @@ void InventoryWidget::draw()
                 }
                 skin::textTab(q, labels[t], m_section == sections[t], over, false);
             }
-        } else {
+        } else if (!ui_style::vanilla()) {
             int held = 0;
             for (int slot = 0; slot < (kit?int(tab.size()):shownCount()); ++slot) {
                 const int i = kit?slot:shownIndex(slot);
@@ -341,14 +342,15 @@ void InventoryWidget::draw()
 
         // The footer: the bag's purse.
         if (m_viewMode == InventoryViewBag && m_footer > 0) {
-            const float y = getViewHeight() - 13.0f * k;
+            const float y = getViewHeight() - (alpha?10.f:13.f)*k;
             auto &choice=coin_drop::panel();
             const int balance=m_inventory->m_copperBalance;
             const bool enabled=m_game->m_player && m_inventory==&m_game->m_player->m_inventory &&
                 !m_inventory->m_cursor.quantity && m_game->m_player->m_entityData.hp>0.f;
             if(!enabled)choice={};
             auto button=[&](float x,float width,const std::wstring &label,bool active=true) {
-                const skin::Rect q{x*k,y-14.f*k,width*k,20.f*k};
+                const float fit=alpha?0.90f:1.f;
+                const skin::Rect q{x*k*fit,y-14.f*k,width*k*fit,20.f*k};
                 const bool over=active && local[0]>=q.x && local[0]<q.r() && local[1]>=q.y && local[1]<q.b();
                 skin::textTab(q,label,false,over,false);
                 return over && clicked;
@@ -780,7 +782,8 @@ void InventoryWidget::setTabNodes(const std::list<plasma::Node *> &tabNodes)
 void InventoryWidget::placeTabs()
 {
     const float k = UiScale();
-    float x = 10.f * k;
+    const bool alpha=ui_style::vanilla();
+    float x = (alpha ? 4.f : 10.f) * k;
     float y = 36.f * k;
     for (plasma::Node *tab : m_tabNodes) {
         skin::fitLeaf(tab);
@@ -789,8 +792,8 @@ void InventoryWidget::placeTabs()
             widget->moveTo(-widget->viewWidth() - 7.0f * k, y, true);
             y += widget->getViewHeight() + 10.0f * k;
         } else {
-            widget->moveTo(x, -widget->getViewHeight() - 7.0f * k, true);
-            x += widget->viewWidth() + 11.0f * k;
+            widget->moveTo(x, -widget->getViewHeight() - (alpha?3.f:7.f) * k, true);
+            x += widget->viewWidth() + (alpha?2.f:11.f) * k;
         }
     }
 }

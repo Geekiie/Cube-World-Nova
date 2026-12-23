@@ -1,3 +1,5 @@
+#include "cube/SessionClock.h"
+#include "plasma/SmoothMeshShape.h"
 #include "cube/widgets/SpeechWidget.h" // 2.2.224: whether a person's bubble is up (role signs give way)
 #include "cube/LanternHanger.h"
 #include "cube/FallingStars.h"
@@ -698,7 +700,7 @@ void GameController::drawVoxelDeath(const VoxelDeath &death,float range)
 void GameController::render()
 {
     crown_footing::View crownGround(m_drawPlayerOnly?nullptr:&m_world);
-    int startTime = timeGetTime();
+    const int startTime = session_clock::stamp();
     // The cloud sprite is tinted the sky's blue.
     Sprite *cloud = m_world.m_spriteManager.sprite(SpriteCloud02);
     if (cloud)

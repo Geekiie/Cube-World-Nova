@@ -96,13 +96,15 @@ void BlueprintPreviewWidget::draw()
     skin::useEngine(m_engine);
     const float k = skin::state().scale;
     const float width = viewWidth(), height = getViewHeight();
-    const float show = showcaseHeight(height);
-    const skin::Rect showcase{14.f * k, 40.f * k, width - 28.f * k, show};
+    const bool alpha = ui_style::vanilla();
+    const float show = alpha ? 120.f : showcaseHeight(height);
+    const skin::Rect showcase=alpha ? skin::Rect{width*.5f-60.f,50.f,120.f,120.f}
+                                    : skin::Rect{14.f * k, 40.f * k, width - 28.f * k, show};
     m_hoveredIngredientIndex = -1;
     m_hoveredItem.category = ItemCategoryNone;
     if (m_formula.result.category == ItemCategoryNone) {
-        skin::rounded(showcase, skin::kr(4), skin::rgba(.035f, .040f, .058f, .75f), skin::rgba(.075f, .085f, .115f, .75f));
-        skin::outline(showcase, skin::kr(4), skin::rgba(.50f, .58f, .70f, .50f));
+        if (!alpha) skin::rounded(showcase, skin::kr(4), skin::rgba(.035f, .040f, .058f, .75f), skin::rgba(.075f, .085f, .115f, .75f));
+        if (!alpha) skin::outline(showcase, skin::kr(4), skin::rgba(.50f, .58f, .70f, .50f));
         skin::text(L"Choose a recipe from the list", width * .5f, showcase.b() + 30.f * k, 10.f, skin::pal::muted, 1, false, 2.f);
         skin::flush(false);
         if (m_craftButton)
@@ -131,20 +133,26 @@ void BlueprintPreviewWidget::draw()
     const float footTop = height - 64.f * k;
     const int tileRows = (count + 1) / 2;
     const float pitch = tileRows > 0 ? (std::min)(46.f * k, (footTop - tileTop) / float(tileRows)) : 46.f * k;
-    const float tileHeight = (std::max)(30.f * k, pitch - 6.f * k);
-    skin::rounded(showcase, skin::kr(4), skin::rgba(.035f, .040f, .058f, .75f), skin::rgba(.075f, .085f, .115f, .75f));
-    skin::outline(showcase, skin::kr(4), skin::rgba(.50f, .58f, .70f, .50f));
+    const float tileHeight = alpha ? 40.f : (std::max)(30.f * k, pitch - 6.f * k);
+    // Alpha uses a single 45 px ingredient strip. Share coordinates for
+    // hovering, drawing and quantities. Leave room for a second row on long recipes.
+    auto ingredient = [&](int i) {
+        if (alpha) return skin::Rect{10.f+45.f*(i%7),height-130.f-60.f*((count-1)/7-i/7),40.f,40.f};
+        return skin::Rect{14.f*k+(i%2)*(tileWidth+8.f*k),tileTop+(i/2)*pitch,tileWidth,tileHeight};
+    };
+    if (!alpha) skin::rounded(showcase, skin::kr(4), skin::rgba(.035f, .040f, .058f, .75f), skin::rgba(.075f, .085f, .115f, .75f));
+    if (!alpha) skin::outline(showcase, skin::kr(4), skin::rgba(.50f, .58f, .70f, .50f));
     for (int i = 0; i < count; i++) {
-        const skin::Rect tile{14.f * k + (i % 2) * (tileWidth + 8.f * k), tileTop + (i / 2) * pitch, tileWidth, tileHeight};
+        const auto tile = ingredient(i);
         const bool over = pointer[0] >= tile.x && pointer[0] < tile.r() && pointer[1] >= tile.y && pointer[1] < tile.b();
-        skin::rounded(tile, skin::kr(3), over ? skin::rgba(.86f, .97f, 1.f) : skin::rgba(.30f, .35f, .45f, .9f));
-        skin::rounded(skin::inset(tile, float(skin::kr(1.5f))), skin::kr(2), skin::rgba(.135f, .155f, .205f, .94f),
+        if (!alpha) skin::rounded(tile, skin::kr(3), over ? skin::rgba(.86f, .97f, 1.f) : skin::rgba(.30f, .35f, .45f, .9f));
+        if (!alpha) skin::rounded(skin::inset(tile, float(skin::kr(1.5f))), skin::kr(2), skin::rgba(.135f, .155f, .205f, .94f),
                       skin::rgba(.105f, .120f, .160f, .94f));
         if (over) {
             m_hoveredIngredientIndex = i;
             m_hoveredItem = m_formula.ingredients[i].item;
         }
-        skin::well(skin::Rect{tile.x, tile.y, tile.h, tile.h}, over, -1, false);
+        if (!alpha) skin::well(skin::Rect{tile.x, tile.y, tile.h, tile.h}, over, -1, false);
     }
     skin::flush(false);
 
@@ -166,13 +174,13 @@ void BlueprintPreviewWidget::draw()
     float itemX = position[0] + showcase.cx();
     float itemY = position[1] + showcase.cy();
     int size = std::max(sprite->sizeX(), std::max(sprite->sizeY(), sprite->sizeZ()));
-    float scale = (show >= 130.f * k ? 0.07f : 0.05f) * k / size;
+    float scale = (alpha ? .06f : show >= 130.f * k ? 0.07f : 0.05f) * k / size;
     plasma::Matrix<float> view;
     view.identity();
     m_resultItemRotation[2] += m_engine->getFrameTime() * 0.02f;
     if (pointer[0] >= showcase.x && pointer[0] < showcase.r() && pointer[1] >= showcase.y && pointer[1] < showcase.b()) {
         m_hoveredItem = m_formula.result;
-        scale *= 1.25f;
+        scale *= alpha ? 1.5f : 1.25f;
     }
     plasma::Matrix<float> model;
     model.identity();
@@ -201,7 +209,7 @@ void BlueprintPreviewWidget::draw()
 
     // The ingredients' icons in their tiles.
     for (int i = 0; i < count; i++) {
-        const float tx = 14.f * k + (i % 2) * (tileWidth + 8.f * k), ty = tileTop + (i / 2) * pitch;
+        const float tx = ingredient(i).x, ty = ingredient(i).y;
         const float iconScale = (m_hoveredIngredientIndex == i ? 0.032f : 0.025f) * k;
         m_game->m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
         m_game->drawItem(position[0] + tx + tileHeight * .5f, position[1] + ty + tileHeight * .5f, m_game->m_previewRotation,
@@ -211,7 +219,7 @@ void BlueprintPreviewWidget::draw()
 
     // The name and the type line.
     bool missingIngredients = m_formula.ingredients.empty();
-    const float nameY = showcase.b() + 22.f * k;
+    const float nameY = alpha ? 30.f : showcase.b() + 22.f * k;
     if (known) {
         std::wstringstream text;
         text << m_game->m_world.createItemName(m_formula.result);
@@ -221,23 +229,29 @@ void BlueprintPreviewWidget::draw()
         const float nameWidth = skin::textWidth(text.str(), nameSize);
         if (nameWidth > width - 28.f * k && nameWidth > 0.f)
             nameSize = (std::max)(8.f, nameSize * (width - 28.f * k) / nameWidth);
-        skin::text(text.str(), width * .5f, nameY, nameSize, skin::rgba(ink[0], ink[1], ink[2], 1.f), 1, false, 2.f);
+        skin::text(text.str(), width * .5f, nameY, nameSize, alpha?skin::rgba(1,1,1):skin::rgba(ink[0], ink[1], ink[2], 1.f), 1, false, alpha?3.f:2.f);
         std::wstring type = std::wstring(m_formula.result.rarity > ItemRarityWhite ? skin::rarityName(m_formula.result.rarity) : L"") +
                             (m_formula.result.rarity > ItemRarityWhite ? L" " : L"") + kindOf(m_formula.result);
         if(wollay::measuredMaterial(m_formula.result) && m_formula.result.level>1)
             type+=L"   Makes "+std::to_wstring(m_formula.result.level);
-        skin::text(type, width * .5f, nameY + 16.f * k, 9.f, skin::pal::muted, 1, false, 2.f);
-        skin::section(L"INGREDIENTS", 14.f * k, tileTop - 10.f * k, width - 28.f * k, false);
+        if (!alpha || wollay::measuredMaterial(m_formula.result)) skin::text(type, width * .5f, nameY + 16.f * k, 9.f, skin::pal::muted, 1, false, 2.f);
+        if (!alpha) skin::section(L"INGREDIENTS", 14.f * k, tileTop - 10.f * k, width - 28.f * k, false);
 
         // How many of each ingredient the player holds of how many the formula needs, and its name.
         for (int i = 0; i < count; i++) {
-            const float tx = 14.f * k + (i % 2) * (tileWidth + 8.f * k), ty = tileTop + (i / 2) * pitch;
+            const float tx = ingredient(i).x, ty = ingredient(i).y;
             int needed = m_formula.ingredients[i].quantity;
             const int held=wollay::unitsInBag(m_game->m_player->m_inventory,m_formula.ingredients[i].item);
             if (held < needed)
                 missingIngredients = true;
             std::wstringstream amount;
             amount << held << L" / " << needed;
+            if (alpha) {
+                const std::wstring label=std::to_wstring(held)+L"/"+std::to_wstring(needed);
+                const float size=(std::min)(10.f,430.f/(std::max)(1.f,skin::textWidth(label,10.f)));
+                skin::text(label,tx+40.f,ty+55.f,size,held<needed?skin::rgba(1,1,1):skin::rgba(.25f,1,.25f),2,false,2.f);
+                continue;
+            }
             skin::text(amount.str(), tx + tileWidth - 8.f * k, ty + 15.f * k, 11.f, held < needed ? skin::pal::bad : skin::pal::good,
                        2, false, 2.f);
             std::wstring name = m_game->m_world.createItemName(m_formula.ingredients[i].item);

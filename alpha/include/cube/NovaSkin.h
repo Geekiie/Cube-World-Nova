@@ -1215,6 +1215,9 @@ inline bool hook(plasma::Node *n)
     if (!game || !s.engine) return false;
     syncLook(); // patch 757
     GameController &g = *game;
+    // Return control to Plasma before suppressing any shape. Alpha's actual
+    // frames, cell meshes, icon borders and text are still in the live PLX tree.
+    if (ui_style::vanilla()) return false;
     const int role = n->skinRole();
     if (role == RoleHidden) return true;
     if (role == RoleEditText) {

@@ -28,6 +28,14 @@ Nova is still growing, so this is a list of the kinds of things it adds rather t
 - **Multiplayer.** Easier hosting, a standalone dedicated server, and fights that scale with the size of the party.
 - **Modding.** A mod loader with a Lua scripting API and a native SDK, so Nova itself can be extended.
 
+## Skills and interface
+
+You earn two class points for each level after level 1. At level 20 you have 38 to share between your class and your active specialization. Each rank costs one point. Spend 20 in a tree to reach its ultimate at level 20. You can train past the old rank limits for smaller gains. Click a learned skill to train it again, or drag it to a key. The six general trees still grow through practice.
+
+When you open an older character, class ranks within the new budget stay in place. If the old build spent more, you get a free class reset and can reassign the new total. General practice and ranks are separate.
+
+Choose **Vanilla** in the interface settings for the Alpha inventory, equipment columns and compact skill panel. Select the class name or a specialization icon to open its tree. Use **Learn** to confirm changes.
+
 ## Requirements
 
 - Windows 10 or 11.
@@ -86,6 +94,8 @@ Many creatures and items in Nova are recolours or edits of models that come with
 | `plasma/`, `release/` | The other parts of Infinite Cubes, unchanged. Nova does not use them. |
 
 ## Credits and legal
+
+- Thanks to [coremaze](https://github.com/coremaze) for the [Cube World System Time Overflow Fix](https://github.com/coremaze/Cube-World-System-Time-Overflow-Fix). Nova uses the same idea in the client and server. A monotonic clock counts milliseconds from startup, so long Windows uptime no longer affects the game timer. No separate DLL is required.
 
 - Cube World is © Picroma. This repository contains none of its original programs, data files, models, sounds or music. The programs in `nova/prebuilt/` are Nova's, compiled from the source in `alpha/`; they do nothing without the data files of your own copy of the game. The sounds, music, images and translations here were made for Nova, and so were the models stored here. Models that build on the game's own are stored only as Nova's changes and are completed from your copy of the game.
 - This repository is a fork of the [Infinite Cubes](https://github.com/coremaze/Infinite-Cubes) decompilation by coremaze, and all credit for the decompilation goes to that project. `alpha/` is its Cube World Alpha source with Nova's changes; `plasma/` and `release/` are unchanged. As that project says, you must own the game to use it.

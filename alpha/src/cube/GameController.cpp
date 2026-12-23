@@ -1,3 +1,4 @@
+#include "cube/SessionClock.h"
 #include "cube/MarketProduceDisplay.h"
 #include "cube/ShopWares.h"
 #include "cube/ZoneSurvey.h"
@@ -406,7 +407,7 @@ static float meshReach(int preference)
 }
 enum {
     InitialSeed = 123
-}; // replaced by timeGetTime before the world is set up
+}; // replaced by the menu seed before the world is set up
 enum {
     PlantSpriteSlots = PlantCaveGrowth+cave_foliage::Looks*cave_foliage::Kinds
 }; // m_plantSprites, by plant type
@@ -1671,12 +1672,11 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
     // within a memory budget set by the render distance, meshes at most one chunk per pass, and saves
     // the character once a minute in a local world.
     m_chunkThread = StartThread([this]() {
-        static int lastSave;
+        static std::uint64_t lastSave;
         unsigned streetTurn=0;
         std::vector<NearbyChunk> slots;
         plasma::Vector<2,int> sortedOrigin;
         bool sorted=false;
-        timeGetTime(); // the result is not used
         while (m_running) {
             if (m_deviceResetPending.load()) { Sleep(ChunkThreadSleep); continue; } // 2.2.15: let a device reset in
             bool meshedThisPass = false; // 2.2.222: a busy pass goes straight on to the next chunk
@@ -1798,7 +1798,7 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                 probe.used = used; probe.budget = budget; probe.waiting = waiting; probe.evicted = evicted;
                 probe.unmeshable = unmeshable; probe.nearestWaiting = nearestWaiting;
             }
-            int now = timeGetTime();
+            std::uint64_t now = session_clock::milliseconds();
             if (now - lastSave > 60000 && !m_world.getName().empty() && m_running) {
                 saveCharacter(m_selectedCharacter, m_player);
                 lastSave = now;
@@ -1818,7 +1818,7 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
     // centres on, then, ten times, the nearest zone within 10 whose map tile is missing or out of
     // date, and unloads distant tiles once a second.
     m_mapThread = StartThread([this]() {
-        int lastUnload = timeGetTime();
+        std::uint64_t lastUnload = session_clock::milliseconds();
         while (m_running) {
             if (m_deviceResetPending.load()) { Sleep(MapThreadSleep); continue; } // 2.2.15: let a device reset in
             EnterCriticalSection(&m_mapUpdateLock);
@@ -1898,7 +1898,7 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                 // The shape of the local land, a few samples per pass (LandShape.inl).
                 m_worldMap.surveyLandShape();
             }
-            int now = timeGetTime();
+            std::uint64_t now = session_clock::milliseconds();
             if (now - lastUnload > 1000) {
                 lastUnload = now;
                 m_worldMap.cleanUp(centre[0], centre[1]);
@@ -1914,7 +1914,7 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
     // zones, regions and records far from every request; after a world change it sets the world up
     // again, adds it to the saved worlds and places the player.
     m_zoneGenerationThread = StartThread([this]() {
-        int lastCleanup = timeGetTime();
+        std::uint64_t lastCleanup = session_clock::milliseconds();
         unsigned streetTurn=0;
         // The unload sweep visits only the region box that can hold loaded regions: the regions
         // found loaded last time plus three regions around every request, and the whole
@@ -2028,7 +2028,7 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                 // falls sites), one town a pass, here instead of on the frame.
                 rumors::service(m_world);
             }
-            int now = timeGetTime();
+            std::uint64_t now = session_clock::milliseconds();
             if (worldChanged || now - lastCleanup > 1000) {
                 NOVA_SPAN(ZoneCleanup);
                 lastCleanup = now;
@@ -3113,7 +3113,7 @@ void GameController::connect(const std::string &address)
             std::map<long long, Creature::EntityData> previous;
             bool receivedMapWorld = false;
             bool disconnected = false;
-            int lastTick = 0;
+            std::uint64_t lastTick = 0;
             std::set<long long> updated;
             timeBeginPeriod(1);
             while (m_connected && !disconnected) {
@@ -3122,8 +3122,8 @@ void GameController::connect(const std::string &address)
                     break;
                 if (packetId == PacketEntitiesEnd) {
                     // The time between two server ticks.
-                    static int tickTime;
-                    int now = timeGetTime();
+                    static std::uint64_t tickTime;
+                    std::uint64_t now = session_clock::milliseconds();
                     m_world.enterRegions();
                     if (lastTick)
                         tickTime = now - lastTick;
@@ -3625,7 +3625,7 @@ void GameController::connect(const std::string &address)
             Creature::EntityData sent;
             bool failed = false;
             timeBeginPeriod(1);
-            unsigned zoneTime = timeGetTime()-1001u;
+            auto zoneTime = session_clock::milliseconds()-1001u;
             while (m_connected && !failed) {
                 if (!nova::sendMessages(m_socket)) break;
                 int packetId = PacketEntityData;
@@ -3718,8 +3718,8 @@ void GameController::connect(const std::string &address)
                     std::list<plasma::Vector<2, int>> zoneRequests(m_zoneRequests);
                     std::list<plasma::Vector<2, int>> regionRequests(m_regionRequests);
                     LeaveCriticalSection(&m_streamingLock);
-                    int now = timeGetTime();
-                    if (unsigned(now) - zoneTime > 1000u) {
+                    std::uint64_t now = session_clock::milliseconds();
+                    if (now - zoneTime > 1000u) {
                         zoneTime = now;
                         for (std::list<plasma::Vector<2, int>>::iterator it = zoneRequests.begin();
                              it != zoneRequests.end(); ++it) {
@@ -3747,9 +3747,9 @@ void GameController::connect(const std::string &address)
                             }
                         }
                     }
-                    static int lastTick;
+                    static std::uint64_t lastTick;
                     if (now - lastTick < 20)
-                        Sleep(lastTick - now + 20);
+                        Sleep(DWORD(20 - (now - lastTick)));
                     lastTick = now;
                 }
             }
@@ -3978,11 +3978,11 @@ void GameController::disconnect(bool interrupted)
         m_gameScreen->setVisible(false);
         m_mapOpen=false;
         m_startScreen->setVisible(false);
-        changeWorld(timeGetTime(),"");
+        changeWorld(int(GetTickCount64() & 0x7fffffff),"");
         showConnectScreen();
         m_connectionErrorNode->setText(L"Connection lost. Rejoin to return to the saved place.");
     } else if (serverKeepsWorld) {
-        changeWorld(timeGetTime(),""); // the menu's own world; the callers show the start screen
+        changeWorld(int(GetTickCount64() & 0x7fffffff),""); // the menu's own world; the callers show the start screen
     } else {
         changeWorld(m_world.m_seed,m_world.m_name);
     }
@@ -5323,7 +5323,7 @@ void GameController::handleButtonUp(int button)
             for (int i = 0; i < (int)m_characters.size(); ++i)
                 loadCharacter(i, m_characters[i]);
             m_startScreen->setVisible(true);
-            changeWorld(timeGetTime(), "");
+            changeWorld(int(GetTickCount64() & 0x7fffffff), "");
             m_targetCameraDistance = 0;
             m_cameraDistance = 0;
             m_targetCameraRotation[0] = TitleCameraPitch;
@@ -5508,9 +5508,9 @@ void GameController::handleKeyUp(unsigned char key)
 void GameController::handleMouseMove(float x, float y)
 {
     Controller::handleMouseMove(x, y);
-    static int lastTime = timeGetTime();
-    int now = timeGetTime();
-    int milliseconds = now - lastTime;
+    static std::uint64_t lastTime = session_clock::milliseconds();
+    std::uint64_t now = session_clock::milliseconds();
+    int milliseconds = int((std::min)(std::uint64_t(2147483647), now - lastTime));
     lastTime = now;
     static float smoothedY;
     float previousY = smoothedY;
@@ -8329,7 +8329,7 @@ void GameController::update(int elapsed)
         if(m_connected)disconnect(true);
         else {
             m_gameScreen->setVisible(false);m_startScreen->setVisible(false);m_mapOpen=false;
-            changeWorld(timeGetTime(),"");
+            changeWorld(int(GetTickCount64() & 0x7fffffff),"");
             m_worldListScreen->setVisible(true);
             m_connectionErrorNode->setParent(m_worldListScreen);
         }
@@ -8461,14 +8461,14 @@ void GameController::update(int elapsed)
     if (m_loadedMeshRadius < 0.0001f || worldChangePending())
         m_loadedMeshRadius = 0.0001f;
     if (const wchar_t *probePath = _wgetenv(L"NOVA_PLAYTEST_UI")) {
-        static int lastSight = 0;
-        const int nowSight = int(timeGetTime());
+        static std::uint64_t lastSight = 0;
+        const auto nowSight = session_clock::milliseconds();
         if (*probePath && nowSight - lastSight > 2000) {
             lastSight = nowSight;
             const auto &probe = streamingProbe();
             const auto &sight = menu_backdrop::sightProbe();
             if (FILE *f = _wfopen((std::wstring(probePath) + L".sight.txt").c_str(), L"a")) {
-                fprintf(f, "%d mesh_radius %.0f view_radius %.0f used %lld budget %lld waiting %d evicted %d unmeshable %d nearest_waiting_chunks %.1f fog %.0f meshed_sight %.0f country %.0f haze %.2f\n",
+                fprintf(f, "%llu mesh_radius %.0f view_radius %.0f used %lld budget %lld waiting %d evicted %d unmeshable %d nearest_waiting_chunks %.1f fog %.0f meshed_sight %.0f country %.0f haze %.2f\n",
                         nowSight, m_loadedMeshRadius, m_viewRadius, probe.used.load(), probe.budget.load(), probe.waiting.load(),
                         probe.evicted.load(), probe.unmeshable.load(), std::sqrt(float(probe.nearestWaiting.load())),
                         sight.fog.load(), sight.meshed.load(), sight.country.load(), sight.haze.load());
@@ -8553,7 +8553,7 @@ void GameController::update(int elapsed)
         if (menu_backdrop::rerollWanted().exchange(false)) {
             // A menu world in snow or ash country: the next seed (MenuBackdrop.h reroll).
             menu_backdrop::reroll();
-            changeWorld(timeGetTime(), "");
+            changeWorld(int(GetTickCount64() & 0x7fffffff), "");
         } else {
             const auto shot = menu_backdrop::titleShot(m_world);
             // 2.2.222g: the lookout's stone circle (MenuStage.h), laid once its zones are here.
@@ -8563,7 +8563,7 @@ void GameController::update(int elapsed)
                 m_world.leaveZones();
                 if (laid) {
                     const auto place = menu_backdrop::site(m_world);
-                    const int stamp = timeGetTime();
+                    const int stamp = session_clock::stamp();
                     for (int cx = (place.x - 26) / BlocksPerChunk; cx <= (place.x + 26) / BlocksPerChunk; ++cx)
                         for (int cy = (place.y - 26) / BlocksPerChunk; cy <= (place.y + 26) / BlocksPerChunk; ++cy) {
                             Chunk &chunk = m_chunks[(cy % m_viewDistance) * m_viewDistance + cx % m_viewDistance];
@@ -8978,15 +8978,15 @@ void GameController::update(int elapsed)
 
     // The audio engine's housekeeping, and every ten seconds the font engine drops the glyphs it has
     // not drawn since.
-    int now = timeGetTime();
-    Sprite::frame(now); // 2.2.16: also releases the Direct3D buffers worker threads let go of
+    std::uint64_t now = session_clock::milliseconds();
+    Sprite::frame(session_clock::stamp()); // 2.2.16: also releases the Direct3D buffers worker threads let go of
     m_audio->cleanUp();
     m_audio->update();
     // 2.2.17 (FREEZES F; "the game freezes almost every time I talk to an npc"): every glyph is a texture
     // of its own, rasterised by FreeType (twice for the stroked menu text). Collected every 10 s, the talk
     // card's and the speech bubble's sizes were dropped between two conversations and the next one
     // rebuilt hundreds of glyph textures on the frame. A glyph now stays 5 to 10 minutes after its last use.
-    static int lastGlyphCollection;
+    static std::uint64_t lastGlyphCollection;
     if (now - lastGlyphCollection > 300000) {
         m_engine->getFontEngine()->collectUnusedGlyphs();
         lastGlyphCollection = now;
@@ -9281,13 +9281,13 @@ void GameController::update(int elapsed)
     // the bag unless another page takes its place; its slots show on its Gear page.
     menus::arrange(*this);
     const bool sheetOpen = m_inventoryNode->isVisible() && menus::sheetShown();
-    m_equipmentOpen = sheetOpen && static_cast<CharacterWidget *>(m_characterWidget)->m_page == CharacterWidget::PageGear;
-    m_characterWidget->m_node->m_parent->setVisible(sheetOpen);
+    m_equipmentOpen = sheetOpen && (ui_style::vanilla() || static_cast<CharacterWidget *>(m_characterWidget)->m_page == CharacterWidget::PageGear);
+    m_characterWidget->m_node->m_parent->setVisible(sheetOpen && (!ui_style::vanilla() ||
+        !(m_tradePanel->isVisible() || m_craftingNode->isVisible() || m_enchantPanel->isVisible() || m_adaptionPanel->isVisible())));
     for (std::vector<plasma::Node *>::iterator it = m_equipmentBoxes.begin(); it != m_equipmentBoxes.end(); it++) {
         (*it)->setVisible(m_equipmentOpen);
-        // Alpha's labels beside the slots give way to the sheet's captions under each slot
-        // (NovaSkin.h); setText changes only shown nodes, so this runs while they show.
-        (*it)->setText(L"");
+        // The native slot text is hidden by Nova's skin hook and restored
+        // by Plasma automatically when the player selects Vanilla.
     }
     Equipment &equipment = m_player->m_entityData.equipment;
     SpriteManager &sprites = m_world.m_spriteManager;
@@ -9646,7 +9646,7 @@ void GameController::update(int elapsed)
     // has fewer than five points is greyed.
     // 2.2.18: the skill book (SkillTreeView.inl) stands in for Alpha's one-page screen, whose nodes stay hidden.
     const bool skillBook = skill_view::replaces(*this);
-    m_skillPanel->setVisible(m_skillsOpen && !skillBook);
+    m_skillPanel->setVisible(m_skillsOpen && (!skillBook || ui_style::vanilla()));
     m_previewWidget->m_skill = -1;
     m_previewWidget->m_specialization = -1;
     if (m_skillsOpen && !skillBook) {
@@ -9867,6 +9867,9 @@ void GameController::update(int elapsed)
             m_specializationButtons[i]->setVisible(false);
     }
     m_skillButtons[SkillClassAbilityFourth]->setVisible(m_skillsOpen && !skillBook && fourthArt(player.classType, player.specialization) != AbilityNone);
+
+    if (m_skillsOpen && skillBook && ui_style::vanilla())
+        skill_view::prepareAlphaButtons(*this);
 
     // The game menu's buttons brighten under the pointer. 2.2.12: the bar shows the menus that can
     // open now, centred (NovaMenuBar.h).
@@ -10154,17 +10157,8 @@ void GameController::update(int elapsed)
                 // 2.2.20 (the player: "I still leveled up and got xp too fast"): 2 a coin level, times the world's difficulty.
                 m_player->m_entityData.xp += kill_xp::scaled(float(it->item.level) * 2.f);
                 m_player->applyLevelUps(&m_world);
-                // 2.2.18: a completed Alpha mission is worth a skill point (SkillTree.h pointsEarned, up to 60).
-                if (m_player->m_playerData) {
-                    auto &book = m_player->m_playerData->skills;
-                    skill_tree::practice(*m_player, skill_tree::PracticeTrade, skill_tree::pace::Mission); // 2.2.19: a finished quest is Trade & Social practice
-                    if (book.missionPoints < 60) {
-                        ++book.missionPoints;
-                        book.touch();
-                        // 2.2.39: told in runes, not a chat line (NovaUiFeel.h).
-                        ui_feel::runes(L"Mission complete", L"One more skill point (X)", ui_feel::ToneLevel);
-                    }
-                }
+                // Mission rewards contribute practice only. Class points come from levels.
+                skill_tree::practice(*m_player, skill_tree::PracticeTrade, skill_tree::pace::Mission);
             }
             if (creature == m_player && it->item.category == ItemCategoryManaCube) {
                 m_player->m_entityData.manaCubeCount++;
@@ -12493,7 +12487,7 @@ void GameController::update(int elapsed)
             if(cx>=0 && cy>=0 && cx<ChunksPerWorld && cy<ChunksPerWorld)dirtyChunks.emplace(cx,cy);
         }
     }
-    int remeshTime=timeGetTime();
+    int remeshTime=session_clock::stamp();
     for (const auto &cell:dirtyChunks) {
         const int x=cell.first,y=cell.second;
         Chunk &chunk=m_chunks[(y%m_viewDistance)*m_viewDistance+x%m_viewDistance];
@@ -14802,14 +14796,14 @@ void GameController::update(int elapsed)
                 };
                 if (element_arts::isArt(m_barAbilities[i])) {
                     if(skill_tree::strokeHeld(*m_player))continue;
-                    int rank = 1;
+                    float rank = 1.f;
                     if (const skill_tree::Book *book = skill_tree::bookOf(*m_player)) {
                         int count = 0;
                         const skill_tree::Node *all = skill_tree::catalog(count);
                         for (int n = 0; n < count; ++n)
                             if (all[n].ability == m_barAbilities[i] &&
                                 skill_tree::belongs(all[n], m_player->m_entityData.classType, m_player->m_entityData.specialization))
-                                rank = (std::max)(rank, (int)book->ranks[all[n].id]);
+                                rank = (std::max)(rank, skill_tree::strength(all[n], book->ranks[all[n].id]));
                     }
                     // Patch 749: the art's pose (ElementArts.h) is drawn by the same rule as a technique's.
                     if (element_arts::use(m_world, *m_player, m_barAbilities[i], 1.0f + 0.2f * float(rank - 1), updates))
@@ -14818,7 +14812,8 @@ void GameController::update(int elapsed)
                     continue;
                 }
                 if (skill_tree::isTechnique(m_barAbilities[i])) {
-                    skill_tree::useTechnique(m_world, *m_player, m_barAbilities[i], updates);
+                    const skill_tree::CastRay castRay{m_cameraFocus, cursorRay, rayDistance >= 0.f ? rayDistance : 60.f};
+                    skill_tree::useTechnique(m_world, *m_player, m_barAbilities[i], updates, &castRay);
                     keepPressed();
                     continue;
                 }

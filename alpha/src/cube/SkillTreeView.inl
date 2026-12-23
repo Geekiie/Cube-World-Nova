@@ -223,6 +223,8 @@ plasma::Texture *nodeIcon(GameController &g, const Node &n, int spec)
 struct Hit { skin::Rect r; int id = 0; };
 struct View {
     bool wasOpen = false, iconsMade = false;
+    bool overview = false;
+    skin::Rect home;
     int tab = TreeClass;
     Ranks pending{};
     float zoom = 1.f, panX = 0.f, panY = 0.f;
@@ -363,8 +365,11 @@ void tooltip(GameController &g, const Node &n, const Ranks &pending, const Book 
     auto add = [&](const std::wstring &text, const skin::Color &c) {
         for (const auto &l : dialog_menu::wrapText(text, size, width - 24.f * k, 6)) lines.push_back({l, c});
     };
-    if (rank > 0) add((rank == n.ranks ? L"" : L"Now: ") + describe(n, rank), skin::pal::ink);
-    if (rank < n.ranks) add((rank > 0 ? L"Next rank: " : L"") + describe(n, rank + 1), rank > 0 ? skin::pal::muted : skin::pal::ink);
+    if (rank > 0) add(L"Now: " + describe(n, rank), skin::pal::ink);
+    const auto next = describe(n, rank + 1);
+    if (rank == 0 || next != describe(n, rank))
+        add((rank > 0 ? L"Next: " : L"") + next, rank > 0 ? skin::pal::muted : skin::pal::ink);
+    add(L"Smaller gains after rank " + std::to_wstring(n.ranks) + L".", skin::pal::gold);
     // An active's cost and recovery.
     if (n.e1 == FxAbUnlock) {
         std::wstring numbers;
@@ -375,7 +380,7 @@ void tooltip(GameController &g, const Node &n, const Ranks &pending, const Book 
             numbers = L"Recovers in " + number(float(cd) / 1000.f, 1) + L" s";
             if (mana > .001f) numbers += L"  -  costs " + number(mana * 100.f, 0) + L"% mana";
         } else if (n.ability > 0) {
-            const int points = (std::max)(1, int(std::lround(n.v2 * float((std::max)(1, rank)))));
+            const int points = (std::max)(1, int(std::lround(n.v2 * strength(n, (std::max)(1, rank)))));
             const int cd = me.cooldown(n.ability, points);
             if (cd > 0) numbers = L"Recovers in " + number(float(cd) / 1000.f, 1) + L" s";
         }
@@ -392,7 +397,7 @@ void tooltip(GameController &g, const Node &n, const Ranks &pending, const Book 
                           L"Drag it onto a key below, or press its bound key", skin::rgba(1.f, .88f, .58f));
         }
     }
-    if (why != Open && why != MaxRank) {
+    if (why != Open) {
         std::wstring need = blockText(why);
         if (why == NeedsLevel) need += L" (level " + std::to_wstring(tierLevel(n.row)) + L")";
         if (why == NeedsTier) need += L" (" + std::to_wstring(tierNeed(n.tree, n.row)) + L" in the tiers above)";
@@ -415,7 +420,7 @@ void tooltip(GameController &g, const Node &n, const Ranks &pending, const Book 
     skin::fill(q.x + 6.f * k, q.y + 6.f * k, float(skin::kr(3)), head - 12.f * k, toneColor(n.tone));
     skin::flush(true, true);
     skin::text(n.name, q.x + pad + 4.f * k, q.y + 19.f * k, 12.f, skin::pal::ink, 0, true, 2.f);
-    std::wstring sub = std::wstring(kindName(ultimateNode(n) ? KindUltimateLabel : n.kind)) + L"   RANK " + std::to_wstring(rank) + L"/" + std::to_wstring(n.ranks);
+    std::wstring sub = std::wstring(kindName(ultimateNode(n) ? KindUltimateLabel : n.kind)) + L"   RANK " + std::to_wstring(rank);
     if (price(n) > 1) sub += L"   " + std::to_wstring(n.cost) + L" POINTS A RANK";
     skin::text(sub, q.x + pad + 4.f * k, q.y + 32.f * k, 8.f, toneColor(n.tone, 2), 0, true, 2.f);
     float ly = q.y + head + 9.f * k;
@@ -1268,6 +1273,8 @@ void opened(GameController &g)
     View &v = view();
     v.pending = b->ranks;
     v.reader.remember(*g.m_player,g.m_selectedCharacter);
+    v.overview = ui_style::vanilla();
+    if (v.overview) v.tab = TreeClass;
     v.focused=0;v.rankKey=0;
     v.confirm = 0;
     v.dragging = false;
@@ -1513,7 +1520,7 @@ bool wheel(GameController &g, int delta)
     View &v = view();
     if (!inside(g, v.box)) return false;
     v.focused=0;
-    if (inside(g, v.canvas)) {
+    if (!ui_style::vanilla() && inside(g, v.canvas)) {
         const float before = v.zoom;
         v.zoom = std::clamp(v.zoom * (delta > 0 ? 1.1f : 1.f / 1.1f), .6f, 1.6f);
         // Zoom about the pointer: the point under it stays put.
@@ -1526,6 +1533,7 @@ bool wheel(GameController &g, int delta)
     return true;
 }
 
+void stageRank(GameController &g,const Node &choice,bool left);
 void release(GameController &g, int button)
 {
     if (button != plasma::MOUSE_BUTTON_LEFT) return;
@@ -1553,7 +1561,12 @@ void release(GameController &g, int button)
             }
     } else if (v.dragNode && !v.dragLive && g.m_skillsOpen) {
         if (v.dragSlot>=0) v.picking=v.dragSlot;
-        else say(L"Drag it onto a key below, or press its bound key.");
+        else for (const auto &h : v.nodes) {
+            if (h.id == v.dragNode && inside(g,h.r)) {
+                if (const Node *n=node(h.id)) stageRank(g,*n,true);
+                break;
+            }
+        }
     }
     v.dragSlot=-1;
     v.dragNode = 0;
@@ -1594,6 +1607,7 @@ bool key(GameController &g, unsigned char key)
     }
     if (v.picking>=0 && (key==VK_RETURN || key==VK_BACK || key==VK_TAB || key==VK_UP || key==VK_DOWN))return true;
     if (key==VK_UP || key==VK_DOWN || key==VK_TAB) {
+        v.overview=false;
         const bool back=key==VK_UP || (key==VK_TAB && (GetKeyState(VK_SHIFT)&0x8000));
         v.focused=book_nav::next(me.m_entityData.classType,v.tab,v.focused?v.focused:v.hovered,back);
         const auto pointer=g.m_engine->getPointer();v.focusMouseX=pointer[0];v.focusMouseY=pointer[1];
@@ -1619,6 +1633,7 @@ bool key(GameController &g, unsigned char key)
         }
     }
     if (key == VK_LEFT || key == VK_RIGHT) {
+        v.overview=false;
         v.tab = nextTab(me, v.tab, key == VK_LEFT ? -1 : 1);
         if(v.focused)v.focused=book_nav::next(me.m_entityData.classType,v.tab,0,false);
         v.hovered=0;v.confirm=0;
@@ -1634,7 +1649,7 @@ bool click(GameController &g, int button)
 {
     if (!g.m_skillsOpen || !replaces(g)) return false;
     View &v = view();
-    if (!inside(g, v.box)) return false;
+    if (!inside(g, v.box) && !(v.picking>=0 && inside(g,v.picker))) return false;
     v.focused=0;
     Creature &me = *g.m_player;
     Book &b = me.m_playerData->skills;
@@ -1665,9 +1680,15 @@ bool click(GameController &g, int button)
         v.picking = -1;
         if (onPicker) return true;
     }
+    if (left && ui_style::vanilla() && inside(g,v.home)) {
+        v.overview=true; v.tab=TreeClass; v.confirm=0; v.hovered=0;
+        g.playSound(SoundMenuTab);
+        return true;
+    }
     // Tabs.
     for (int i = 0; i < TreeCount; ++i)
         if (left && inside(g, v.tabs[i])) {
+            v.overview=false;
             if (v.tab != i) { v.tab = i; v.panX = v.panY = 0.f; v.confirm = 0; g.playSound(SoundMenuTab); }
             return true;
         }
@@ -1711,7 +1732,7 @@ bool click(GameController &g, int button)
         if (!inside(g, h.r)) continue;
         const Node *n = node(h.id);
         if (!n) return true;
-        // A learned ability: pressed to be dragged onto a key (a press without a drag does nothing more).
+        // A learned ability: pressed to be dragged onto a key (a click without a drag trains the next rank).
         if (left && n->kind == KindActive && v.pending[n->id] > 0 && belongs(*n, e.classType, e.specialization)) {
             const auto p = g.m_engine->getPointer();
             v.dragSlot=-1; v.dragNode = n->id;
@@ -1793,7 +1814,7 @@ bool click(GameController &g, int button)
         return true;
     }
     // A press on the trees' open ground starts a drag.
-    if (inside(g, v.canvas)) {
+    if (!ui_style::vanilla() && inside(g, v.canvas)) {
         v.dragging = true;
         v.dragMoved = false;
         const auto p = g.m_engine->getPointer();
@@ -1802,6 +1823,8 @@ bool click(GameController &g, int button)
     }
     return true;
 }
+
+#include "AlphaSkillPages.inl"
 
 void draw(GameController &g)
 {
@@ -1848,6 +1871,14 @@ void draw(GameController &g)
     const int available = earned - spentNow;
     // A learned ability pressed in the tree becomes a drag once the pointer moves.
     if (v.dragNode && !v.dragLive && std::fabs(pointer[0] - v.pressX) + std::fabs(pointer[1] - v.pressY) > 6.f) v.dragLive = true;
+    auto label = [&](const skin::Rect &r, const std::wstring &t, bool on) {
+        skin::text(t, r.cx(), r.y + r.h * .5f + 4.f * k, 9.f, on ? skin::pal::ink : skin::rgba(.55f, .60f, .68f), 1, true, 2.f);
+    };
+    const Node *hoveredNode = nullptr;
+    skin::Rect focusRect;
+    if (ui_style::vanilla()) {
+        drawAlphaBook(g, me, b, v, hoveredNode, focusRect);
+    } else {
     // ---- card, banner ----
     skin::card(v.box, 0, 4);
     const float bw = float(skin::kr(1.5f));
@@ -1959,8 +1990,6 @@ void draw(GameController &g)
     // Nodes.
     v.nodes.clear();
     v.hovered = 0;
-    const Node *hoveredNode = nullptr;
-    skin::Rect focusRect;
     struct Drawn { const Node *n; skin::Rect r; float alpha; };
     std::vector<Drawn> icons;
     std::vector<std::pair<skin::Rect, std::wstring>> badges;
@@ -1986,7 +2015,7 @@ void draw(GameController &g)
         if (over) { v.hovered = n.id; hoveredNode = &n; }
         const int r = skin::kr(n.kind == KindKeystone ? 8 : n.kind == KindActive ? 7 : 5);
         // The plate: the tree's colour once learned, a quiet pulse while it can be learned.
-        skin::Color rim = rank > 0 ? (rank == n.ranks ? skin::pal::gold : toneColor(n.tone, 2)) :
+        skin::Color rim = rank > 0 ? (rank >= n.ranks ? skin::pal::gold : toneColor(n.tone, 2)) :
                           open ? skin::mix(skin::rgba(.55f, .62f, .74f), skin::pal::accent, .35f + .35f * skin::pulse(3.f)) :
                                  skin::rgba(.28f, .31f, .38f);
         if (over) rim = skin::rgba(.90f, .98f, 1.f);
@@ -2015,11 +2044,11 @@ void draw(GameController &g)
         const float pad2 = std::floor(size * .16f);
         icons.push_back(Drawn{&n, skin::Rect{q.x + pad2, q.y + pad2, q.w - 2.f * pad2, q.h - 2.f * pad2}, ia});
         if (n.ranks > 1 || rank > 0) {
-            const std::wstring t = std::to_wstring(rank) + L"/" + std::to_wstring(n.ranks);
+            const std::wstring t = std::to_wstring(rank);
             const float bwid = skin::textWidth(t, 7.f) + 6.f * k, bh = 11.f * k;
             const skin::Rect br{q.r() - bwid + 3.f * k, q.b() - bh + 3.f * k, bwid, bh};
             skin::rounded(br, skin::kr(3), skin::rgba(.02f, .03f, .05f, .92f));
-            skin::outline(br, skin::kr(3), rank == n.ranks ? skin::pal::gold : skin::rgba(.55f, .62f, .74f, .7f));
+            skin::outline(br, skin::kr(3), rank >= n.ranks ? skin::pal::gold : skin::rgba(.55f, .62f, .74f, .7f));
             badges.push_back({br, t});
         }
     }
@@ -2103,9 +2132,6 @@ void draw(GameController &g)
     }
 
     const bool master = g.isClassMasterNearby();
-    auto label = [&](const skin::Rect &r, const std::wstring &t, bool on) {
-        skin::text(t, r.cx(), r.y + r.h * .5f + 4.f * k, 9.f, on ? skin::pal::ink : skin::rgba(.55f, .60f, .68f), 1, true, 2.f);
-    };
     label(v.learn, pendingNow ? L"Learn (" + std::to_wstring(pointsSpent(v.pending, cls, spec) - pointsSpent(b.ranks, cls, spec)) + L")" : L"Learn", pendingNow);
     label(v.undo, L"Undo", pendingNow);
     label(v.resetTree, L"Unlearn tree", master);
@@ -2126,7 +2152,7 @@ void draw(GameController &g)
     skin::text(sub, titleX, y + 40.f * k, 9.f, skin::rgba(1.f, .90f, .66f), 0, true, 2.f);
     skin::text(std::to_wstring((std::max)(0, available)), x + W - pad - 4.f * k, y + 30.f * k, 18.f, available > 0 ? skin::pal::gold : skin::pal::muted, 2, true, 2.5f);
     const float numW = skin::textWidth(std::to_wstring((std::max)(0, available)), 18.f);
-    // 2.2.19: whose points: the class trees' (by level and deeds) or this general tree's (by practice).
+    // 2.2.19: whose points: the class trees' (by level) or this general tree's (by practice).
     if (generalTab) {
         const float share = practiceProgress(b.xp[tree - TreeSurvival]);
         skin::text(std::wstring(treeName(tree, cls)) + (available == 1 ? L" point to spend" : L" points to spend"), x + W - pad - numW - 12.f * k,
@@ -2136,8 +2162,7 @@ void draw(GameController &g)
     } else {
         skin::text(std::wstring(className(cls)) + (available == 1 ? L" point to spend" : L" points to spend"), x + W - pad - numW - 12.f * k,
                    y + 24.f * k, 9.f, skin::pal::ink, 2, true, 2.f);
-        const int bonus = (std::min)(60, b.bossPoints) + (std::min)(60, b.missionPoints) + (std::min)(40, b.keeperPoints);
-        skin::text(std::to_wstring(earned) + L" earned by level" + (bonus ? L", " + std::to_wstring(bonus) + L" of them from bosses and deeds" : std::wstring()),
+        skin::text(std::to_wstring(earned) + L" earned   -   " + std::to_wstring(ClassPointsPerLevel) + L" per level gained",
                    x + W - pad - numW - 12.f * k, y + 38.f * k, 8.f, skin::pal::muted, 2, true, 2.f);
     }
     // Tier labels.
@@ -2177,6 +2202,7 @@ void draw(GameController &g)
         // 2.2.222: above the corner's tree title and point count (a long word ran into the title).
         skin::text(dialog_menu::fitLabel(v.note, 9.f, v.canvas.w - 24.f * k), v.canvas.cx(), v.canvas.b() - 44.f * k, 9.f,
                    skin::rgba(1.f, .92f, .70f), 1, true, 2.f);
+    }
     // 2.2.19 the loadout picker: the learned abilities as a grid of icons above the key, with "Auto" and "Empty".
     v.picks.clear();
     v.picker = v.pickAuto = v.pickClear = skin::Rect{};
@@ -2190,7 +2216,7 @@ void draw(GameController &g)
         const float pw = (std::max)(250.f * k, float(cols) * (cell + gap) - gap + 2.f * padP);
         const float ph = 30.f * k + float(rows) * (cell + gap) + 34.f * k + (learned ? 0.f : 18.f * k);
         const skin::Rect key = v.keyRects[v.picking];
-        float px = std::clamp(key.x - 8.f * k, x + pad, x + W - pad - pw);
+        float px = std::clamp(key.x - 8.f * k, 4.f, (std::max)(4.f, float(g.m_windowWidth)-4.f-pw));
         const float py = (std::max)(y + 8.f * k, key.y - ph - 10.f * k);
         v.picker = skin::Rect{px, py, pw, ph};
         skin::card(v.picker, 0, 1);
@@ -2234,7 +2260,7 @@ void draw(GameController &g)
     if (pickHover) tooltip(g, *pickHover, v.pending, b);
     else if (v.dragNode && v.dragLive) {}
     else if (hoveredNode) tooltip(g, *hoveredNode, otherSpec ? Ranks{} : v.pending, b, v.focused?&focusRect:nullptr);
-    else if (v.hoveredTab >= 0) {
+    else if (!ui_style::vanilla() && v.hoveredTab >= 0) {
         const int i = v.hoveredTab;
         std::wstring what;
         switch (i) {

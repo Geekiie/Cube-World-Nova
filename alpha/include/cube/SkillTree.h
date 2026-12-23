@@ -19,16 +19,15 @@
 //   - for everyone: Survival, Movement, Crafting & Gathering, Trade & Social, Exploration, Combat.
 // Each tree is five columns by seven tiers. A tier needs points spent in the tiers above it (in that tree:
 // two per tier in the class trees, three in the general ones); a class tree's tier also needs character
-// level 1 + 2 x tier. Nodes have ranks, one prerequisite, and the last tier is a choice of two keystones.
+// level 1 + 2 x tier. Nodes have ranks, one prerequisite, and the last tier is two independent keystones.
 // 2.2.19: the class trees are mostly ABILITIES (Alpha's own and Nova techniques, each with its own shape,
 // pose and look; upgrades change what one does), with a few passives and keystones that change play. Any four
 // learned abilities go on the ability keys (the book's loadout strip).
-// Points: class trees: 1 + level + level / 5, one per four mana cubes (Alpha), one for each boss felled
-// and each Alpha mission completed (up to 60 each) and two for each floor keeper (40). General trees: each
-// earns its own by practice (Book::xp; generalEarned), on a growing curve.
+// Two class points per level gained. General trees progress by practice.
 #include "cube/Creature.h"
 #include "cube/CreatureIds.h"
 #include "cube/SkillIds.h"
+#include "cube/TravelLessons.h"
 #include "cube/SoundIds.h"
 #include "cube/BootWear.h"
 #include "cube/SkillTreeBook.h"
@@ -569,7 +568,7 @@ inline const Node *catalog(int &count)
         {6, ClassNone, TreeSurvival, 4, 2, 3, 1, 3, 1, KindPassive, 0, GClock, ToneRed, FxRegenDelay, 1.f, FxNone, 0, 0, L"Quick Mending", L"Recovery out of combat begins %1 sooner."},
         {7, ClassNone, TreeSurvival, 1, 3, 3, 1, 2, 1, KindPassive, 0, GFeather, ToneRed, FxFallHeight, 4.f, FxFallDamage, .15f, 0, L"Sure-Footed", L"Falls of %1 more are harmless, and longer falls hurt %2 less."},
         {8, ClassNone, TreeSurvival, 3, 3, 3, 1, 5, 1, KindPassive, 0, GFlask, ToneRed, FxPotion, .12f, FxNone, 0, 0, L"Field Medic", L"Drinks restore %1 more health, mana and stamina."},
-        {9, ClassNone, TreeSurvival, 2, 3, 3, 1, 5, 1, KindActive, 0, GPlus, ToneRed, FxAbUnlock, 1.f, FxAbDamage, .2f, tid(TkBandage), L"Bandage", L"Bind your wounds: heal 12% of your health at once and 1% more every second for 8 s. Each rank after the first is %2 stronger."},
+        {9, ClassNone, TreeSurvival, 2, 3, 3, 1, 5, 1, KindActive, 0, GPlus, ToneRed, FxAbUnlock, 1.f, FxAbDamage, .2f, tid(TkBandage), L"Bandage", L"Bind your wounds: heal 12% of your health at once and 1% more every second for 8 s. Training bonus: %2."},
         {10, ClassNone, TreeSurvival, 0, 4, 3, 1, 4, 1, KindPassive, 0, GAnchor, ToneRed, FxStunResist, .12f, FxNone, 0, 0, L"Steadfast", L"Stuns on you are %1 shorter."},
         {11, ClassNone, TreeSurvival, 2, 4, 5, 1, 9, 1, KindPassive, 0, GHeart, ToneRed, FxMaxHp, .02f, FxDamageTaken, .01f, 0, L"Toughness", L"+%1 maximum health and %2 less damage taken."},
         {12, ClassNone, TreeSurvival, 4, 4, 2, 1, 6, 1, KindPassive, 0, GBed, ToneRed, FxSleep, .5f, FxNone, 0, 0, L"Deep Sleeper", L"Sleep heals %1 faster."},
@@ -650,7 +649,7 @@ inline const Node *catalog(int &count)
         {155, ClassNone, TreeCombat, 1, 2, 3, 1, 150, 2, KindPassive, 0, GFoot, ToneSteel, FxRollCost, .10f, FxEvasion, .02f, 0, L"Tumbler", L"A roll costs %1 less stamina and you shrug off %2 of blows."},
         {156, ClassNone, TreeCombat, 3, 2, 3, 1, 153, 2, KindPassive, 0, GSkull, ToneSteel, FxCritDamage, .10f, FxNone, 0, 0, L"Brutal Crits", L"Critical hits deal %1 more damage."},
         {157, ClassNone, TreeCombat, 0, 3, 3, 1, 155, 1, KindPassive, 0, GShield, ToneSteel, FxBlock, .12f, FxNone, 0, 0, L"Guard Training", L"Your guard holds %1 longer under blows."},
-        {158, ClassNone, TreeCombat, 2, 3, 3, 1, 153, 1, KindActive, 0, GTarget, ToneSteel, FxAbUnlock, 1.f, FxAbDamage, .2f, tid(TkBattleFocus), L"Battle Focus", L"Steady yourself: +15% critical chance and a 60 ms wider parry for 8 s. Each rank after the first is %2 stronger."},
+        {158, ClassNone, TreeCombat, 2, 3, 3, 1, 153, 1, KindActive, 0, GTarget, ToneSteel, FxAbUnlock, 1.f, FxAbDamage, .2f, tid(TkBattleFocus), L"Battle Focus", L"Steady yourself: +15% critical chance and a 60 ms wider parry for 8 s. Training bonus: %2."},
         {159, ClassNone, TreeCombat, 4, 3, 3, 1, 154, 1, KindPassive, 0, GAxe, ToneSteel, FxBossDamage, .05f, FxNone, 0, 0, L"Giant Slayer", L"+%1 damage against bosses."},
         {160, ClassNone, TreeCombat, 1, 4, 3, 1, 157, 1, KindPassive, 0, GHeart, ToneSteel, FxKillHeal, .02f, FxNone, 0, 0, L"Battle Hunger", L"Each enemy you defeat heals %1 of your health."},
         {161, ClassNone, TreeCombat, 3, 4, 3, 1, 159, 1, KindPassive, 0, GBolt, ToneSteel, FxFirstStrike, .06f, FxNone, 0, 0, L"Momentum", L"+%1 damage against enemies still at full health."},
@@ -931,7 +930,7 @@ inline const Node *catalog(int &count)
         {931, ClassRunekeeper, TreeSpecB, 1, 6, 1, 3, 927, 1, KindKeystone, 46, GCrown, ToneArcane, FxHealPower, .20f, FxCooldown, .06f, 0, L"Prophet", L"Your healing is %1 stronger and abilities recover %2 sooner."},
         {932, ClassRunekeeper, TreeSpecB, 3, 6, 1, 3, 927, 1, KindKeystone, 46, GCrown, ToneArcane, FxEvasion, .08f, FxCritChance, .05f, 0, L"Fate Weaver", L"You shrug off %1 more blows and gain +%2 critical chance."},
         // ===== 2.2.222 ultimates: the eighth tier (UltimateRow) of every class and specialization tree =====
-        // One rank each, three points; the tier needs 20 points spent above it in that tree and level 20 (tierNeed,
+        // The tier needs 20 points spent above it in that tree and level 20 (tierNeed,
         // tierLevel). Fresh ids 940..956: no older book ever held them.
         {940, ClassWarrior, TreeClass, 2, 7, 1, 3, 614, 1, KindActive, 0, GUltFissure, ToneSteel, FxAbUnlock, 1.f, FxNone, 0, tid(TkUltEarthsplitter), L"Earthsplitter", L"Roar, and every foe within 16 blocks turns on you while you raise your weapon; then bring it down. The ground splits for 22 blocks along your aim, hurling, stunning and slowing all on it, and shudders three times more. You take 30% less damage for 8 s."},
         {941, ClassWarrior, TreeSpecA, 2, 7, 1, 3, 627, 1, KindActive, 0, GUltRampage, ToneBlood, FxAbUnlock, 1.f, FxNone, 0, tid(TkUltRampage), L"Worldbreaker", L"Four seismic leaps along your aim (steer them as you go), each landing in a quake that throws foes and may stun them, and a crater-blow after the last. For 9 s you attack 40% faster and your hits heal you for 10% of their damage."},
@@ -1075,24 +1074,17 @@ inline bool belongs(const Node &n, int cls, int spec)
 }
 // Shown in the book: the class's trees (every specialization) and the general ones.
 inline bool shown(const Node &n, int cls) { return general(n.tree) ? n.cls == ClassNone : n.cls == cls; }
-using Ranks = std::array<unsigned char, NodeCapacity>;
+using Ranks = decltype(Book::ranks);
 // 2026-12-06 (the player: "why does it say I have 2 but I only can use 1"): abilities and keystones took two
 // points a rank, so the count on the page did not match what a click spent. Every rank of every node
 // now takes one point.
 inline int price(const Node &) { return 1; }
 
 // The class trees' points: by level (2.2.19: the general trees no longer take them).
+constexpr int ClassPointsPerLevel = SkillPointsPerLevel;
 inline int classEarned(const Creature &c)
 {
-    const auto &e = c.m_entityData;
-    const int level = (std::max)(1, e.level);
-    // 2026-12-06 (the player: "I'm only level 1. Why did I get a skill point to start with"): none at level
-    // 1; one for each level gained, and one more every fifth level.
-    long long points = (level - 1) + level / 5 + (std::max)(0, e.manaCubeCount) / 4;
-    if (const Book *b = bookOf(c))
-        points += (std::min)(60, (std::max)(0, b->bossPoints)) + (std::min)(60, (std::max)(0, b->missionPoints)) +
-                  (std::min)(40, (std::max)(0, b->keeperPoints));
-    return int((std::min)(points, 100000LL));
+    return lessons::availablePoints(c.m_entityData.level, 0);
 }
 // Practice for the k-th point of a general tree (k from 1), and in all for the first `points`: a growing
 // curve (the first point after a few minutes of running, crafting or fighting; the twentieth after hours).
@@ -1181,22 +1173,15 @@ inline int needed(const Node &n)
     const Node *p = node(n.need);
     return p ? (n.needRank ? (std::min)(int(n.needRank), int(p->ranks)) : int(p->ranks)) : 0;
 }
-enum Lock { Open, NoPoints, MaxRank, NeedsLevel, NeedsTier, NeedsParent, Excluded, OtherSpec, OtherClass };
+enum Lock { Open, NoPoints, NeedsLevel, NeedsTier, NeedsParent, OtherSpec, OtherClass };
 inline Lock blocked(const Creature &c, const Ranks &ranks, const Node &n)
 {
     const auto &e = c.m_entityData;
     if (!shown(n, e.classType)) return OtherClass;
     if (!belongs(n, e.classType, e.specialization)) return OtherSpec;
-    if (ranks[n.id] >= n.ranks) return MaxRank;
     if (!general(n.tree) && e.level < tierLevel(n.row)) return NeedsLevel;
     if (treeSpent(ranks, n.tree, e.classType, e.specialization, n.row) < tierNeed(n.tree, n.row)) return NeedsTier;
     if (n.need && ranks[n.need] < needed(n)) return NeedsParent;
-    if (n.group) {
-        int count = 0;
-        const Node *all = catalog(count);
-        for (int i = 0; i < count; ++i)
-            if (all[i].group == n.group && all[i].id != n.id && ranks[all[i].id]) return Excluded;
-    }
     if (available(c, ranks, n.tree) < price(n)) return NoPoints;
     return Open;
 }
@@ -1217,6 +1202,27 @@ inline bool removable(const Creature &c, const Ranks &ranks, const Node &n)
             treeSpent(after, m.tree, e.classType, e.specialization, m.row) < tierNeed(m.tree, m.row)) return false;
     }
     return true;
+}
+
+// The old rank total is the soft knee. Keep every existing rank at full
+// strength and approach 175% of its former total with decreasing increments.
+// Spending, refunds, prerequisites and saves always use actual ranks.
+inline float strength(const Node &n, int rank)
+{
+    const float knee = n.ranks;
+    const float extra = float(rank) - knee;
+    return extra <= 0.f ? float(rank) : knee + .75f * knee * extra / (extra + 1.5f * knee);
+}
+// A one-time unlock still needs a useful next rank, including non-damaging
+// techniques. Their recovery improves by at most 20 percentage points.
+inline float training(int rank)
+{
+    const float extra = float((std::max)(0, rank - 1));
+    return .20f * extra / (extra + 5.f);
+}
+inline bool trainsRecovery(const Node &n)
+{
+    return n.e1 == FxAbUnlock && (isTechnique(n.ability) || n.ability < 256);
 }
 
 // ---- the cache ------------------------------------------------------------------------------------
@@ -1252,10 +1258,13 @@ inline void refresh(Creature &c)
         const Node &n = all[i];
         const int r = b->ranks[n.id];
         if (!r || !belongs(n, e.classType, e.specialization)) continue;
-        addFx(*b, n.e1, n.v1 * r, n.ability);
+        const float scale = strength(n, r);
+        addFx(*b, n.e1, n.v1 * scale, n.ability);
+        if (trainsRecovery(n)) addFx(*b, FxAbCooldown, training(r), n.ability);
+        if (n.e1 == FxCrawl) addFx(*b, FxSneak, 25.f * training(r), 0);
         // A technique's later ranks make it stronger (the first rank is the technique itself).
         const bool technique = n.e1 == FxAbUnlock && isTechnique(n.ability);
-        addFx(*b, n.e2, n.v2 * (technique ? r - 1 : r), n.ability);
+        addFx(*b, n.e2, n.v2 * (technique ? scale - 1.f : scale), n.ability);
     }
     for (int i = 0; i < FxCount; ++i) b->fx[i] = b->base[i];
     b->cachedRevision = b->revision;
@@ -1443,7 +1452,7 @@ inline bool active(const Creature &c) { return c.m_playerData && c.m_entityData.
 inline void write(BytesIO &out, const Book &b)
 {
     BytesIO body;
-    const unsigned version = 4; // retains v3 practice and appends the reserve ability bar
+    const unsigned version = 5; // 32-bit ranks. Versions 1-4 stored each rank in a byte.
     body.write(&version, 4);
     unsigned short pairs = 0;
     for (int i = 1; i < NodeCapacity; ++i) if (b.ranks[i]) ++pairs;
@@ -1452,7 +1461,7 @@ inline void write(BytesIO &out, const Book &b)
         if (!b.ranks[i]) continue;
         const unsigned short id = (unsigned short)i;
         body.write(&id, 2);
-        body.write(&b.ranks[i], 1);
+        body.write(&b.ranks[i], 4);
     }
     body.write(b.slots.data(), int(sizeof(unsigned short) * SlotCount));
     body.write(&b.bossPoints, 4);
@@ -1492,15 +1501,17 @@ inline bool read(BytesIO &in, Book &b)
     unsigned short pairs = 0;
     body.read(&version, 4);
     body.read(&pairs, 2);
-    if (version < 1 || int(pairs) * 3 > body.size() - body.m_offset) return false;
+    if (version < 1 || version > 5 || pairs >= NodeCapacity || int(pairs) * (version >= 5 ? 6 : 3) > body.size() - body.m_offset) return false;
+    long long totalRanks = 0;
     for (unsigned i = 0; i < pairs; ++i) {
         unsigned short id = 0;
-        unsigned char rank = 0;
+        int rank = 0;
         body.read(&id, 2);
-        body.read(&rank, 1);
+        body.read(&rank, version >= 5 ? 4 : 1);
+        if (rank < 0 || (totalRanks += rank) > (std::numeric_limits<int>::max)()) return false;
         const Node *n = node(id);
         // A rank of a node that no longer exists (2.2.18's class nodes) is dropped: its points come back.
-        if (n) got.ranks[id] = (unsigned char)(std::min)(int(rank), int(n->ranks));
+        if (n) got.ranks[id] = rank;
         else if (rank) got.droppedRanks += rank;
     }
     if (body.size() - body.m_offset < int(sizeof(unsigned short) * SlotCount) + 18) return false;
@@ -1691,13 +1702,19 @@ inline std::wstring amount(Fx e, float v)
 inline std::wstring describe(const Node &n, int rank)
 {
     const bool technique = n.e1 == FxAbUnlock && isTechnique(n.ability);
-    const float a = n.v1 * float(rank), b = n.v2 * float(technique ? (std::max)(0, rank - 1) : rank);
+    const float scale = strength(n, rank);
+    const float a = n.v1 * scale, b = n.v2 * (technique ? (std::max)(0.f, scale - 1.f) : scale);
     std::wstring out, src = n.text ? n.text : L"";
     for (size_t i = 0; i < src.size(); ++i) {
         if (src[i] == L'%' && i + 1 < src.size() && (src[i + 1] == L'1' || src[i + 1] == L'2')) {
             out += src[i + 1] == L'1' ? amount(n.e1, a) : amount(n.e2, b);
             ++i;
         } else out += src[i];
+    }
+    if (rank > 1) {
+        if (trainsRecovery(n)) out += L" Recovery bonus: " + amount(FxAbCooldown, training(rank)) + L".";
+        else if (n.e1 == FxAbUnlock) out += L" Power bonus: " + amount(FxAbDamage, .2f * (scale - 1.f)) + L".";
+        else if (n.e1 == FxCrawl) out += L" Sneak skill +" + amount(FxSneak, 25.f * training(rank)) + L".";
     }
     return out;
 }
@@ -1715,11 +1732,9 @@ inline const wchar_t *blockText(Lock b)
 {
     switch (b) {
     case NoPoints: return L"No skill points left";
-    case MaxRank: return L"Fully learned";
     case NeedsLevel: return L"Needs a higher level";
     case NeedsTier: return L"Needs more points in this tree";
     case NeedsParent: return L"Needs the skill above it";
-    case Excluded: return L"The other keystone was chosen";
     case OtherSpec: return L"Another specialization's tree";
     case OtherClass: return L"Another class";
     default: return L"";

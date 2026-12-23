@@ -111,6 +111,13 @@ void StartMenuWidget::draw()
     m_hoveredButton = -1;
     const float left = std::floor((getContentWidth() - std::floor(PaneWidth * k)) * .5f);
     for (int i = 0; i < 3; ++i) {
+        if (ui_style::vanilla()) {
+            const float top=10.f+i*50.f;
+            bool hot=std::fabs(pointer[0]-getContentWidth()*.5f)<100.f && pointer[1]>=top && pointer[1]<top+30.f;
+            if(hot) m_hoveredButton=entries[i].button;
+            skin::text(entries[i].label,getContentWidth()*.5f,top+20.f,18.f,skin::rgba(hot?.2f:1.f,1,1),1,false,4.f);
+            continue;
+        }
         const skin::Rect q{left, std::floor((PaneTop + i * PanePitch) * k), std::floor(PaneWidth * k), std::floor(PaneHeight * k)};
         const bool over = pointer[0] >= q.x && pointer[0] < q.r() && pointer[1] >= q.y && pointer[1] < q.b();
         if (over)

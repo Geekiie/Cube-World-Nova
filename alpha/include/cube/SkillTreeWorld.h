@@ -241,13 +241,13 @@ inline int killXp(const Creature &killer, int xp)
     if (xp <= 0) return xp;
     return int(std::lround(float(xp) * (1.f + (std::max)(0.f, fx(killer, FxXp)))));
 }
-// The owner felled an enemy: a skill point for a boss (two for a floor keeper) and Battle Hunger.
+// The owner felled an enemy: combat practice and Battle Hunger.
 inline void felled(World &w, Creature &killer, Creature &target, bool keeper, ServerUpdates *out)
 {
     Book *b = bookOf(killer);
     if (!owns(w, &killer) || !b || target.m_entityData.hostilityType != HostilityEnemy) return;
-    if (keeper) { b->keeperPoints += 2; b->touch(); burst(out, target.m_entityData.position, 1.f, .9f, .45f, 24, 2.f, .16f, 4.f); }
-    else if (target.isBoss()) { b->bossPoints += 1; b->touch(); burst(out, target.m_entityData.position, 1.f, .9f, .45f, 16, 1.6f, .14f, 4.f); }
+    if (keeper) { burst(out, target.m_entityData.position, 1.f, .9f, .45f, 24, 2.f, .16f, 4.f); }
+    else if (target.isBoss()) { burst(out, target.m_entityData.position, 1.f, .9f, .45f, 16, 1.6f, .14f, 4.f); }
     // 2.2.19: a felled enemy is Combat practice; Battle Rhythm and friends take time off every recovery.
     practice(killer, PracticeCombat, keeper ? pace::KeeperKill : target.isBoss() ? pace::BossKill : pace::Kill); // 2.2.20: pace
     if (const int refresh = int(fx(killer, FxKillRefresh)))
@@ -863,7 +863,24 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
     }
 }
 // Runs a technique for its owner (the ability key's press, GameController). False when it cannot start.
-inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
+// The normal reticle ray looks through water. For a rain of arrows the
+// first visible surface, rather than a fish off to one side, is the target.
+struct CastRay { V3x origin; V3f direction; float clear; };
+template<class Water>
+inline bool volleySurface(const CastRay &ray, const V3x &caster, float reach, Water water, V3x &hit)
+{
+    if (ray.direction[2] >= 0.f || water(ray.origin)) return false;
+    const float limit = (std::min)(ray.clear, reach + 4.f);
+    for (float d = .125f; d <= limit; d += .125f) {
+        const V3x p = ray.origin + V3x(ray.direction * d);
+        if (!water(p)) continue;
+        if (V3f(p - caster).squaredLength() > reach * reach) return false;
+        hit = p;
+        return true;
+    }
+    return false;
+}
+inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out, const CastRay *ray = nullptr)
 {
     const int i = techniqueIndex(ability);
     Book *b = bookOf(c);
@@ -931,7 +948,11 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out)
         run.owner=&c;run.last=at;run.power=power;run.struck.clear();run.elapsed=0;
         run.x=aim[0];run.y=aim[1];
     } else if (t.flags & (TkHit | TkMend)) {
-        const V3x centre = areaCentre(w, c, t, aim, wider);
+        V3x centre;
+        if (i != TkVolley || !ray || !volleySurface(*ray, at, t.range * wider, [&](const V3x &p) {
+                return w.getBlock(p[0], p[1], p[2], nullptr).blockType() == BlockWater;
+            }, centre))
+            centre = areaCentre(w, c, t, aim, wider);
         const int pulses = (std::max)(1, t.pulses + (t.shape == ShChain ? 0 : int(std::lround(techMod(c, i, AbExtra)))));
         int left = pulses;
         const bool ult = (t.flags & TkUltimate) != 0;

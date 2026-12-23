@@ -143,7 +143,7 @@ struct Cast {
 
 struct Book {
     // ---- saved (Serializer.cpp, NST1 trailer) ----
-    std::array<unsigned char, NodeCapacity> ranks{};
+    std::array<int, NodeCapacity> ranks{};
     std::array<unsigned short, SlotCount> slots{}; // node ids on keys 1-4 (0: filled automatically)
     std::array<unsigned short, SlotCount> reserveSlots{};
     bool reservePrepared = false, secondSet = false;

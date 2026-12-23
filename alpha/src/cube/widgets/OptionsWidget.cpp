@@ -330,9 +330,15 @@ void OptionsWidget::draw()
     const float width = getContentWidth();
     for (int row = 0; row < OptionRows; ++row) {
         const float top = optionRowTop(row) * k;
-        if (row == 0 || OptionSection[row] != OptionSection[row - 1])
+        if (!ui_style::vanilla() && (row == 0 || OptionSection[row] != OptionSection[row - 1]))
             skin::section(OptionSectionNames[OptionSection[row]], 16.0f * k, top - 7.0f * k, width - 32.0f * k, false);
         const bool over = !m_languageOpen && pointer[0] >= 10.0f * k && pointer[0] < width - 10.0f * k && pointer[1] >= top && pointer[1] < top + 26.0f * k;
+        if (ui_style::vanilla()) {
+            if (row == OptionRows-1) m_overLanguageField=over;
+            skin::text(OptionNames[row],20.f,top+18.f,11.f,skin::rgba(1,1,1),0,false,2.f);
+            skin::text(values[row],(width+215.f)*.5f,top+18.f,11.f,skin::rgba(over?.2f:1.f,1,1),1,false,2.f);
+            continue;
+        }
         if (over)
             skin::rounded(skin::Rect{10.0f * k, top + k, width - 20.0f * k, 24.0f * k}, skin::kr(3), skin::rgba(.60f, .85f, 1.f, .12f));
         const skin::Rect field{230.0f * k, top + 3.0f * k, width - 245.0f * k, 20.0f * k};

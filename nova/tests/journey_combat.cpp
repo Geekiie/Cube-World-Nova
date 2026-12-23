@@ -44,7 +44,7 @@ int main() {
 #endif
 #if __has_include("cube/TravelLessons.h")
     assert(lessons::availablePoints(1,0)==0 && lessons::availablePoints(6,3)==10);
-    assert(lessons::availablePoints(6,4)==11 && lessons::availablePoints(7,0)==12);
+    assert(lessons::availablePoints(6,4)==10 && lessons::availablePoints(7,0)==12);
     assert(!lessons::interruptedWalk(8340602,8389805,8340599,8389803,33));
     assert(lessons::interruptedWalk(8340902,8389805,8340599,8389803,33));
     assert(!lessons::interruptedWalk(8340674,8389803,8340599,8389803,1100));

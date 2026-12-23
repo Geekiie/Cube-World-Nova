@@ -32,6 +32,18 @@ void SystemWidget::draw()
     const float width = getContentWidth();
     const bool down = m_engine->isButtonDown(plasma::MOUSE_BUTTON_LEFT);
     m_hoveredButton = -1;
+    if (ui_style::vanilla()) {
+        const wchar_t *names[] = {L"Options", L"Start Menu", L"Exit Game"};
+        const int actions[] = {SystemMenuOptions, SystemMenuStartMenu, SystemMenuExit};
+        for (int i=0; i<3; ++i) {
+            const float top=10.f+30.f*i;
+            const bool hot=pointer[0]>=0 && pointer[0]<width && pointer[1]>=top && pointer[1]<top+30.f;
+            if (hot) m_hoveredButton=actions[i];
+            skin::text(names[i],width*.5f,top+20.f,14.f,skin::rgba(hot?.2f:1.f,1,1),1,false,3.f);
+        }
+        skin::flush(false);
+        return;
+    }
     skin::text(L"Paused", 14.f * k, 21.f * k, 12.f, skin::rgba(1.f, 1.f, 1.f), 0, false, 2.f);
     struct Entry {
         const wchar_t *label;

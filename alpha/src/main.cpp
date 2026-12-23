@@ -2,6 +2,7 @@
 // WinMain opens the window, Direct3D 9, XAudio2 and DirectInput 8, creates the game and runs the message loop. each frame copies input, updates and renders the game, and waits for the configured minimum frame time.
 #include <winsock2.h>
 #include <windows.h>
+#include "cube/SessionClock.h"
 #include "cube/CrashGuard.h"
 #include "cube/Clipboard.h"
 #include <mmsystem.h>
@@ -223,13 +224,13 @@ void frame(bool draw)
 {
     if (!g_device || !g_game)
         return;
-    static DWORD s_lastTime; // Previous frame time.
-    DWORD now = timeGetTime();
+    static std::uint64_t s_lastTime; // Previous frame time.
+    auto now = session_clock::milliseconds();
     if (!s_lastTime)
         s_lastTime = now;
     field_timing::begin();
     cube::crash_guard::stage("update");
-    g_game->update(now - s_lastTime);
+    g_game->update(int((std::min)(now - s_lastTime, std::uint64_t(2147483647))));
     field_timing::mark(field_timing::Gameplay);
     if (g_game->m_options.resolutionX != options.resolutionX || g_game->m_options.resolutionY != options.resolutionY ||
         g_game->m_options.fullscreen != options.fullscreen || g_game->m_options.antiAliasing != options.antiAliasing) {
@@ -545,7 +546,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
     cube::crash_guard::window(g_window);
     for (;;) {
         cube::crash_guard::beat();
-        DWORD frameStart = timeGetTime();
+        auto frameStart = session_clock::milliseconds();
         if (PeekMessageW(&message, 0, 0, 0, PM_NOREMOVE) == TRUE) {
             if (!GetMessageW(&message, 0, 0, 0))
                 break;
@@ -654,13 +655,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
             }
         }
         frame(true);
-        DWORD elapsed = timeGetTime() - frameStart;
+        auto elapsed = session_clock::milliseconds() - frameStart;
         if ((int)elapsed < g_game->m_options.minTimeStep)
             Sleep(g_game->m_options.minTimeStep - elapsed);
         // 2.2.19: in the background (another window in front) at most about 30 frames a second, so a covered
         // window does not queue frames to the driver faster than the desktop takes them.
         if (!foreground) {
-            const DWORD spent = timeGetTime() - frameStart;
+            const auto spent = session_clock::milliseconds() - frameStart;
             if (spent < 33)
                 Sleep(33 - spent);
         }

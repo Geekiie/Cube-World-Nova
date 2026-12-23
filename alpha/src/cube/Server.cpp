@@ -1,3 +1,4 @@
+#include "cube/SessionClock.h"
 #include "cube/WollayScar.h"
 #include "cube/WorldDifficulty.h"
 #include "cube/WollayCaves.h"
@@ -681,7 +682,7 @@ void Server::start()
                 std::map<long long, Creature::EntityData> visible;
                 bool disconnected = false;
                 timeBeginPeriod(1);
-                int startTime = timeGetTime();
+                const auto startTime = session_clock::milliseconds();
                 DWORD lastHullFrame=0;
                 int lastHullCount=-1;
                 while (running && connections[slot]) {
@@ -708,7 +709,7 @@ void Server::start()
                         if(party || sent.count(entry.first))boss_hud::snapshot(*world,*actor,visible[entry.first]);
                         else newcomers.emplace_back(distance,actor);
                     }
-                    if(timeGetTime()-DWORD(startTime)>500 && !newcomers.empty()) {
+                    if(session_clock::milliseconds()-startTime>500 && !newcomers.empty()) {
                         const size_t batch=(std::min)(size_t(6),newcomers.size());
                         std::partial_sort(newcomers.begin(),newcomers.begin()+batch,newcomers.end(),
                             [](const auto &a,const auto &b) {
@@ -742,7 +743,7 @@ void Server::start()
                     world->leaveRegions();
                     sent = remaining;
 
-                    const DWORD tickBegan=timeGetTime();
+                    const auto tickBegan=session_clock::milliseconds();
                     BytesIO frame;
                     // Each visible creature's entity data, compressed: all of it the first time, then what changed.
                     for (std::map<long long, Creature::EntityData>::iterator it = visible.begin(); it != visible.end();
@@ -883,8 +884,8 @@ void Server::start()
                         offset+=written;
                     }
                     if(disconnected)break;
-                    const DWORD elapsed=timeGetTime()-tickBegan;
-                    if(elapsed<20)Sleep(20-elapsed);
+                    const auto elapsed=session_clock::milliseconds()-tickBegan;
+                    if(elapsed<20)Sleep(DWORD(20-elapsed));
                 }
                 timeEndPeriod(1);
 

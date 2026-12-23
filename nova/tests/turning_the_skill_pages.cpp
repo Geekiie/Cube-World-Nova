@@ -7,7 +7,7 @@ using namespace cube::skill_tree;
 static void check(bool ok,const char *why){if(!ok){std::fprintf(stderr,"Failed: %s\n",why);std::exit(1);}}
 int main(){
     int total=0;const Node *all=catalog(total);
-    for(int cls:{ClassWarrior,ClassRanger,ClassMage,ClassRogue})for(int tree=0;tree<TreeCount;++tree){
+    for(int cls:{ClassWarrior,ClassRanger,ClassMage,ClassRogue,ClassRunekeeper})for(int tree=0;tree<TreeCount;++tree){
         std::set<int> want,got;
         for(int i=0;i<total;++i)if(all[i].tree==tree && shown(all[i],cls))want.insert(all[i].id);
         int start=book_nav::next(cls,tree,0,false),id=start,prev=0;

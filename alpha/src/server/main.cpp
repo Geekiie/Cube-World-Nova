@@ -1,4 +1,5 @@
 #include "Nova.h"
+#include "cube/SessionClock.h"
 #include "cube/WorldDimensions.h"
 #include "cube/SimulationTime.h"
 // The dedicated server initializes Winsock, the world and the socket server, then runs fixed-paced updates until q is entered. A worker generates nearby zones and unloads unused ones.
@@ -139,7 +140,7 @@ int main()
     std::list<plasma::Vector<2, int>> playerZones;
     std::atomic<bool> generating{true};
     HANDLE generationThread = StartThread([world, server, &generating, &playerZonesLock, &playerZones]() {
-        int lastCleanup = timeGetTime();
+        std::uint64_t lastCleanup = session_clock::milliseconds();
         while (generating) {
             EnterCriticalSection(&playerZonesLock);
             std::list<plasma::Vector<2, int>> zones(playerZones);
@@ -215,7 +216,7 @@ int main()
             cube::rumors::service(*world);
 
             // Once a second, unload the zones, regions and records that no player is near.
-            int now = timeGetTime();
+            std::uint64_t now = session_clock::milliseconds();
             if (now - lastCleanup > 1000) {
                 lastCleanup = now;
                 for (int x = 0; x < 0x400; x++) {
@@ -297,7 +298,7 @@ int main()
     }
 
     timeBeginPeriod(1);
-    DWORD lastTime = timeGetTime();
+    auto lastTime = session_clock::milliseconds();
     HANDLE consoleThread = StartThread([managed, asking, &notice]() {
         if (asking) {
             // Patch 743: whole lines. q stops the server; Enter alone shows the code and addresses again.
@@ -331,7 +332,7 @@ int main()
     cube::crash_guard::watch(15000);
     while (serverRunning) {
         cube::crash_guard::beat();
-        const DWORD now = timeGetTime();
+        const auto now = session_clock::milliseconds();
         ServerUpdates incoming;
         server->takeHits(incoming.hits);
         server->takeBuffs(incoming.buffs);

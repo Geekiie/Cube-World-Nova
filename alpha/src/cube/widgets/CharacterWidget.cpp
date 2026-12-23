@@ -206,6 +206,35 @@ void CharacterWidget::draw()
     if (!player)
         return;
     skin::useEngine(m_engine);
+    if (ui_style::vanilla()) {
+        // Alpha's separate statistics panel. The world character remains visible
+        // between the two columns of equipment, so no duplicate portrait here.
+        const auto white=skin::rgba(1,1,1);
+        auto line=[&](std::wstring t,float y) {
+            float w=skin::textWidth(t,12.f);
+            skin::text(t,10.f,y,w>240.f?12.f*240.f/w:12.f,white,0,false,3.f);
+        };
+        line(widenString(std::string(player->m_entityData.name)),20.f);
+        line(classLine(*player),40.f);
+        auto stat=[&](float y,const wchar_t *name,const std::wstring &value,skin::Color color) {
+            skin::text(name,10.f,y,10.f,white,0,false,2.f);
+            skin::text(value,150.f,y,10.f,color,0,false,2.f);
+        };
+        stat(60,L"Level",std::to_wstring(player->m_entityData.level),white);
+        stat(76,L"HP",tenths(player->maxHP()),white);
+        stat(92,L"Armor",tenths(player->armor()),white);
+        stat(108,L"Resi",tenths(player->resistance()),white);
+        stat(124,L"Crit",tenths(100.f*player->criticalChance())+L"%",white);
+        stat(140,L"Tempo",tenths(100.f*player->tempo())+L"%",white);
+        float raw=player->regeneration();
+        stat(156,L"Reg",tenths(100.f+10.f*raw/std::pow(2.f,(player->m_entityData.level-1)*.25f))+L"%",white);
+        skin::text(L"("+tenths(raw)+L")",200.f,156.f,10.f,white,0,false,2.f);
+        const float weapon=weaponRating(*player), armour=armorRating(*player);
+        stat(176,L"Weapon Rating",std::to_wstring(int(weapon*100+.5f))+L"%",ratingColor(weapon));
+        stat(192,L"Armor Rating",std::to_wstring(int(armour*100+.5f))+L"%",ratingColor(armour));
+        skin::flush(false);
+        return;
+    }
     const bool down = m_engine->isButtonDown(plasma::MOUSE_BUTTON_LEFT);
     const bool clicked = down && !m_wasDown;
     m_wasDown = down;
