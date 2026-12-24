@@ -1,21 +1,21 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-23 18:24:58",
-"commit": "e76cc20d54a0fc90fd2dc868c8f0ad6c8f6d2f97",
-"fingerprint": "5c66632f7d1a35f737c4a43e5f293b73de3969ebade418f0b9ddd17661086b75",
+"built": "2026-12-23 23:46:10",
+"commit": "d152461014b1f07156b8079a85c59335f2fe036d",
+"fingerprint": "7b283c02d79f5819a16bd9842edad45d1ef0c8e0688725b7ebe2572f2edba777",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
-"71f122dc2a8d82a4222f8b8c00bd4419f4e738be8220d2a5c2a5ddd0f39f8f3e"
+"5b15a7e8096f09075ac60fe9c4bd270bf1af941a8f804c903a1f0b9011a5109e"
 ],
 "NovaServer.exe": [
 "nova/prebuilt/files/NovaServer.exe",
-"7607440c307852b2cfc131e0beda1663b8941097bf93ed4db69e212c5a4949cd"
+"e9ce3b305d0f96a9a1924d1d823e893c43f21bfaed755f9fd28bff552ee2adae"
 ],
 "Update Nova.exe": [
 "nova/prebuilt/files/Update Nova.exe",
-"452f188d8b99759cffad033f6b32b10967f6111d86c52a947cdd00ccb5645e06"
+"f228478fe1fb95359bf8296c1475842e365562a71014edae1fe1030582810566"
 ],
 "concrt140.dll": [
 "nova/prebuilt/files/concrt140.dll",
@@ -52,6 +52,10 @@
 "nova/bin/NovaPlan.exe.config": [
 "nova/sdk/Launcher.exe.config",
 "858f4f4b4a6dba6b2039544583f8c91dfaa8d82349f40bca3840655fc921d44a"
+],
+"nova/bin/UpdateNova.payload": [
+"nova/prebuilt/files/nova/bin/UpdateNova.payload",
+"f228478fe1fb95359bf8296c1475842e365562a71014edae1fe1030582810566"
 ],
 "nova/content/combat-events/README.md": [
 "nova/mods/combat-events/README.md",
@@ -433,6 +437,70 @@
 "nova/mods/lantern-vale/assets/db/data2.db/windglass-chord.wav",
 "64853cc5e70d021ffb4a63a548e76b7157f81c08a2589b41a2a10329b9c482eb"
 ],
+"nova/content/lantern-vale/assets/vg/bronze.ogg": [
+"nova/mods/lantern-vale/assets/vg/bronze.ogg",
+"2ecc431689b35450ea84497c5e7f3bc45f6891d88f97ad89e751faef015f5406"
+],
+"nova/content/lantern-vale/assets/vg/coin.ogg": [
+"nova/mods/lantern-vale/assets/vg/coin.ogg",
+"513141a48b968d33aeedac4935727c994059e6cb2588341246132c415755ced6"
+],
+"nova/content/lantern-vale/assets/vg/dawn.ogg": [
+"nova/mods/lantern-vale/assets/vg/dawn.ogg",
+"84480d478f50d2647dfdeb0dbe695c42d1c4712946dc37310d4a6bea72af8afa"
+],
+"nova/content/lantern-vale/assets/vg/flight.ogg": [
+"nova/mods/lantern-vale/assets/vg/flight.ogg",
+"2d7891eca20a9990de6b78b4c98fa7da29e2eac9ae55c3fcbf941589d8c89aef"
+],
+"nova/content/lantern-vale/assets/vg/font.ogg": [
+"nova/mods/lantern-vale/assets/vg/font.ogg",
+"3f68d93427f7c7594a8ab9bbc538da2ccb45563fc95fcf3bc46f79c57bcbfa6f"
+],
+"nova/content/lantern-vale/assets/vg/hearth.ogg": [
+"nova/mods/lantern-vale/assets/vg/hearth.ogg",
+"13db066b6b08315984b663000708c69341b0b7acfd099592c6e3262885fb9a4b"
+],
+"nova/content/lantern-vale/assets/vg/lock.ogg": [
+"nova/mods/lantern-vale/assets/vg/lock.ogg",
+"e7b2d91425625dbe466663862ef485b93eac19c4084021796450162d7d970b50"
+],
+"nova/content/lantern-vale/assets/vg/loom.ogg": [
+"nova/mods/lantern-vale/assets/vg/loom.ogg",
+"c01c8ed964bc6ed6cb3658197fc3e22515395fc76d676e4de320043f0467af01"
+],
+"nova/content/lantern-vale/assets/vg/pollen.ogg": [
+"nova/mods/lantern-vale/assets/vg/pollen.ogg",
+"820ac2c67d6ca35cc0a9daf8b0fb2282c24ea2deaa16954d9e572b9153f2a4ee"
+],
+"nova/content/lantern-vale/assets/vg/reel.ogg": [
+"nova/mods/lantern-vale/assets/vg/reel.ogg",
+"a0612e5f8a9b8de1dfab0b880fd4e4227a1706ed2e3a1248fc9f0944ddc89bd5"
+],
+"nova/content/lantern-vale/assets/vg/rime.ogg": [
+"nova/mods/lantern-vale/assets/vg/rime.ogg",
+"c7997e9c0eaab5563766b5f6d65143bd91631f5e72778e50e08ef57e80460270"
+],
+"nova/content/lantern-vale/assets/vg/storm.ogg": [
+"nova/mods/lantern-vale/assets/vg/storm.ogg",
+"a7fc92358f08661064024a67928179da0b63e82cfff8cfc79f066c658a617a1a"
+],
+"nova/content/lantern-vale/assets/vg/strike.ogg": [
+"nova/mods/lantern-vale/assets/vg/strike.ogg",
+"8582cd8e81c06f58dfdc1fc343da08cc0a95bc3dff959f2b33b064575e9426f3"
+],
+"nova/content/lantern-vale/assets/vg/undertow.ogg": [
+"nova/mods/lantern-vale/assets/vg/undertow.ogg",
+"0b64791fed2a364e113cc8b25509487eb3ef1293fa787e6fe19056133e833ce5"
+],
+"nova/content/lantern-vale/assets/vg/wings.ogg": [
+"nova/mods/lantern-vale/assets/vg/wings.ogg",
+"316168851fed816f393be61ae121bdb845ac7fedf5cdb1f4e197b084224d85cb"
+],
+"nova/content/lantern-vale/assets/vg/witness.ogg": [
+"nova/mods/lantern-vale/assets/vg/witness.ogg",
+"57a1c4301d5f9eb47fa26b19e5b46b846369af3e28211344c81e873956745f24"
+],
 "nova/content/lantern-vale/encounter.lua": [
 "nova/mods/lantern-vale/encounter.lua",
 "4b813bc86327ab828c92dce55e90d7667ed9b2920fee3417ea40cecf8b7e39e6"
@@ -511,15 +579,15 @@
 ],
 "nova/content/lantern-vale/vale_client.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_client.dll",
-"54061f0f76ebf06c3d1440847d5a69e97a59d249935805e712f02a8081cb4fb8"
+"cb84206528c3f6d45da107de6384bb2040503cbc6cdfdd91b6507629a6c009e9"
 ],
 "nova/content/lantern-vale/vale_draw.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_draw.dll",
-"ef5f145cc51272161e406432414952cd648e1edcbd4a60eca7a3339317cb3076"
+"14efeb0d391c44370f5af60d6a6bcf9587a689eda1f1a820c19a7217ba058c93"
 ],
 "nova/content/lantern-vale/vale_server.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_server.dll",
-"40543c7b68881733f2f3f1068214249329bd373110b1ec544a20550e637957f5"
+"b553588d3ae62961822ed15afda850d03f16d6e777d90e9fd7afeaa314de4aea"
 ],
 "nova/content/lantern-vale/vale_visual.lua": [
 "nova/mods/lantern-vale/vale_visual.lua",
@@ -3527,7 +3595,7 @@
 ],
 "nova/content/wollay-quests/quest_client.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_client.dll",
-"ca84d90fbaeb40975be010802b14a5405a316657de6fbe5b56d720d94db98e73"
+"3ed3322da3e0d6b948e2acc18d56eed202a5bb075ec202da8314f534d0a0407e"
 ],
 "nova/content/wollay-quests/quest_exchange.lua": [
 "nova/mods/wollay-quests/quest_exchange.lua",
@@ -3539,7 +3607,7 @@
 ],
 "nova/content/wollay-quests/quest_server.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_server.dll",
-"d4b1ae5299e14ea25d3f4251a971912ced06295c4cf695e3abacddb2292d203d"
+"f030dac06c68dd4140685015c85829533704739a5e2aaeba7e99e06373c77a5a"
 ],
 "nova/content/wollay-quests/quest_ui.lua": [
 "nova/mods/wollay-quests/quest_ui.lua",
@@ -11380,6 +11448,738 @@
 "nova/content/zz-nova-fieldcraft/models/meadow-horse-tail.cub": [
 "nova/mods/zz-nova-fieldcraft/models/meadow-horse-tail.cub",
 "ee2c3a2640292f4faa815d8012cd2364bf2034bafec442573b18c4d83811780a"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b0.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b0.cub",
+"7debcd7b6b6c98df0d5edad7190efcf0271efb9537d859e3de9ad93c89cec48b"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b1.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b1.cub",
+"8a1ebdfeb831fbbb480780eea0096ed790b6f6c78f4368b22e39fe75ef9971a8"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b10.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b10.cub",
+"60488dd56c00457cb22c6b4d7add50e8c60da4febde0ad6912aae3bc334ea9b1"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b11.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b11.cub",
+"71883754eaef2dd3780d64bf6e053089246099dd399ed1535a9a5938917130e2"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b12.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b12.cub",
+"0e6e96d6408b4dab0e0bb8854cfe6e1daf6124cebcc7fbbacc955499ef0584c4"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b13.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b13.cub",
+"57aa99cfb1cc680df323f1683d5ff8163a485ed0523e91cc5ddf765c510cf6aa"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b14.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b14.cub",
+"304f7c11d759a1f1c80ace277ea441760488d3931fc24b18749d77d44eee0fb1"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b15.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b15.cub",
+"3e5a1d4ab8da2055d71fdaa74dd9f9da1d3861ae63b714667d2b40cbd7439f5e"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b16.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b16.cub",
+"908d358e7865b1215bbc11ff3f154a33fabaf1669889c205aee7393f7836c41f"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b17.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b17.cub",
+"3cfa3e42f9a3a6691d5c125202145637636d46d47a4d3845c95b74f53cf31972"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b18.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b18.cub",
+"1aa942cce591586881ba96ea2fc0bd0e387ee6f12fe21f5b803a42b466ad90f7"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b19.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b19.cub",
+"bbdefb22c37cfc8007ec4cd148be40065771fbf610eb0ff06091ec263a9e1d35"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b2.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b2.cub",
+"b49c7f9943366992e109d270db1d82dd959aa0ea6455439774c0067e9eaa5ed8"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b20.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b20.cub",
+"1352d9783c80926db46160f454ad882d7dbfb41c7f563a3b0ba70bddd9fa79e2"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b21.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b21.cub",
+"1696fa2cc4068021fa8d14de70d570e12d1cc60c45a2c71c26a6c2e9dd85fcce"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b22.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b22.cub",
+"ff15d2c36d7e225cd2c241a3873b5c820120dc72f9965d4963a7c8557bf02a67"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b23.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b23.cub",
+"e9a852ba2b9afbc59cc4d5a56b0ebb0d73c0eb19989c560f9ede9438595afea7"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b24.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b24.cub",
+"3b7d5c692403812a09ca87851339515d3b951090833885f23ff587fb710851b4"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b25.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b25.cub",
+"1fbc9855cbe222fcb34265f4be6bd2ceae6613cbb088919629cc0e8769479675"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b26.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b26.cub",
+"15ebd9c276e0e89ed2915be9382ff85660dfc597bae38474a09943c1311f3518"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b27.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b27.cub",
+"90684953454bb2b7f01da9c90cd08341f25945df4dd37423c35e491d7f301e9c"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b28.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b28.cub",
+"12a81f974b5eb96f00ab2543c69cc8f63bda6649baf4d77977157797ad0ae805"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b29.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b29.cub",
+"8b744dbc403d5cd8246df47ea951eeef718e2b059590ff71c01f8573621ed592"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b3.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b3.cub",
+"263e97cf1d8c70d1e2674b91853fe019a87331b247c3f28544461a6b1945aa9a"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b30.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b30.cub",
+"7a43998724920afe606bc57104a6a15586f5b00ad3dca37f1f4bef76a5ff22b6"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b31.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b31.cub",
+"c5f921c22e8e2aa099602d842fac04c13a04033a26be8a2ba50b950c5c1bd076"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b32.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b32.cub",
+"57d0992675188e189e07c8c6df607ba91adeaf90529d845bc4975a5ac590d0ca"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b33.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b33.cub",
+"ae91a961a34370b2792873a94af1c9e67df8f339368ac416d218618c1527310b"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b34.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b34.cub",
+"f824636644a090de621a60a0ce5c85c1c50b109b4232f7084770502bf2e21a46"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b35.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b35.cub",
+"32e5b5bf03743450319ca6670ed5d93d762361871c37f599f7df94f37cdb8428"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b36.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b36.cub",
+"9f48ec2b94ce38de11d51470bbf706b9c40680d3897864a9c1b5ee212b040393"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b37.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b37.cub",
+"b36ffdd4193ca11a235e3b21aa8f1c964f33ac94d4fd04862515278b3d8efbd0"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b38.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b38.cub",
+"3741dc40872e26fbc566d3b1903a8129e313c1b411ce97c18bb7597596255827"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b39.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b39.cub",
+"fb8720f3f8b52a8fd339e15ea91f431aca2061384cb45d0ac0f57f68b19ba946"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b4.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b4.cub",
+"9b78a4606ec64da47c2689949e5dfc74a2c952ce9ded8957d5a8f7f278048679"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b40.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b40.cub",
+"4eacac919b91525c5af6157d27a11a1989d5494dd871b4b4334bc499759f58e8"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b41.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b41.cub",
+"d2a0d42bf73564867a05b09063e56831a4c32e7089706445d0dd2ff6a8009c72"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b42.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b42.cub",
+"1c1c466fbcdb24a940b62e9fe04b2f45e5a55a400b39dd08c8b110f3f14c175b"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b43.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b43.cub",
+"af1a1f778c50ea2e7450f3c6b3e7be1096a4a4b1d5aa969a62a0d940640d9338"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b44.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b44.cub",
+"6239ca53fc462e425d3ed64baba8eb710a93f8878733465627cbee54f716b5d5"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b45.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b45.cub",
+"1c42a156c868bb8dcd87aa4179a13e439fe8b2427f95f40bf9fb1f3501f9e6a2"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b5.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b5.cub",
+"f55595cef5fa720e653dcae8202ae3431fa6eb3da082b9c772eaf82aeecaa08d"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b52.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b52.cub",
+"75c9da3ed932dbb378b56384f0767df60e2b7561044d9ee2b91f47181322345e"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b6.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b6.cub",
+"f7cfc0249d3cadfee3dcb82e0c1d0e29cf37b0f89988eee78d647b3ae0d47bd6"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b7.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b7.cub",
+"8648964738ecfec354da7b95d50c8a27c93f4734f6ca3efc33238e8b39d1f285"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b8.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b8.cub",
+"2953517ccf423f91d735da16b0b5df6133fd14ad5c3cc88c4afd1f53fc0a3d10"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-b9.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-b9.cub",
+"75fe669fb73bc8331a545b33572790150d0b5d0558d74f781faaa948723e891b"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h0.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h0.cub",
+"ad8f89a250a0e5f5d1c3fc13cb9ae6bd970cfa5bded7b424d88b7958ee9af18a"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h1.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h1.cub",
+"4a2f9ee40276f4c3a7f2d07018bd084976de69d414899cfd2c7b01e629ee4a9b"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h10.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h10.cub",
+"e6d92ca4b948da4384ee1b33b383c5fe374da3339adaa1e28ba0335091159d7e"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h11.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h11.cub",
+"343928686e386d445d61b02d02231db029f7cb164796d158c8e469ecdfd24dbd"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h12.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h12.cub",
+"a28c35bf6ddd7c0a3a1b93184c01ac36b2aef605582d011f833a113e601f53ea"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h13.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h13.cub",
+"fe5913ce2f576abbc1f83d8bff87dfd131fbc48a6a6a12430e162e4687fdabfd"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h14.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h14.cub",
+"ae318089705d16365b6c042a49526ac69cd9956403924fcfd7450d347f114435"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h15.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h15.cub",
+"a6e7eee61a24212ecb39ad45355f0bf9b38722cd06f9cb4fc4bb302625ecb926"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h16.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h16.cub",
+"739f4a7a5c0a57bf71d8fcf40f7ddd4b384dae1e29298b7520ff562718dc9636"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h17.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h17.cub",
+"4d16cc5fbfd01d8a83eee5ef3da49c99c9204e4f03613f545bb140c0aedac27c"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h18.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h18.cub",
+"a495128f1080dd246ddaaba2961977740f4a2b142ae551fbfeec6a947e73b659"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h19.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h19.cub",
+"520a49d849c02b373ffa20f99468d00793a2c77329d36f833dc84decebfa33fa"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h2.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h2.cub",
+"9f2da8f72bfd9491dbf2dc61f5959851b3c2ec9a1779c9e28808f5e86b2e8c6f"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h20.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h20.cub",
+"f1fe176edc7733e5355d5ffbc925b678f37000c7f34f4fdb5fdb01e2e506d134"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h21.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h21.cub",
+"972d30eaaf388440aef87f78569b0076382f9cec702b91bac5f924f10898feb5"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h22.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h22.cub",
+"0057a1fee30f3ea51052813fb6c1a325647b70794d648e3c66e64abf6c7e5018"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h23.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h23.cub",
+"9c33f31d4c705479b8be69bf58fb56e68fea8381ea5bab79b13d393f8344937c"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h24.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h24.cub",
+"ab0859a358e5fc1b35f23238a5f340178599f3486beb18d45eb29cd69347d19d"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h25.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h25.cub",
+"46c2143bf71c6ac149a231e323c23f68a0828e75394dc99e4b70d795bcc9aaff"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h26.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h26.cub",
+"af2d90de95072e657da10c08680e11f61791afecc624abae25349b8f60156ca6"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h27.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h27.cub",
+"2f507acee73650cc315f2f9c52bb10a35451eac1de8860870f751276fa22e177"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h28.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h28.cub",
+"2574626087c4c87427200cdfe5f8bd4eb67e60fae5221ac714019061ff0e3570"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h29.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h29.cub",
+"1261071b86db329da0f5a522661d7b1d27cd9dd9e3eb9ef8418c3207b9de005b"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h3.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h3.cub",
+"54e4abb4e8d5461b8b008fb13ae047c9ab2ad5117690c1f00ff59da66b07467c"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h30.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h30.cub",
+"400a0904c41b587b041b1f502567116d09fa0f79ad488167180e525e9f369d89"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h31.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h31.cub",
+"0bac4324b0a84e6bf1eb55c38ca8573be7d84bb92dbbca646d57aedc693cc878"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h32.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h32.cub",
+"355ea29c0137b4dfe13a5d4074350ed9bcf0da791db9e1de4fa27cda168dd544"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h33.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h33.cub",
+"52cb36e284861c5a9b9c9e335d538ab328a1a81b684fe041ea8fcdf47e8fb4d0"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h34.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h34.cub",
+"a78ef177869a99709b608b9909a7ea2c17b294e2198475e840b76d165e039bcf"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h35.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h35.cub",
+"3fa107a5d9c60faef650446c7a7d0b89261b20957efc2d9d51b4553dcc130587"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h36.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h36.cub",
+"c347cd7c6150ca3ef5bdb717155d2f80d053e2f246fdd39f68e2a27dcd71b998"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h37.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h37.cub",
+"817a2610678bb61171c71371318e544f7156cc19454431d405205353c1237bf0"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h38.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h38.cub",
+"b0e97d78b622091e848d032ab8bd4eb302bc824a701cac682724f75f1179dc84"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h39.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h39.cub",
+"143f3a959bb7d627e9bb5e7ea8e24c65ed528faa7e4759c106f6f6b58058ef51"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h4.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h4.cub",
+"d03f1140d16be5ab0b39a68fc709c65947b842f53d141d66f382df7849d4860a"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h40.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h40.cub",
+"45e626c6b9253dda6b98bde687c814fd006c874ac7c9968b76e3632eb3282bfa"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h41.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h41.cub",
+"f702e4f6434947a3f4e779555a59b5be637672da554ce4f61bb67c6742559b20"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h42.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h42.cub",
+"a9ff5d460c895a083412ea7b51499e222d2405967e652795fdfc67b02534b5f5"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h43.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h43.cub",
+"82e65121da494be6fd2747a21d92a4689c0b5111caa22eb71c0114863d059ea4"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h44.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h44.cub",
+"8bdf6b34947126cc1e71988086145b143a22a955b7e38419b3b5ad94ceb7691d"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h45.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h45.cub",
+"d832db136a263212c4387b0ebd53330047a76e646267c3ad2bac673bb7d30b26"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h5.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h5.cub",
+"e7dc3b72eddf75b2fafb7f30639128df848075a5e100440d99ca55d52a43dbca"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h52.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h52.cub",
+"b0ea6e6825178372b4e0b7921cc5d3b733dc9591eb7ca7169155bc1ccbf888f8"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h6.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h6.cub",
+"dbf99dddf42cb2a7b111def28999885c084a60196bbc7bebc6ed29976fe97120"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h7.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h7.cub",
+"44b1bd6730810027090018cb948a083b09f033c90037dbd0f45707ee55c4a273"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h8.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h8.cub",
+"87c9a8a3b3626ca20756ef5901a6e20e595d03f30a170b03f33eb2978874fda2"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-h9.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-h9.cub",
+"5c0a8f5f2c8130dd64f252a72ae8308b874d33954385d0342fcd28fddb791e1c"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i0.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i0.cub",
+"e18cfeeacb5a222de722c9063abb3e56c56daf7de371c0b3f4ed7f84570288fd"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i1.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i1.cub",
+"b7224d2ebc3891832a4f83d49038a8ec79b1530dd9f4defaa4dd6a120991cbc7"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i10.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i10.cub",
+"71c167defcac8e0775b65d1456cbb575ebb2a71a8da8f58bd7abab7f45160dd2"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i11.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i11.cub",
+"014c3adc7417571596ea5210ea5f5f6d3645adac9a30bffa851e0d78e75e0ada"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i12.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i12.cub",
+"435015709d1cbc6ca7b5bd018ae41d756fe4c8c3aec9ea8ea016d9850d06265e"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i13.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i13.cub",
+"a5b6b92626400c25cd2be6856312d0ee1a76f10c692ed71b6b01b016b3b486ee"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i14.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i14.cub",
+"8cb1a832b643c2a8efd51b550699b71b44aeff9de437b496386f836e980c5927"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i15.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i15.cub",
+"5b516c9217364c2331cf88588227267b9abbb9c902408bacc5c5d38481fa9204"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i16.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i16.cub",
+"5b373d84d197ce97e94955eade97112f5b7ff853175fd1b3078098456f212a37"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i17.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i17.cub",
+"3e852b072377af6637966ab5776db790461b96587c815554b4f9b6f3f6a353d9"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i18.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i18.cub",
+"d7f906019ea06c1fae2c93cb61d642e2912699252ec8843cc5f51381143df0b7"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i19.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i19.cub",
+"458c2a4ab11a0ab37deeaf5f924c6f6ceb15bcf7c5d523a9a06ceea0c8f7cc50"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i2.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i2.cub",
+"ed5f1fea3a88673609fedb64da015f93c62d83840392ad2eee540b786df3ec44"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i20.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i20.cub",
+"b7cee9be73b018813dddce04efaef3f3deec1be42a7a1c82cac20a74e71c8def"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i21.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i21.cub",
+"554d21a9ea2559f8a69b8c975c27bac90ca25885bd88190925922f3e8f44e33a"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i22.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i22.cub",
+"d309a8f1cd2a0711159032ee517eadb2ce8fb0b4403ce9fd2d0fa7c9556a3355"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i23.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i23.cub",
+"37c921f8eb422fbd7f7d976659058bf0a7d7c46861a346ad074c295f22232773"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i24.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i24.cub",
+"e29af813dbcf8459250a986b40e476357ea55184e39a78937be9795741c11272"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i25.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i25.cub",
+"293ed1cf71068a7fd0f665678d8d45b18e84dfd97936e75e3095bdd60f4af301"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i26.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i26.cub",
+"b1c234c468e462eeb363f5493dfc481a95728eaa6701b7a6f29d8095ee3a2bbf"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i27.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i27.cub",
+"19992d0cedf72899c299fc499cc6c21117ec15f3640200c39b92a154f0217ebb"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i28.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i28.cub",
+"e7279c425b17473320add34592e269b9a08946cbc03fac6ab1c9f0b437f57742"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i29.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i29.cub",
+"604c68e4232690e4276e10432cc9ae369a0531dd3135d5b14ea7fb653e2880fa"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i3.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i3.cub",
+"3f419f8f7e5f0f0137551fcdc3ab4f019f0081fabba985e5a99a2e0201778381"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i30.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i30.cub",
+"da6da34403ffdf81ea9fc6f0b645a07a35fee11f435a4d679d96df81e17e4705"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i31.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i31.cub",
+"fe56a1b0109e6528ccef91122574b7f86a318b3d2ea56ca3fca88e631c5c8183"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i32.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i32.cub",
+"9079f623bba8f4f1aef1ceba7d909fd7faec44b9872b3857f1e5f2ff45cdc50e"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i33.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i33.cub",
+"c72a41b5daea1702558aab5ab089004ec5abe299eff32219970bc4ce7e66bf68"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i34.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i34.cub",
+"2ec16a5a400151d379d39695788b20e70a621e34428ec27ebae06def9d19ec35"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i35.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i35.cub",
+"bbdb0010d4e4dc3cd28b51e18bc6f6131600d00eb9805c4a12fa4b3411932d7d"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i36.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i36.cub",
+"388729bd9ee51c35856bd9f9eb7bc130bbd3e494f22a4df7cee4e9746251ba45"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i37.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i37.cub",
+"a6b21c653f4a265092a5ddba4f4cae61171e97b7755bf7993db0a5f0065fc733"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i38.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i38.cub",
+"3f8ecddc3a35233abdaac14342a24763cb785c8834b2f6afa8d80c6f1017d732"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i39.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i39.cub",
+"6191006d29322dfbfbddb45c82106ea0832b8f2b77a5bb75aeead0df65ee7117"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i4.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i4.cub",
+"c92b6777074757a4056fdb32051f5ad1d2854d6665af269dbd3e340be8c6db68"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i40.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i40.cub",
+"db104fdce168a70a06aeee8cefbf505e3452d140d4080991fe8087b70eacc9e5"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i41.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i41.cub",
+"829f2176e4d26dee0b8f0902a193bd25249893eb0dbb9844a866912db97da82e"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i42.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i42.cub",
+"46dd207f2e73c3022297832a70353db40a4820456bdea421c491289e8238067b"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i43.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i43.cub",
+"3b4edc69c5a7d9c9bc14ff9c3458dd3783596eb7c03d57e66336a234da7658c1"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i44.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i44.cub",
+"943885599f3f9d045528b4d9be02e952ec132eb598ce16ddbc6e28b6614adfaf"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i45.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i45.cub",
+"4b572bee176c0736c89739bda7875cb94a4bfa0267ba7d36005751fa14277d5c"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i46.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i46.cub",
+"50fe2140dead4012e87794c557a00f0addadaa2ee100e616bcc441676ec8d861"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i47.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i47.cub",
+"436eee916853248b21a75a1e1043a00ff95ad4c971b05cd3cbcba45e00ec8cbf"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i48.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i48.cub",
+"506bacbd969690492be0a835fb6d134caa495723093e386f73bf213ec2c10f65"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i49.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i49.cub",
+"20504aa60ab49899e3664c96055f62004ddb58e68798096f433b6216f3b8d92e"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i5.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i5.cub",
+"a8962b7319b833c731bed6a97de3d99f112d22abac50c05a1626d363b008c5ec"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i50.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i50.cub",
+"968f355eddc978bbd9e074938351d7e19cd848968fff8d7d4a7b6ab684efe2fa"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i51.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i51.cub",
+"48b64b8e5247b3b33692d681b8cc196aee92741548c21ba54b2da9d3d272ba7d"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i52.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i52.cub",
+"66d6be78fd2a12080f8ec0459061d7774c4c3d4379519f5409145d13db51787e"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i53.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i53.cub",
+"6d73c37056a4a3f85f6579239828d49d40db9ad83319ba15eb6268c6c0315a1e"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i54.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i54.cub",
+"3b7a254f4caede7868906c70a7ffab9e965b1e021020325f42c77d239f7399a4"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i55.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i55.cub",
+"123bb951922738380a08d2ce228a4437a61629e9221332c9eaf7b93468640d54"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i56.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i56.cub",
+"ebead1d9f1ab333beaeaf960ef843a491f29d9f288de26adfed8820f371054ac"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i57.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i57.cub",
+"cc49c728c865aa99b9c5ca9f29bb0f720e6e2f160a78b2b1eeabd1e55996ee93"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i58.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i58.cub",
+"025e5e7d53b4842ac128b1d7dbfc1265d0cc50443b37db8a98ea19d3a40c5e66"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i59.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i59.cub",
+"72eed0b64a8821e99a1cd51e11d7148eeaadf557c3e778a8dd662a195f6f7f71"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i6.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i6.cub",
+"1b032ab26cc3d07b311e0565b5321a95e3f5e3ec4cd2e769d575bf91595f535a"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i60.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i60.cub",
+"10d3d43df69e06b409dc6e596e13aba455327a5ff9cfc29c4543b3e7ef32de6a"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i61.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i61.cub",
+"3de0e54537880c620061ed3c6e43a5c72b1fa7c2f476e26bf658fba5a39120de"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i62.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i62.cub",
+"007c18f3e111ee3c3c2ef20daca9d3db3453efe025a5db8805f4896ba99de3dc"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i63.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i63.cub",
+"94b19b9c94edd26aa199d1d050d5561a2d0ade0783f2985178b76d2db3e83774"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i64.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i64.cub",
+"cb143b453064400d36bd5e91240e1bfc1dd3cf7cdc8c200665d52ed691a00de0"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i65.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i65.cub",
+"78a0995c7a294d5ecb46056f7a910f22e1ecac168cddd6746d2f11bef7a6e812"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i66.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i66.cub",
+"038cc8d4745f563cf377480ca996f651b7cd83d1fa45df8917bd193da1706a83"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i67.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i67.cub",
+"b989146227a383a546461988c17ee9d49f5b3779e789eae189e687a7414c11b0"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i68.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i68.cub",
+"b2d2aad91e3492bf751347fa5f91962e0627f0bfac98f75d50c07594f2fa449a"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i69.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i69.cub",
+"579973665486a0075133207b344b725ae7116de2379bcabc37863b4453d51bb0"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i7.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i7.cub",
+"3fa4f0f4dd3bae92c3f339a4910dd8bf96e998ac734b9f5fccefb672c0d28e08"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i70.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i70.cub",
+"49c9b9af1105cca2daf1673f31c3d8e6921b0a53c52596190e0fac22e8d55bd2"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i71.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i71.cub",
+"10a7e3496d92d36e8900b2a32f14bc3086694359e5726ea12792cb3b5b524fd2"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i72.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i72.cub",
+"4a78f7ea50d27ef3078b02fc0863c8f7605d77779993a7e27d9cfec47c0f6e6d"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i73.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i73.cub",
+"b86613009d43be966f34a9c568fa8a6498b0f24b88e1e00b8faa5ce6cd150a4e"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i74.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i74.cub",
+"fc774753b2602bf384695ef7690a1e3056bd1abdd5dd55049f7b08de034d2a50"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i75.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i75.cub",
+"373c439889104325199101d7a6726b75f9fe116178f3e1ca65f1619083dabd1d"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i76.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i76.cub",
+"13b04b402d75d244f414ed614601372bd6d199dfc66cfdbb0ca0ccca82ccc3c3"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i77.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i77.cub",
+"a523adb0230d94ffe38636add2522559990dde2c7b351da93d75f46896bf67cd"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i78.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i78.cub",
+"71a09bcf39a3658e44335949ef61051810432ae525db859f26e0bea61bd8c3fb"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i79.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i79.cub",
+"6e5c71a39702aa5f964022a465542794fdcb8f1f7b89868ef0d1b4014e26812c"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i8.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i8.cub",
+"b966f1a03a51d787702acae41feee8fc77d93fcece9fc4fe0ac2bab98a86830c"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-i9.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-i9.cub",
+"bc24c92f2affdbf9334f43f8342522798065dafeeb9fa833b2d747e1752226a1"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-p0.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-p0.cub",
+"c9bacf5421e8e648d65269a4b5419f44c95257b322e9f99d20fe59c597322a8f"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-p1.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-p1.cub",
+"c75b6ec391e4203250042bd2d027ffb984a92530f0bd4130a71684b55593bbe0"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-p2.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-p2.cub",
+"e588d748e461ebd5273d51ab0b282c856589b09a93e7cbd38800a877cf08d6ba"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-p3.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-p3.cub",
+"3acdd53d00c4a75e497098f6f3a6a338c1d0df768c9824b0e66ef1ef91361e1b"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-p4.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-p4.cub",
+"f202357a6854cb055e623d7150f55208549393c9b4ddd6240561a603f42c13de"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-p5.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-p5.cub",
+"81932ca2be29479d7a40ecdbeca73c3ef9a2f4a160aa94581444a006d283d55c"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-p6.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-p6.cub",
+"7351dd3e110baf8a466649edfb830f3458fcb130d00660edccbc8fa29df8783c"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-p7.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-p7.cub",
+"00744700a13aa4690f9e76eb749417fb19c0a1dcc7a4cff2d8f84631dfc84026"
+],
+"nova/content/zz-nova-fieldcraft/models/moon-p8.cub": [
+"nova/mods/zz-nova-fieldcraft/models/moon-p8.cub",
+"b785ebc3d0b13ca6b42dc8991710e82206b85e4a7e23b5a2bc299d4e914c8102"
 ],
 "nova/content/zz-nova-fieldcraft/models/myco-body-cap-crawler-foot.cub": [
 "nova/mods/zz-nova-fieldcraft/models/myco-body-cap-crawler-foot.cub",
@@ -22539,7 +23339,7 @@
 ],
 "nova/engine-pack/build-sha256.json": [
 "nova/prebuilt/files/nova/engine-pack/build-sha256.json",
-"77c0339a60f994abd169415aa81edd21df6be34caed6deace8cf065ac8851f63"
+"924e94f1cb3609b376448099241187a4b18b6e7fd2697068fa7eaaf2a818ff49"
 ],
 "nova/engine-pack/pack.json": [
 "nova/prebuilt/files/nova/engine-pack/pack.json",
@@ -22583,11 +23383,11 @@
 ],
 "nova/native/NovaCube.lib": [
 "nova/prebuilt/files/nova/native/NovaCube.lib",
-"d29b56d9cac5d6cddd7dd79e7c6cc84c2e95c38059e0c463158bccb197da0b63"
+"56cae29806646f8310cff0335a9ca2462498ef3e6f1bdbd8bdec9b2eb9a0a70d"
 ],
 "nova/native/NovaServer.lib": [
 "nova/prebuilt/files/nova/native/NovaServer.lib",
-"ead51843a97183f34634271fa26354a3974d3a517b522657b4c63fce256d4c0f"
+"0de495b33bd4298c7b65498b4d2c041f78615aede83d775fe4ec6c2d1b9b3abe"
 ],
 "nova/native/include/Thread.h": [
 "alpha/include/Thread.h",
@@ -23441,6 +24241,10 @@
 "alpha/include/cube/FrameComparison.h",
 "843739c2c8800027dd62b685e3480c851cfca98f1473e35027aa64c65582538a"
 ],
+"nova/native/include/cube/FreshPickup.h": [
+"alpha/include/cube/FreshPickup.h",
+"c6092451c029d13402285e0534175f52c323a4c3d0e940b5e2a8e33543d2aaf4"
+],
 "nova/native/include/cube/FurnitureModels.h": [
 "alpha/include/cube/FurnitureModels.h",
 "70d170f01ef0395867eabc9935f6d861dc8fb191ebafabbe3f3a8c0aa12fa4d4"
@@ -23592,6 +24396,10 @@
 "nova/native/include/cube/Interaction.h": [
 "alpha/include/cube/Interaction.h",
 "a80a086d47f194c783b6b1c196cdb70dd5800b30b21efa6109d9f7099664d56a"
+],
+"nova/native/include/cube/InterfaceLayout.h": [
+"alpha/include/cube/InterfaceLayout.h",
+"71120596b93f02c7b8b2df09c1fb501a2911851c07cc78b894e25cfcab00b895"
 ],
 "nova/native/include/cube/InterfaceStyle.h": [
 "alpha/include/cube/InterfaceStyle.h",
@@ -23769,6 +24577,10 @@
 "alpha/include/cube/MonsterState.h",
 "4380f66a4d32e499d4f452a80bf59974376fb789f4dc0a560211e83ec186c5e8"
 ],
+"nova/native/include/cube/MoonBond.h": [
+"alpha/include/cube/MoonBond.h",
+"2c1a2f31eff1072f493e606ddf20a1081082993b1f9e53d7b65c26c1e94cdaa8"
+],
 "nova/native/include/cube/MoonwakeFlight.h": [
 "alpha/include/cube/MoonwakeFlight.h",
 "bae65f7e2cefd596e8248a1b83a885e228a029866bb9bd447d4345e90e86f581"
@@ -23795,7 +24607,7 @@
 ],
 "nova/native/include/cube/NearbyFixtures.h": [
 "alpha/include/cube/NearbyFixtures.h",
-"1657f51d1ef0537f8a56e7f8aebbf0eca770614b0fda46e81fc9bbc47ab9f0bb"
+"6845c113cf1df4d58109b0c52cb2e5f3f6df11421bc6963523b5b5b51bd93a33"
 ],
 "nova/native/include/cube/NeckCord.h": [
 "alpha/include/cube/NeckCord.h",
@@ -24277,6 +25089,10 @@
 "alpha/include/cube/ServerUpdates.h",
 "adc46805e836472083352fad76b42399e26235464ee02f7e5d21adfec79432c6"
 ],
+"nova/native/include/cube/SessionClock.h": [
+"alpha/include/cube/SessionClock.h",
+"4157f7cbfb1ff7cd7b5e076ccc2ebcb031fd191f8686a563486a8acdc1415710"
+],
 "nova/native/include/cube/SettlementTier.h": [
 "alpha/include/cube/SettlementTier.h",
 "a4bf3d704e073fa271858234c345c7ff2984bbdb410db3404b86cea3053b3630"
@@ -24364,6 +25180,10 @@
 "nova/native/include/cube/SmithTempers.h": [
 "alpha/include/cube/SmithTempers.h",
 "543d8ae2de465228b16c662164e7a3e7e2c793ed5c609a4105a3b04096908816"
+],
+"nova/native/include/cube/SmokeCover.h": [
+"alpha/include/cube/SmokeCover.h",
+"fc301d4a760c8cc7f21bafef452f89c7e344db2c221c08abe8489b0c05aab703"
 ],
 "nova/native/include/cube/SoundIds.h": [
 "alpha/include/cube/SoundIds.h",
@@ -24665,6 +25485,70 @@
 "alpha/include/cube/Vertex.h",
 "58329f157b54c959686154fe76203467295db86efaa7040f58b527baeb13c234"
 ],
+"nova/native/include/cube/Vigil.h": [
+"alpha/include/cube/Vigil.h",
+"efec42dd332dd631c49a842dfea121e75696d74a9332493ffc47a5d3a9a7b2fa"
+],
+"nova/native/include/cube/VigilCombat.h": [
+"alpha/include/cube/VigilCombat.h",
+"0c4d50f76b7bfbf2b741020a2603c2f184ea2bdc1000260e9069925fe31b2e77"
+],
+"nova/native/include/cube/VigilCombatPlan.h": [
+"alpha/include/cube/VigilCombatPlan.h",
+"6f4e98f33c13c2c660be3440ab5b43a3d665806ea262a07bba5bcd71a2d7d1c8"
+],
+"nova/native/include/cube/VigilLand.h": [
+"alpha/include/cube/VigilLand.h",
+"5e7fa1a87f2bf8e96ab96127e1d6c5584156a612def33b77756f953778884b91"
+],
+"nova/native/include/cube/VigilMail.h": [
+"alpha/include/cube/VigilMail.h",
+"d1983f5b8d575a353c08b38473dc279a3957b16af37db09244d8d261fb15039e"
+],
+"nova/native/include/cube/VigilPeople.inl": [
+"alpha/include/cube/VigilPeople.inl",
+"1743282b3270c6d7a26762bd2af3a30a07dcc586a5850df47411ac781b06b11b"
+],
+"nova/native/include/cube/VigilPosts.h": [
+"alpha/include/cube/VigilPosts.h",
+"f344a88b5a8f6e066dad094c58ba0581718123bf28ecc1b35896a708ece96c65"
+],
+"nova/native/include/cube/VigilPresence.h": [
+"alpha/include/cube/VigilPresence.h",
+"4911c34fb4191671d4dec72d6b6fac0b66881f4233d6770516081f4228782609"
+],
+"nova/native/include/cube/VigilRoster.h": [
+"alpha/include/cube/VigilRoster.h",
+"82e6505a03b5251041c4787a125b94eaaeccdbf56a7ec21e2f588b49a39a0b1a"
+],
+"nova/native/include/cube/VigilRosterArms.inl": [
+"alpha/include/cube/VigilRosterArms.inl",
+"bd9eae3dbf829c4034b77e488d9b7b33cfb2b9f42e25313e2a29bfad57fe2c8a"
+],
+"nova/native/include/cube/VigilRosterArt.h": [
+"alpha/include/cube/VigilRosterArt.h",
+"8d76e7beb8d9e3d4c8f18c79e749801ca09a4a516586fa95f8d61f9d2126e05e"
+],
+"nova/native/include/cube/VigilRosterBeasts.inl": [
+"alpha/include/cube/VigilRosterBeasts.inl",
+"08bfe00ff25a5fb0b270a75b4bef8d495d00a2cc11ba063964e4cb22543f43c5"
+],
+"nova/native/include/cube/VigilRosterCloth.inl": [
+"alpha/include/cube/VigilRosterCloth.inl",
+"8f8b2ef8927fbe9b2d77cc09f054e2bddcc06cd8e71f8dd95c7e51c25d743dfc"
+],
+"nova/native/include/cube/VigilRosterSpec.h": [
+"alpha/include/cube/VigilRosterSpec.h",
+"38eefaa7997526f71b6e040b84c7695903c171a839e0049f1a0270c6cafb4184"
+],
+"nova/native/include/cube/VigilRules.h": [
+"alpha/include/cube/VigilRules.h",
+"0dd1614589620b330fd23b12847753dae23046b21231b63eee1664f075448b94"
+],
+"nova/native/include/cube/VigilRuntime.h": [
+"alpha/include/cube/VigilRuntime.h",
+"5d1c3ca0b9063026f5f519d7f64cecfe81a40f85d3d6aed2b16bfac1b5b93361"
+],
 "nova/native/include/cube/VoxelPayload.h": [
 "alpha/include/cube/VoxelPayload.h",
 "37a950154fd944750ec94dcf354ec9a037152e9e52b9697c43022bfcb0d71b3c"
@@ -24955,7 +25839,7 @@
 ],
 "nova/native/include/cube/World.h": [
 "alpha/include/cube/World.h",
-"70c376fcc6e8834f84e50195f7a91643251786489f4ffc207fc95f51e23ad336"
+"f3d483a399f5efa6f537b7150148b2f6935cbe852bff9a38677517360fe2864d"
 ],
 "nova/native/include/cube/WorldBlocks.h": [
 "alpha/include/cube/WorldBlocks.h",
@@ -25976,762 +26860,6 @@
 "vcruntime140.dll": [
 "nova/prebuilt/files/vcruntime140.dll",
 "3bb90465379e773e122870e4435966026550f46602586560269f952422f579bc"
-],
-"nova/bin/UpdateNova.payload": [
-"nova/prebuilt/files/nova/bin/UpdateNova.payload",
-"452f188d8b99759cffad033f6b32b10967f6111d86c52a947cdd00ccb5645e06"
-],
-"nova/native/include/cube/MoonBond.h": [
-"alpha/include/cube/MoonBond.h",
-"2c1a2f31eff1072f493e606ddf20a1081082993b1f9e53d7b65c26c1e94cdaa8"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b0.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b0.cub",
-"7debcd7b6b6c98df0d5edad7190efcf0271efb9537d859e3de9ad93c89cec48b"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b1.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b1.cub",
-"8a1ebdfeb831fbbb480780eea0096ed790b6f6c78f4368b22e39fe75ef9971a8"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b10.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b10.cub",
-"60488dd56c00457cb22c6b4d7add50e8c60da4febde0ad6912aae3bc334ea9b1"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b11.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b11.cub",
-"71883754eaef2dd3780d64bf6e053089246099dd399ed1535a9a5938917130e2"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b12.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b12.cub",
-"0e6e96d6408b4dab0e0bb8854cfe6e1daf6124cebcc7fbbacc955499ef0584c4"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b13.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b13.cub",
-"57aa99cfb1cc680df323f1683d5ff8163a485ed0523e91cc5ddf765c510cf6aa"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b14.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b14.cub",
-"304f7c11d759a1f1c80ace277ea441760488d3931fc24b18749d77d44eee0fb1"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b15.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b15.cub",
-"3e5a1d4ab8da2055d71fdaa74dd9f9da1d3861ae63b714667d2b40cbd7439f5e"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b16.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b16.cub",
-"908d358e7865b1215bbc11ff3f154a33fabaf1669889c205aee7393f7836c41f"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b17.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b17.cub",
-"3cfa3e42f9a3a6691d5c125202145637636d46d47a4d3845c95b74f53cf31972"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b18.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b18.cub",
-"1aa942cce591586881ba96ea2fc0bd0e387ee6f12fe21f5b803a42b466ad90f7"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b19.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b19.cub",
-"bbdefb22c37cfc8007ec4cd148be40065771fbf610eb0ff06091ec263a9e1d35"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b2.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b2.cub",
-"b49c7f9943366992e109d270db1d82dd959aa0ea6455439774c0067e9eaa5ed8"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b20.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b20.cub",
-"1352d9783c80926db46160f454ad882d7dbfb41c7f563a3b0ba70bddd9fa79e2"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b21.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b21.cub",
-"1696fa2cc4068021fa8d14de70d570e12d1cc60c45a2c71c26a6c2e9dd85fcce"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b22.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b22.cub",
-"ff15d2c36d7e225cd2c241a3873b5c820120dc72f9965d4963a7c8557bf02a67"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b23.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b23.cub",
-"e9a852ba2b9afbc59cc4d5a56b0ebb0d73c0eb19989c560f9ede9438595afea7"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b24.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b24.cub",
-"3b7d5c692403812a09ca87851339515d3b951090833885f23ff587fb710851b4"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b25.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b25.cub",
-"1fbc9855cbe222fcb34265f4be6bd2ceae6613cbb088919629cc0e8769479675"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b26.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b26.cub",
-"15ebd9c276e0e89ed2915be9382ff85660dfc597bae38474a09943c1311f3518"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b27.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b27.cub",
-"90684953454bb2b7f01da9c90cd08341f25945df4dd37423c35e491d7f301e9c"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b28.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b28.cub",
-"12a81f974b5eb96f00ab2543c69cc8f63bda6649baf4d77977157797ad0ae805"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b29.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b29.cub",
-"8b744dbc403d5cd8246df47ea951eeef718e2b059590ff71c01f8573621ed592"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b3.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b3.cub",
-"263e97cf1d8c70d1e2674b91853fe019a87331b247c3f28544461a6b1945aa9a"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b30.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b30.cub",
-"7a43998724920afe606bc57104a6a15586f5b00ad3dca37f1f4bef76a5ff22b6"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b31.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b31.cub",
-"c5f921c22e8e2aa099602d842fac04c13a04033a26be8a2ba50b950c5c1bd076"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b32.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b32.cub",
-"57d0992675188e189e07c8c6df607ba91adeaf90529d845bc4975a5ac590d0ca"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b33.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b33.cub",
-"ae91a961a34370b2792873a94af1c9e67df8f339368ac416d218618c1527310b"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b34.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b34.cub",
-"f824636644a090de621a60a0ce5c85c1c50b109b4232f7084770502bf2e21a46"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b35.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b35.cub",
-"32e5b5bf03743450319ca6670ed5d93d762361871c37f599f7df94f37cdb8428"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b36.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b36.cub",
-"9f48ec2b94ce38de11d51470bbf706b9c40680d3897864a9c1b5ee212b040393"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b37.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b37.cub",
-"b36ffdd4193ca11a235e3b21aa8f1c964f33ac94d4fd04862515278b3d8efbd0"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b38.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b38.cub",
-"3741dc40872e26fbc566d3b1903a8129e313c1b411ce97c18bb7597596255827"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b39.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b39.cub",
-"fb8720f3f8b52a8fd339e15ea91f431aca2061384cb45d0ac0f57f68b19ba946"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b4.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b4.cub",
-"9b78a4606ec64da47c2689949e5dfc74a2c952ce9ded8957d5a8f7f278048679"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b40.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b40.cub",
-"4eacac919b91525c5af6157d27a11a1989d5494dd871b4b4334bc499759f58e8"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b41.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b41.cub",
-"d2a0d42bf73564867a05b09063e56831a4c32e7089706445d0dd2ff6a8009c72"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b42.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b42.cub",
-"1c1c466fbcdb24a940b62e9fe04b2f45e5a55a400b39dd08c8b110f3f14c175b"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b43.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b43.cub",
-"af1a1f778c50ea2e7450f3c6b3e7be1096a4a4b1d5aa969a62a0d940640d9338"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b44.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b44.cub",
-"6239ca53fc462e425d3ed64baba8eb710a93f8878733465627cbee54f716b5d5"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b45.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b45.cub",
-"1c42a156c868bb8dcd87aa4179a13e439fe8b2427f95f40bf9fb1f3501f9e6a2"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b5.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b5.cub",
-"f55595cef5fa720e653dcae8202ae3431fa6eb3da082b9c772eaf82aeecaa08d"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b52.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b52.cub",
-"75c9da3ed932dbb378b56384f0767df60e2b7561044d9ee2b91f47181322345e"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b6.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b6.cub",
-"f7cfc0249d3cadfee3dcb82e0c1d0e29cf37b0f89988eee78d647b3ae0d47bd6"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b7.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b7.cub",
-"8648964738ecfec354da7b95d50c8a27c93f4734f6ca3efc33238e8b39d1f285"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b8.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b8.cub",
-"2953517ccf423f91d735da16b0b5df6133fd14ad5c3cc88c4afd1f53fc0a3d10"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-b9.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-b9.cub",
-"75fe669fb73bc8331a545b33572790150d0b5d0558d74f781faaa948723e891b"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h0.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h0.cub",
-"ad8f89a250a0e5f5d1c3fc13cb9ae6bd970cfa5bded7b424d88b7958ee9af18a"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h1.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h1.cub",
-"4a2f9ee40276f4c3a7f2d07018bd084976de69d414899cfd2c7b01e629ee4a9b"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h10.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h10.cub",
-"e6d92ca4b948da4384ee1b33b383c5fe374da3339adaa1e28ba0335091159d7e"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h11.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h11.cub",
-"343928686e386d445d61b02d02231db029f7cb164796d158c8e469ecdfd24dbd"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h12.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h12.cub",
-"a28c35bf6ddd7c0a3a1b93184c01ac36b2aef605582d011f833a113e601f53ea"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h13.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h13.cub",
-"fe5913ce2f576abbc1f83d8bff87dfd131fbc48a6a6a12430e162e4687fdabfd"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h14.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h14.cub",
-"ae318089705d16365b6c042a49526ac69cd9956403924fcfd7450d347f114435"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h15.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h15.cub",
-"a6e7eee61a24212ecb39ad45355f0bf9b38722cd06f9cb4fc4bb302625ecb926"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h16.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h16.cub",
-"739f4a7a5c0a57bf71d8fcf40f7ddd4b384dae1e29298b7520ff562718dc9636"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h17.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h17.cub",
-"4d16cc5fbfd01d8a83eee5ef3da49c99c9204e4f03613f545bb140c0aedac27c"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h18.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h18.cub",
-"a495128f1080dd246ddaaba2961977740f4a2b142ae551fbfeec6a947e73b659"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h19.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h19.cub",
-"520a49d849c02b373ffa20f99468d00793a2c77329d36f833dc84decebfa33fa"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h2.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h2.cub",
-"9f2da8f72bfd9491dbf2dc61f5959851b3c2ec9a1779c9e28808f5e86b2e8c6f"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h20.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h20.cub",
-"f1fe176edc7733e5355d5ffbc925b678f37000c7f34f4fdb5fdb01e2e506d134"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h21.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h21.cub",
-"972d30eaaf388440aef87f78569b0076382f9cec702b91bac5f924f10898feb5"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h22.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h22.cub",
-"0057a1fee30f3ea51052813fb6c1a325647b70794d648e3c66e64abf6c7e5018"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h23.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h23.cub",
-"9c33f31d4c705479b8be69bf58fb56e68fea8381ea5bab79b13d393f8344937c"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h24.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h24.cub",
-"ab0859a358e5fc1b35f23238a5f340178599f3486beb18d45eb29cd69347d19d"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h25.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h25.cub",
-"46c2143bf71c6ac149a231e323c23f68a0828e75394dc99e4b70d795bcc9aaff"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h26.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h26.cub",
-"af2d90de95072e657da10c08680e11f61791afecc624abae25349b8f60156ca6"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h27.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h27.cub",
-"2f507acee73650cc315f2f9c52bb10a35451eac1de8860870f751276fa22e177"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h28.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h28.cub",
-"2574626087c4c87427200cdfe5f8bd4eb67e60fae5221ac714019061ff0e3570"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h29.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h29.cub",
-"1261071b86db329da0f5a522661d7b1d27cd9dd9e3eb9ef8418c3207b9de005b"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h3.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h3.cub",
-"54e4abb4e8d5461b8b008fb13ae047c9ab2ad5117690c1f00ff59da66b07467c"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h30.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h30.cub",
-"400a0904c41b587b041b1f502567116d09fa0f79ad488167180e525e9f369d89"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h31.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h31.cub",
-"0bac4324b0a84e6bf1eb55c38ca8573be7d84bb92dbbca646d57aedc693cc878"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h32.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h32.cub",
-"355ea29c0137b4dfe13a5d4074350ed9bcf0da791db9e1de4fa27cda168dd544"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h33.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h33.cub",
-"52cb36e284861c5a9b9c9e335d538ab328a1a81b684fe041ea8fcdf47e8fb4d0"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h34.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h34.cub",
-"a78ef177869a99709b608b9909a7ea2c17b294e2198475e840b76d165e039bcf"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h35.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h35.cub",
-"3fa107a5d9c60faef650446c7a7d0b89261b20957efc2d9d51b4553dcc130587"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h36.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h36.cub",
-"c347cd7c6150ca3ef5bdb717155d2f80d053e2f246fdd39f68e2a27dcd71b998"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h37.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h37.cub",
-"817a2610678bb61171c71371318e544f7156cc19454431d405205353c1237bf0"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h38.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h38.cub",
-"b0e97d78b622091e848d032ab8bd4eb302bc824a701cac682724f75f1179dc84"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h39.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h39.cub",
-"143f3a959bb7d627e9bb5e7ea8e24c65ed528faa7e4759c106f6f6b58058ef51"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h4.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h4.cub",
-"d03f1140d16be5ab0b39a68fc709c65947b842f53d141d66f382df7849d4860a"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h40.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h40.cub",
-"45e626c6b9253dda6b98bde687c814fd006c874ac7c9968b76e3632eb3282bfa"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h41.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h41.cub",
-"f702e4f6434947a3f4e779555a59b5be637672da554ce4f61bb67c6742559b20"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h42.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h42.cub",
-"a9ff5d460c895a083412ea7b51499e222d2405967e652795fdfc67b02534b5f5"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h43.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h43.cub",
-"82e65121da494be6fd2747a21d92a4689c0b5111caa22eb71c0114863d059ea4"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h44.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h44.cub",
-"8bdf6b34947126cc1e71988086145b143a22a955b7e38419b3b5ad94ceb7691d"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h45.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h45.cub",
-"d832db136a263212c4387b0ebd53330047a76e646267c3ad2bac673bb7d30b26"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h5.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h5.cub",
-"e7dc3b72eddf75b2fafb7f30639128df848075a5e100440d99ca55d52a43dbca"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h52.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h52.cub",
-"b0ea6e6825178372b4e0b7921cc5d3b733dc9591eb7ca7169155bc1ccbf888f8"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h6.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h6.cub",
-"dbf99dddf42cb2a7b111def28999885c084a60196bbc7bebc6ed29976fe97120"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h7.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h7.cub",
-"44b1bd6730810027090018cb948a083b09f033c90037dbd0f45707ee55c4a273"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h8.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h8.cub",
-"87c9a8a3b3626ca20756ef5901a6e20e595d03f30a170b03f33eb2978874fda2"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-h9.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-h9.cub",
-"5c0a8f5f2c8130dd64f252a72ae8308b874d33954385d0342fcd28fddb791e1c"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i0.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i0.cub",
-"e18cfeeacb5a222de722c9063abb3e56c56daf7de371c0b3f4ed7f84570288fd"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i1.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i1.cub",
-"b7224d2ebc3891832a4f83d49038a8ec79b1530dd9f4defaa4dd6a120991cbc7"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i10.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i10.cub",
-"71c167defcac8e0775b65d1456cbb575ebb2a71a8da8f58bd7abab7f45160dd2"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i11.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i11.cub",
-"014c3adc7417571596ea5210ea5f5f6d3645adac9a30bffa851e0d78e75e0ada"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i12.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i12.cub",
-"435015709d1cbc6ca7b5bd018ae41d756fe4c8c3aec9ea8ea016d9850d06265e"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i13.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i13.cub",
-"a5b6b92626400c25cd2be6856312d0ee1a76f10c692ed71b6b01b016b3b486ee"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i14.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i14.cub",
-"8cb1a832b643c2a8efd51b550699b71b44aeff9de437b496386f836e980c5927"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i15.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i15.cub",
-"5b516c9217364c2331cf88588227267b9abbb9c902408bacc5c5d38481fa9204"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i16.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i16.cub",
-"5b373d84d197ce97e94955eade97112f5b7ff853175fd1b3078098456f212a37"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i17.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i17.cub",
-"3e852b072377af6637966ab5776db790461b96587c815554b4f9b6f3f6a353d9"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i18.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i18.cub",
-"d7f906019ea06c1fae2c93cb61d642e2912699252ec8843cc5f51381143df0b7"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i19.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i19.cub",
-"458c2a4ab11a0ab37deeaf5f924c6f6ceb15bcf7c5d523a9a06ceea0c8f7cc50"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i2.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i2.cub",
-"ed5f1fea3a88673609fedb64da015f93c62d83840392ad2eee540b786df3ec44"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i20.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i20.cub",
-"b7cee9be73b018813dddce04efaef3f3deec1be42a7a1c82cac20a74e71c8def"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i21.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i21.cub",
-"554d21a9ea2559f8a69b8c975c27bac90ca25885bd88190925922f3e8f44e33a"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i22.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i22.cub",
-"d309a8f1cd2a0711159032ee517eadb2ce8fb0b4403ce9fd2d0fa7c9556a3355"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i23.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i23.cub",
-"37c921f8eb422fbd7f7d976659058bf0a7d7c46861a346ad074c295f22232773"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i24.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i24.cub",
-"e29af813dbcf8459250a986b40e476357ea55184e39a78937be9795741c11272"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i25.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i25.cub",
-"293ed1cf71068a7fd0f665678d8d45b18e84dfd97936e75e3095bdd60f4af301"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i26.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i26.cub",
-"b1c234c468e462eeb363f5493dfc481a95728eaa6701b7a6f29d8095ee3a2bbf"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i27.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i27.cub",
-"19992d0cedf72899c299fc499cc6c21117ec15f3640200c39b92a154f0217ebb"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i28.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i28.cub",
-"e7279c425b17473320add34592e269b9a08946cbc03fac6ab1c9f0b437f57742"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i29.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i29.cub",
-"604c68e4232690e4276e10432cc9ae369a0531dd3135d5b14ea7fb653e2880fa"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i3.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i3.cub",
-"3f419f8f7e5f0f0137551fcdc3ab4f019f0081fabba985e5a99a2e0201778381"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i30.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i30.cub",
-"da6da34403ffdf81ea9fc6f0b645a07a35fee11f435a4d679d96df81e17e4705"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i31.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i31.cub",
-"fe56a1b0109e6528ccef91122574b7f86a318b3d2ea56ca3fca88e631c5c8183"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i32.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i32.cub",
-"9079f623bba8f4f1aef1ceba7d909fd7faec44b9872b3857f1e5f2ff45cdc50e"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i33.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i33.cub",
-"c72a41b5daea1702558aab5ab089004ec5abe299eff32219970bc4ce7e66bf68"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i34.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i34.cub",
-"2ec16a5a400151d379d39695788b20e70a621e34428ec27ebae06def9d19ec35"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i35.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i35.cub",
-"bbdb0010d4e4dc3cd28b51e18bc6f6131600d00eb9805c4a12fa4b3411932d7d"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i36.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i36.cub",
-"388729bd9ee51c35856bd9f9eb7bc130bbd3e494f22a4df7cee4e9746251ba45"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i37.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i37.cub",
-"a6b21c653f4a265092a5ddba4f4cae61171e97b7755bf7993db0a5f0065fc733"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i38.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i38.cub",
-"3f8ecddc3a35233abdaac14342a24763cb785c8834b2f6afa8d80c6f1017d732"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i39.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i39.cub",
-"6191006d29322dfbfbddb45c82106ea0832b8f2b77a5bb75aeead0df65ee7117"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i4.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i4.cub",
-"c92b6777074757a4056fdb32051f5ad1d2854d6665af269dbd3e340be8c6db68"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i40.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i40.cub",
-"db104fdce168a70a06aeee8cefbf505e3452d140d4080991fe8087b70eacc9e5"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i41.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i41.cub",
-"829f2176e4d26dee0b8f0902a193bd25249893eb0dbb9844a866912db97da82e"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i42.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i42.cub",
-"46dd207f2e73c3022297832a70353db40a4820456bdea421c491289e8238067b"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i43.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i43.cub",
-"3b4edc69c5a7d9c9bc14ff9c3458dd3783596eb7c03d57e66336a234da7658c1"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i44.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i44.cub",
-"943885599f3f9d045528b4d9be02e952ec132eb598ce16ddbc6e28b6614adfaf"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i45.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i45.cub",
-"4b572bee176c0736c89739bda7875cb94a4bfa0267ba7d36005751fa14277d5c"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i46.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i46.cub",
-"50fe2140dead4012e87794c557a00f0addadaa2ee100e616bcc441676ec8d861"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i47.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i47.cub",
-"436eee916853248b21a75a1e1043a00ff95ad4c971b05cd3cbcba45e00ec8cbf"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i48.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i48.cub",
-"506bacbd969690492be0a835fb6d134caa495723093e386f73bf213ec2c10f65"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i49.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i49.cub",
-"20504aa60ab49899e3664c96055f62004ddb58e68798096f433b6216f3b8d92e"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i5.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i5.cub",
-"a8962b7319b833c731bed6a97de3d99f112d22abac50c05a1626d363b008c5ec"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i50.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i50.cub",
-"968f355eddc978bbd9e074938351d7e19cd848968fff8d7d4a7b6ab684efe2fa"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i51.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i51.cub",
-"48b64b8e5247b3b33692d681b8cc196aee92741548c21ba54b2da9d3d272ba7d"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i52.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i52.cub",
-"66d6be78fd2a12080f8ec0459061d7774c4c3d4379519f5409145d13db51787e"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i53.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i53.cub",
-"6d73c37056a4a3f85f6579239828d49d40db9ad83319ba15eb6268c6c0315a1e"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i54.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i54.cub",
-"3b7a254f4caede7868906c70a7ffab9e965b1e021020325f42c77d239f7399a4"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i55.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i55.cub",
-"123bb951922738380a08d2ce228a4437a61629e9221332c9eaf7b93468640d54"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i56.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i56.cub",
-"ebead1d9f1ab333beaeaf960ef843a491f29d9f288de26adfed8820f371054ac"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i57.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i57.cub",
-"cc49c728c865aa99b9c5ca9f29bb0f720e6e2f160a78b2b1eeabd1e55996ee93"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i58.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i58.cub",
-"025e5e7d53b4842ac128b1d7dbfc1265d0cc50443b37db8a98ea19d3a40c5e66"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i59.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i59.cub",
-"72eed0b64a8821e99a1cd51e11d7148eeaadf557c3e778a8dd662a195f6f7f71"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i6.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i6.cub",
-"1b032ab26cc3d07b311e0565b5321a95e3f5e3ec4cd2e769d575bf91595f535a"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i60.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i60.cub",
-"10d3d43df69e06b409dc6e596e13aba455327a5ff9cfc29c4543b3e7ef32de6a"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i61.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i61.cub",
-"3de0e54537880c620061ed3c6e43a5c72b1fa7c2f476e26bf658fba5a39120de"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i62.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i62.cub",
-"007c18f3e111ee3c3c2ef20daca9d3db3453efe025a5db8805f4896ba99de3dc"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i63.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i63.cub",
-"94b19b9c94edd26aa199d1d050d5561a2d0ade0783f2985178b76d2db3e83774"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i64.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i64.cub",
-"cb143b453064400d36bd5e91240e1bfc1dd3cf7cdc8c200665d52ed691a00de0"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i65.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i65.cub",
-"78a0995c7a294d5ecb46056f7a910f22e1ecac168cddd6746d2f11bef7a6e812"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i66.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i66.cub",
-"038cc8d4745f563cf377480ca996f651b7cd83d1fa45df8917bd193da1706a83"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i67.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i67.cub",
-"b989146227a383a546461988c17ee9d49f5b3779e789eae189e687a7414c11b0"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i68.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i68.cub",
-"b2d2aad91e3492bf751347fa5f91962e0627f0bfac98f75d50c07594f2fa449a"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i69.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i69.cub",
-"579973665486a0075133207b344b725ae7116de2379bcabc37863b4453d51bb0"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i7.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i7.cub",
-"3fa4f0f4dd3bae92c3f339a4910dd8bf96e998ac734b9f5fccefb672c0d28e08"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i70.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i70.cub",
-"49c9b9af1105cca2daf1673f31c3d8e6921b0a53c52596190e0fac22e8d55bd2"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i71.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i71.cub",
-"10a7e3496d92d36e8900b2a32f14bc3086694359e5726ea12792cb3b5b524fd2"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i72.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i72.cub",
-"4a78f7ea50d27ef3078b02fc0863c8f7605d77779993a7e27d9cfec47c0f6e6d"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i73.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i73.cub",
-"b86613009d43be966f34a9c568fa8a6498b0f24b88e1e00b8faa5ce6cd150a4e"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i74.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i74.cub",
-"fc774753b2602bf384695ef7690a1e3056bd1abdd5dd55049f7b08de034d2a50"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i75.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i75.cub",
-"373c439889104325199101d7a6726b75f9fe116178f3e1ca65f1619083dabd1d"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i76.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i76.cub",
-"13b04b402d75d244f414ed614601372bd6d199dfc66cfdbb0ca0ccca82ccc3c3"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i77.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i77.cub",
-"a523adb0230d94ffe38636add2522559990dde2c7b351da93d75f46896bf67cd"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i78.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i78.cub",
-"71a09bcf39a3658e44335949ef61051810432ae525db859f26e0bea61bd8c3fb"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i79.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i79.cub",
-"6e5c71a39702aa5f964022a465542794fdcb8f1f7b89868ef0d1b4014e26812c"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i8.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i8.cub",
-"b966f1a03a51d787702acae41feee8fc77d93fcece9fc4fe0ac2bab98a86830c"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-i9.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-i9.cub",
-"bc24c92f2affdbf9334f43f8342522798065dafeeb9fa833b2d747e1752226a1"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-p0.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-p0.cub",
-"c9bacf5421e8e648d65269a4b5419f44c95257b322e9f99d20fe59c597322a8f"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-p1.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-p1.cub",
-"c75b6ec391e4203250042bd2d027ffb984a92530f0bd4130a71684b55593bbe0"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-p2.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-p2.cub",
-"e588d748e461ebd5273d51ab0b282c856589b09a93e7cbd38800a877cf08d6ba"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-p3.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-p3.cub",
-"3acdd53d00c4a75e497098f6f3a6a338c1d0df768c9824b0e66ef1ef91361e1b"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-p4.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-p4.cub",
-"f202357a6854cb055e623d7150f55208549393c9b4ddd6240561a603f42c13de"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-p5.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-p5.cub",
-"81932ca2be29479d7a40ecdbeca73c3ef9a2f4a160aa94581444a006d283d55c"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-p6.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-p6.cub",
-"7351dd3e110baf8a466649edfb830f3458fcb130d00660edccbc8fa29df8783c"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-p7.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-p7.cub",
-"00744700a13aa4690f9e76eb749417fb19c0a1dcc7a4cff2d8f84631dfc84026"
-],
-"nova/content/zz-nova-fieldcraft/models/moon-p8.cub": [
-"nova/mods/zz-nova-fieldcraft/models/moon-p8.cub",
-"b785ebc3d0b13ca6b42dc8991710e82206b85e4a7e23b5a2bc299d4e914c8102"
-],
-"nova/native/include/cube/FreshPickup.h": [
-"alpha/include/cube/FreshPickup.h",
-"c6092451c029d13402285e0534175f52c323a4c3d0e940b5e2a8e33543d2aaf4"
-],
-"nova/native/include/cube/SmokeCover.h": [
-"alpha/include/cube/SmokeCover.h",
-"fc301d4a760c8cc7f21bafef452f89c7e344db2c221c08abe8489b0c05aab703"
-],
-"nova/native/include/cube/SessionClock.h": [
-"alpha/include/cube/SessionClock.h",
-"4157f7cbfb1ff7cd7b5e076ccc2ebcb031fd191f8686a563486a8acdc1415710"
-],
-"nova/native/include/cube/InterfaceLayout.h": [
-"alpha/include/cube/InterfaceLayout.h",
-"71120596b93f02c7b8b2df09c1fb501a2911851c07cc78b894e25cfcab00b895"
 ]
 }
 }
