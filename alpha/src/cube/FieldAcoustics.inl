@@ -173,7 +173,25 @@ inline void step(GameController &g,int ms) {
         s={};s.active=true;s.seed=seed;s.random=unsigned(seed)^unsigned(int(p[0]))^0x90f734abu;
     }
     s.poll-=ms;
-    if(s.poll<=0){s.poll=520;survey(g,s);}
+    if(s.poll<=0){
+        s.poll=520;survey(g,s);
+        if(g.m_world.m_vigil) {
+            const int i=vigil::where(p);
+            // Anchor the native positional loops to the visible water and masonry.
+            if(vigil::vault(i)||i==8||i==12) {
+                s.underground=true;s.family=-1;
+                s.damp=i==8?.42f:.85f;
+                s.trickle=i==8?.18f:i==28?.38f:.52f;
+                s.trickleDx=float(Fixed(vigil::sites[i].x()+(i==8?-25:25))-p[0]);
+                s.trickleDy=float(Fixed(vigil::sites[i].y()-14)-p[1]);
+            }
+            if(i==8||i==6||i==9||i==22||i==26) {
+                s.shore.strength=i==8?.36f:.19f;
+                s.shore.dx=float(Fixed(vigil::sites[i].x())-p[0]);
+                s.shore.dy=float(Fixed(vigil::sites[i].y()-89)-p[1]);
+            }
+        }
+    }
     const float master=.01f*g.m_options.soundVolume;
     const float gain=master*(s.submerged?.22f:1.f);
     const float blend=1.f-std::exp(-float((std::min)(ms,250))/670.f);

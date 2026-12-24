@@ -11,6 +11,7 @@
 #include "cube/TownRumors.h"
 #include "cube/CreatureIds.h"
 #include "ExpeditionSurvey.h"
+#include "VigilSurvey.h"
 #include "Thread.h"
 #include "cube/ZoneSurvey.h"
 #include <fstream>
@@ -47,6 +48,8 @@ BOOL WINAPI consoleEnding(DWORD)
 
 int main()
 {
+    if (GetEnvironmentVariableW(L"NOVA_VIGIL_QA",nullptr,0)>0)
+        SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX|SEM_NOOPENFILEERRORBOX);
     cube::crash_guard::install(L"server"); // 2.2.15: a crash leaves nova\logs\crash.log and a minidump
     // Patch 743: a server started on its own asks which world to open (ServerConsole.h).
     const bool asking = server_console::asks(std::getenv("NOVA_HOST_MANAGED") != nullptr,
@@ -114,16 +117,39 @@ int main()
     } else {
         std::ifstream configIn("server.cfg");
         if (configIn.good()) {
-            configIn >> seed;
+            std::string raw;
+            std::getline(configIn,raw);
+            if (vigil::chosen(raw) && configIn.peek()==std::char_traits<char>::eof()) {
+                seed=vigil::CatalogSeed;
+                // Longer than the maximum catalog name, so a hand-named
+                // ordinary world cannot collide with this standalone save.
+                name<<"server_"<<seed<<"_dedicated_config";
+            } else {
+                vigil::numericConfiguration=true;
+                configIn.clear(); configIn.seekg(0); configIn >> seed;
+            }
         } else {
             std::ofstream configOut("server.cfg");
             configOut << seed;
         }
-        name << "server_" << seed;
+        if (name.str().empty()) name << "server_" << seed;
     }
     world->setup(seed, name.str());
+    vigil::numericConfiguration=false;
     world->m_spriteManager.loadSprites("");
     if (const wchar_t *request=_wgetenv(L"NOVA_EXPEDITION_SURVEY")) {
+        if (const char *mode=std::getenv("NOVA_VIGIL_SURVEY")) {
+            // The dedicated offline probe runs in a new, disposable installation.
+            // Never open a listener or accept a live world's name for this path.
+            int result=5;
+            if (hostName.empty() && std::ifstream(".vigil-qa").good()) {
+                std::ofstream results("vigil-results.txt");
+                if(results) result=vigil::survey(*world,mode,results);
+            }
+            delete world;
+            WSACleanup();
+            return result;
+        }
         const int result=expedition_survey::run(*world,request);
         delete world;
         WSACleanup();

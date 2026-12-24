@@ -1,0 +1,1627 @@
+#pragma once
+// Dedicated pre-listener survey, only on the disposable installation selected by
+// VigilSurvey.h. Drive the real host loop with two in-memory visitors. The
+// separate loopback survey covers transport. The second visitor is a veteran.
+#include "cube/VigilCombatPlan.h"
+#include "cube/VigilRoster.h"
+#include "cube/VigilRuntime.h"
+#include "cube/VigilLand.h"
+#include "cube/CreatureIds.h"
+#include "cube/FoeTelegraph.h"
+#include "cube/FoeTactics.h"
+#include "cube/RaceIds.h"
+#include "cube/Network.h"
+#include "cube/PartyDowned.h"
+#include "cube/SkillTreeFx.h"
+#include "cube/SkillIds.h"
+#include "cube/CombatCombos.h"
+#include "cube/CombatMoves.h"
+#include "cube/StarterKit.h"
+#include "cube/SmokeCover.h"
+#include "cube/World.h"
+#include "cube/Spawn.h"
+#include "../cube/PartyThreat.h"
+#include <algorithm>
+#include <cmath>
+#include <chrono>
+#include <ostream>
+#include <set>
+#include <vector>
+
+namespace cube::vigil::fight_survey {
+using Vec=plasma::Vector<3,float>;
+using Clock=std::chrono::steady_clock;
+constexpr int dt=40;
+constexpr long long A=1301,B=1302;
+constexpr const char *action[]={
+    "wait","rise","molt","stagger","brace","slip","slash","backcut","pierce","rush",
+    "wheel","crush","bite","pounce","reprisal","arrow","draw","volley","hex","fog",
+    "torrent","grave","coin","seams","dive","hook","fork","rime","halo","inward",
+    "cell","hammerfall","bell","choir","flame","eclipse","tail","blink","talons","hail",
+    "maelstrom","lightning","volleyfire","grasp","lance","kick","howl","sigils","rampage","sunder",
+    "cinders","uppercut","flail","hallow","frenzy","ashfall","shards","wingbeat","rain","siphon"
+};
+constexpr int route[]={0,1,2,3,4,5,6,7,8,9,11,10,12,13,16,14,21,17,18,22,15,23,19,24,20,25,26,27,28,29};
+static_assert(sizeof(route)/sizeof(*route)==Count);
+static_assert(sizeof(action)/sizeof(*action)==fight::MoveCount);
+struct Readback {
+    Creature::EntityData guest;
+    int snapshots=0, bytes=0;
+    bool good=true, threat=false;
+    Readback(){guest.origin={0,0,0};}
+    void observe(World &w,Creature &c,bool fresh) {
+        Creature::EntityData sent;
+        boss_hud::snapshot(w,c,sent);
+        BytesIO packet;
+        writeEntityData(packet,guest,sent,fresh || !snapshots);
+        packet.m_offset=0;
+        readEntityData(packet,guest);
+        good&=packet.atEnd() && guest.hp==sent.hp && guest.questZone==sent.questZone &&
+            guest.position==sent.position && guest.appearance.appearanceFlags==sent.appearance.appearanceFlags &&
+            guest.extraAttackers==sent.extraAttackers && guest.currentAbility==sent.currentAbility && guest.xp==sent.xp &&
+            guest.buildingModel==sent.buildingModel && guest.interactionState==sent.interactionState &&
+            guest.speechExpression==sent.speechExpression && guest.rollTime==sent.rollTime;
+        threat|=(guest.appearance.appearanceFlags&boss_hud::partyThreat)!=0;
+        bytes+=packet.size();++snapshots;
+    }
+};
+
+struct Survey {
+    World &w;
+    std::ostream &log;
+    int errors=0,steps=0,s=0,k=0,casts=0,duelMs=0;
+    bool seen[fight::castSize]={};
+    long long subject=0;
+    unsigned arrivals=0;
+    std::vector<double> cost;
+    struct Visit {
+        Readback first,second;
+        int contacts=0,shots=0,tells=0,notices=0,struck[2]={};
+        int rewards[2]={},xp[2]={},accepted[2]={};
+        KillPacket paid[2]={};
+        bool precise=true,rested=false,gestures=true;
+        bool validHits=true,focused[2]={},veto=false;
+        float peak=0.f;
+    } visit;
+    void expect(bool good,const char *what) {
+        log<<(good?"PASS":"FAIL")<<" site="<<s<<" kind="<<k<<" "<<what<<std::endl;
+        errors+=!good;
+    }
+    Creature *get(long long id) {return w.creatureByID(id);}
+    Creature *enemy() {return get(subject);}
+    void join(long long id) {
+        auto *p=new Creature(id);
+        auto &e=p->m_entityData;
+        e.hostilityType=HostilityPlayer;e.race=id==A?RaceHumanMale:RaceElfFemale;
+        e.classType=id==A?ClassWarrior:ClassMage;
+        e.level=id==A?sites[s].level:83;
+        e.equipment.weaponRight.category=ItemCategoryWeapon;
+        e.equipment.weaponRight.id=id==A?WeaponSword:WeaponStaff;
+        e.equipment.weaponRight.level=static_cast<short>(e.level);
+        e.equipment.weaponRight.material=id==A?ItemMaterialIron:ItemMaterialWood;
+        fillAppearance(e.race,e.appearance,nullptr);
+        e.origin=e.position=camp(s);
+        e.hp=p->maxHP();
+        p->m_legacySeal.fill(id==A?31:id==B?33:34);
+        w.m_creatures[id]=p;
+        ++arrivals;
+    }
+    void leave(long long id) {
+        auto *p=get(id);
+        if(!p)return;
+        if(p->m_entityData.hostilityType==HostilityPlayer)departed(w,id);
+        w.m_creatures.erase(id);
+        delete p;
+        for(auto &entry:w.m_creatures)
+            if(entry.second)entry.second->m_fightingPlayers.erase(id);
+    }
+    void stand(long long id,const Point &foot,bool roll=false) {
+        auto &e=get(id)->m_entityData;
+        e.position=foot+Point(0,0,e.appearance.size[2]*.5f+.08f);
+        e.velocity=e.acceleration=e.retreat=Vec(0,0,0);
+        e.flags=1u<<CreatureFlagOnGround;
+        e.rollTime=roll?400:0;
+    }
+    // Only supply player inputs. The server's native update, AI, collision,
+    // hit resolver, projectile sim, timers, packet and loot paths do the rest.
+    void tick(long long striker=0,float strength=0.f,bool fresh=false) {
+        ServerUpdates out,in;
+        const auto *start=striker?enemy():nullptr;
+        const float before=start?start->m_entityData.hp:0.f;
+        const float budget=start?enemy()->maxHP():0.f;
+        const int stage=start?start->m_entityData.speechExpression:0;
+        if(striker && enemy()) {
+            HitPacket h;
+            h.targetId=subject;h.attackerId=striker;
+            h.position=enemy()->m_entityData.position;h.damage=strength;
+            in.hits.push_back(h);
+        }
+        const auto begin=Clock::now();
+        w.enterRegions();w.update(dt,&out,&in);w.leaveRegions();
+        cost.push_back(std::chrono::duration<double,std::milli>(Clock::now()-begin).count());
+        ++steps;
+        if(striker && before>0.f) {
+            int messages=0;float total=0;
+            for(const auto &hit:out.hits)if(hit.targetId==subject && hit.attackerId==striker &&
+                    hit.hitType==HitTypeDamage) {
+                ++messages;total+=hit.damage;
+                visit.precise&=hit.damage>0 && std::isfinite(hit.damage);
+            }
+            auto *current=enemy();
+            const float after=current?(std::max)(0.f,current->m_entityData.hp):0.f;
+            const float full=current?current->maxHP():budget;
+            const float loss=before*full/budget-after;
+            if(total>0)++visit.accepted[striker==B];
+            // The host publishes no number for a refused strike. Check the
+            // scaled loss, so a second player's larger pool is not healing.
+            visit.precise&=messages==int(loss>.003f) && std::abs(loss-total)<.003f;
+            log<<"HIT kind="<<k<<" attacker="<<striker<<" phase="<<stage<<" input="<<strength
+               <<" hp="<<before<<","<<after<<" max="<<budget<<","<<full<<" reports="<<messages
+               <<" accepted="<<total<<" loss="<<loss<<" member="<<(current && current->m_fightingPlayers.count(striker))
+               <<" threat="<<(current && current->m_aggro.count(striker))<<std::endl;
+        }
+        if(auto *c=enemy()) {
+            if(get(A))visit.first.observe(w,*c,fresh);
+            if(get(B))visit.second.observe(w,*c,fresh);
+            fight::Sample status;
+            if(fight::sample(*c,status)) {
+                const auto &e=c->m_entityData;
+                visit.gestures&=e.xp==status.move &&
+                    (Pose(e.buildingModel)==fight::motion[status.move].pose ||
+                     (status.move==fight::Wait && Pose(e.buildingModel)==Pose::Dormant));
+                visit.focused[0]|=status.focus==A;
+                visit.focused[1]|=status.focus==B;
+            }
+        }
+        for(const auto &p:out.hits) {
+            if(p.attackerId!=subject || p.hitType!=HitTypeDamage)continue;
+            if(p.targetId!=A && p.targetId!=B)continue;
+            auto *victim=get(p.targetId);
+            visit.validHits&=victim && std::isfinite(p.damage) && p.damage>=0;
+            if(!victim || !(p.damage>0))continue;
+            ++visit.contacts;
+            ++visit.struck[p.targetId==B];
+            visit.peak=(std::max)(visit.peak,p.damage/victim->maxHP());
+        }
+        for(const auto &b:out.projectiles)if(b.ownerId==subject)++visit.shots;
+        for(const auto &p:out.particles)if(p.type==tell::MarkPacket)++visit.tells;
+        for(const auto &q:out.scarPassages) {
+            if(q.layer==s && q.reply==Receipt+Sync && phase((std::uint64_t(q.depth)&0xffffffff00000000ULL)|unsigned(q.move),s)>0)++visit.notices;
+            if(q.reply==Receipt+Busy && q.player==B)visit.veto=true;
+            if(q.reply==Receipt+Rested && q.player==B)visit.rested=true;
+        }
+        for(const auto &reward:out.kills)if(reward.targetId==subject && (reward.killerId==A||reward.killerId==B)) {
+            const int index=reward.killerId==B;
+            ++visit.rewards[index];visit.xp[index]+=reward.xp;visit.paid[index]=reward;
+        }
+    }
+    void frames(int ms) {for(int i=0;i<ms;i+=dt)tick();}
+    bool approach(const Point &center,long long id,float gap) {
+        const auto &v=get(id)->m_entityData;
+        const int origin=int(center[0]),row=int(center[1]);
+        const float off=id==A?0.f:2.65f;
+        for(int n=0;n<12;++n) {
+            const float a=off+.5235988f*n;
+            const int x=origin+int(std::round(std::sin(a)*gap));
+            const int y=row+int(std::round(std::cos(a)*gap));
+            if(hazard(s,x,y))continue;
+            if(k<Count && std::hypot(float(x-sites[s].x()),float(y+48-sites[s].y()))>27.f)continue;
+            for(int dz:{0,-1,1,-2,2}) {
+                const int z=(k==3?courtBase(*w.m_vigil,3):ground(x,y))+dz;
+                if(!w.getBlock(x,y,z-1,nullptr).isSolid())continue;
+                Point at=Point(x,y,z)+Point(.5f,.5f,0);
+                const Point eye=at+Point(0,0,v.appearance.size[2]*.5f+.08f);
+                if(w.isBlocked(eye,v.appearance.size,true) || !w.inRange(center,eye,true,45.f))continue;
+                stand(id,at);
+                return true;
+            }
+        }
+        return false;
+    }
+    bool nearby(Creature &c,long long id) {
+        return approach(c.m_entityData.position,id,c.m_entityData.appearance.size[0]*.5f+2.35f);
+    }
+    void reviveDuringFight() {
+        auto &a=*get(A),&b=*get(B);
+        // A remote traveler owns the health sample. The host chooses the
+        // downed verdict, holds the body, and resolves the water pulses.
+        a.m_entityData.hp=0;
+        tick();
+        expect(downed::isDowned(a) && phase(w.m_vigil->phases,s)==1,"teammate down during boss");
+        b.m_entityData.specialization=SpecializationWater;
+        b.m_entityData.skillLevels[SkillClassAbilityFirst]=15;
+        int signals=0;
+        for(int pulse=0;pulse<8 && downed::isDowned(a);++pulse) {
+            ServerUpdates out;
+            downed::mend(w,a,b,a.m_entityData.position,out);
+            for(const auto &msg:out.buffs) if(msg.targetId==A && msg.buff.type==downed::Signal)++signals;
+            frames(120);
+        }
+        expect(a.m_entityData.hp>0.f && signals>0 && !downed::isDowned(a) &&
+               phase(w.m_vigil->phases,s)==1,"water revive with live phase and replicated verdict");
+    }
+    void criticalPublication(bool protectedPose) {
+        // Use the real local attack resolver here. The incoming packet path
+        // elsewhere exercises remote requests to the same host.
+        if(!enemy() || !get(A)){expect(false,"critical subject present");return;}
+        auto &c=*enemy();
+        const float hp=c.m_entityData.hp,full=c.maxHP();
+        ServerUpdates output;
+        std::set<Zone *> changed;
+        w.attackCreature(&c,get(A),full*20.f,true,true,0.f,c.m_entityData.position,Vec(0,0,0),
+                         &output,&changed,false,protectedPose?AbilityAmbush:AbilityRightSlash,nullptr,false);
+        float value=0;int labels=0;
+        for(const auto &h:output.hits)if(h.targetId==subject && h.attackerId==A && h.hitType==HitTypeDamage) {
+            ++labels;value+=h.damage;
+        }
+        const float loss=hp-(std::max)(0.f,c.m_entityData.hp);
+        log<<"CRITICAL kind="<<k<<" protected="<<protectedPose<<" labels="<<labels
+           <<" loss="<<loss<<" shown="<<value<<std::endl;
+        expect(protectedPose?(!labels && loss==0.f && !c.findBuff(BuffPoisoned)):
+               (labels==1 && loss>0 && loss<=full*.721f && std::abs(value-loss)<.002f),
+               protectedPose?"no predicted entrance damage":"critical report honors ordinary hit ceiling");
+    }
+    // Rehearse a first fall and wipe before the ordinary attempt. Once
+    // the slab gives way no stand/nearby calls move either participant.
+    void collapse() {
+        auto &v=*w.m_vigil;
+        const auto &site=sites[3];
+        const int x=site.x(),y=site.y()-48,low=site.z-GreatwoodDrop;
+        const Point upper(Fixed(x)+.5f,Fixed(y)+.5f,Fixed(site.z)+.1f);
+        auto feetOf=[](const Creature &c){
+            return float(c.m_entityData.position[2])-c.m_entityData.appearance.size[2]*.5f;
+        };
+        const auto slab=[&](){return w.getBlock(x,y,site.z-1,nullptr).isSolid();};
+        expect(slab() && !brokenCourt(v),"intact upper paving before Greatwood impact");
+        for(int n=0;n<50 && enemy() && phase(v.phases,3)==1;++n) {
+            if(n%5==0){nearby(*enemy(),A);nearby(*enemy(),B);}
+            tick(n%2?A:B,enemy()->maxHP());
+        }
+        if(!enemy() || v.scene[3]!=2){expect(false,"Greatwood descent triggered");return;}
+        auto *tree=enemy();
+        auto &a=*get(A),&b=*get(B);
+        const auto hp=tree->m_entityData.hp;
+        const float health=a.m_entityData.hp;
+        const auto start=v.director[3];
+        constexpr long long spectator=1304,turtle=1305;
+        join(spectator);stand(spectator,upper+Point(0,39,0));
+        auto *pet=new Creature(turtle);
+        auto &animal=pet->m_entityData;
+        animal.hostilityType=HostilityPet;animal.race=RaceTurtle;animal.ownerId=A;
+        fillAppearance(animal.race,animal.appearance,nullptr);
+        animal.hp=pet->maxHP();animal.origin=upper+Point(-4,8,0);
+        w.m_creatures[turtle]=pet;a.m_companionId=turtle;
+        // Keep the native pet maintenance pass attached to this actor.
+        auto &worn=a.m_entityData.equipment.pet;
+        worn.category=ItemCategoryPet;worn.id=RaceTurtle;worn.level=1;
+        a.m_lastPetItem=worn;a.m_lastPetSkillLevel=a.m_entityData.skillLevels[SkillPetTaming];
+        stand(turtle,animal.origin);
+        b.m_entityData.hp=0;
+        int impact=-1,landing=-1,total=0;
+        bool stable=true,moving=false,anchored=false,protectedHP=true;
+        for(;total<2800 && v.scene[3]==2 && enemy();total+=dt) {
+            tick(total==1240?A:0,total==1240?1.e5f:0.f);
+            if(!enemy())break;
+            const int time=start-v.director[3];
+            if(!slab() && impact<0)impact=time;
+            if(feetOf(a)<low+.9f && landing<0)landing=time;
+            if(courtFalling(v) && feetOf(a)>low+2 && feetOf(a)<site.z-4) {
+                moving=true;
+                anchored|=std::abs(feetOf(a)-feetOf(*enemy()))<1.f;
+            }
+            stable&=tree==enemy() && phase(v.phases,3)==2 && !defeated(w,3) &&
+                    (v.director[3]>1300)==slab();
+            protectedHP&=a.m_entityData.hp==health && enemy()->m_entityData.hp==hp;
+        }
+        const bool party=enemy() && std::abs(feetOf(a)-low)<1.f && std::abs(feetOf(b)-low)<1.f &&
+            std::abs(feetOf(*enemy())-low)<1.f && int(enemy()->m_entityData.origin[2])==low &&
+            downed::holds(b) && get(turtle) && std::abs(feetOf(*get(turtle))-low)<1.5f &&
+            feetOf(*get(spectator))>site.z-1;
+        log<<"COURT site=3 start="<<start<<" impact="<<impact<<" landed="<<landing
+           <<" total="<<total<<" anchored="<<anchored<<" stable="<<stable<<" protected="<<protectedHP
+           <<" party="<<party<<" feet="<<feetOf(a)<<","<<feetOf(b)<<","
+           <<(get(turtle)?feetOf(*get(turtle)):-1.f)<<","<<(enemy()?feetOf(*enemy()):-1.f)
+           <<","<<feetOf(*get(spectator))<<std::endl;
+        expect(start==2300 && impact>=1000 && impact<1000+dt && landing>=1960 && landing<=2040 &&
+               total>=2300 && total<2300+dt && moving && anchored,"single host clock and paired descent");
+        expect(stable && protectedHP && party,"court transports downed rider and companion, leaving spectator above");
+        a.m_companionId=0;worn=Item{};a.m_lastPetItem=Item{};leave(turtle);
+        if(enemy()) {
+            // Send the old altitude over the active court, separating a
+            // tier rejection from an out-of-radius rejection.
+            stand(spectator,upper+Point(9,3,0));
+            expect(wound(w,*enemy(),get(spectator),1.f)==0.f,"court blocks upper spectator damage");
+            stand(spectator,upper+Point(0,39,0));
+            leave(B);join(B);stand(B,upper+Point(17,19,0));tick(0,0,true);
+            expect(enemy() && phase(v.phases,3)==2 && std::abs(feetOf(*get(B))-low)<1.f &&
+                   !enemy()->m_fightingPlayers.count(B),"late guest enters lower court without credit");
+        }
+        leave(spectator);
+    }
+    void lateArrival(Zone &z) {
+        if(!enemy())return;
+        const float initial=enemy()->maxHP();
+        expect(phase(w.m_vigil->phases,s)==1,"boss arose");
+        criticalPublication(true);
+        tick(A,initial*3.f);
+        if(!enemy())return;
+        expect(std::abs(enemy()->m_entityData.hp-initial)<.001f,"entrance resists burst");
+        frames(2490);
+        if(!enemy())return;
+        tick(A,initial*.031f);
+        join(B);stand(B,camp(s));
+        for(int i=0;i<int(z.m_objects.size());++i) {
+            const auto &o=z.m_objects[i];
+            if(o.unused38!=tag(s,Flame))continue;
+            Interaction q;q.type=InteractionUseObject;q.homeRevision=Request;
+            q.position={z.m_position[0],z.m_position[1],i};
+            stand(B,o.position+Point(0,2,0));
+            get(B)->m_interactions.push_back(q);
+            break;
+        }
+        tick(0,0.f,true);
+        expect(visit.veto,"rest veto during live boss");
+        if(!enemy())return;
+        nearby(*enemy(),B);
+        tick(B,initial*.031f);
+        if(!enemy())return;
+        const float joined=enemy()->maxHP();
+        expect(joined>initial && std::abs(joined/initial-1.14f)<.002f &&
+            enemy()->m_entityData.extraAttackers==1 && enemy()->m_entityData.hp<joined*.985f,
+            "party health scaling preserves wounds");
+        leave(A);
+        frames(6100);
+        expect(phase(w.m_vigil->phases,s)!=0 && enemy() && enemy()->m_entityData.hp<joined,
+               "one present traveler keeps fight alive");
+        if(!enemy())return;
+        join(A);nearby(*enemy(),A);tick(0,0.f,true);
+        expect(visit.first.good && visit.first.threat && visit.second.good && visit.second.threat,
+               "returning traveler and late guest receive live threat");
+        reviveDuringFight();
+        if(k==3)collapse();
+        stand(A,camp(s));stand(B,camp(s));
+        frames(5900);
+        expect(phase(w.m_vigil->phases,s)==0 && enemy() && enemy()->m_fightingPlayers.empty() &&
+               !enemy()->m_entityData.extraAttackers && std::abs(enemy()->maxHP()-initial)<.002f &&
+               std::abs(enemy()->m_entityData.hp-enemy()->maxHP())<.002f,
+               "entire party leaving clears encounter and restores health");
+        if(!enemy())return;
+        if(k==3) {
+            const auto &site=sites[3];
+            expect(!brokenCourt(*w.m_vigil) && int(enemy()->m_entityData.origin[2])==site.z &&
+                   w.getBlock(site.x(),site.y()-48,site.z-1,nullptr).isSolid() &&
+                   float(enemy()->m_entityData.position[2])>=site.z,"Greatwood wipe restores paved upper court");
+        }
+        const float hp=enemy()->m_entityData.hp;
+        tick(A,initial);
+        expect(enemy() && enemy()->m_entityData.hp==hp,"no firing from the fire");
+        if(!enemy())return;
+        nearby(*enemy(),A);nearby(*enemy(),B);
+        frames(2480);
+    }
+    bool cycle(int number) {
+        using namespace fight;
+        int need[MoveCount]={};
+        const Move *seq=sequence(k,number);
+        int remaining=0;
+        for(int i=0;i<8 && seq[i]!=Wait;++i){++need[seq[i]];++remaining;}
+        int n=0,priorTime=-1;
+        Move priorMove=Wait;
+        bool tried=false,evaded=false;
+        const int before=steps;
+        while(enemy() && n++<840 && remaining>0) {
+            auto &c=*enemy();
+            Sample now;
+            if(!sample(c,now))return false;
+            if(now.move==Wait || now.move==Rise || now.move==Molt) {
+                nearby(c,A);nearby(c,B);
+            }
+            auto &e=c.m_entityData;
+            int rolling=-1,contacts=0;
+            if(e.speechExpression==number && now.move!=Wait) {
+                const bool opened=priorMove!=now.move || now.elapsed<priorTime;
+                const bool release=motion[now.move].power>0.f &&
+                    now.elapsed>=now.wind && (opened || priorTime<now.wind);
+                if(release || (opened && !motion[now.move].power)) {
+                    ++casts;
+                    log<<"ACTION kind="<<k<<" phase="<<number<<" "<<action[now.move]
+                       <<" focus="<<now.focus<<" wind_ms="<<now.wind<<" time_ms="<<(steps-before)*dt
+                       <<" hp="<<e.hp<<" pose="<<int(e.buildingModel)<<" move="<<e.xp
+                       <<" progress="<<int(e.interactionState)<<" guest="<<visit.second.guest.xp<<std::endl;
+                    if(need[now.move]>0) {--need[now.move];--remaining;}
+                }
+                // Exercise a real blocked attack without skipping a counter's tell.
+                if(now.move==Brace && now.elapsed>=320 && !tried) {
+                    tried=true;
+                    auto *hitter=get(now.focus);
+                    if(hitter) {
+                        // Classify the real angle instead of assuming a
+                        // post's positive y side is the shield's front.
+                        const bool covering=cube::foe::shieldCovers(c,*hitter);
+                        bool rear=true;
+                        if(k==189) {
+                            auto &source=hitter->m_entityData;
+                            const auto at=source.position;
+                            const float angle=e.rotation[2]*.017453293f;
+                            source.position=e.position+Point(std::sin(angle)*2.55f,-std::cos(angle)*2.55f,0);
+                            rear=!cube::foe::shieldCovers(c,*hitter);source.position=at;
+                        }
+                        const float power=e.blockPower;
+                        const bool guard=c.isBlocking() && power>0.f;
+                        ServerUpdates attack;
+                        std::set<Zone *> changed;
+                        w.attackCreature(&c,hitter,1.f,false,false,0.f,e.position,Vec(0,0,0),
+                                         &attack,&changed,false,AbilityRightSlash,nullptr,true);
+                        const bool block=std::any_of(attack.hits.begin(),attack.hits.end(),
+                            [&](const HitPacket &h){return h.hitType==HitTypeBlock && h.targetId==subject;});
+                        log<<"GUARD kind="<<k<<" stage="<<number<<" ability="<<guard
+                           <<" power="<<power<<" covered="<<covering<<" rear="<<rear
+                           <<" yaw="<<e.rotation[2]<<" blocked="<<block<<std::endl;
+                        expect(block && covering && guard && rear,"raised shield blocks a frontal attack");
+                        if(block){++need[Reprisal];++remaining;}
+                    }
+                }
+                if(!evaded && number==1 && k<Count && now.move>=Slash && now.move<=Reprisal &&
+                   now.elapsed<now.wind && now.elapsed+dt>=now.wind && get(now.focus)) {
+                    get(now.focus)->m_entityData.rollTime=RollDurationMs;
+                    rolling=now.focus==B;contacts=visit.struck[rolling];evaded=true;
+                }
+            }
+            priorMove=now.move;priorTime=now.elapsed;
+            tick();
+            if(rolling>=0)expect(visit.struck[rolling]==contacts,"roll crosses release frame");
+        }
+        if(remaining) {
+            log<<"MISSING kind="<<k<<" phase="<<number;
+            for(int i=1;i<MoveCount;++i)if(need[i])log<<" "<<action[i]<<" x"<<need[i];
+            log<<std::endl;
+        }
+        // Wait for the projectile and the final recoil.
+        for(int i=0;i<45 && enemy();++i) {
+            Sample current;
+            if(sample(*enemy(),current) && current.move==Wait)break;
+            tick();
+        }
+        return remaining==0;
+    }
+    void enlist(float base) {
+        // Two real, small contributions in recovery before testing the much
+        // larger strikes. A single actor can otherwise finish both stages
+        // without once admitting the second traveler to the threat list.
+        for(auto who:{A,B}) {
+            auto *c=enemy();
+            if(!c)break;
+            nearby(*c,who);
+            tick(who,base*.031f);
+        }
+        auto *c=enemy();
+        const bool both=c && visit.accepted[0] && visit.accepted[1] &&
+            c->m_aggro.count(A) && c->m_aggro.count(B) &&
+            c->m_fightingPlayers.count(A) && c->m_fightingPlayers.count(B);
+        expect(both,"both ordinary contributors registered");
+        expect(both && c->m_entityData.extraAttackers==1 && std::abs(c->maxHP()/base-1.14f)<.002f,
+            "ordinary co-op health scaling");
+    }
+    bool defeatPhase(int number,int last) {
+        // Native incoming hit packets, far stronger than the normal damage
+        // budget, to exercise anti-burst thresholds and duplicate deliveries.
+        const int boundary=fight::boundary(k,number);
+        for(int n=0;n<95 && enemy() && enemy()->m_entityData.hp>0;++n) {
+            auto &c=*enemy();
+            const auto &e=c.m_entityData;
+            if(e.speechExpression>number)break;
+            if(n%6==0){nearby(c,A);nearby(c,B);}
+            const float full=c.maxHP();
+            tick(n%2?B:A,full*3.f);
+            if(boundary && (!enemy() || enemy()->m_entityData.hp+.002f<full*boundary*.01f))
+                return false;
+        }
+        if(last==number) {
+            const bool dead=slain(w,tagForVisit);
+            tick(A,1.e6f);tick(B,1.e6f);frames(1170);
+            return dead && !enemy() && slain(w,tagForVisit);
+        }
+        if(!enemy() || enemy()->m_entityData.speechExpression!=number+1 ||
+           Pose(enemy()->m_entityData.buildingModel)!=Pose::Transform)return false;
+        const float before=enemy()->m_entityData.hp;
+        if(k<Count) {
+            const auto bars=fight::health(k,before,enemy()->maxHP());
+            expect(bars.total==last && bars.left==last-number && bars.fill>.995f,
+                   "health layer changes at exact phase boundary");
+            tick(A,1.e6f);
+            expect(enemy() && enemy()->m_entityData.hp==before,"transition blocks an over-level burst");
+        }
+        frames(k==3?2350:k<Count?1470:920);
+        return enemy() && enemy()->m_entityData.hp>0;
+    }
+    int tagForVisit=0;
+    void encounter(Zone &z,Spawn &post,float radius) {
+        tagForVisit=post.questZone[2];k=kind(tagForVisit);subject=post.creatureId;
+        seen[k]=true;visit=Visit{};
+        const bool boss=slot(tagForVisit)==Boss;
+        log<<"ENCOUNTER "<<actorName(tagForVisit)<<" site="<<s<<" kind="<<k<<" slot="<<slot(tagForVisit)<<std::endl;
+        join(A);stand(A,post.position+Point(0,4,0));
+        expect(approach(post.position+Point(0,0,post.appearance.size[2]*.5f+.1f),A,
+                        post.appearance.size[0]*.5f+2.35f),"safe player approach");
+        post.spawnRadius=radius;frames(140);
+        auto *c=enemy();
+        if(!c) {
+            expect(false,"spawned from zone");
+        } else {
+            const int last=fight::stages(k);
+            expect(c->isBoss()==boss && !c->isPeaceful(),"hostility and encounter classification");
+            const float full=c->maxHP();
+            expect(full>0.f && std::isfinite(full),"finite health budget");
+            if(boss) {
+                const auto bars=fight::health(k,full,full);
+                expect(bars.total==last && bars.left==last && bars.fill>.995f,"full phase gauge at entrance");
+                lateArrival(z);
+            } else {
+                join(B);
+                if(enemy()) {nearby(*enemy(),A);nearby(*enemy(),B);}
+                tick(0,0,true);
+            }
+            bool complete=get(A) && get(B) && enemy();
+            for(int i=1;i<=last && complete;++i) {
+                const bool all=cycle(i);
+                expect(all,"all phase actions and recoveries");
+                if(!boss && i==1)enlist(full);
+                complete=defeatPhase(i,last);
+                expect(complete,i==last?"defeat and no replay":"actual transformed phase");
+            }
+            expect(visit.first.good && visit.second.good && visit.first.snapshots && visit.second.snapshots &&
+                visit.first.threat && visit.second.threat,"host-to-guest entity and threat round trip");
+            expect(visit.gestures,"gesture and movement identifier agree");
+            if(k==69)expect((w.m_vigil->record.quests&Horace)!=0,"Horace defeat is persistent");
+            if(k==135)expect((w.m_vigil->record.story&Bridge)!=0,"bridge retreat unlocks the chasm");
+            expect(visit.validHits && visit.contacts>0 && visit.peak>0.f && visit.peak<1.f,
+                   "finite nonlethal individual hits");
+            if(role(tagForVisit)==Role::Archer)expect(visit.shots>0,"archer sends native projectiles");
+            if(boss) {
+                expect(visit.focused[0] && visit.focused[1] && visit.notices>0,"both targets and encounter receipts");
+                expect(!phase(w.m_vigil->phases,s) && defeated(w,s),"permanent defeat ends live phase");
+                expect(visit.tells>0,"host sent combat effects");
+            }
+            expect(visit.rewards[0]==1 && visit.rewards[1]==1 && visit.xp[0]>0 && visit.xp[1]==0,
+                   "one reward per fighter, veteran XP suppressed");
+            expect(visit.precise && visit.accepted[0] && visit.accepted[1],
+                   "reported damage equals accepted health loss");
+            if(visit.rewards[0] && visit.rewards[1])settle();
+            log<<"TOTAL kind="<<k<<" hits="<<visit.contacts<<" peak_share="<<visit.peak
+               <<" shots="<<visit.shots<<" effects="<<visit.tells<<" xp="<<visit.xp[0]<<","<<visit.xp[1]
+               <<" rewards="<<visit.rewards[0]<<","<<visit.rewards[1]
+               <<" accepted="<<visit.accepted[0]<<","<<visit.accepted[1]
+               <<" samples="<<visit.first.snapshots+visit.second.snapshots
+               <<" bytes="<<visit.first.bytes+visit.second.bytes<<std::endl;
+        }
+        post.spawnRadius=0;leave(A);leave(B);
+        w.resetCreatures();w.m_projectiles.clear();
+    }
+    Creature *corpse(long long id,int t,int race) {
+        auto *dead=new Creature(id);
+        auto &e=dead->m_entityData;
+        e.hp=0;e.hostilityType=HostilityEnemy;e.questZone[2]=t;e.race=race;
+        e.level=sites[area(t)].level+(slot(t)==Boss);
+        w.m_creatures[id]=dead;
+        return dead;
+    }
+    bool credit(Creature &p,const KillPacket &packet,float bonus=0.f,bool retired=false) {
+        // This is an isolated simulation of the native recipient after a
+        // packet arrives. No second authority or new save is opened.
+        if(w.m_localPlayer || (retired?enemy()!=nullptr:!enemy()) || !get(packet.killerId))return false;
+        if(!p.m_playerData)p.m_playerData=new Creature::PlayerData;
+        auto &book=p.m_playerData->skills;
+        book.fx[skill_tree::FxXp]=bonus;
+        auto &e=p.m_entityData;
+        const int level=e.level,xp=e.xp,ceilingNow=cap(w);
+        const float practice=book.xp[skill_tree::PracticeCombat];
+        int expectedLevel=level;
+        int expected=xp;
+        if(level<ceilingNow) {
+            expected+=int(std::lround(packet.xp*(1.f+bonus)));
+            while(expectedLevel<ceilingNow) {
+                const int need=int((1.f-1.f/((expectedLevel-1.f)*.05f+1.f))*1000.f+50.f);
+                if(expected<need)break;
+                expected-=need;++expectedLevel;
+                if(expectedLevel==ceilingNow)expected=0;
+            }
+        }
+        const bool old=w.m_client;
+        if(retired)w.m_client=true;
+        w.setLocalPlayer(&p);
+        w.onKill(packet);
+        w.setLocalPlayer(nullptr);
+        w.m_client=old;
+        return e.level==expectedLevel && e.xp==expected && book.xp[skill_tree::PracticeCombat]>practice;
+    }
+    void settle() {
+        // The 1.17 s replay check already retired the corpse. Present the
+        // original two kill packets to the native handler with its required
+        // corpse identity, race and role. Do not resolve the host kill twice.
+        if(enemy()){expect(false,"corpse retired before credit replay");return;}
+        corpse(subject,tagForVisit,visit.paid[0].targetRace);
+        bool valid=true;
+        for(int j=0;j<2;++j) {
+            auto &p=*get(j?B:A);
+            auto &e=p.m_entityData;
+            const auto &packet=visit.paid[j];
+            const int level=e.level,xp=j?19:k==0?p.maxExperience()-packet.xp:0;
+            e.xp=xp;
+            valid&=credit(p,packet);
+            if(j)valid&=e.level==83 && e.xp==19;
+            if(!j && k==0)valid&=e.level==2 && e.xp==0;
+            log<<"CREDIT kind="<<k<<" player="<<p.m_id<<" base="<<packet.xp
+               <<" before="<<level<<","<<xp<<" after="<<e.level<<","<<e.xp<<std::endl;
+        }
+        expect(valid,"native kill packet settlement and practice");
+        leave(subject);
+        // A fresh disposable recipient sees the same authoritative packet
+        // after the corpse is already gone. The fallback must leave no body.
+        leave(A);join(A);
+        expect(credit(*get(A),visit.paid[0],0.f,true) && !enemy(),
+               "delayed guest receipt after corpse retirement");
+    }
+    void progression(int percent=0) {
+        // Native settling over a complete alternating route. Keep an
+        // independent pair of heroes across sites and feed the first half
+        // of each population, then its boss. No save or combat bypass in
+        // actual play is used to set levels.
+        if(get(A)||get(B)||w.m_localPlayer){expect(false,"clean XP fixture");return;}
+        const Record original=w.m_vigil->record;
+        auto &r=w.m_vigil->record;
+        r=Record{};
+        s=0;subject=1303;k=0;
+        join(A);join(B);
+        auto &a=*get(A),&b=*get(B);
+        a.m_entityData.xp=0;b.m_entityData.xp=19;
+        auto *body=corpse(subject,tag(0,Boss),RaceHumanMale);
+        auto give=[&](int n,Creature &p,float bonus=0.f) {
+            auto &e=body->m_entityData;
+            e.questZone[2]=tag(s,n);
+            e.level=sites[s].level+(n==Boss);
+            KillPacket packet{p.m_id,subject,e.race,experience(w,e.questZone[2],p)};
+            return credit(p,packet,bonus);
+        };
+        for(int i:route) {
+            if(percent && !((i>=0 && i<=7) || (i>=9 && i<=15) || i==20))continue;
+            s=i;k=kind(tag(i,hasBoss(i)?Boss:1));
+            for(int link=0;link<shortcut;++link)if(links[link].b==i)r.gates|=bit(link);
+            const int entered=a.m_entityData.level;
+            int count=0;
+            for(int n=1;n<=LastRegularSlot;++n)if(foe(tag(i,n)))++count;
+            const int posts=(count*(percent?percent:50)+99)/100;
+            int remaining=posts;
+            bool valid=true;
+            for(int n=1;n<=LastRegularSlot && remaining;++n)if(foe(tag(i,n))) {
+                valid&=give(n,a);valid&=give(n,b);--remaining;
+                r.dead[i]|=bit(n);
+            }
+            if(foe(tag(i,Boss))) {
+                valid&=give(Boss,a);valid&=give(Boss,b);
+                r.bosses|=bit(i);
+            }
+            if(percent)log<<"DIRECT percent="<<percent<<" ";
+            else log<<"PROGRESS ";
+            log<<"site="<<i<<" entered="<<entered<<" advised="<<sites[i].level
+               <<" regulars="<<posts<<" after="<<a.m_entityData.level<<","<<a.m_entityData.xp
+               <<" veteran="<<b.m_entityData.level<<","<<b.m_entityData.xp<<std::endl;
+            const bool routePace=percent?(i!=20 || (entered>=38 && entered<=40)):
+                                        entered+3>=sites[i].level && entered<=sites[i].level+6;
+            expect(valid && remaining==0 && routePace &&
+                   b.m_entityData.level==83 && b.m_entityData.xp==19,
+                   percent?"direct throne XP and veteran carry":"alternating native XP and veteran carry");
+        }
+        if(percent) {
+            leave(subject);leave(A);leave(B);r=original;
+            return;
+        }
+        expect(a.m_entityData.level>=sites[29].level-2 && a.m_entityData.level<=cap(w),"fresh alternating completion level");
+
+        // Exact ahead-of-district breaks, a native experience bonus, and
+        // crossing the current ceiling while already carrying XP.
+        s=4;k=4;r=Record{};r.gates=(1u<<Roads)-1u;
+        r.bosses=bit(0)|bit(2)|bit(3);
+        bool slopes=true;
+        for(int d:{-1,0,1,2,3,5,6}) {
+            a.m_entityData.level=sites[s].level+d;a.m_entityData.xp=0;
+            const float factor=d<0?1.55f:d==0?1.f:d<=2?.72f:d<=5?.25f:0.f;
+            const int projected=int(a.maxExperience()*.81f*factor+.5f);
+            const int amount=experience(w,tag(s,Boss),a);
+            slopes&=amount==projected && give(Boss,a,.1f);
+            log<<"PACE gap="<<d<<" xp="<<amount<<" expected="<<projected<<std::endl;
+        }
+        expect(slopes,"level-gap awards and native ten percent XP bonus");
+        r=Record{};s=0;k=0;
+        auto &e=a.m_entityData;e.level=cap(w)-1;e.xp=a.maxExperience()-1;
+        expect(give(Boss,a) && e.level==5 && e.xp==0,"crossing ceiling drops excess");
+        e.xp=17;
+        expect(!experience(w,tag(s,Boss),a) && give(Boss,a) && e.level==5 && e.xp==17,
+               "at ceiling preserves imported partial level");
+        r.bosses=bit(0);r.gates=bit(0);s=1;k=36;
+        expect(give(1,a) && e.level==5 && e.xp>17,"new road opens next level");
+        leave(subject);leave(A);leave(B);r=original;
+    }
+    bool fire(Zone &z) {
+        for(int i=0;i<int(z.m_objects.size());++i) {
+            auto &o=z.m_objects[i];if(o.unused38!=tag(s,Flame))continue;
+            Interaction q;q.type=InteractionUseObject;q.homeRevision=Request;
+            q.position={z.m_position[0],z.m_position[1],i};
+            stand(B,o.position+Point(0,2,0));
+            get(B)->m_interactions.push_back(q);
+            tick();return true;
+        }
+        return false;
+    }
+    void isolated(Zone &z,Spawn &post,float radius) {
+        tagForVisit=post.questZone[2];k=kind(tagForVisit);subject=post.creatureId;
+        visit=Visit{};
+        log<<"SOLO kind="<<k<<" slot="<<slot(tagForVisit)<<std::endl;
+        const unsigned bosses=w.m_vigil->record.bosses;
+        join(B);stand(B,camp(s));
+        post.spawnRadius=radius;frames(780);
+        expect(!enemy() || enemy()->m_aggro.empty(),"unprovoked camp approach is safe");
+        join(A);
+        stand(A,post.position+Point(0,4,0));
+        const auto center=post.position+Point(0,0,post.appearance.size[2]*.5f+.1f);
+        expect(approach(center,A,post.appearance.size[0]*.5f+2.35f),"single fighter approach");
+        frames(160);
+        if(enemy())nearby(*enemy(),A);
+        frames(240);
+        if(!enemy()){expect(false,"single opponent spawned");}
+        else if(k==37) {
+            auto &c=*enemy();
+            bool guarded=false;
+            for(int i=0;i<175 && enemy();++i) {
+                fight::Sample frame;
+                if(fight::sample(c,frame) && frame.move==fight::Brace && frame.elapsed>=360 &&
+                   c.isBlocking() && c.m_entityData.blockPower>0.f && !combat_moves::perfectBlock(w,c)) {
+                    guarded=true;break;
+                }
+                tick();
+            }
+            const auto &e=c.m_entityData;
+            const float before=e.hp;
+            ServerUpdates attack;
+            std::set<Zone *> changed;
+            if(guarded)w.attackCreature(&c,get(A),c.attackPower()*2.45f,false,false,0.f,e.position,Vec(0,0,0),
+                                       &attack,&changed,false,AbilityRightSlash,nullptr,true);
+            int blocks=0,chip=0;float reported=0.f;
+            for(const auto &h:attack.hits)if(h.targetId==subject) {
+                blocks+=h.hitType==HitTypeBlock;
+                if(h.hitType==HitTypeDamage && h.damage>0){++chip;reported+=h.damage;}
+            }
+            expect(guarded && blocks==1 && chip==1 && std::abs(before-e.hp-reported)<.002f &&
+                   e.blockPower<=0.f,"heavy strike sends one block and one real chip");
+            tick();tick();
+            if(enemy())log<<"STANCE kind="<<k<<" phase=1 host="<<int(e.buildingModel)
+                <<" guest="<<int(visit.second.guest.buildingModel)<<" progress="<<int(e.interactionState)
+                <<" incoming="<<int(HitTypeBlock)<<" blocks="<<blocks<<" chips="<<chip<<std::endl;
+            expect(guarded && enemy() && Pose(e.buildingModel)==Pose::Recoil &&
+                   Pose(visit.second.guest.buildingModel)==Pose::Recoil,"shield break and replicated recoil");
+            frames(820);
+            criticalPublication(false);
+        }
+        if(enemy()) {
+            const unsigned rests=w.m_vigil->record.rests;
+            const bool request=fire(z);
+            expect(request && visit.veto && !visit.rested && w.m_vigil->record.rests==rests && enemy() &&
+                   enemy()->m_aggro.count(A) && !enemy()->m_aggro.count(B),"bystander cannot rest during ordinary combat");
+            if(k==62 && enemy()) {
+                // Ensure a burst stopped by a transformation cannot leave
+                // the fire available or give credit to a nonparticipant.
+                const float hp=enemy()->maxHP()*fight::boundary(k,1)*.01f;
+                tick(A,1.e6f);
+                const bool floor=enemy() && std::abs(enemy()->m_entityData.hp-hp)<.003f;
+                for(int i=0;i<18 && enemy() && Pose(enemy()->m_entityData.buildingModel)!=Pose::Transform;++i)
+                    tick(A,1.e6f);
+                expect(floor && enemy() && Pose(enemy()->m_entityData.buildingModel)==Pose::Transform,
+                       "single burst reaches transform");
+                const int n=visit.accepted[0];int protectedMs=0;
+                while(enemy() && Pose(enemy()->m_entityData.buildingModel)==Pose::Transform && protectedMs<1280) {
+                    tick(A,1.e6f);protectedMs+=dt;
+                }
+                log<<"TRANSFORM kind="<<k<<" ms="<<protectedMs<<" unexpected="<<(visit.accepted[0]-n)<<std::endl;
+                expect(enemy() && visit.accepted[0]==n && protectedMs>=800 && protectedMs<=1000,
+                       "transformation refuses a second number");
+            }
+            for(int i=0;i<32 && enemy() && enemy()->m_entityData.hp>0;++i)tick(A,1.e6f);
+            frames(1240);
+            expect(slain(w,tagForVisit) && !enemy() && visit.precise && visit.rewards[0]==1 &&
+                   visit.xp[0]>0 && !visit.rewards[1] && !visit.xp[1],"only one participating fighter earns credit");
+            log<<"SOLO_RESULT kind="<<k<<" counts="<<visit.rewards[0]<<","<<visit.rewards[1]
+               <<" xp="<<visit.xp[0]<<","<<visit.xp[1]<<std::endl;
+            if(get(A))stand(A,camp(s));
+            expect(fire(z) && visit.rested && !slain(w,tagForVisit) &&
+                   bosses==w.m_vigil->record.bosses,"rest unlocks ordinary posts and preserves bosses");
+            stand(A,post.position+Point(0,4,0));frames(440);
+            expect(enemy() && enemy()->m_entityData.hp>0 && enemy()->m_fightingPlayers.empty() &&
+                   !enemy()->m_entityData.extraAttackers && bosses==w.m_vigil->record.bosses,
+                   "cleared soldier respawns after a legitimate rest");
+        }
+        post.spawnRadius=0;leave(A);leave(B);w.resetCreatures();w.m_projectiles.clear();
+    }
+    // One post remains alive through a smoke veil, genuine aid, a guest
+    // disconnect and slot reuse, then a pet attack and the finishing blow.
+    void specialists(Spawn &post,float radius) {
+        tagForVisit=post.questZone[2];subject=post.creatureId;k=kind(tagForVisit);
+        visit=Visit{};
+        join(A);stand(A,post.position+Point(0,4,0));
+        post.spawnRadius=radius;frames(160);
+        if(!enemy())expect(false,"specialist post present");
+        else {
+            constexpr long long guest=1304,petId=-1305;
+            auto &c=*enemy(),&rogue=*get(A);
+            nearby(c,A);join(B);nearby(c,B);
+            rogue.m_entityData.classType=ClassRogue;
+            rogue.m_entityData.equipment.weaponRight=rogue.m_entityData.equipment.weaponLeft=starter::piece(starter::BoneKnife);
+            Creature::Buff veil;
+            veil.type=smoke_cover::Veil;veil.sourceId=A;veil.timeRemaining=800;
+            rogue.setBuff(veil);
+            std::set<Zone *> changed;
+            ServerUpdates out;
+            const auto max=c.maxHP();
+            const auto strike=[&](long long source,long long victim,float damage) {
+                HitPacket h;
+                h.attackerId=source;h.targetId=victim;h.damage=damage;
+                h.position=get(victim)->m_entityData.position;
+                w.applyHit(h,&out,&changed);
+            };
+            strike(A,subject,max*.05f);
+            expect(smoke_cover::hidden(rogue) && c.m_fightingPlayers.count(A) && !c.m_aggro.count(A),
+                   "smoke conceals threat without removing earned credit");
+            auto *mage=get(B);
+            mage->m_entityData.specialization=SpecializationWater;
+            rogue.m_entityData.hp=rogue.maxHP();
+            strike(B,A,-1.f);
+            expect(!c.m_fightingPlayers.count(B),"overhealing gives no participation");
+            rogue.m_entityData.hp*=.75f;
+            strike(B,A,-1.f);
+            expect(c.m_fightingPlayers.count(B),"water mage healing a wounded fighter participates");
+            Creature::Buff toxin;
+            toxin.type=BuffPoisoned;toxin.sourceId=B;toxin.strength=1.f;toxin.timeRemaining=2000;
+            c.setBuff(toxin);
+            BulletPacket pending;
+            pending.ownerId=B;
+            w.m_projectiles.push_back(pending);
+            const bool pendingVenom=c.findBuff(BuffPoisoned)!=nullptr;
+            leave(B);join(B);nearby(c,B);
+            c.m_aggro[B]=1.f;
+            expect(!c.m_fightingPlayers.count(B) && pendingVenom && !c.findBuff(BuffPoisoned) &&
+                   std::none_of(w.m_projectiles.begin(),w.m_projectiles.end(),[](const auto &shot){return shot.ownerId==B;}),
+                   "reassigned guest slot inherits no contribution, poison or flight");
+            join(guest);nearby(c,guest);
+            auto *ranger=get(guest);
+            ranger->m_entityData.classType=ClassRanger;
+            ranger->m_entityData.equipment.weaponRight=starter::piece(starter::SaplingBow);
+            // Compare the originating client with a spectator simulating
+            // the same arrow. No world ticks, routing or clocks are changed.
+            auto observe=[&](Creature *viewer) {
+                w.m_client=true;w.setLocalPlayer(viewer);
+                BulletPacket arrow;
+                arrow.ownerId=guest;arrow.position=c.m_entityData.position;
+                arrow.damage=max;arrow.velocity=Vec(0,20,0);
+                ServerUpdates local;
+                w.attackCreature(&c,ranger,max,false,false,0.f,arrow.position,Vec(0,0,0),
+                                 &local,&changed,false,AbilityNone,&arrow,false);
+                w.setLocalPlayer(nullptr);w.m_client=false;
+                return std::count_if(local.hits.begin(),local.hits.end(),[&](const auto &h){
+                    return h.attackerId==guest && h.targetId==subject && h.damage>0.f;
+                });
+            };
+            const float before=c.m_entityData.hp;
+            expect(observe(ranger)==1 && !observe(&rogue) && c.m_entityData.hp==before,
+                   "only the arrow owner emits a request and neither client changes health");
+            auto *pet=new Creature(petId);
+            auto &e=pet->m_entityData;
+            e.hostilityType=HostilityPet;e.race=RaceTurtle;e.ownerId=guest;
+            fillAppearance(e.race,e.appearance,nullptr);
+            e.position=e.origin=ranger->m_entityData.position;e.hp=pet->maxHP();
+            w.m_creatures[petId]=pet;
+            strike(petId,subject,max*.05f);
+            expect(!c.m_fightingPlayers.count(guest),"unattached pet cannot claim credit");
+            ranger->m_companionId=petId;
+            strike(petId,subject,max*.05f);
+            expect(c.m_fightingPlayers.count(guest) && !c.m_fightingPlayers.count(petId) &&
+                   c.m_entityData.extraAttackers==1,"pet claims a single place for its owner");
+            for(int i=0;i<3 && c.m_entityData.hp>0.f;++i)strike(A,subject,max*3.f);
+            int paid=0,hidden=0,owner=0;
+            for(const auto &msg:out.kills)if(msg.targetId==subject) {
+                ++paid;hidden+=msg.killerId==A;owner+=msg.killerId==guest;
+            }
+            expect(slain(w,tagForVisit) && paid==2 && hidden==1 && owner==1,
+                   "only hidden finisher and active pet owner receive one kill each");
+            log<<"SPECIALISTS kind="<<k<<" paid="<<paid<<" rogue="<<hidden<<" owner="<<owner<<std::endl;
+            ranger->m_companionId=0;leave(petId);leave(guest);leave(B);
+        }
+        post.spawnRadius=0;leave(A);w.resetCreatures();w.m_projectiles.clear();
+    }
+    // A complete group rehearsal is independent of the isolated principal
+    // trials. Observe simultaneous companions on both sides of every cut.
+    void group(const std::vector<std::pair<Spawn *,float>> &actors) {
+        std::vector<Spawn *> members;
+        Spawn *chief=nullptr;
+        for(const auto &p:actors) {
+            const int t=p.first->questZone[2];
+            if(principal(t))chief=p.first;
+            if(subordinate(t))members.push_back(p.first);
+        }
+        if(!chief || members.empty())return;
+        for(const auto &p:actors)if(boss(p.first->questZone[2]))p.first->spawnRadius=p.second;
+        const auto state=w.m_vigil->record;
+        subject=chief->creatureId;k=s;visit=Visit{};
+        join(A);join(B);
+        stand(A,chief->position+Point(0,6,0));stand(B,chief->position+Point(0,-6,0));
+        frames(340);
+        auto strike=[&](Creature &target,long long source,float strength) {
+            ServerUpdates out;std::set<Zone *> changed;
+            HitPacket h;
+            h.attackerId=source;h.targetId=target.m_id;h.damage=strength;
+            h.position=target.m_entityData.position;
+            w.applyHit(h,&out,&changed);
+            float delta=0;
+            for(const auto &p:out.hits)if(p.hitType==HitTypeDamage && p.targetId==subject)delta+=p.damage;
+            return delta;
+        };
+        for(auto *p:members) {
+            auto *body=get(p->creatureId);
+            const bool visible=s==5 || s==19;
+            expect(body && concealed(*body)!=visible && !strike(*body,A,60000.f),
+                   "entrance companion visibility and immunity");
+            if(visible)expect(body && enemy() && body->m_entityData.buildingModel==enemy()->m_entityData.buildingModel,
+                              "opening companions follow lead pose");
+        }
+        frames(2220);
+        for(int stage=1;stage<=fight::stages(s) && enemy();++stage) {
+            if(stage>1) {
+                for(int i=0;i<30 && enemy() && enemy()->m_entityData.speechExpression<stage;++i) {
+                    strike(*enemy(),A,enemy()->maxHP()*2.f);
+                    tick();
+                }
+                if(s==15 || s==5) {
+                    frames(300);
+                    for(auto *p:members) {
+                        auto *body=get(p->creatureId);
+                        expect(body && !concealed(*body) && Pose(body->m_entityData.buildingModel)==Pose::Transform &&
+                               !strike(*body,A,60000.f),"phase companions visible and protected during change");
+                    }
+                    frames(1350);
+                } else frames(1650);
+            }
+            expect(enemy() && enemy()->m_entityData.speechExpression==stage,"shared phase advanced");
+            if(!enemy())break;
+            // Observe a complete attack cycle. Mounted bodies source their
+            // action from the principal's gesture rather than a second blow.
+            using Array=std::array<int,fight::MoveCount>;
+            Array needed[3]={};
+            Readback wire[3];
+            int previous[3]={-1,-1,-1},last[3]={-1,-1,-1};
+            int work=0;
+            for(int j=0;j<int(members.size());++j) {
+                const int id=kind(members[j]->questZone[2]);
+                if(!fight::allotted(id,stage) || id==169 || id==170)continue;
+                for(const auto m:fight::patterns[id].open)if(m!=fight::Wait){++needed[j][m];++work;}
+            }
+            for(int n=0;n<860 && enemy() && (n<140 || work);++n) {
+                if(n==70)leave(B);
+                if(n==97) {
+                    join(B);nearby(*enemy(),B);
+                    expect(phase(w.m_vigil->phases,s)==stage && !enemy()->m_fightingPlayers.count(B),
+                           "group reconnect preserves encounter and clears old participant");
+                }
+                for(int j=0;j<int(members.size());++j) {
+                    auto *p=members[j];const int id=kind(p->questZone[2]);
+                    auto *body=get(p->creatureId);
+                    if(!body)continue;
+                    wire[j].observe(w,*body,n==0 || n==97);
+                    if(concealed(*body) || !fight::allotted(id,stage) || id==169 || id==170)continue;
+                    fight::Sample sample;
+                    if(!fight::sample(*body,sample))continue;
+                    const auto m=sample.move;
+                    if(m==fight::Wait && n%6==j*2) {
+                        nearby(*body,A);if(get(B))nearby(*body,B);
+                    }
+                    if(m!=fight::Wait && (int(m)!=previous[j] || sample.elapsed<last[j])) {
+                        log<<"SUPPORT_ACTION kind="<<id<<" phase="<<stage<<" move="<<action[m]
+                           <<" focus="<<sample.focus<<" wind_ms="<<sample.wind<<std::endl;
+                        if(needed[j][m]){--needed[j][m];--work;}
+                    }
+                    previous[j]=m;last[j]=sample.elapsed;
+                }
+                tick();
+            }
+            for(int j=0;j<int(members.size()) && enemy();++j) {
+                const int t=members[j]->questZone[2];
+                k=kind(t);
+                auto *body=get(members[j]->creatureId);
+                const bool enabled=fight::allotted(k,stage);
+                expect(body && concealed(*body)!=enabled && wire[j].good && wire[j].snapshots>0,
+                       "subsidiary visibility and guest snapshot");
+                if(!body || !enabled)continue;
+                seen[k]=true;
+                const bool linked=k==169 || k==170;
+                auto &e=body->m_entityData;
+                const Vec delta(e.position-enemy()->m_entityData.position);
+                if(linked)expect(std::hypot(delta[0],delta[1])<3.f,"linked bodies stay together");
+                const bool acted=std::none_of(needed[j].begin(),needed[j].end(),[](int count){return count>0;});
+                expect(acted,"subsidiary move list observed");
+                nearby(*body,B);
+                const auto hp=enemy()->m_entityData.hp,full=enemy()->maxHP();
+                const float accepted=strike(*body,B,full*.008f);
+                const float loss=hp*enemy()->maxHP()/full-enemy()->m_entityData.hp;
+                expect(accepted>0.f && std::abs(loss-accepted)<.01f && enemy()->m_fightingPlayers.count(B) &&
+                       !experience(w,t,*get(B)) && !slain(w,t),"shared injury with no companion kill or XP");
+                log<<"SUPPORT site="<<s<<" kind="<<k<<" phase="<<stage<<" linked="<<linked
+                   <<" samples="<<wire[j].snapshots<<" accepted="<<accepted<<" loss="<<loss<<std::endl;
+            }
+            k=s;
+        }
+        stand(A,camp(s));stand(B,camp(s));frames(6100);
+        bool clean=enemy() && !phase(w.m_vigil->phases,s) && enemy()->m_fightingPlayers.empty();
+        for(auto *p:members)if(auto *c=get(p->creatureId))clean&=concealed(*c);
+        expect(clean,"wipe clears entire group and shared participants");
+        leave(A);leave(B);w.resetCreatures();w.m_projectiles.clear();
+        for(const auto &p:actors)p.first->spawnRadius=0;
+        w.m_vigil->record=state;
+        w.m_vigil->phases&=~(std::uint64_t(3)<<(s*2));
+        w.m_vigil->grace[s]=w.m_vigil->director[s]=w.m_vigil->scene[s]=0;
+    }
+    // Assisted checks for optional boss openings. Use serialized-style
+    // hits against the actual host resolver. The separate duels below never
+    // inject damage or placements into a live fight.
+    void opening(Spawn &post,float radius) {
+        if(s!=5 && s!=7 && s!=12 && s!=18 && s!=23 && s!=28)return;
+        auto &v=*w.m_vigil;
+        const auto original=v.record;
+        const auto flags=v.phases;
+        v.record.bosses&=~bit(s);
+        v.phases&=~(std::uint64_t(3)<<(s*2));
+        subject=post.creatureId;tagForVisit=post.questZone[2];k=s;visit=Visit{};
+        join(A);stand(A,post.position+Point(0,4,0));
+        post.spawnRadius=radius;
+        if(s==7 || s==23 || s==28) {
+            const unsigned key=s==7?Chalice:s==23?Winch:Bridge;
+            v.record.story&=~key;
+            frames(320);tick(A,3.e5f);
+            expect(enemy() && concealed(*enemy()) && !phase(v.phases,s) && !visit.accepted[0],
+                   "sleeping principal ignores premature attacks");
+            v.record.story|=key;
+        }
+        frames(2510);
+        const int target=(s==5 || s==23 || s==28)?2:1;
+        for(int i=0;i<24 && enemy() && enemy()->m_entityData.speechExpression<target;++i)
+            tick(A,enemy()->maxHP()*2.f);
+        if(target==2)frames(1570);
+        if(s==28)for(int i=0;i<24 && enemy() && enemy()->m_entityData.hp>enemy()->maxHP()*.211f;++i)
+            tick(A,enemy()->maxHP()*.057f);
+        bool found=false,responded=false;
+        float dealt=0.f;
+        int beat=-1;
+        for(int i=0;i<560 && enemy();++i) {
+            auto &c=*enemy();const auto &e=c.m_entityData;
+            fight::Sample frame;
+            if(!fight::sample(c,frame))break;
+            const auto move=frame.move;
+            if(move==fight::Wait)nearby(c,A);
+            const bool recover=frame.elapsed>=frame.wind && fight::motion[move].power>0.f;
+            const bool winding=frame.elapsed>=185 && frame.elapsed<frame.wind;
+            if(!(s==5?move==fight::Eclipse && winding:
+                 s==7?move==fight::Hook && winding:
+                 s==23?move==fight::Hallow && winding:
+                 s==18?move==fight::Flame:recover)){tick();continue;}
+            found=true;beat=frame.elapsed;
+            auto &hero=get(A)->m_entityData;
+            Vec face=e.attackRotation;face[2]=0;
+            if(face.squaredLength()<.001f)face={0,1,0};else face.normalize();
+            if(s==7)face=Vec(-face[1],face[0],0);
+            const auto where=e.position+Point(face*(e.appearance.size[0]*.5f+2.5f));
+            stand(A,Point(where[0],where[1],Fixed(sites[s].z)));
+            const float before=e.hp;
+            if(s==18) {
+                const float groundHit=wound(w,c,get(A),3.f);
+                hero.position[2]+=Fixed(5);
+                const float rising=wound(w,c,get(A),3.f);
+                hero.velocity[2]=-3.f;
+                dealt=wound(w,c,get(A),3.f);
+                responded=rising==groundHit && groundHit<before && dealt==before;
+            } else {
+                ServerUpdates out;
+                std::set<Zone *> zones;
+                HitPacket h;h.attackerId=A;h.targetId=subject;h.powered=s==12?1:0;
+                h.position=e.position;h.damage=c.maxHP()*(s==28?.008f:s==12?.015f:.07f);
+                w.applyHit(h,&out,&zones);dealt=before-e.hp;
+                fight::Sample result;
+                responded=dealt>0.f && fight::sample(c,result) && result.move==fight::Stagger &&
+                    result.wind>=(s==28?2000:s==12?1200:800) && e.hp>0.f;
+            }
+            break;
+        }
+        log<<"OPENING site="<<s<<" found="<<found<<" response="<<responded
+           <<" offset_ms="<<beat<<" damage="<<dealt<<std::endl;
+        expect(found && responded,"signature counter window");
+        post.spawnRadius=0;leave(A);w.resetCreatures();w.m_projectiles.clear();
+        v.record=original;v.phases=flags;
+        v.grace[s]=v.director[s]=v.scene[s]=0;
+    }
+    // Isolated traveler, retained across the Shrine, Archives and Kiln. Claim
+    // one real shard, reinforcement and boss coffer. Keep the first roll,
+    // including shield rewards, apart from the controlled same-family trial.
+    static constexpr unsigned char pilgrim=49;
+    Item archiveWeapon,archiveArmor;
+    int archiveFlasks=0;
+    bool request(Creature &hero,int index,int code,Notice expected,ServerUpdates &out) {
+        Interaction q;
+        q.type=expected==Reinforced?InteractionTalk:InteractionUseObject;
+        q.homeRevision=code;
+        q.position={sites[s].x()/256,sites[s].y()/256,index};
+        std::set<Zone *> changed;
+        interact(w,hero,q,out,changed);
+        int receipts=0;
+        for(const auto &p:out.scarPassages)
+            if(p.reply==Receipt+expected && p.player==A && p.layer==s)++receipts;
+        return receipts==1;
+    }
+    void provisions(Zone &z) {
+        join(A);
+        auto &hero=*get(A);
+        hero.m_legacySeal.fill(pilgrim);
+        if(s==15)hero.m_entityData.level=38;
+        hero.m_entityData.hp=hero.maxHP();
+        const int fixtureTag=tag(s,s==1?Shard:Coffer);
+        ServerUpdates gear;
+        bool claimed=false;
+        for(int j=0;j<int(z.m_objects.size());++j) {
+            const auto &o=z.m_objects[j];
+            if(o.unused38!=fixtureTag)continue;
+            stand(A,o.position+Point(0,2,0));
+            claimed=request(hero,j,Request,s==1?Found:Remember,gear);
+            break;
+        }
+        if(s==1) {
+            bool reinforced=false;
+            for(int j=0;j<int(z.m_spawns.size());++j) {
+                auto *smith=z.m_spawns[j];
+                if(smith->questZone[2]!=tag(1,Andre))continue;
+                smith->spawnRadius=72;
+                stand(A,smith->position+Point(0,2,0));
+                hero.m_fallStartHeight=float(hero.m_entityData.position[2]);
+                frames(480);
+                ServerUpdates receipt;
+                reinforced=request(hero,j,Request+1,Reinforced,receipt);
+                smith->spawnRadius=0;
+                break;
+            }
+            const auto &book=w.m_vigil->party[A].book;
+            archiveFlasks=int(book.charges);
+            log<<"SUPPLY site=1 shard="<<claimed<<" reinforced="<<reinforced
+               <<" upgrades="<<book.upgrades<<" flasks="<<archiveFlasks<<std::endl;
+            expect(claimed && reinforced && book.upgrades==1 && archiveFlasks==4,
+                   "actual shard earns one reinforcement at the smith");
+        } else {
+            for(const auto &p:gear.pickedUpItems)if(p.creatureId==A) {
+                if(p.item.category==ItemCategoryWeapon)archiveWeapon=p.item;
+                else archiveArmor=p.item;
+            }
+            const auto &b=w.m_vigil->party[A].book;
+            log<<"SUPPLY site=15 coffer="<<claimed<<" count="<<gear.pickedUpItems.size()
+               <<" weapon="<<int(archiveWeapon.id)<<" armor="<<int(archiveArmor.category)
+               <<" level="<<archiveWeapon.level<<","<<archiveArmor.level
+               <<" flasks="<<b.charges<<std::endl;
+            expect(claimed && gear.pickedUpItems.size()==2 && archiveWeapon.level==38 &&
+                   archiveArmor.level==38 && archiveWeapon.rarity==ItemRarityPurple &&
+                   archiveArmor.rarity==ItemRarityBlue && b.charges==4 && b.upgrades==1 &&
+                   (b.honors&bit(15)) && (b.chests&bit(15)),
+                   "one actual Archives coffer pays an upgraded visitor blue armor and a purple weapon");
+        }
+        leave(A);w.resetCreatures();w.m_projectiles.clear();
+    }
+    enum Supply { Standard,Matched,Claimed };
+    // A separate, real-time simulation of native class primaries.
+    // Press and heavy-roll runs remain unassisted. The deliberate policy
+    // can circle during windups and drink three native life potions, or
+    // spend a charge through the host on the reinforced-flask run.
+    void duel(Spawn &post,float radius,bool react,int roleClass=ClassWarrior,int kit=0,
+              bool deliberate=false,int directedLevel=0,Supply supply=Standard) {
+        auto &v=*w.m_vigil;
+        const auto original=v.record;
+        const auto priorPhases=v.phases;
+        v.record.bosses&=~bit(s);
+        v.phases&=~(std::uint64_t(3)<<(2*s));
+        v.grace[s]=v.director[s]=v.scene[s]=0;
+        tagForVisit=post.questZone[2];subject=post.creatureId;k=kind(tagForVisit);
+        visit=Visit{};
+        join(A);
+        auto &hero=*get(A);
+        if(!hero.m_playerData)hero.m_playerData=new Creature::PlayerData;
+        hero.m_inventory.m_inventoryTabs.resize(InventoryTabCount);
+        auto &e=hero.m_entityData;
+        e.equipment=Equipment();
+        e.classType=roleClass;
+        if(directedLevel)e.level=directedLevel;
+        const bool earned=supply==Claimed;
+        if(earned)hero.m_legacySeal.fill(pilgrim);
+        const int startLevel=e.level;
+        const bool ranged=roleClass==ClassMage || roleClass==ClassRanger;
+        if(!s) {
+            const starter::Loadout *options=nullptr;
+            starter::loadouts(roleClass,options);
+            e.equipment.weaponRight=starter::piece(options[kit].right);
+            if(options[kit].left>=0)e.equipment.weaponLeft=starter::piece(options[kit].left);
+        }
+        else {
+            // Same two-handed family as the new character with a found
+            // blue weapon and two green pieces of iron armor at site level.
+            auto dress=[&](Item &item,int category,int id,int rarity) {
+                item.category=static_cast<unsigned char>(category);
+                item.id=static_cast<unsigned char>(id);
+                item.level=short(startLevel);item.material=ItemMaterialIron;
+                item.rarity=static_cast<unsigned char>(rarity);
+            };
+            dress(e.equipment.weaponRight,ItemCategoryWeapon,WeaponGreatsword,
+                  supply==Matched?ItemRarityPurple:ItemRarityBlue);
+            dress(e.equipment.chest,ItemCategoryChest,0,supply==Matched?ItemRarityBlue:ItemRarityGreen);
+            dress(e.equipment.feet,ItemCategoryFeet,0,ItemRarityGreen);
+            if(earned) {
+                auto &gear=e.equipment;
+                if(archiveWeapon.id==WeaponShield) {
+                    gear.weaponLeft=archiveWeapon;
+                    dress(gear.weaponRight,ItemCategoryWeapon,WeaponSword,ItemRarityBlue);
+                } else gear.weaponRight=archiveWeapon;
+                switch(archiveArmor.category) {
+                case ItemCategoryHands:gear.hands=archiveArmor;break;
+                case ItemCategoryShoulder:gear.shoulder=archiveArmor;break;
+                case ItemCategoryFeet:gear.feet=archiveArmor;break;
+                case ItemCategoryChest:gear.chest=archiveArmor;break;
+                default:expect(false,"usable coffer armor slot");break;
+                }
+            }
+        }
+        e.hp=hero.maxHP();
+        const float initial=e.hp;
+        post.spawnRadius=radius;
+        stand(A,post.position+Point(0,14,0));
+        hero.m_fallStartHeight=float(e.position[2]);
+        w.setLocalPlayer(&hero);
+        constexpr int frame=20;
+        int lastDrink=-4000,drinks=0;
+        const int reserve=earned?archiveFlasks:deliberate?3:0;
+        int charges=reserve,lastHit=0,maxGap=0,rimMs=0,reachMs=0,readyMs=0,lockedMs=0;
+        int rimRolls=0,prayers=0,interrupts=0;
+        int ms=0,first=-1,firstTaken=-1,rolls=0,hits=0,taken=0,swings=0,heavy=0;
+        int shortest=9999,longest=0,lastMove=-1,lastTime=-1,phaseCount=0;
+        float hp=0,full=0,loss=0,received=0,peak=0,healing=0;
+        int maxIdle=0,resets=0,fallSamples=0;
+        float radiusPeak=0;
+        bool precise=true,upper=false,lower=false,riding=false;
+        while(ms<90000 && e.hp>0.f && !downed::isDowned(hero) && !defeated(w,s)) {
+            auto *c=enemy();
+            bool prayer=false;
+            if(!c && ms>=1200)break;
+            if(c) {
+                const auto &b=c->m_entityData;
+                hp=b.hp;full=c->maxHP();
+                if(s==3) {
+                    upper|=b.speechExpression==1 && !brokenCourt(v);
+                    if(courtFalling(v))++fallSamples;
+                    const float base=float(e.position[2])-e.appearance.size[2]*.5f;
+                    riding|=courtFalling(v) && base>91 && base<121;
+                    lower|=brokenCourt(v) && base<90 && b.speechExpression==2 &&
+                           Pose(b.buildingModel)!=Pose::Transform;
+                }
+                phaseCount=(std::max)(phaseCount,int(b.speechExpression));
+                Vec direction(b.position-e.position);
+                direction[2]=0;
+                float gap=std::sqrt(direction.squaredLength());
+                if(gap>.005f)direction*=1.f/gap;
+                else direction={0.f,-1.f,0.f};
+                e.attackRotation=Vec(b.position-e.position);
+                e.rotation[2]=std::atan2(-direction[0],direction[1])*57.29578f;
+                e.binaryToggles.faceAim=true;
+                const float edge=gap-b.appearance.size[0]*.5f;
+                e.acceleration=direction*(edge>(ranged?8.f:1.55f)?80.f:0.f);
+                bool commit=true;
+                fight::Sample a;
+                if(fight::sample(*c,a)) {
+                    maxIdle=(std::max)(maxIdle,a.idleMs);
+                    const float power=fight::motion[a.move].power;
+                    const bool changed=lastMove!=a.move || lastTime>a.elapsed;
+                    prayer=a.move==fight::Hallow && a.elapsed<a.wind;
+                    if(prayer && changed)++prayers;
+                    if(power>0 && changed) {
+                        shortest=(std::min)(shortest,a.wind);
+                        longest=(std::max)(longest,a.wind);
+                        heavy+=power>=1.25f;
+                    }
+                    lastMove=a.move;lastTime=a.elapsed;
+                    const int left=a.wind-a.elapsed;
+                    const bool exposed=power>0 && edge<fight::motion[a.move].range+2.5f;
+                    const bool flurry=a.move==fight::Maelstrom || a.move==fight::Flail || a.move==fight::Hail ||
+                        a.move==fight::Rain || a.move==fight::Frenzy || a.move==fight::Ashfall;
+                    const bool danger=exposed && (left>0 || (flurry && -left<fight::motion[a.move].rest-240));
+                    Vec side(-direction[1],direction[0],0.f);
+                    Vec offset(e.position-post.position);offset[2]=0;
+                    const float fromCenter=offset.length();
+                    radiusPeak=(std::max)(radiusPeak,fromCenter);
+                    if(fromCenter>20.f)rimMs+=frame;
+                    if(side.dot(offset)>0.f)side=-side;
+                    if(deliberate) {
+                        // Movement and attack choices use only the current
+                        // tell and visible recovery. No forecast of the next move.
+                        const bool thirsty=!prayer && charges>0 && e.hp<initial*.53f && ms-lastDrink>3800;
+                        if(thirsty && !danger && e.currentAbility==AbilityNone && e.rollTime<=0 &&
+                           e.stunTime<=0 && e.actionLockTime<=0 && edge>3.f) {
+                            bool accepted=true;
+                            if(earned) {
+                                ServerUpdates receipt;
+                                accepted=request(hero,0,Drink,Drank,receipt);
+                                const auto &book=v.party[A].book;
+                                expect(accepted && int(book.charges)==charges-1 && book.upgrades==1,
+                                       "each drink spends one persisted reinforced charge");
+                                if(accepted)hero.stopActions();
+                            }
+                            if(accepted) {
+                                Item flask;flask.category=ItemCategoryConsumable;flask.id=ConsumableLifePotion;
+                                flask.level=short(earned?startLevel:1+4*((startLevel-1)/4));
+                                e.actionItem=flask;e.currentAbility=AbilityDrink;e.timeSinceAbility=0;
+                                ++drinks;--charges;
+                            }
+                            lastDrink=ms;
+                        }
+                        const bool quaff=e.currentAbility==AbilityDrink;
+                        const bool guard=a.move==fight::Brace;
+                        if((thirsty || quaff || (flurry && danger)) && edge<10.f && fromCenter<20.f)
+                            e.acceleration=side*48.f-direction*60.f;
+                        else if((danger || guard) && edge<5.f)e.acceleration=side*72.f+direction*(edge>2.f?24.f:0.f);
+                        if(quaff || guard || (danger && left<220 && edge<6.f))commit=false;
+                        // Pursue out to the foe's own movement limit. Taper the
+                        // outward component only, preserving lateral pursuit
+                        // and the opportunity to interrupt a visible heal.
+                        if(fromCenter>26.f) {
+                            const Vec radial=offset*(1.f/fromCenter);
+                            const float outward=(std::max)(0.f,e.acceleration.dot(radial));
+                            const float brake=(std::min)(1.f,(fromCenter-26.f)*.5f);
+                            e.acceleration-=radial*(outward*brake);
+                            if(fromCenter>28.f) {
+                                e.acceleration-=radial*(std::min)(78.f,(fromCenter-28.f)*30.f);
+                                const float force=e.acceleration.length();
+                                if(force>80.f)e.acceleration*=80.f/force;
+                            }
+                        }
+                    }
+                    if(react && (deliberate?(danger && power>=1.f):power>=1.25f) &&
+                       left>0 && left<=(deliberate?210:160) &&
+                       e.rollTime<=0 && e.stunTime<=0 && e.actionLockTime<=0 &&
+                       (e.flags&((1<<CreatureFlagOnGround)|(1<<CreatureFlagInWater))) &&
+                       combat_moves::affords(hero.m_stamina,combat_moves::RollStamina) &&
+                       combat_moves::evadeLockMs(hero)<=0) {
+                        if(deliberate && !flurry && edge<4.f)side=side*.6f+direction*.8f;
+                        if(deliberate && fromCenter>17.f) {
+                            ++rimRolls;
+                            const Vec radial=offset*(1.f/fromCenter);
+                            // A dodge near the wall should still finish near
+                            // the opponent. Take a tangent instead of diving
+                            // straight back across the center on every tell.
+                            if((offset+side*8.f).length()>27.f ||
+                               (side.dot(direction)<0.f && side.dot(radial)<-.7f)) {
+                                Vec tangent(-radial[1],radial[0],0.f);
+                                if(tangent.dot(side)<0.f)tangent=-tangent;
+                                const float inward=std::clamp((fromCenter-21.f)*.08f,.12f,.68f);
+                                side=tangent*std::sqrt(1.f-inward*inward)-radial*inward;
+                            }
+                        }
+                        e.velocity=side*40.f+Vec(0,0,5);
+                        e.rollTime=RollDurationMs;e.currentAbility=AbilityNone;
+                        hero.m_stamina-=combat_moves::RollStamina;
+                        ++rolls;
+                    }
+                }
+                const auto pose=Pose(b.buildingModel);
+                if(s==3 && courtFalling(v))e.acceleration=Vec(0,0,0);
+                const bool reachable=pose!=Pose::Waken && pose!=Pose::Transform && edge<(ranged?16.f:3.35f);
+                const bool ready=commit && reachable;
+                if(reachable)reachMs+=frame;
+                if(ready)readyMs+=frame;
+                if(e.rollTime>0 || e.stunTime>0 || e.actionLockTime>0 || e.currentAbility==AbilityDrink)lockedMs+=frame;
+                if(combo::drive(hero,w.getClock(),frame,ready,false,gap<7.f,combo::DirNone))++swings;
+            }
+            ServerUpdates out;
+            const float hpStart=e.hp;
+            w.enterRegions();w.update(frame,&out,nullptr);w.leaveRegions();
+            ms+=frame;duelMs+=frame;
+            float reported=0,reportedIn=0;
+            for(const auto &h:out.hits)if(h.hitType==HitTypeDamage && h.damage>0) {
+                if(h.targetId==subject && h.attackerId==A) {
+                    if(first<0)first=ms;
+                    maxGap=(std::max)(maxGap,ms-lastHit);lastHit=ms;
+                    ++hits;loss+=h.damage;reported+=h.damage;
+                }
+                if(h.targetId==A && h.attackerId==subject) {
+                    if(firstTaken<0)firstTaken=ms;
+                    ++taken;received+=h.damage;reportedIn+=h.damage;peak=(std::max)(peak,h.damage/initial);
+                }
+            }
+            const float actual=hpStart-(std::max)(0.f,e.hp);
+            if(actual<0.f || (drinks && ms-lastDrink<3500 && actual<reportedIn))healing+=reportedIn-actual;
+            else if(reportedIn>0.f)precise&=std::abs(actual-reportedIn)<.01f;
+            if(c) {
+                const float after=enemy()?(std::max)(0.f,enemy()->m_entityData.hp):0.f;
+                if(reported>0) {
+                    precise&=std::abs(hp-after-reported)<.01f;
+                    fight::Sample next;
+                    if(prayer && enemy() && fight::sample(*enemy(),next) && next.move==fight::Stagger)++interrupts;
+                }
+                if(after>hp+.01f) {
+                    ++resets;
+                    const auto &foe=enemy()->m_entityData;
+                    auto relative=[&](const auto &at) {
+                        const Vec point(at-post.position);
+                        log<<point[0]<<","<<point[1]<<","<<point[2];
+                    };
+                    log<<"RESTORED site="<<s<<" ms="<<ms<<" class="<<roleClass<<" kit="<<kit
+                       <<" before="<<hp<<" after="<<after<<" stage="<<int(foe.speechExpression)
+                       <<" longest_idle="<<maxIdle<<" player=";
+                    relative(e.position);log<<" boss=";relative(foe.position);log<<std::endl;
+                }
+                hp=after;
+            }
+        }
+        const bool won=defeated(w,s);
+        const char *result=won?"win":e.hp<=0.f || downed::isDowned(hero)?"fell":"timeout";
+        const bool baseline=roleClass==ClassWarrior && kit==0;
+        maxGap=(std::max)(maxGap,ms-lastHit);
+        log<<(earned?"EARNED ":supply==Matched?"MATCHED ":directedLevel?"KILN ":baseline?"DUEL ":deliberate?"LOADOUT ":"PRIMARY ")<<"site="<<s<<" mode="<<(deliberate?"deliberate":react?"roll":"press")
+           <<" level="<<startLevel<<" class="<<roleClass<<" weapon="
+           <<(earned?(archiveWeapon.id==WeaponShield?"blue-sword+purple-shield":"purple-roll"):
+              supply==Matched?"purple-greatsword":s?"blue-greatsword":roleClass==ClassMage?(kit==1?"wand":kit==2?"bangles":"staff"):
+              roleClass==ClassRogue?(kit==1?"longsword":kit==2?"wraps":"daggers"):
+              roleClass==ClassRanger?(kit==1?"crossbow":kit==2?"boomerang":"bow"):
+              roleClass==ClassRunekeeper?"cudgel":kit==2?"dual-blades":kit==1?"sword-shield":"knotted-club")
+           <<" result="<<result<<" ms="<<ms
+           <<" player="<<initial<<","<<e.hp<<" boss="<<full<<","<<hp<<" phase="<<phaseCount
+           <<" swings="<<swings<<" hits="<<hits<<" dealt="<<loss<<" first_hit="<<first
+           <<" taken="<<taken<<" incoming="<<received<<" peak_share="<<peak<<" first_taken="<<firstTaken
+           <<" wind_ms="<<(shortest==9999?0:shortest)<<","<<longest<<" heavy="<<heavy<<" rolls="<<rolls
+           <<" kit="<<kit<<" drinks="<<drinks<<" healed="<<healing<<" reports="<<precise
+           <<" max_radius="<<radiusPeak<<" max_idle="<<maxIdle<<" restored="<<resets
+           <<" reach_ms="<<reachMs<<" ready_ms="<<readyMs<<" lock_ms="<<lockedMs<<" gap_ms="<<maxGap
+           <<" rim_ms="<<rimMs<<" rim_rolls="<<rimRolls<<" prayers="<<prayers<<" interrupts="<<interrupts
+           <<" reserve="<<reserve<<" left="<<charges<<" armor="<<(earned?"blue-roll":supply==Matched?"blue-chest":s?"green":"starter")
+           <<" claim="<<(earned?int(archiveWeapon.id):-1)<<","<<(earned?int(archiveArmor.category):-1)<<std::endl;
+        if(earned) {
+            const auto &book=v.party[A].book;
+            expect(reserve==4 && book.upgrades==1 && int(book.charges)==charges && charges+drinks==reserve,
+                   "reinforced balance persists through actual combat");
+        }
+        if(!s)expect(!resets,"opening duel retains wounds");
+        if(s==3 && phaseCount>=2 && (won || lower)) {
+            log<<"DESCENT site=3 samples="<<fallSamples<<" upper="<<upper<<" riding="<<riding
+               <<" lower="<<lower<<std::endl;
+            expect(upper && riding && lower && fallSamples>=48 && fallSamples<=52,
+                   "native Greatwood duel crosses the same physical court");
+        }
+        expect(precise && full>0 && hits>0 && std::isfinite(loss) && (won || e.hp<=0.f || downed::isDowned(hero)),
+               deliberate?"deliberate damage resolves with measured outcome":"unassisted damage resolves with measured outcome");
+        w.setLocalPlayer(nullptr);
+        post.spawnRadius=0;leave(A);w.resetCreatures();w.m_projectiles.clear();
+        v.record=original;v.phases=priorPhases;
+        v.grace[s]=v.director[s]=v.scene[s]=0;
+    }
+    void dangerousFloor() {
+        if(s!=6 && s!=8 && s!=12 && s!=22 && s!=25)return;
+        int x=0,y=0;
+        for(int r=0;r<60 && !x;++r)for(int a=5;a<=65;++a) {
+            const int xx=sites[s].x()+a,yy=sites[s].y()+35-r;
+            if(!hazard(s,xx,yy) || !hazard(s,xx-1,yy) || !hazard(s,xx,yy+1))continue;
+            int z=ground(xx,yy);
+            if(!w.getBlock(xx,yy,z-1,nullptr).isSolid() || w.getBlock(xx,yy,z,nullptr).isSolid() ||
+               w.getBlock(xx,yy,z+1,nullptr).isSolid() || w.getBlock(xx,yy,z+2,nullptr).isSolid())continue;
+            x=xx;y=yy;break;
+        }
+        expect(x!=0,"dangerous floor tile present");
+        if(!x)return;
+        join(A);
+        const Point at=Point(x,y,ground(x,y))+Point(.5f,.5f,0);
+        stand(A,at);
+        const auto before=visit.contacts;
+        subject=0;
+        frames(440);
+        expect(visit.contacts==before,"floor warning before damage");
+        frames(960);
+        expect(visit.contacts>before,"sustained exposure deals damage");
+        stand(A,camp(s));
+        const auto after=visit.contacts;
+        frames(1360);
+        expect(visit.contacts==after,"exiting floor clears exposure");
+        leave(A);
+    }
+    int run() {
+        if(!active(w) || !w.m_vigil->writable || w.m_client || !w.m_creatures.empty() ||
+           w.m_vigil->record.bosses || w.m_vigil->record.gates)return 8;
+        const auto began=Clock::now();
+        // Set passage flags in this disposable encounter fixture. The separate
+        // story survey requires actual choices and interactions on each route.
+        w.m_vigil->record.story=~(Contraption|Mimic|Bridge|End);
+        for(int i:route) {
+            s=i;
+            const int x=sites[i].x()/256,y=sites[i].y()/256;
+            w.generateZone(x,y);
+            auto *z=w.zone(x,y);
+            if(!z){expect(false,"missing generated zone");continue;}
+            if(i)expect(slain(w,tag(i,1)),"closed gate suppresses foes");
+            for(int r=0;r<Roads;++r)if(links[r].b==i)w.m_vigil->record.gates|=bit(r);
+            std::vector<std::pair<Spawn *,float>> actors;
+            for(auto *post:z->m_spawns) {
+                if(foe(post->questZone[2]))actors.emplace_back(post,post->spawnRadius);
+                post->spawnRadius=0; // isolate opponents, leaving the measured spawn unchanged
+            }
+            if(i==28)w.m_vigil->record.story|=Bridge;
+            group(actors);
+            for(auto &entry:actors) {
+                auto *p=entry.first;
+                const int id=kind(p->questZone[2]);
+                if(id<0 || subordinate(p->questZone[2]) || id>=fight::castSize || seen[id])continue;
+                encounter(*z,*p,entry.second);
+            }
+            if(!i) {
+                const auto other=std::find_if(actors.begin(),actors.end(),[&](const auto &a){
+                    const int t=a.first->questZone[2];
+                    return kind(t)==32 && !slain(w,t);
+                });
+                if(other==actors.end())expect(false,"independent specialist post");
+                else specialists(*other->first,other->second);
+            }
+            if(i==2 || i==4) {
+                const int requested=i==2?37:62;
+                auto other=std::find_if(actors.begin(),actors.end(),[&](const auto &a){
+                    const int t=a.first->questZone[2];
+                    return kind(t)==requested && !slain(w,t);
+                });
+                if(other==actors.end())expect(false,"independent single fighter fixture");
+                else isolated(*z,*other->first,other->second);
+            }
+            for(auto &entry:actors)if(slot(entry.first->questZone[2])==Boss) {
+                opening(*entry.first,entry.second);
+                duel(*entry.first,entry.second,false);
+                duel(*entry.first,entry.second,true);
+                duel(*entry.first,entry.second,true,ClassWarrior,0,true);
+                if(i==20) {
+                    duel(*entry.first,entry.second,true,ClassWarrior,0,false,38);
+                    duel(*entry.first,entry.second,true,ClassWarrior,0,true,38);
+                    duel(*entry.first,entry.second,true,ClassWarrior,0,true,38,Matched);
+                    duel(*entry.first,entry.second,true,ClassWarrior,0,true,38,Claimed);
+                }
+                if(!i) {
+                    duel(*entry.first,entry.second,true,ClassRogue);
+                    duel(*entry.first,entry.second,true,ClassMage);
+                    duel(*entry.first,entry.second,true,ClassRanger);
+                    duel(*entry.first,entry.second,true,ClassRanger,2);
+                    for(int role:{int(ClassWarrior),int(ClassRanger),int(ClassRogue),int(ClassMage),int(ClassRunekeeper)}) {
+                        const starter::Loadout *options=nullptr;
+                        const int number=starter::loadouts(role,options);
+                        for(int kit=0;kit<number;++kit)
+                            if(role!=ClassWarrior || kit!=0)duel(*entry.first,entry.second,true,role,kit,true);
+                    }
+                }
+            }
+            dangerousFloor();
+            if(i==1 || i==15)provisions(*z);
+            w.removeZone(x,y);
+        }
+        for(k=0;k<fight::castSize;++k)if(fight::stages(k) && !seen[k])expect(false,"missing encounter");
+        progression();
+        for(int percent:{35,50,75,100})progression(percent);
+        std::sort(cost.begin(),cost.end());
+        const auto elapsed=std::chrono::duration<double>(Clock::now()-began).count();
+        log<<"RESULT fight actors="<<std::count(std::begin(seen),std::end(seen),true)
+           <<" ticks="<<steps<<" simulated_ms="<<steps*dt<<" actions="<<casts<<" joins="<<arrivals
+           <<" duel_ms="<<duelMs<<" wall_s="<<elapsed<<" p95_update_ms="<<(steps?cost[cost.size()*95/100]:0.)
+           <<" max_update_ms="<<(steps?cost.back():0.)<<" failures="<<errors<<std::endl;
+        return errors!=0;
+    }
+};
+}
+namespace cube::vigil {
+inline int fightSurvey(World &w,std::ostream &out) {
+    fight_survey::Survey survey{w,out};
+    return survey.run();
+}
+}

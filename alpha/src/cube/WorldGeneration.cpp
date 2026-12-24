@@ -1,5 +1,6 @@
 #include <thread>
 #include "cube/SurfaceShrines.h"
+#include "cube/VigilLand.h"
 #include "cube/SmithStock.h"
 #include "cube/CavernWorksites.h"
 #include "cube/HouseDoors.h"
@@ -535,6 +536,11 @@ float World::surveyedTerrainHeight(int x, int y, Zone *zone, float *wildRelief)
 float World::terrainProfile(int x,int y,Zone *zone,float *wildRelief,bool sampleGorge)
 // Broad hill and detail noise frequencies.
 {
+    if (vigil::active(*this)) {
+        const float floor = float(vigil::ground(x,y)-1);
+        if (wildRelief) *wildRelief = floor;
+        return floor;
+    }
     NOVA_GEN_SPAN(DTerrain);
     float hills1 = (noise(m_heightNoiseOffsets[0] + x * 0.0001, m_heightNoiseOffsets[1] + y * 0.0001) + 1.0f) * 0.5f;
     float hills2 = (noise(m_heightNoiseOffsets[2] + x * 0.0001, m_heightNoiseOffsets[3] + y * 0.0001) + 1.0f) * 0.5f;
@@ -3736,6 +3742,7 @@ void folkAbroad(const World &w, Spawn &s, const Creature::Appearance &bare)
 // players' level range; days is added to the zone's m_populationDays.
 void World::populateZone(Zone *zone, int days)
 {
+    if (vigil::active(*this)) return;
     Region::Cell *cell = getCell(zone->m_position[0], zone->m_position[1]);
     if (!cell || cell->kind)
         return;
@@ -3958,6 +3965,15 @@ World::RegionRecord *World::generateRegionRecord(int x, int y)
     if (m_regionRecords[x][y])
         // Region RNG seed mixes the region coordinates with multiplier 3 and salt 4234.
         return m_regionRecords[x][y];
+    if (vigil::active(*this)) {
+        auto *r=new RegionRecord{};
+        r->seed=y*RegionsPerWorld+x+m_generationSeed;
+        r->column={x*BlocksPerRegion+BlocksPerRegion/2,y*BlocksPerRegion+BlocksPerRegion/2};
+        r->humidity=.47f;r->temperature=.49f;
+        r->height=vigil::ground(r->column[0],r->column[1])-1;
+        m_regionRecords[x][y]=r;
+        return r;
+    }
     srand(y * 1024 + m_generationSeed * 3 + x + 4234);
     RegionRecord *record = new RegionRecord;
     record->seed = y * 1024 + x + m_generationSeed;
@@ -4173,6 +4189,7 @@ enum {
 // their target race. The mission goes to the clients in updates.
 void World::generateMission(int x, int y, ServerUpdates *updates)
 {
+    if (vigil::active(*this)) return;
     if (m_name.empty())
         return;
 
@@ -4324,6 +4341,7 @@ enum {
 // armour piece of its rarity or better; any other zone is populated afresh.
 void World::refreshZonePopulation(Zone *zone)
 {
+    if (vigil::active(*this)) return;
     if (m_name.empty())
         return;
     // Patch 723: a town's works, people and stock and the other late fixed spawns are not the bands'; they
@@ -4492,6 +4510,7 @@ enum {
 // is brought up to date.
 void World::populateRegion(int x, int y, ServerUpdates *updates)
 {
+    if (vigil::active(*this)) return;
     if (m_client || m_name.empty())
         return;
     Region *region = m_regions[x][y];
@@ -4735,6 +4754,30 @@ Region *World::generateRegion(int x, int y)
             generateRegionRecord(x + i, y + j);
     srand(m_generationSeed + y * RegionsPerWorld + x);
     Region *region = new Region;
+    if (vigil::active(*this)) {
+        // No procedural towns, lairs, missions or wandering refresh over authored spawns.
+        region->m_populated = true;
+        for (int i=0; i<8; ++i) for (int j=0; j<8; ++j) {
+            auto &r = region->m_records[i*8+j];
+            const int bx=(x*8+i)*BlocksPerSceneryRecord + BlocksPerSceneryRecord/2;
+            const int by=(y*8+j)*BlocksPerSceneryRecord + BlocksPerSceneryRecord/2;
+            r.center={Fixed(bx),Fixed(by)};
+            r.height=float(vigil::ground(bx,by)-1);
+            r.radius=1.f;
+        }
+        for (const auto &site : vigil::sites) {
+            const int zx=site.x()/256, zy=site.y()/256;
+            if (zx/64==x && zy/64==y) region->m_cells[(zx%64)*64+zy%64].level=site.level;
+        }
+#ifndef CUBE_SERVER
+        constexpr int side=country_view::regionSide;
+        region->m_countryRidges.resize(side*side);
+        for(int j=0;j<side;++j) for(int i=0;i<side;++i)
+            region->m_countryRidges[i+side*j]=short(vigil::ground(x*BlocksPerRegion+128*i,y*BlocksPerRegion+128*j)-1);
+#endif
+        m_regions[x][y] = region;
+        return region;
+    }
     region->m_level = regionLevel(x, y);
     region->m_rarity = ItemRarityWhite;
     if (region->m_level > RegionRarityLevelThreshold)
@@ -6915,6 +6958,7 @@ std::string World::grandSeatWhy(int cx,int cy)
 
 void World::publishCrownGround()
 {
+    if (vigil::active(*this)) return;
     if(!m_livingGeography || m_marketTerritories<7 || !shownWorld())return;
     // Seed-only inputs: every zone and every peer surveys the same Crown ground.
     const wollay::crownsurvey::SeedGround g=seedGroundOf(*this);
@@ -7039,6 +7083,46 @@ void World::generateZone(int x, int y)
     zone->m_position[1] = y;
     int baseY = y * 256;
     int baseX = x * 256;
+    if (vigil::active(*this)) {
+        zone->cell = region->m_cells[(x%64)*64+y%64];
+        vigil::landscape(*this,*zone);
+        ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);
+        if (vigil::district(x,y)>=0) {
+            vigil::populate(*this,*zone);
+            vigil::fixtures(*this,*zone);
+            zone->m_baseSpawnCount = int(zone->m_spawns.size());
+        }
+        ::cube::nova_perf::zoneMark(::cube::nova_perf::GenSpawns);
+        // Restore only after all object slots and spawn ids have their deterministic order.
+        if (!m_client && !m_name.empty()) {
+            std::stringstream key;
+            key << "zone" << x << "_" << y;
+            BytesIO changes;
+            if (m_database.read(key.str(),changes))
+                Serializer(&changes).loadZone(this,zone);
+        }
+        // Sets the immutable object prefix required by host and guest zone receipts,
+        // even on empty sea columns. Reserve camp slots before building cell pointers.
+        wollay::prepareCamp(*this,*zone);
+        ::cube::nova_perf::zoneMark(::cube::nova_perf::GenRestore);
+        computeLight(baseX,baseY,baseX+256,baseY+256,0,zone);
+        ::cube::nova_perf::zoneMark(::cube::nova_perf::GenLight);
+        for(auto &p:zone->m_plants)
+            p.daylight=float(cubeLight(int(p.position[0]),int(p.position[1]),int(p.position[2]),zone,0));
+        for(int i=0; i<int(zone->m_objects.size()); ++i) {
+            auto &o=zone->m_objects[i];
+            auto *cell=getCellObjects(int(o.position[0]/8),int(o.position[1]/8),zone);
+            if(cell) cell->push_back(Zone::CellRecord(&o,plasma::Vector<3,int>(x,y,i)));
+        }
+#ifndef CUBE_SERVER
+        auto skyline=std::make_shared<country_view::Surface>();
+        for(int i=0;i<64;++i) country_view::refreshChunk(*skyline,zone->m_fields,i);
+        zone->m_countrySurface=std::move(skyline);
+#endif
+        ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFinish);
+        region->m_zones[x%64][y%64]=zone;
+        return;
+    }
     // The zone's centre column; the two lookups' results are not used.
     plasma::Vector<2, int> center(baseX + (BlocksPerZone / 2), baseY + (BlocksPerZone / 2));
     nearestRegionRecord(center[0], center[1]);
@@ -10275,6 +10359,11 @@ void World::prepareArrival()
     // standing position is a different value and must retain sub-block precision.
     m_obstructedLegacyRoad=-1;
     m_arrivalPosition = plasma::Vector<3,Fixed>(m_spawnPoint);
+    if (vigil::active(*this)) {
+        const auto &start=vigil::sites[0];
+        m_arrivalPosition={Fixed(start.x()-8)+.5f,Fixed(start.y()+56)+.5f,Fixed(start.z)};
+        return;
+    }
     if (m_name.empty()) return;
     const int cx=int(m_spawnPoint[0]), cy=int(m_spawnPoint[1]);
     auto ensureField=[&](int x,int y) {

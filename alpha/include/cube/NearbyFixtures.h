@@ -1,5 +1,6 @@
 #pragma once
 #include "cube/StaticFit.h"
+#include "cube/VigilRuntime.h"
 #include "cube/WardStations.h"
 #include "cube/GuildHearth.h"
 #include "cube/TownGuild.h"
@@ -34,7 +35,10 @@ inline void nearby(World &w,const Point &at,int reach,std::vector<Zone::CellReco
     });
 }
 
-inline bool solid(const Zone::ObjectState &o) {
+inline bool solid(const Zone::ObjectState &o,bool campaign=false) {
+    // Ritual and fire volumes are interaction targets even while invisible.
+    // They do not impede movement. A portcullis keeps its native active bit.
+    if(campaign && o.type!=StaticObjectGate && vigil::fixture(o.unused38))return false;
     if(wollay::wardStation(o.unused38))return false;
     switch(o.type) {
     case StaticObjectSpikeTrap:case StaticObjectFireTrap:case StaticObjectLever:return false;
@@ -122,7 +126,7 @@ inline void collect(World &w,const Point &at,int reach,std::vector<Box> &out) {
     out.clear();
     static thread_local std::vector<Zone::CellRecord> objects;
     nearby(w,at,reach,objects);
-    for(const auto &record:objects)if(solid(*record.object))out.push_back(bounds(*record.object));
+    for(const auto &record:objects)if(solid(*record.object,w.m_vigil!=nullptr))out.push_back(bounds(*record.object));
     visitZones(w,at,reach,[&](Zone &z) {
         for(const auto &o:z.m_guildDisplays) {
             if(!nearPoint(o.position,at,reach))continue;

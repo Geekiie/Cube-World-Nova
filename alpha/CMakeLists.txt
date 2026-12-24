@@ -144,6 +144,7 @@ add_executable(Cube WIN32
  src/cube/WollayLegendDraw.cpp
  src/cube/WollayTravelArt.cpp
  src/cube/WollayCampMusic.cpp
+ src/cube/VigilView.cpp
  src/cube/GameControllerShading.cpp
  src/cube/widgets/InventoryWidget.cpp
  src/cube/Item.cpp
@@ -196,6 +197,10 @@ add_executable(Cube WIN32
  src/cube/WollayPilgrims.cpp
  src/cube/WollayResidents.cpp
  src/cube/TownDepths.cpp
+ src/cube/Vigil.cpp
+ src/cube/VigilLand.cpp
+ src/cube/VigilRoster.cpp
+ src/cube/VigilCombat.cpp
  src/cube/Fieldcraft.cpp
  src/cube/WollayFishing.cpp
  src/cube/WollayHeights.cpp
@@ -319,6 +324,10 @@ add_executable(Server
  src/cube/WollayPilgrims.cpp
  src/cube/WollayResidents.cpp
  src/cube/TownDepths.cpp
+ src/cube/Vigil.cpp
+ src/cube/VigilLand.cpp
+ src/cube/VigilRoster.cpp
+ src/cube/VigilCombat.cpp
  src/cube/Fieldcraft.cpp
  src/cube/WollayFishing.cpp
  src/cube/WollayHeights.cpp

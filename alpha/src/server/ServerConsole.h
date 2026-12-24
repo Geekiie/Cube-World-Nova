@@ -8,6 +8,7 @@
 #include "cube/DedicatedWorld.h"
 #include "cube/Hosting.h"
 #include "cube/WorldCatalog.h"
+#include "cube/Vigil.h"
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -152,17 +153,18 @@ inline bool create(const std::vector<std::string> &taken, Choice &out, bool &add
     }
     std::string typed;
     std::cout << "Seed (press Enter for a random one): " << std::flush;
-    if (!answer(typed))
-        return false;
+    if (!std::getline(std::cin, typed)) return false;
+    const bool special = vigil::chosen(typed);
+    typed = world_catalog::trimmed(typed);
     int seed = 0;
     if (typed.empty()) {
         seed = world_catalog::randomSeed();
         std::cout << "Random seed: " << seed << std::endl;
     } else {
-        seed = world_catalog::seedOf(typed);
+        seed = special ? vigil::CatalogSeed : world_catalog::seedOf(typed);
         const bool plain = typed.find_first_not_of("0123456789") == std::string::npos && typed.size() <= 10 &&
                            std::strtoll(typed.c_str(), nullptr, 10) <= 2147483647LL;
-        if (!plain)
+        if (!plain && !special)
             std::cout << "That is not a whole number up to 2147483647, so it stands for seed " << seed << "." << std::endl;
     }
     world_catalog::Row row;

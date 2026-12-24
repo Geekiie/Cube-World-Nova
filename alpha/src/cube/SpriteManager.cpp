@@ -23,6 +23,9 @@
 #include "cube/RegionalFreight.h"
 #include <d3d9.h>
 #include "cube/Sprite.h"
+#ifndef CUBE_SERVER
+#include "cube/VigilRosterArt.h"
+#endif
 #include "cube/ItemIds.h"
 #include "cube/SpriteIds.h"
 #include "cube/Item.h"
@@ -63,6 +66,7 @@ SpriteManager::SpriteManager(IDirect3DDevice9 *device)
 SpriteManager::~SpriteManager()
 {
 #ifndef CUBE_SERVER
+    vigil::art::release(m_device);
     clearSpiritSections();
 #endif
     for (int i = 0; i < (int)m_sprites.size(); i++)

@@ -476,6 +476,12 @@ void draw(GameController &g)
     // play out (and a raven's letter count as read) under the bag, the skill book or a talk card.
     const bool shown = playing && !g.isCursorVisible() && g.m_player->m_entityData.hp > 0.f;
     if (!shown || !s.engine || (n.runes.empty() && n.letters.empty())) return;
+    // Keep ordinary notices queued while a reveal, phase change or the
+    // closing scene is playing. Defeat notices belong to the fall itself.
+    if(g.m_world.m_vigil) {
+        const int scene=g.m_world.m_vigil->localScene;
+        if(scene>0 && scene!=4)return;
+    }
     const float keepAlpha = s.alpha, keepK = s.k;
     s.alpha = 1.f;
     s.k = s.scale;

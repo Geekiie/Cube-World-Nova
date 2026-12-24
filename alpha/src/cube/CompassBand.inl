@@ -1,4 +1,5 @@
 // Included after the guild journal in GameControllerRender.cpp.
+#include "cube/VigilCombatPlan.h"
 namespace cube::compass {
 namespace {
 using skin::Color;
@@ -113,7 +114,13 @@ struct Strip {
 // Draw a portion of the existing health pool. The revealed edge below the
 // active color previews the next layer. The last (red) layer has no reserve.
 void gauge(GameController &g,Creature &boss,float top,float scale) {
-    const auto hp=layers(boss.m_entityData.hp,boss.maxHP());
+    const float maximum=boss.maxHP();
+    auto hp=layers(boss.m_entityData.hp,maximum);
+    const int key=boss.m_entityData.questZone[2];
+    if(vigil::active(g.m_world) && vigil::marked(key) && vigil::slot(key)==vigil::Boss) {
+        const auto stage=vigil::fight::health(vigil::area(key),boss.m_entityData.hp,maximum);
+        hp={stage.total,stage.left,stage.fill};
+    }
     if(hp.left==0)return;
     static const Color palette[]={
         rgba(1.f,.145f,.17f),rgba(1.f,.575f,.095f),rgba(.055f,.83f,.72f),
@@ -127,6 +134,26 @@ void gauge(GameController &g,Creature &boss,float top,float scale) {
     const float x=skin::snap(cx-length*.5f),y=top+scale*20;
     const float amount=(std::max)(1.f,skin::snap(length*hp.fill));
     auto title=boss_hud::name(g.m_world,boss,true);
+    if(vigil::active(g.m_world) && vigil::principal(key)) {
+        const int stage=boss.m_entityData.speechExpression;
+        switch(vigil::area(key)) {
+        case 15:if(stage==2)title=L"Lorian and Lothric";break;
+        case 19:if(stage==1)title=L"King of the Storm";break;
+        case 22:
+            if(stage==2) {
+                title=L"Champion's Gravetender and Gravetender Greatwolf";
+                if(skin::textWidth(title,9.f)>length)title=L"Champion's Gravetender and Greatwolf";
+                if(skin::textWidth(title,9.f)>length)title=L"Gravetender & Greatwolf";
+            }
+            break;
+        case 23:
+            if(stage==2)title=L"Father Ariandel and Friede";
+            if(stage==3)title=L"Blackflame Friede";
+            break;
+        case 25:title=stage==1?L"Demon in Pain and Demon from Below":L"Demon Prince";break;
+        default:break;
+        }
+    }
     if(title.empty())title=g.m_world.speciesName(boss.m_entityData.race);
     float size=13.f;
     while(size>9 && skin::textWidth(title,size)>length)size-=1.f;

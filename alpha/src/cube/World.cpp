@@ -29,6 +29,10 @@
 #include "cube/WollayLegends.h"
 #include "cube/WollayDifficulty.h"
 #include "cube/TownDepths.h"
+#include "cube/VigilRuntime.h"
+#include "cube/VigilCombat.h"
+#include "cube/VigilRoster.h"
+#include <memory>
 #include "cube/WildPlaces.h"
 #include "cube/CavernSocial.h"
 #include "cube/WollayScar.h"
@@ -950,9 +954,39 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
         target->m_entityData.timeSinceAbility >= 0 &&
         target->m_entityData.timeSinceAbility < target->anticipationTime() + target->strikeTime())
         return;
+    if(!m_client && m_vigil && hit.hitType==HitTypeBlock && hit.damage>0.f &&
+       vigil::foe(target->m_entityData.questZone[2])) {
+        // Resolve a campaign shield exactly once, whether the original
+        // contact was made locally or requested over a guest connection.
+        auto &guard=target->m_entityData;
+        if(!attacker || !updates || !target->isBlocking() || guard.blockPower<=0.f ||
+           !foe::shieldCovers(*target,*attacker) ||
+           vigil::wound(*this,*target,attacker,hit.damage)<=0.f)return;
+        const bool perfect=combat_moves::perfectBlock(*this,*target);
+        // The authored combat budget already includes the encounter's
+        // attack multiplier. Native blockPower otherwise squares that
+        // multiplier when calculating the shield's effective strength.
+        const float strength=(std::max)(1.f,target->attackPower()*1.4f);
+        const float adjusted=target->blockPower()*(hit.damage/strength);
+        const float chip=combat_moves::guardHit(*this,*target,adjusted,perfect);
+        guard.mp=.25f;
+        hit.powered=perfect?combat_moves::PerfectMark:0;
+        hit.critical=0;hit.actionLockTime=0;hit.stunTime=0;
+        updates->hits.push_back(hit);
+        if(chip>0.f) {
+            hit.hitType=HitTypeDamage;hit.powered=0;hit.damage*=chip;
+            hit.direction={0.f,0.f,0.f};
+            applyHit(hit,updates,changedZones);
+        }
+        return;
+    }
     // 2.2.15: a blow on someone holding a revive sets that revive back (PartyDowned.h).
     if (!m_client && hit.damage > 0.0f && hit.hitType == HitTypeDamage)
         downed::struck(*this, *target, hit.damage);
+    // Remote patients resolve health locally. The host can still see the
+    // wound and the actual ally supplying the heal before routing it.
+    if(m_vigil && !m_client && hit.damage<0.f && hit.hitType==HitTypeDamage)
+        vigil::support(*this,*target,attacker);
     if (!m_client && target!=m_localPlayer && target->m_entityData.hostilityType==HostilityPlayer) {
         if(attacker && attacker->m_entityData.hostilityType==HostilityEnemy && hit.damage>0.f && hit.hitType==HitTypeDamage)
             attacker->m_playerPursuit.landed(target->m_id,unsigned(getClock()));
@@ -960,6 +994,16 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
         return;
     }
     hit.damage=(float)nova::fire(nova::Hit,hit.damage,{this,target},{{"attacker",hit.attackerId},{"critical",hit.critical},{"hit_type",(int)hit.hitType}});
+    const bool vigilStrike=m_vigil && !m_client && hit.damage>0.f && hit.hitType==HitTypeDamage &&
+        vigil::marked(target->m_entityData.questZone[2]);
+    if(vigilStrike) {
+        hit.damage=vigil::wound(*this,*target,attacker,hit.damage,hit.powered==1);
+        if(hit.damage<=0.f)return;
+        if(vigil::subordinate(target->m_entityData.questZone[2])) {
+            target=vigil::relay(*this,*target,attacker,hit,updates);
+            if(!target)return;
+        }
+    }
     // Resolve the opening on the authority that owns the creature's health.
     // Local strikes and multiplayer hit packets enter through this same path.
     const auto &targetQuest=target->m_entityData.questZone;
@@ -1064,11 +1108,14 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
         target->m_entityData.stunTime = std::max(target->m_entityData.stunTime, tell::bossStun(*target, hit.stunTime));
     if (m_client && target != m_localPlayer)
         return;
-    if (!m_client && hit.damage > 0 && hit.hitType == HitTypeDamage && attacker &&
-        attacker->m_entityData.hostilityType == HostilityPlayer &&
-        target->m_entityData.hostilityType == HostilityEnemy && isHostile(attacker, target) &&
+    // A pet belongs to the same participant as its owner. Preserve the
+    // actual attacking creature in the hit, threat and presentation paths.
+    Creature *fighter=vigilStrike?vigil::contributor(*this,*target,attacker):attacker;
+    if (!m_client && hit.damage > 0 && hit.hitType == HitTypeDamage && fighter &&
+        fighter->m_entityData.hostilityType == HostilityPlayer &&
+        target->m_entityData.hostilityType == HostilityEnemy && isHostile(fighter, target) &&
         target->canBeDamaged() && attacker->canBeDamaged() &&
-        target->m_fightingPlayers.insert(attacker->m_id).second) {
+        (target->m_fightingPlayers.insert(fighter->m_id).second || vigilStrike)) {
         const int extra = static_cast<int>(target->m_fightingPlayers.size()) - 1;
         if (extra > target->m_entityData.extraAttackers) {
             // Patch 722 (the player: "make sure that the percentages of already taken damage stay, so it doesn't
@@ -1115,6 +1162,17 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
         } else if (target->canBeDamaged() && (!attacker || attacker->canBeDamaged())) {
             target->m_entityData.hp -= hit.damage;
             arena::spare(*target); // patch 740: the last blow of a bout on the colosseum's sand leaves one point (ArenaGames.h)
+            // Publish exactly the loss attributable to this strike. Group
+            // scaling already changed the pool, secondary attacks have not
+            // yet been applied and a finishing blow may have overshot zero.
+            if(updates && (vigilStrike || (!m_client && target==m_localPlayer && vigil::contact(*this,hit)))) {
+                HitPacket accepted=hit;
+                accepted.damage=hpBefore-(std::max)(0.f,target->m_entityData.hp);
+                if(accepted.damage>0.f) {
+                    updates->hits.push_back(accepted);
+                    if(vigilStrike && attacker)vigil::counter(*this,*target,*attacker,accepted,*updates);
+                }
+            }
             if(attacker && hit.damage>0 && hit.hitType==HitTypeDamage) {
                 if(attacker->m_entityData.hostilityType==HostilityEnemy && target->m_entityData.hostilityType==HostilityPlayer)
                     attacker->m_playerPursuit.landed(target->m_id,unsigned(getClock()));
@@ -1306,9 +1364,13 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
             for (std::list<std::map<long long, float>::iterator>::iterator entry = stale.begin(); entry != stale.end();
                  ++entry)
                 it->second->m_aggro.erase(*entry);
+            // In the campaign, earned credit outlives a smoke veil. An
+            // onlooker attracting threat without contributing earns none.
             if (target->m_entityData.hostilityType == HostilityEnemy &&
                 it->second->m_entityData.hostilityType == HostilityPlayer &&
-                target->m_aggro.find(it->first) != target->m_aggro.end()) {
+                (m_vigil && vigil::foe(target->m_entityData.questZone[2]) ?
+                 target->m_fightingPlayers.count(it->first)!=0 :
+                 target->m_aggro.find(it->first) != target->m_aggro.end())) {
                 KillPacket kill;
                 kill.targetId = hit.targetId;
                 kill.targetRace = target->m_entityData.race;
@@ -1331,6 +1393,8 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
                                              target->isBoss(), (appearanceFlags & (1 << AppearanceFlagTinted)) != 0, kind,
                                              toughness);
                 }
+                if(m_vigil && vigil::foe(target->m_entityData.questZone[2]))
+                    kill.xp=vigil::experience(*this,target->m_entityData.questZone[2],*it->second);
                 updates->kills.push_back(kill);
                 // 2.2.39: the kill feeds the spirit of a kindred weapon in the killer's hands.
                 if (!m_client)
@@ -1361,6 +1425,10 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
 
         // 2.2.15: the keeper's fall is a moment (the way down shimmers and rumbles open, a reward).
         if (updates) town_depths::keeperFallen(*this,*target,attacker,*updates,changedZones);
+        if (m_vigil && !m_client && updates && vigil::foe(target->m_entityData.questZone[2])) {
+            vigil::fall(*this,*target,*updates);
+            vigil::kill(*this,target->m_entityData.questZone[2],*updates);
+        }
         if (updates) town_depths::defeat(*this,*target,*updates);
         if (target->m_entityData.questZone[2]==wollay::ScarGuardian) wollay::clearScarBoss(*this,*target);
         // 2.2.40: an Endless Tower guardian fell: its floor's stair and crystal wake (EndlessTower.cpp).
@@ -1430,6 +1498,7 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
 bool World::areEnemies(Creature *creature, Creature *other)
 {
     if(!creature || !other || awaitingField(*this,creature) || awaitingField(*this,other))return false;
+    if(m_vigil && vigil::apart(*this,*creature,*other))return false;
     // Patch 715 (the hidden check: a radishling stood striking a fallen traveler's stone, which stayed white):
     // nothing is the enemy of a memorial, a fallen traveler's stone or a settled one.
     if(legacy::memorial(*creature)!=legacy::Regular || legacy::memorial(*other)!=legacy::Regular)return false;
@@ -1498,6 +1567,10 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
                downed::strike(*this, *target, attacker, damage, *updates);
     if (m_client && target == m_localPlayer)
         return false;
+    // Respect protected poses before an ambush, spell burn or life drain
+    // can proc. The final amount still resolves after all normal defenses.
+    if(m_vigil && !m_client && damage>0.f && vigil::marked(target->m_entityData.questZone[2]) &&
+       vigil::wound(*this,*target,attacker,damage)<=0.f)return false;
     // 2.2.18: the skill book (SkillTreeWorld.h): the owner's own blows are scaled before any defence.
     if (attacker && damage > 0.0f)
         damage = skill_tree::outgoing(*this, *attacker, *target, damage, critical, magical, ability, projectile != nullptr);
@@ -1512,7 +1585,12 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
         target->m_entityData.hostilityType==HostilityPlayer;
     auto publish=[&](const HitPacket &hit) {
         const float before=target->m_entityData.hp;
-        if(!remotePlayer)updates->hits.push_back(hit);
+        // A connected player sends the original request. Campaign foe
+        // numbers come back through applyHit only after the host resolves it.
+        // Observers also advance a teammate's visible arrows. Never add a
+        // predicted number for those arrows alongside the host receipt.
+        if(!remotePlayer && ((m_client && attacker==m_localPlayer) || !vigil::contact(*this,hit)))
+            updates->hits.push_back(hit);
         if(!m_client)applyHit(hit,updates,changedZones);
         static const char *path=std::getenv("NOVA_QA_FIELD_HITS");
         if(!path || !*path || !attacker || attacker->m_entityData.hostilityType!=HostilityEnemy ||
@@ -1623,6 +1701,20 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
         }
         if (allowBlocking && target->isBlocking() && !combat_moves::parryActive(*target) &&
             target->m_entityData.blockPower > 0.0f && foe::shieldCovers(*target, *attacker)) {
+            if(m_vigil && vigil::foe(target->m_entityData.questZone[2]) && damage>0.f) {
+                HitPacket block;
+                block.attackerId=attacker->m_id;block.targetId=target->m_id;
+                block.position=target->m_entityData.position;
+                block.hitType=HitTypeBlock;block.damage=damage;
+                publish(block);
+                if(!m_client) {
+                    ServerUpdates::SoundPacket sound;
+                    sound.position=target->m_entityData.position;
+                    sound.pitch=.92f;sound.sound=SoundBlock;
+                    updates->sounds.push_back(sound);
+                }
+                return false;
+            }
             // 2.2.15: a raised block (the shield's guard) pays per hit by the hit's strength, a block
             // raised just as the hit lands pays nothing, and a little of the hit still gets through
             // (combat_moves::guardHit). Shell blocks and a guardian's spin keep Alpha's cost.
@@ -1725,6 +1817,11 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
                 return true;
         }
         float protection = magical ? target->resistance() : target->armor();
+        // A staff's small repeated contacts and a dagger should still
+        // penetrate when the knight's armor would round each pulse to zero.
+        if(m_vigil && damage>0.f && vigil::foe(target->m_entityData.questZone[2]) &&
+           attacker->m_entityData.hostilityType==HostilityPlayer)
+            protection=(std::min)(protection,damage*(vigil::area(target->m_entityData.questZone[2])==0?.16f:.38f));
         damage = std::max(0.0f, damage - protection * (1.0f - armorPiercing));
 
         float combo = (float)attacker->m_entityData.hitCombo / (float)attacker->maxCombo();
@@ -2118,6 +2215,7 @@ Sprite *World::buildingSprite(int modelIndex)
 bool World::isHostile(Creature *creature, Creature *other)
 {
     if(!creature || !other || awaitingField(*this,creature) || awaitingField(*this,other))return false;
+    if(m_vigil && vigil::apart(*this,*creature,*other))return false;
     // Patch 715 (the hidden check: a radishling stood striking a fallen traveler's stone, which stayed white):
     // nothing is the enemy of a memorial, a fallen traveler's stone or a settled one.
     if(legacy::memorial(*creature)!=legacy::Regular || legacy::memorial(*other)!=legacy::Regular)return false;
@@ -4136,6 +4234,9 @@ bool World::isBlocked(const plasma::Vector<3, Fixed> &position, const plasma::Ve
                 if (object->type == StaticObjectSpikeTrap || object->type == StaticObjectFireTrap ||
                     object->type == StaticObjectLever)
                     continue;
+                // A spent offering, flame or actor trigger has no solid body.
+                // Portcullises use the native active bit and server boundary.
+                if(m_vigil && vigil::fixture(object->unused38) && object->type!=StaticObjectGate)continue;
                 // An inn's road map / stew pot station (WardStations.h) is a reach target only.
                 if (wollay::wardStation(object->unused38))
                     continue;
@@ -4450,9 +4551,25 @@ void World::onKill(const KillPacket &kill)
     Creature *killer = killerIt == m_creatures.end() ? 0 : killerIt->second;
     std::map<long long, Creature *>::iterator targetIt = m_creatures.find(kill.targetId);
     Creature *target = targetIt == m_creatures.end() ? 0 : targetIt->second;
+    // A campaign death can retire a post before the remote recipient has
+    // processed the same frame's reliable kill list. The host already chose
+    // this participant and computed their XP. Recover only the defeated
+    // actor's identity for native practice and level settlement. Never spawn
+    // it again, replay drops or infer where a companion was looking.
+    std::unique_ptr<Creature> retired;
+    if(!target && m_client && m_vigil && killer && killer==m_localPlayer) {
+        const int key=int(kill.targetId&0xffffffffLL);
+        if(kill.targetId==(0x5647000000000000LL|key) && vigil::foe(key) && !vigil::subordinate(key)) {
+            retired=std::make_unique<Creature>(kill.targetId);
+            target=retired.get();
+            auto &e=target->m_entityData;
+            e.hostilityType=HostilityEnemy;e.hp=0.f;e.race=kill.targetRace;
+            e.questZone[2]=key;e.level=vigil::sites[vigil::area(key)].level+int(vigil::principal(key));
+        }
+    }
     if (!killer || !target)
         return;
-    if (m_localPlayer && kill.xp > 0 && target->m_entityData.hostilityType == HostilityEnemy) {
+    if (!retired && m_localPlayer && kill.xp > 0 && target->m_entityData.hostilityType == HostilityEnemy) {
         Creature *pet = creatureByID(m_localPlayer->m_companionId);
         Item &item = m_localPlayer->m_entityData.equipment.pet;
         if (pet && (killer == m_localPlayer || killer == pet) && pet->m_entityData.hp > 0 &&
@@ -4483,7 +4600,8 @@ void World::onKill(const KillPacket &kill)
     }
     if (m_localPlayer && m_localPlayer == killer && target->m_entityData.hostilityType == HostilityEnemy) {
         // 2.2.18: the skill book's experience, its boss and keeper points and Battle Hunger (SkillTreeWorld.h).
-        m_localPlayer->m_entityData.xp += skill_tree::killXp(*m_localPlayer, kill.xp);
+        if(!m_vigil || m_localPlayer->m_entityData.level<vigil::cap(*this))
+            m_localPlayer->m_entityData.xp += skill_tree::killXp(*m_localPlayer, kill.xp);
         skill_tree::felled(*this, *m_localPlayer, *target, town_depths::townSentinel(target->m_entityData.questZone[2]), nullptr);
         m_localPlayer->applyLevelUps(this);
     }
@@ -5028,6 +5146,7 @@ void World::setup(int seed, const std::string &name, LayoutSource layout, const 
     m_spawnPoint[2] = 0.0f;
     m_name = name;
     m_layoutSource = layout;
+    m_vigil.reset();
     m_legacyTownDepthRecords = hostTownDepths;
     m_hasMarketWard = layout != LayoutSource::LegacyHost && layout != LayoutSource::OriginalNovaHost;
     m_livingGeography = livingHost(layout);
@@ -5055,14 +5174,25 @@ void World::setup(int seed, const std::string &name, LayoutSource layout, const 
     } };
     const TownRevision publishTownRevision{*this};
     wollay::townRevision()=m_livingGeography?m_marketTerritories:0;
+    // Catalog entries use a negative value outside both positive seed domains. A legacy
+    // server.cfg can explicitly specify signed integers and retains its original map.
+    const bool special=seed==vigil::CatalogSeed && (layout==LayoutSource::VigilHost ||
+        (layout==LayoutSource::LocalSave && !name.empty() && !vigil::numericConfiguration));
     auto setLivingOrigin = [&]() {
+        if(special) {
+            const auto &s=vigil::sites[0];
+            m_spawnPoint={float(s.x()-8),float(s.y()+56),float(s.z)};
+            return;
+        }
         if (!m_livingGeography) return;
         m_spawnPoint[0] = float(wollay::StarterX);
         m_spawnPoint[1] = float(wollay::StarterY);
     };
     setLivingOrigin();
-    if (layout != LayoutSource::LocalSave || m_client || m_name.empty())
+    if (layout != LayoutSource::LocalSave || m_client || m_name.empty()) {
+        if(special)vigil::enter(*this);
         return;
+    }
     std::stringstream path;
     path << "Save/world_" << name << ".db";
     if (!m_database.openWorld(path.str(), m_hasMarketWard, m_compactSettlements, m_livingGeography)) {
@@ -5077,6 +5207,7 @@ void World::setup(int seed, const std::string &name, LayoutSource layout, const 
        territory.size()==1 && (territory.data()[0]>=1 && territory.data()[0]<=7))
         m_marketTerritories=territory.data()[0];
     m_archivalStories=archival::load(m_database,m_livingGeography?m_marketTerritories:0);
+    if(special)vigil::enter(*this);
     difficulty::set(difficulty::load(m_database)); // 2.2.20 (WorldDifficulty.h)
     BytesIO savedClockData;
     if (m_database.read("time", savedClockData)) {

@@ -26,6 +26,8 @@ std::wstring name(World &w,Creature &c,bool personal) {
     }
     auto given=widenString(raw);
     const int tag=e.questZone[2];
+    if(vigil::active(w) && vigil::marked(tag))
+        return vigil::foe(tag)?widenString(vigil::actorName(tag)):given;
     const bool titled=c.isBoss() || town_depths::confinedGuardian(e.questZone) || tag==wollay::ScarGuardian ||
         tag==wollay::ScarBoss || tag==hill::BossTag || legends::kind(c)>=0;
     if(personal && titled && !c.m_dungeonMissionTarget && !(e.appearance.appearanceFlags & (1<<AppearanceFlagMissionResident)) &&
@@ -73,6 +75,12 @@ Creature *opponent(GameController &g) {
     for(auto &pair:w.m_creatures) {
         auto *c=pair.second;
         if(!c || c->m_entityData.hostilityType!=HostilityEnemy || !(c->m_entityData.hp>0.f))continue;
+        const auto &e=c->m_entityData;
+        if(vigil::active(w) && vigil::marked(e.questZone[2])) {
+            if(!e.speechExpression || !vigil::principal(e.questZone[2]) || vigil::concealed(*c))continue;
+            const auto local=plasma::Vector<3,float>(g.m_player->m_entityData.position-e.origin);
+            if(local.squaredLength()>35.f*35.f)continue;
+        }
         const bool recent=f.last && f.last==c->m_id;
         if(!recent && !(w.m_client ? (c->m_entityData.appearance.appearanceFlags & partyThreat) : engaged(w,*c)))continue;
         const float d=plasma::Vector<3,float>(c->m_entityData.position-g.m_player->m_entityData.position).squaredLength();

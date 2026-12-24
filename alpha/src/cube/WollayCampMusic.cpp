@@ -1,5 +1,6 @@
 #include "Nova.h"
 #include "cube/GameController.h"
+#include "cube/VigilRuntime.h"
 #include "cube/TravelWays.h"
 #include "cube/AdaptiveMusic.h"
 #include "cube/DeepFloors.h"
@@ -74,7 +75,8 @@ void GameController::updateRainAudio(int ms)
         float amount=sky::rainfall(state,m_world.m_generationSeed,x,y);
         auto *f=m_world.getField(x,y);
         // Under water or deep below ground the rain is out of hearing.
-        if(m_world.getBlock(x,y,z+1,nullptr).blockType()==BlockWater || !f || z+12<f->m_groundZ) amount=0.f;
+        if((m_world.m_vigil && vigil::vault(vigil::where(p))) ||
+           m_world.getBlock(x,y,z+1,nullptr).blockType()==BlockWater || !f || z+12<f->m_groundZ) amount=0.f;
         const bool roof=ecology::sheltered(m_world,x,y,z);
         const float gain=m_options.soundVolume*.01f;
         const float snow=f?storm::snowShare(f->temperature):0.f;
@@ -484,6 +486,25 @@ void GameController::updateScore(int ms)
                     m_characterListScreen->isVisible() || m_characterCreationScreen->isVisible() ||
                     m_worldListScreen->isVisible() || m_worldCreationScreen->isVisible() || m_connectScreen->isVisible() ||
                     (m_world.getName().empty() && !m_connected);
+    if(!menu && m_world.m_vigil) {
+        AdaptiveMusic::Cue cue;
+        cue.crossfade=.55f;
+        cue.volume=std::clamp(m_options.musicVolume*.01f,0.f,1.f);
+        const char *key=vigil::music(m_world,*m_player);
+        const auto id=key?std::string("vg/")+key:std::string();
+        // Distinguish the requested field silence from a selector cleared on load.
+        const auto selected=key?id:std::string("vg/");
+        if(m_score.track!=selected || m_score.cued.id!=id) {
+            m_score.track=selected;
+            m_score.cued=AdaptiveMusic::Track();
+            m_score.cued.id=id;
+            if(key)m_score.cued.stems[0]=nova::asset(id+".ogg").wstring();
+            traceScore("track	vigil	"+(key?id:std::string("(silence)")));
+        }
+        cue.track=m_score.cued;
+        mixer->cue(cue);held=cue;haveHeld=true;
+        return;
+    }
     if(menu) {
         soundtrack::Context c;
         c.kind=soundtrack::Menu;

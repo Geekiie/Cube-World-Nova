@@ -1,0 +1,654 @@
+#include "cube/VigilMail.h"
+#include <random>
+#include "cube/VigilRoster.h"
+#include "cube/VigilLand.h"
+#include "cube/World.h"
+#include "cube/Spawn.h"
+#include "cube/RaceIds.h"
+#include "cube/CreatureIds.h"
+#include "cube/ItemIds.h"
+#include "cube/BytesIO.h"
+#include "cube/TravelerIdentity.h"
+#include "cube/PartyDowned.h"
+#include "cube/SoundIds.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace cube::vigil {
+namespace {
+constexpr char Ledger[]="nova/ash/2";
+template<class T> bool load(World &w,const std::string &key,T &value) {
+    BytesIO in; bool present=false;
+    if(!w.m_database.readOptional(key,in,present))return false;
+    return !present || (in.size()==sizeof(T)&&in.take(value)&&value.version==2);
+}
+template<class T> bool save(World &w,const std::string &key,const T &v) {
+    return w.m_database.write(key,reinterpret_cast<const char *>(&v),sizeof(v));
+}
+// Persist the already-rolled goods and the claim in the same transaction.
+// A lost connection or a full disk must never require a second loot roll.
+struct Parcel {
+    unsigned version=2, count=0;
+    Item items[3*Count];
+    bool add(Item item) {
+        if(count>=3*Count || item.spiritCount<0 || item.spiritCount>Item::SpiritCapacity-2)return false;
+        static thread_local std::mt19937 rng(std::random_device{}());
+        Stamp id;do {id.lo=rng();id.hi=rng();}while(!id.valid());
+        std::memcpy(item.spirits+Item::SpiritCapacity-2,&id,sizeof(id));
+        items[count++]=item;return true;
+    }
+};
+std::string address(const Session &s){return traveler::key("nova/ash/2/gifts/",s.seal.data());}
+bool pending(World &w,const Session &s,Parcel &box) {
+    return load(w,address(s),box) && box.count<=3*Count;
+}
+void post(Creature &p,ServerUpdates &out,const Parcel &box,unsigned first=0) {
+    for(unsigned i=first;i<box.count;++i) {
+        ServerUpdates::ItemPickupPacket award{};
+        award.creatureId=p.m_id;award.item=box.items[i];out.pickedUpItems.push_back(award);
+    }
+}
+void acknowledge(World &w,Session &s,const Interaction &q) {
+    if(q.type!=InteractionUseObject || q.position[2]!=0x56474d31)return;
+    Parcel box;if(!pending(w,s,box))return;
+    for(unsigned i=0;i<box.count;++i) {
+        const auto id=ticket(box.items[i]);
+        if(!id.valid() || id.lo!=unsigned(q.position[0]) || id.hi!=unsigned(q.position[1]))continue;
+        box.items[i]=box.items[--box.count];
+        box.items[box.count]=Item{};
+        if(save(w,address(s),box))s.retry=box.count?5000:-1;
+        return;
+    }
+}
+void redeliver(World &w,Creature &p,Session &s,ServerUpdates &out) {
+    Parcel box;s.retry=5000;
+    if(!pending(w,s,box))return;
+    post(p,out,box);
+    if(!box.count)s.retry=-1;
+}
+bool commit(World &w,const Record &r,Session *s=nullptr,const Passport *book=nullptr,const Parcel *box=nullptr) {
+    auto &v=*w.m_vigil;
+    if(!v.writable || !w.m_database.writeAtomically([&]{
+        return save(w,Ledger,r)&&(!s||save(w,s->key,*book))&&(!box||save(w,address(*s),*box));
+    }))return false;
+    v.record=r;v.dirty=false;v.beat=0;
+    if(s)s->book=*book;
+    return true;
+}
+Session *session(World &w,Creature &p) {
+    auto &v=*w.m_vigil;
+    if(p.m_legacySeal==traveler::Seal{}||!v.writable)return nullptr;
+    auto &s=v.party[p.m_id];
+    if(s.loaded && s.seal!=p.m_legacySeal)s=Session{};
+    if(!s.loaded) {
+        s.key=traveler::key("nova/ash/2/visitors/",p.m_legacySeal.data());
+        if(!load(w,s.key,s.book)||!s.book.sane())return nullptr;
+        s.seal=p.m_legacySeal;s.loaded=true;
+    }
+    return &s;
+}
+float distance2(const Point &a,const Point &b) {
+    return plasma::Vector<3,float>(a-b).squaredLength();
+}
+Point pad(int i,int j,int edge=98) {
+    const auto &a=sites[i],&b=sites[j];
+    return {Fixed(a.x()+edge*(b.col-a.col))+.5f,Fixed(a.y()+edge*(b.row-a.row))+.5f,Fixed(a.z)};
+}
+void fx(ServerUpdates &out,const Point &at,int sound,int count) {
+    ServerUpdates::ParticlePacket b;
+    b.position=at;b.color={1.f,.54f,.16f,.92f};b.count=count;b.size=.16f;
+    b.spread=1.25f;b.acceleration={0,0,1.8f};out.particles.push_back(b);
+    ServerUpdates::SoundPacket s;s.sound=sound;s.volume=.6f;s.pitch=.85f;
+    s.position=plasma::Vector<3,float>(at);out.sounds.push_back(s);
+}
+void send(World &w,Creature &p,ServerUpdates &out,Notice action=Sync,int site=-1,long long actor=0) {
+    const auto &v=*w.m_vigil;
+    const auto &r=v.record;
+    ServerUpdates::ScarPassage e{};
+    e.player=p.m_id;e.worldSeed=w.getSeed();e.reply=Receipt+action;
+    e.position=p.m_entityData.position;e.anchor=actor;e.layer=site;
+    e.deepest=(static_cast<long long>(r.gates)<<32)|r.bosses;
+    e.discoveries=r.fires;e.archiveDone=int(r.story);e.move=int(v.phases);
+    auto it=v.party.find(p.m_id);
+    const int mark=it==v.party.end()?0:int(it->second.book.checkpoint);
+    e.depth=static_cast<long long>((v.phases>>32)<<32)|mark;
+    if(brokenCourt(v))e.depth|=LowerCourtFlag;
+    if(valid(site))e.depth|=(v.scene[site]<<8)|(static_cast<long long>(v.director[site])<<16);
+    // Carry secondary fires and personal charges in a separate typed
+    // receipt, preserving the wire width and signed travel coordinates.
+    if(action!=Carriage&&action!=Ascend&&it!=v.party.end()) {
+        const auto &b=it->second.book;
+        ServerUpdates::ScarPassage k{};
+        k.player=e.player;k.worldSeed=e.worldSeed;k.reply=Receipt+Pack;
+        k.depth=static_cast<long long>((std::uint64_t(r.quests)<<32)|r.embers);
+        k.deepest=static_cast<long long>((std::uint64_t(r.paths[1])<<32)|r.paths[0]);
+        k.discoveries=b.shards;k.move=int(b.chests);k.layer=int(b.honors);
+        k.archiveDone=b.charges|(b.upgrades<<8)|(b.ashen<<16);
+        k.anchor=b.finds;
+        out.scarPassages.push_back(k);
+    }
+    out.scarPassages.push_back(e);
+}
+void move(World &w,Creature &p,ServerUpdates &out,const Point &at,int site,Notice why) {
+    auto &b=p.m_entityData;b.position=at;b.position[2]+=Fixed(.5f*b.appearance.size[2]);b.velocity={0,0,0};b.acceleration={0,0,0};b.retreat={0,0,0};
+    if(downed::isDowned(p))p.m_downAnchor=b.position;
+    p.m_fallStartHeight=float(b.position[2]);send(w,p,out,why,site);fx(out,at,SoundMagic02,24);
+}
+void notify(World &w,ServerUpdates &out,int i) {
+    for(const auto &entry:w.m_creatures) {
+        auto *p=entry.second;
+        if(p&&p->m_entityData.hostilityType==HostilityPlayer&&where(p->m_entityData.position)==i)
+            send(w,*p,out,Sync,i);
+    }
+}
+// Keep a short shared shot on the receiving side of a crossing. A later
+// passenger may enter the shot in progress. Never restart a boss scene.
+void crossing(World &w,ServerUpdates &out,int i,int reel) {
+    auto &v=*w.m_vigil;
+    if(!reel||v.director[i]>0||phase(v.phases,i)||(v.record.story&End&&i==20))return;
+    v.scene[i]=reel;v.director[i]=reel==8?5600:3200;notify(w,out,i);
+}
+bool fighting(World &w) {
+    if(w.m_vigil->phases)return true;
+    for(const auto &r:w.m_vigil->party)if(r.second.transit)return true;
+    for(const auto &entry:w.m_creatures) {
+        const auto *c=entry.second;
+        if(c&&c->m_entityData.hostilityType==HostilityPlayer&&downed::holds(*c))return true;
+        if(!c || c->m_entityData.hp<=0 || !foe(c->m_entityData.questZone[2]))continue;
+        auto nearby=[&](long long id) {
+            const auto *p=w.creatureByID(id);
+            return p&&p->m_entityData.hp>0&&p->m_entityData.hostilityType==HostilityPlayer&&
+                distance2(c->m_entityData.position,p->m_entityData.position)<55*55;
+        };
+        for(const auto &a:c->m_aggro)if(nearby(a.first))return true;
+        // Concealment drops threat, but the fight is still in progress.
+        for(auto id:c->m_fightingPlayers)if(nearby(id))return true;
+    }
+    return false;
+}
+void doors(World &w,ServerUpdates &out,std::set<Zone *> &changed) {
+    for(int i=0;i<Count;++i) {
+        const int x=sites[i].x()/256,y=sites[i].y()/256;
+        auto *z=w.zone(x,y);if(!z)continue;
+        for(int k=0;k<int(z->m_objects.size());++k) {
+            auto &o=z->m_objects[k];if(!fixture(o.unused38))continue;
+            const int road=slot(o.unused38)-Gate;
+            if(unsigned(road)>=Roads)continue;
+            const bool locked=!(w.m_vigil->record.gates&bit(road));
+            if(bool(o.active)==locked)continue;
+            w.setObjectActive(&o,&out,locked);
+            out.objects.emplace_back(plasma::Vector<3,int>(x,y,k),o);
+            changed.insert(z);
+        }
+    }
+}
+Item grant(World &w,Creature &p,int i,bool bossReward) {
+    const int level=(std::max)(sites[i].level,p.m_entityData.level);
+    const auto quality=bossReward?(i==20||i==29||i==23?ItemRarityYellow:ItemRarityPurple):ItemRarityBlue;
+    return ((i%2!=0)==bossReward)?w.randomWeapon(level,quality,p.m_entityData.classType):
+                                w.randomArmor(level,quality,p.m_entityData.classType);
+}
+bool award(World &w,Creature &p,ServerUpdates &out,Session &s,const Passport &b,
+           const Record &r,int i,bool gear,bool relic) {
+    Parcel box;if(!pending(w,s,box))return false;
+    const unsigned first=box.count;
+    if(gear && !box.add(grant(w,p,i,false)))return false;
+    if(relic && !box.add(grant(w,p,i,true)))return false;
+    if(!commit(w,r,&s,&b,&box))return false;
+    s.retry=5000;post(p,out,box,first);fx(out,p.m_entityData.position,SoundLevelUp2,18);
+    return true;
+}
+}
+
+bool active(const World &w){return bool(w.m_vigil);}
+void enter(World &w) {
+    w.m_vigil=std::make_shared<State>();
+    auto &v=*w.m_vigil;
+    w.m_hasMarketWard=w.m_livingGeography=w.m_compactSettlements=true;
+    w.m_marketTerritories=7;w.m_archivalStories=false;
+    if(!w.m_client && w.m_layoutSource==LayoutSource::LocalSave) {
+        Record r;
+        v.writable=load(w,Ledger,r) && !(r.bosses>>Count) && !(r.fires>>Count) && !(r.gates>>Roads);
+        if(v.writable)v.record=r;
+    }
+}
+int cap(const World &w){return active(w)?ceiling(w.m_vigil->record):0;}
+bool defeated(const World &w,int i){return active(w)&&valid(i)&&(w.m_vigil->record.bosses&bit(i));}
+bool slain(const World &w,int t) {
+    if(!active(w)||!marked(t)||!valid(area(t)))return false;
+    const auto &r=w.m_vigil->record;
+    if(!accessible(r,area(t)))return true;
+    if(r.dead[area(t)]&invasion(t))return true;
+    if(slot(t)==Boss || (foe(t)&&subordinate(t)))return defeated(w,area(t));
+    if(t==tag(21,21)&&(r.story&Contraption))return true;
+    if(t==tag(11,10)&&(r.story&Mimic))return true;
+    if(t==tag(27,19)&&(r.story&Bridge))return true;
+    if(t==tag(8,21)&&(r.quests&Horace))return true;
+    if(t==tag(20,FirstNPC))return !has(r.bosses,bit(20))||!(r.story&Sight);
+    if(t==tag(12,FirstNPC))return !(r.quests&PromiseKept);
+    if(t==tag(1,Secondary))return !(r.quests&Freed)||(r.quests&(Sent|Lost|Saved));
+    if(t==tag(1,FirstNPC+6))return !(r.quests&Saved);
+    if(t==tag(9,Secondary))return !(r.quests&Armour);
+    if(t==tag(11,FirstNPC))return !(r.quests&Soup);
+    if(t==tag(9,FirstNPC))return !(r.quests&Meeting)||(r.quests&Tell);
+    if(t==tag(7,FirstNPC))return !(r.quests&Meeting);
+    if(t==tag(2,FirstNPC))return r.quests&Freed;
+    return slot(t)<32&&(r.dead[area(t)]&bit(slot(t)));
+}
+int experience(World &w,int t,Creature &p) {
+    if(!foe(t)||subordinate(t)||slain(w,t)||p.m_entityData.level>=cap(w))return 0;
+    const int ahead=p.m_entityData.level-sites[area(t)].level;
+    if(ahead>5)return 0;
+    const float pace=ahead>2?.25f:ahead>0?.72f:ahead<0?1.55f:1.f;
+    // Skipping both expansions and the optional sanctuaries leaves a long
+    // jump from the Archives to the Kiln. Pay it on the final two victories,
+    // using the same level-gap falloff and the ordinary class XP system.
+    const float share=slot(t)!=Boss?.105f:area(t)==14?1.8f:area(t)==15?4.f:.81f;
+    return int(p.maxExperience()*share*pace+.5f);
+}
+Point arrival(int fire) {
+    if(!validFire(fire))return camp(0);
+    const int i=fire%Count;
+    if(fire<Count)return camp(i);
+    const Pad q=fire<2*Count?bossFire(i):outpost(i,fire/Count-2);
+    const int x=sites[i].x()+q.x+4, y=sites[i].y()+q.y;
+    return {Fixed(x)+.5f,Fixed(y)+.5f,Fixed(fire<2*Count?sites[i].z-(i==3?GreatwoodDrop:0):ground(x,y))+.1f};
+}
+void engage(World &w,int i,int stage,ServerUpdates &out) {
+    if(!active(w)||w.m_client||!valid(i)||unsigned(stage)>3||defeated(w,i))return;
+    auto &v=*w.m_vigil;
+    if(phase(v.phases,i)==stage)return;
+    v.phases=(v.phases&~(std::uint64_t(3)<<(2*i)))|(std::uint64_t(stage)<<(2*i));
+    v.director[i]=(stage==1||(i==3&&stage==2))?2300:stage?1450:0;v.scene[i]=stage;
+    v.grace[i]=7500;notify(w,out,i);
+}
+void kill(World &w,int t,ServerUpdates &out) {
+    if(w.m_client||!foe(t)||subordinate(t)||!active(w)||slain(w,t))return;
+    const int i=area(t);auto &v=*w.m_vigil;
+    if(slot(t)==Boss) {
+        v.phases&=~(std::uint64_t(3)<<(2*i));v.record.bosses|=bit(i);
+        v.director[i]=(i==20||i==29)?8200:3600;v.scene[i]=4;
+        if(i==0)v.record.story|=Sword;
+        if(i==5)v.record.story|=Doll;
+        if(i==29)v.record.story|=Blood;
+        if(i==9 && (v.record.quests&Sent))
+            v.record.quests|=(v.record.quests&(Armour|Patches))?Saved:Lost;
+        if(i==10&&has(v.record.quests,Safe|Quiet))v.record.quests|=Vengeance;
+    } else v.record.dead[i]|=bit(slot(t))|invasion(t);
+    if(t==tag(21,21))v.record.story|=Contraption;
+    if(t==tag(11,10))v.record.story|=Mimic;
+    if(t==tag(27,19))v.record.story|=Bridge;
+    if(t==tag(8,21))v.record.quests|=Horace;
+    v.dirty=true;
+    commit(w,v.record);
+    if(slot(t)==Boss)notify(w,out,i);
+}
+
+void fixtures(World &w,Zone &z) {
+    const int i=district(z.m_position[0],z.m_position[1]);
+    if(!valid(i))return;
+    const auto &s=sites[i];
+    auto here=[&](int x,int y){return Point(Fixed(s.x()+x)+.5f,Fixed(s.y()+y)+.5f,Fixed(s.z));};
+    auto put=[&](int k,int type,Point pos,float width,float depth,float height,int rot=0) {
+        Zone::Object o;o.type=type;o.rotation=rot;o.position=pos;o.size={width,depth,height};
+        o.unused38=tag(i,k);o.transitionTime=1000;
+        if(k>=Gate&&k<Lift)o.active=!(w.m_vigil->record.gates&bit(k-Gate));
+        z.m_objects.push_back(o);
+    };
+    put(Flame,StaticObjectCampfire,here(-12,56),2.4f,2.4f,.5f);
+    put(Coffer,StaticObjectChest,here(60,-32),2.8f,1.8f,1.8f);
+    put(Stone,StaticObjectRuneStone,here(-60,32),1.6f,.8f,3.2f);
+    auto surface=[&](Pad q){
+        auto pos=here(q.x,q.y);pos[2]=Fixed(ground(s.x()+q.x,s.y()+q.y));return pos;
+    };
+    if(hasBoss(i)) {
+        auto fire=here(bossFire(i).x,bossFire(i).y);
+        if(i==3)fire[2]-=Fixed(GreatwoodDrop);
+        put(Trophy,StaticObjectCampfire,fire,2.2f,2.2f,.45f);
+    }
+    for(int n=0;n<outposts(i);++n)put(Trail+n,StaticObjectCampfire,surface(outpost(i,n)),2.2f,2.2f,.45f);
+    if(Shards&bit(i))put(Shard,StaticObjectChest,surface(shard(i)),1.2f,1.f,1.f);
+    put(Find,StaticObjectChest,here(-60,-32),1.5f,1.f,1.f);
+    if(i==6)for(int n=0;n<3;++n)
+        put(Beacon+n,StaticObjectLever,surface(brazier(n)),1.25f,1.25f,2.f);
+    if(i==1) {
+        int n=0;
+        for(int k:{Throne,Throne2,Throne3,Throne4})
+            put(k,StaticObjectRuneStone,surface(throne(n++)),1.5f,1.2f,3.5f);
+    }
+    if(i==0||i==7||i==13||i==19||i==20||i==27)
+        put(Ritual,StaticObjectRuneStone,here(0,i==0?-44:-18),1.4f,1.f,1.7f);
+    if(i==11||i==15||i==21||i==23)
+        put(Wheel,StaticObjectLever,here(60,32),1.3f,1.3f,2);
+    for(int n=0;n<Roads;++n) {
+        const int a=links[n].a,b=links[n].b;
+        if(warp(n)) {
+            if(i==a||(n==shortcut&&i==b)) {
+                Pad q=(i==1&&n==19)?Pad{0,-66}:portal(i);
+                put(Passage+n,StaticObjectRuneStone,here(q.x,q.y),1.6f,1.2f,3.5f);
+            }
+            continue;
+        }
+        if(i==a)put(Gate+n,StaticObjectGate,pad(i,b),9,.8f,10,sites[i].col!=sites[b].col?1:0);
+        if(elevator(n)&&(i==a||i==b)) {
+            const int j=i==a?b:a;Point at=pad(i,j,95);
+            at[sites[i].col==sites[j].col?0:1]+=Fixed(3);
+            put(Lift+n,StaticObjectLever,at,1.4f,1.4f,2);
+        }
+    }
+    auto npc=[&](int k,const char *name,int race,int job,int x) {
+        auto *a=new Spawn;
+        a->hostilityType=HostilityFriendlyNpc;a->position=here(x,56);
+        a->setName(name);a->spawnRadius=72;a->level=s.level;
+        a->questZone={s.x(),s.y(),tag(i,k)};
+        a->creatureId=0x5647000000000000LL|tag(i,k);
+        a->race=race;a->classType=static_cast<unsigned char>(job);a->rotation=90.f;
+        fillAppearance(a->race,a->appearance,nullptr);
+        w.equip(a,false);
+        if(k==FirstNPC) {
+            auto &coat=a->equipment.chest;
+            coat.category=ItemCategoryChest;coat.id=static_cast<unsigned char>(2+i%5);
+            coat.material=ItemMaterialClothing;coat.level=short(s.level);coat.modifier=1783+151*i;
+            if(i==12)a->appearance.size*=.82f;
+        }
+        if(job==ClassItemVendor)w.fillGeneralShop(a,z.m_position[0],z.m_position[1]);
+        else if(job==ClassWeaponVendor)w.fillWeaponShop(a,z.m_position[0],z.m_position[1]);
+        else if(job==ClassArmorVendor)w.fillArmorShop(a,z.m_position[0],z.m_position[1]);
+        z.m_spawns.push_back(a);
+    };
+    constexpr const char *speakers[Count]={
+        nullptr,"Fire Keeper","Greirat","Siegward","Anri","Gael",nullptr,"Anri",nullptr,"Anri",
+        nullptr,"Siegward","Siegward","Emma",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,
+        "Fire Keeper","Painter","Corvian","Painter","Lapp",nullptr,"Lapp","Shira",nullptr,nullptr};
+    if(speakers[i])npc(FirstNPC,speakers[i],i==1||i==4||i==7||i==9||i==13||i==20||i==21||i==23||i==27?
+        RaceHumanFemale:RaceHumanMale,ClassAnalyzer,12);
+    auto second=[&](const char *name){npc(Secondary,name,RaceHumanMale,ClassAnalyzer,22);};
+    switch(i) {
+    case 1:
+        npc(Andre,"Andre",RaceDwarfMale,ClassAnalyzer,-22);
+        second("Greirat");
+        npc(FirstNPC+4,"Shrine Handmaid",RaceHumanFemale,ClassItemVendor,4);
+        npc(FirstNPC+5,"Ludleth",RaceDwarfMale,ClassArmorVendor,-4);
+        npc(FirstNPC+6,"Greirat",RaceHumanMale,ClassWeaponVendor,22);
+        break;
+    case 4:second("Horace");break;
+    case 5:second("Siegward");npc(Tertiary,"Patches",RaceHumanMale,ClassAnalyzer,-22);break;
+    case 9:second("Siegward");npc(Tertiary,"Pilgrim",RaceHumanMale,ClassAnalyzer,-22);break;
+    case 21:second("Corvian");break;
+    case 24:npc(FirstNPC+4,"Stone-humped Hag",RaceHumanFemale,ClassItemVendor,4);break;
+    case 27:second("Lapp");break;
+    }
+}
+
+#include "VigilQuest.inl"
+
+// Only the host writes ledgers. Resolve every address against the live zone,
+// including the signed traveler and their actual distance from the subject.
+void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::set<Zone *> &changed) {
+    if(!active(w)||w.m_client||p.m_entityData.hp<=0||p.m_entityData.hostilityType!=HostilityPlayer||
+        (q.homeRevision&0xffff0000)!=Request)return;
+    if(q.homeRevision==Acknowledge) {
+        if(auto *s=session(w,p))acknowledge(w,*s,q);
+        return;
+    }
+    const auto id=q.position;
+    const int i=district(id[0],id[1]),choice=q.homeRevision&65535;
+    auto &v=*w.m_vigil;
+    if(!valid(i)||!accessible(v.record,i)||id[2]<0)return;
+    auto *z=w.zone(id[0],id[1]);if(!z)return;
+    auto *s=session(w,p);
+    auto tell=[&](Notice n,long long who=0){send(w,p,out,n,i,who);};
+    if(!s){tell(Failed);return;}
+    if(s->transit||s->blocked)return;
+    // A reconnect can leave the old socket alive for a few frames. Use
+    // the committed claim row for both sessions, even on the same host tick.
+    Passport b;
+    if(!load(w,s->key,b)||!b.sane()){tell(Failed);return;}
+    s->book=b;
+    Record r=v.record;
+    if(downed::holds(p)||where(p.m_entityData.position)!=i)return;
+    if((i==20 && v.scene[i]==5) || (i==3 && courtFalling(v))){tell(Busy);return;}
+    if(q.homeRevision==Drink) {
+        auto &body=p.m_entityData;
+        if(q.type!=InteractionUseObject||s->drinking>0||body.stunTime>0||
+           body.currentAbility==AbilityDrink||body.currentAbility==AbilityEat)return;
+        if(!b.charges){tell(Dry);return;}
+        if(body.hp>=p.maxHP()){tell(Sated);return;}
+        --b.charges;
+        if(!commit(w,r,s,&b)){tell(Failed);return;}
+        s->drinking=1250;
+        // Use the native drink animation and the local player's ordinary
+        // healing ticks. No item is taken from or added to the inventory.
+        fx(out,body.position,SoundMagic02,12);tell(Drank);return;
+    }
+    if(q.type==InteractionTalk) {
+        if(id[2]>=int(z->m_spawns.size())||choice>1)return;
+        auto *a=z->m_spawns[id[2]];if(!a||!speaker(a->questZone[2]))return;
+        auto *c=w.creatureByID(a->creatureId);
+        if(!c||c->m_entityData.hp<=0||distance2(c->m_entityData.position,p.m_entityData.position)>64)return;
+        const int k=slot(a->questZone[2]);
+        s->blocked=350;
+        if(i==1&&k==Andre) {
+            if(!choice){tell(Smith,c->m_id);return;}
+            if(!b.loose()||b.upgrades>=11){tell(Missing,Shard);return;}
+            ++b.upgrades;++b.charges;
+            if(!commit(w,r,s,&b)){tell(Failed);return;}
+            fx(out,c->m_entityData.position,SoundLevelUp2,18);tell(Reinforced,c->m_id);return;
+        }
+        const bool newly=converse(r,i,k,choice);
+        const bool prize=!(b.memories&bit(i))&&
+            ((i==12&&(r.quests&PromiseKept)&&(r.bosses&bit(12)))||
+             (i==9&&(r.quests&Vengeance))||(i==27&&(r.bosses&bit(28)))||
+             (i==23&&(r.story&Pigment))||(i==1&&k==Secondary&&(r.quests&Stay)));
+        if(prize)b.memories|=bit(i);
+        if(prize ? !award(w,p,out,*s,b,r,i,true,false) : newly&&!commit(w,r,s,&b)) {
+            tell(Failed);return;
+        }
+        if(newly&&i==20)finale(w,out);
+        tell(Spoken,c->m_id);return;
+    }
+    if(q.type!=InteractionUseObject||id[2]>=int(z->m_objects.size()))return;
+    auto &o=z->m_objects[id[2]];
+    if(!fixture(o.unused38)||area(o.unused38)!=i||!w.canTouch(p.sightPosition(),o,5.f))return;
+    const int k=slot(o.unused38);
+    if(choice && !hearth(k))return;
+    s->blocked=350;
+    if(k==Stone){tell(Read);return;}
+    if(hearth(k)) {
+        const int current=fireId(i,k);
+        if(k==Trophy&&!(r.bosses&bit(i))){tell(Locked,-1);return;}
+        if(fighting(w)){tell(Busy);return;}
+        const bool shrine=i==1&&!(r.story&Kindled);
+        if(shrine) {
+            if(!(r.story&Sword)){tell(Missing,Flame);return;}
+            r.story|=Kindled;
+        }
+        if(choice) {
+            if(!travel(r,current,choice-1)){tell(Locked,-1);return;}
+            b.checkpoint=choice-1;
+            if(!commit(w,r,s,&b)){tell(Failed);return;}
+            fx(out,p.m_entityData.position,SoundMagic02,30);
+            move(w,p,out,arrival(choice-1),(choice-1)%Count,Travelled);return;
+        }
+        light(r,current);b.checkpoint=current;b.charges=b.capacity();
+        for(auto &mask:r.dead)mask&=bit(25)|bit(26);
+        if(v.cooldown<=0)++r.rests;
+        if(!commit(w,r,s,&b)){tell(Failed);return;}
+        v.cooldown=1750;
+        p.m_entityData.hp=p.maxHP();p.m_entityData.currentAbility=AbilitySit;
+        p.m_entityData.timeSinceAbility=0;
+        if(shrine)crossing(w,out,i,6);
+        fx(out,o.position,SoundMagic02,20);tell(Rested);return;
+    }
+    if(k==Shard) {
+        if(!(Shards&bit(i))||(b.shards&bit(i))){tell(Empty);return;}
+        if(i==11&&!(r.story&Mimic)){tell(Missing,k);return;}
+        b.shards|=bit(i);
+        if(!commit(w,r,s,&b)){tell(Failed);return;}
+        fx(out,o.position,SoundLevelUp2,15);tell(Found,k);return;
+    }
+    if(k==Find) {
+        if(i==0||i==2||i==3||i==11||i==14||i==16||i==17||i==25) {
+            if(!take(r,i,b)){tell(Missing,k);return;}
+            if(!commit(w,r,s,&b)){tell(Failed);return;}
+            fx(out,o.position,SoundLevelUp2,15);tell(Found,k);return;
+        }
+        if(b.finds&bit(i)){tell(Empty);return;}
+        b.finds|=bit(i);
+        if(!award(w,p,out,*s,b,r,i,true,false)){tell(Failed);return;}
+        tell(Granted);return;
+    }
+    if(k==Coffer) {
+        const bool first=!(b.chests&bit(i));
+        const bool prize=(r.bosses&bit(i))&&!(b.honors&bit(i));
+        if(!first&&!prize){tell(Empty);return;}
+        if(prize)b.honors|=bit(i);
+        b.chests|=bit(i);
+        if(!award(w,p,out,*s,b,r,i,first,prize)){tell(Failed);return;}
+        tell(prize?Remember:Granted);return;
+    }
+    if(k>=Passage&&k<Passage+Roads) {
+        const int road=k-Passage;
+        if(!warp(road))return;
+        if(fighting(w)){tell(Busy);return;}
+        if(!unlock(r,road)){tell(Locked,road);return;}
+        const int target=links[road].a==i?links[road].b:links[road].a;
+        const bool first=!(v.record.gates&bit(road));
+        if(!commit(w,r)){tell(Failed);return;}
+        fx(out,o.position,SoundMagic02,24);
+        move(w,p,out,camp(target),target,Travelled);
+        if(first)crossing(w,out,target,road==2||road==25?7:road==19?8:
+            road==17?9:road==20?10:road==23||road==29?11:0);
+        return;
+    }
+    if(k==Ritual||k==Wheel||(k>=Beacon&&k<=Throne3)||k==Throne4) {
+        bool success=true;
+        if(k==Ritual)success=ritual(r,i);
+        else if(k==Wheel)success=operate(r,i);
+        else if(k<=Beacon3)r.story|=Brazier<<(k-Beacon);
+        else {
+            int n=k==Throne4?3:k-Throne;
+            if(!(r.bosses&bit(lords[n])))success=false;
+            else r.quests|=bit(28+n);
+        }
+        if(!success){tell(Missing,k);return;}
+        if(!commit(w,r)){tell(Failed);return;}
+        if(k==Ritual&&i==20)finale(w,out);
+        else if(k==Wheel&&i==23)crossing(w,out,i,12);
+        fx(out,o.position,SoundGate,24);tell(Invoked,k);return;
+    } else if(k>=Gate&&k<Gate+Roads) {
+        int road=k-Gate;
+        if(!unlock(r,road)){tell(Locked,road);return;}
+    } else if(elevator(k-Lift)) {
+        int road=k-Lift;
+        if(!(r.gates&bit(road))){tell(Locked,road);return;}
+        const auto link=links[road];int to=i==link.a?link.b:link.a;
+        s->road=road;s->destination=to;s->from=pad(i,to,96);s->to=pad(to,i,96);
+        s->transit=4100;fx(out,o.position,SoundGate,25);
+        move(w,p,out,s->from,i,Ascend);return;
+    } else return;
+    if(!commit(w,r)){tell(Failed);return;}
+    doors(w,out,changed);tell(Opened);
+}
+
+#include "VigilCourt.inl"
+
+void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,std::set<Zone *> &changed) {
+    auto &v=*w.m_vigil;
+    v.cooldown=(std::max)(0,v.cooldown-ms);
+    v.beat-=ms;
+    const bool refresh=v.beat<=0;
+    if(refresh) {
+        if(v.dirty)commit(w,v.record);
+        doors(w,out,changed);v.beat=700;
+        for(auto it=v.party.begin();it!=v.party.end();) {
+            auto *p=w.creatureByID(it->first);
+            if(!p||p->m_legacySeal==traveler::Seal{}||it->second.seal!=p->m_legacySeal)
+                it=v.party.erase(it);
+            else ++it;
+        }
+    }
+    for(int i=0;i<Count;++i)if(v.director[i]>0) {
+        v.director[i]=(std::max)(0,v.director[i]-ms);
+        if(!v.director[i])v.scene[i]=0;
+    }
+    if(refresh||v.courtApplied||brokenCourt(v))courtTick(w,v,party,ms,out,refresh);
+    unsigned occupied=0;
+    for(auto *p:party) {
+        auto &body=p->m_entityData;
+        auto *s=session(w,*p);
+        if(s) {
+            s->blocked=(std::max)(0,s->blocked-ms);
+            s->drinking=(std::max)(0,s->drinking-ms);
+            // Zero health can arrive a tick before the host decides whether
+            // the ally can still be raised. Cancel a provisional death on
+            // that verdict so revival never teleports or refills the belt.
+            if(downed::holds(*p))s->dead=false;
+            else if(body.hp<=0)s->dead=true;
+            if(s->dead&&body.hp>0&&!downed::holds(*p)) {
+                Passport b=s->book;b.charges=b.capacity();
+                if(commit(w,v.record,s,&b)) {
+                    s->dead=false;
+                    move(w,*p,out,arrival(int(b.checkpoint)),int(b.checkpoint)%Count,Arrival);
+                }
+            }
+        }
+        if(s && s->retry>=0 && (s->retry-=ms)<=0)redeliver(w,*p,*s,out);
+        if(s&&s->transit>0) {
+            if(s->transit==4100 || s->transit/210!=(s->transit-ms)/210 || s->transit<=ms)
+                for(auto *other:party) {
+                    send(w,*other,out,Carriage,s->destination,p->m_id);
+                    out.scarPassages.back().layer=s->transit<=ms?0:s->road;
+                }
+            if(body.hp<=0){s->transit=0;continue;}
+            s->transit=(std::max)(0,s->transit-ms);
+            if(!s->transit)move(w,*p,out,s->to,s->destination,Dismount);
+            else {
+                // The cage rides a steep cable above the stepped path. Send a common
+                // progress sample to the rider, whose movement normally comes from the client.
+                float t=1.f-float(s->transit)/4100.f;t=t*t*(3-2*t);
+                Point at;
+                for(int a=0;a<3;++a)at[a]=s->from[a]+Fixed(float(s->to[a]-s->from[a])*t);
+                at[2]+=Fixed(carriageRise(s->road,t));
+                at[2]+=Fixed(body.appearance.size[2]*.5f);
+                body.position=at;body.velocity={0,0,0};body.acceleration={0,0,0};
+                p->m_fallStartHeight=float(at[2]);
+                if(s->transit/70!=(s->transit+ms)/70)send(w,*p,out,Ascend,s->destination);
+            }
+            continue;
+        }
+        int i=where(body.position);
+        if(refresh&&s&&body.hp>0&&(!accessible(v.record,i)||int(body.position[2])<4)) {
+            int home=int(s->book.checkpoint);
+            if(!lit(v.record,home))home=0;
+            move(w,*p,out,arrival(home),home%Count,Sealed);i=home%Count;
+        } else if(s&&body.hp>0&&valid(i)) {
+            // A second route can make both ends accessible while this
+            // particular portcullis is still down. Guard both approaches,
+            // including the air over the buttresses, until the chain falls.
+            const auto &a=sites[i];
+            for(int road=0;road<Roads;++road) {
+                if(warp(road)||(v.record.gates&bit(road)))continue;
+                const auto link=links[road];
+                if(i!=link.a && i!=link.b)continue;
+                const int j=i==link.a?link.b:link.a;
+                const auto &other=sites[j];
+                int span=(int(body.position[0])-a.x())*(other.col-a.col)+
+                         (int(body.position[1])-a.y())*(other.row-a.row);
+                if(span<104)continue;
+                move(w,*p,out,pad(i,j,92),i,Sealed);
+                break;
+            }
+        }
+        if(valid(i)&&(body.hp>0||downed::holds(*p)))occupied|=bit(i);
+        if(refresh)send(w,*p,out,Sync,i);
+    }
+    for(int i=0;i<Count;++i) {
+        if(!phase(v.phases,i))continue;
+        const auto *boss=w.creatureByID(0x5647000000000000LL|tag(i,Boss));
+        if((occupied&bit(i)) && boss && boss->m_entityData.hp>0)v.grace[i]=7500;
+        else if((v.grace[i]-=ms)<=0)engage(w,i,0,out);
+    }
+}
+}

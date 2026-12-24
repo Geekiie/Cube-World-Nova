@@ -6,6 +6,7 @@
 #include "cube/TravelRemedies.h"
 #include "cube/Venom.h" // patch 748: one poison at a time, and the brewed potions (Elixirs.h)
 #include "cube/TownDepths.h"
+#include "cube/VigilRoster.h"
 #include "cube/WollayScar.h"
 #include "cube/EndlessTower.h" // KeeperTag (isPeaceful)
 #include "cube/WildCamps.h"    // actor (isPeaceful)
@@ -344,7 +345,7 @@ void Creature::applyDodgeBonus(ServerUpdates *updates)
 // Depth encounters use their floor budget for a standard attack. Native bite,
 // equipment and explosion multipliers can otherwise reverse the progression.
 static bool hasDepthBudget(const Creature &c) {
-    return c.m_entityData.hostilityType==HostilityEnemy && (town_depths::combatActor(c.m_entityData.questZone[2]) ||
+    return c.m_entityData.hostilityType==HostilityEnemy && (vigil::foe(c.m_entityData.questZone[2]) || town_depths::combatActor(c.m_entityData.questZone[2]) ||
            wollay::scarCombat(c.m_entityData.questZone[2]));
 }
 float Creature::armor()
@@ -2974,6 +2975,7 @@ bool Creature::isBlocking()
 // The bosses' races.
 bool Creature::isBoss()
 {
+    if(vigil::foe(m_entityData.questZone[2]))return vigil::slot(m_entityData.questZone[2])==vigil::Boss;
     if(int k=glade::kind(m_entityData.questZone[2]);k>=0)return glade::boss(k);
     int race = m_entityData.race;
     return race == RaceTroll || race == RaceDarkTroll || race == RaceYeti || race == RaceMammoth ||
@@ -3009,6 +3011,7 @@ bool Creature::isGliding()
 // AppearanceFlagMissionLevel never are.
 bool Creature::isPeaceful()
 {
+    if(vigil::foe(m_entityData.questZone[2]))return false;
     if(glade::kind(m_entityData.questZone[2])>=0)return glade::gentle(m_entityData.questZone[2]);
     // A dungeon encounter can borrow a tame Alpha rig. Its encounter tag determines its allegiance.
     // Polish pass (the player: a dungeon creature "didn't target me at all"): an Endless Tower guardian (a dungeon boss
@@ -3993,10 +3996,15 @@ float Creature::tempoBonus()
 void Creature::applyLevelUps(World *world)
 {
     if (m_entityData.level > 0) {
-        const bool limited=world && world->m_livingGeography && m_playerData &&
+        const bool limited=world && (world->m_livingGeography || vigil::active(*world)) && m_playerData &&
                            m_entityData.hostilityType==HostilityPlayer;
-        const int cap=limited ? m_playerData->explorationCap() : 0;
-        if (limited && m_entityData.level>=cap) { m_entityData.xp=0; return; }
+        const int cap=limited ? (vigil::active(*world) ? vigil::cap(*world) : m_playerData->explorationCap()) : 0;
+        if (limited && m_entityData.level>=cap) {
+            // Character XP predating this world stays on the traveler. Host
+            // awards stop at this world's ceiling; keep the ordinary limit intact.
+            if(!vigil::active(*world))m_entityData.xp=0;
+            return;
+        }
         while (m_entityData.xp >= maxExperience()) {
             m_entityData.xp -= maxExperience();
             ++m_entityData.level;

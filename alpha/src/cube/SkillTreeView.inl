@@ -1442,7 +1442,7 @@ void tick(GameController &g, int ms, ServerUpdates &out)
         const int charted = g.m_worldMap.getDiscovered();
         const float worth = skill_tree::fx(me, FxDiscoverXp);
         if (b.chartCount >= 0 && charted > b.chartCount && charted - b.chartCount <= 60 && worth > 0.f && surface) {
-            const bool capped = g.m_world.m_livingGeography && e.level >= me.m_playerData->explorationCap();
+            const bool capped = g.m_world.m_livingGeography && e.level >= (vigil::active(g.m_world)?vigil::cap(g.m_world):me.m_playerData->explorationCap());
             // 2.2.19: x .4, the experience pace of every source (KillExperience.h kill_xp::Pace; notes2219\rosters.md).
             // 2.2.20: x .2 (kill_xp::Pace), times the world's difficulty (kill_xp::worldPace).
             const int gain = int(std::lround(float(charted - b.chartCount) * worth * float(me.maxExperience()) * kill_xp::Pace * kill_xp::worldPace()));
@@ -2143,7 +2143,7 @@ void draw(GameController &g)
     // Banner texts.
     skin::text(L"Skills", titleX, y + 23.f * k, 13.f, skin::pal::ink, 0, true, 2.f);
     std::wstring sub = std::wstring(className(cls)) + L"  -  " + specName(cls, spec) + L"  -  Level " + std::to_wstring(e.level);
-    if (g.m_world.m_livingGeography && me.m_playerData) sub += L" of " + std::to_wstring(me.m_playerData->explorationCap());
+    if (g.m_world.m_livingGeography && me.m_playerData) sub += L" of " + std::to_wstring((vigil::active(g.m_world)?vigil::cap(g.m_world):me.m_playerData->explorationCap()));
     skin::text(sub, titleX, y + 40.f * k, 9.f, skin::rgba(1.f, .90f, .66f), 0, true, 2.f);
     skin::text(std::to_wstring((std::max)(0, available)), x + W - pad - 4.f * k, y + 30.f * k, 18.f, available > 0 ? skin::pal::gold : skin::pal::muted, 2, true, 2.5f);
     const float numW = skin::textWidth(std::to_wstring((std::max)(0, available)), 18.f);

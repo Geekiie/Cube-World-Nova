@@ -32,6 +32,7 @@
 #include "cube/FieldFrameTiming.h"
 #include "cube/FrameComparison.h"
 #include "cube/PlaytestUi.h"
+#include "VigilSurveyFrame.h"
 #include "cube/NovaBloom.h"
 #include "cube/NovaShadows.h"
 #include "cube/FlashTrace.h"
@@ -431,6 +432,11 @@ bool resetDevice(bool unused)
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
 {
     cube::crash_guard::install(L"client"); // 2.2.15: a crash leaves nova\logs\crash.log and a minidump
+    const bool fileOnly=GetEnvironmentVariableW(L"NOVA_VIGIL_QA",nullptr,0)>0;
+    if(fileOnly) {
+        if(!vigil::survey_frame::isolated() || !GetEnvironmentVariableW(L"NOVA_PLAYTEST_UI",nullptr,0))return 8;
+        SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX|SEM_NOOPENFILEERRORBOX);
+    }
     if (!nova::start()) return 2;
     if (nova::checking()) return 0;
     g_instance = instance;
@@ -453,10 +459,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
         return 0;
     // The window starts at 200, 200, 800 x 600 pixels.
     g_window = CreateWindowExW(0, L"Cube", L"Cube", WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 200, 200,
-                               800, 600, 0, 0, g_instance, 0);
+                               fileOnly?1296:800, fileOnly?759:600, 0, 0, g_instance, 0);
     if (!g_window)
         return 0;
     if (!initializeDirect3D()) {
+        if(fileOnly)return 9;
         MessageBoxA(g_window,
                     "Could not initialize Direct3D. Please make sure the latest DirectX End-User Runtime is installed: "
                     "http://www.microsoft.com/en-us/download/details.aspx?id=35",
@@ -483,9 +490,17 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
     options.resolutionX = GetSystemMetrics(SM_CXSCREEN);
     options.resolutionY = GetSystemMetrics(SM_CYSCREEN);
     options.load();
+    // In a private desktop survey only the renderer and the opted-in
+    // native command file participate. Do not acquire or move input devices.
+    if(fileOnly) {
+        options.soundVolume=options.musicVolume=0;
+        options.fullscreen=0;
+        options.antiAliasing=0;
+    }
 
     XAudio2Engine audio;
     if (!audio.initialize()) {
+        if(fileOnly)return 10;
         MessageBoxA(g_window,
                     "Could not initialize XAudio2. Please make sure the latest DirectX End-User Runtime is installed: "
                     "http://www.microsoft.com/en-us/download/details.aspx?id=35",
@@ -494,24 +509,25 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
     }
     audio.setMusicVolume(options.musicVolume * 0.01f, 0);
 
-    IDirectInput8W *input;
-    if (DirectInput8Create(instance, DIRECTINPUT_VERSION, IID_IDirectInput8W, (void **)&input, 0) != DI_OK) {
-        MessageBoxA(g_window,
-                    "Could not initialize DirectInput8. Please make sure the latest DirectX End-User Runtime is "
-                    "installed: http://www.microsoft.com/en-us/download/details.aspx?id=35",
-                    "Cube World", MB_OK);
-        return 0;
+    IDirectInput8W *input=nullptr;
+    IDirectInputDevice8W *keyboard=nullptr,*mouse=nullptr;
+    if(!fileOnly) {
+        if (DirectInput8Create(instance, DIRECTINPUT_VERSION, IID_IDirectInput8W, (void **)&input, 0) != DI_OK) {
+            MessageBoxA(g_window,
+                        "Could not initialize DirectInput8. Please make sure the latest DirectX End-User Runtime is "
+                        "installed: http://www.microsoft.com/en-us/download/details.aspx?id=35",
+                        "Cube World", MB_OK);
+            return 0;
+        }
+        input->CreateDevice(GUID_SysKeyboard, &keyboard, 0);
+        keyboard->SetDataFormat(&c_dfDIKeyboard);
+        keyboard->SetCooperativeLevel(g_window, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
+        keyboard->Acquire();
+        input->CreateDevice(GUID_SysMouse, &mouse, 0);
+        mouse->SetDataFormat(&c_dfDIMouse);
+        mouse->SetCooperativeLevel(g_window, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
+        mouse->Acquire();
     }
-    IDirectInputDevice8W *keyboard;
-    input->CreateDevice(GUID_SysKeyboard, &keyboard, 0);
-    keyboard->SetDataFormat(&c_dfDIKeyboard);
-    keyboard->SetCooperativeLevel(g_window, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
-    keyboard->Acquire();
-    IDirectInputDevice8W *mouse;
-    input->CreateDevice(GUID_SysMouse, &mouse, 0);
-    mouse->SetDataFormat(&c_dfDIMouse);
-    mouse->SetCooperativeLevel(g_window, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
-    mouse->Acquire();
 
     int argumentCount = 0;
     bool server = false;
@@ -531,11 +547,14 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
     _mkdir("Save");
 
     g_game = new GameController(g_device, g_shader, g_engine, &audio, &options, &resolutions, server, serverAddress);
-    ShowWindow(g_window, SW_MAXIMIZE);
-    SetCursor(0);
-    ShowCursor(FALSE);
-    UpdateWindow(g_window);
-    SetFocus(g_window);
+    if(fileOnly)g_resetWanted=true; // no ShowWindow / WM_SIZE in this path
+    if(!fileOnly) {
+        ShowWindow(g_window, SW_MAXIMIZE);
+        SetCursor(0);
+        ShowCursor(FALSE);
+        UpdateWindow(g_window);
+        SetFocus(g_window);
+    }
     timeBeginPeriod(1);
 
     MSG message;
@@ -560,7 +579,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
         // 2.2.224: a scripted controller test (NOVA_PLAYTEST_PAD, Gamepad.cpp) runs on a hidden desktop,
         // where the window is never the foreground one; it reads its pad as if focused.
         static const bool padProbe=GetEnvironmentVariableW(L"NOVA_PLAYTEST_PAD",nullptr,0)>0;
-        const bool foreground=g_readInput && ((GetForegroundWindow()==g_window && GetFocus()==g_window) || padProbe) && !IsIconic(g_window);
+        const bool foreground=!fileOnly && g_readInput && ((GetForegroundWindow()==g_window && GetFocus()==g_window) || padProbe) && !IsIconic(g_window);
         if (foreground) {
             if(!previouslyForeground) {
                 keyboard->Acquire();mouse->Acquire();
@@ -655,6 +674,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
             }
         }
         frame(true);
+        if(fileOnly)vigil::survey_frame::sample(*g_game);
         auto elapsed = session_clock::milliseconds() - frameStart;
         if ((int)elapsed < g_game->m_options.minTimeStep)
             Sleep(g_game->m_options.minTimeStep - elapsed);
@@ -670,9 +690,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
 
     delete g_game;
     delete g_engine;
-    keyboard->Release();
-    mouse->Release();
-    input->Release();
+    if(keyboard)keyboard->Release();
+    if(mouse)mouse->Release();
+    if(input)input->Release();
     delete g_shader;
     if (g_device)
         g_device->Release();

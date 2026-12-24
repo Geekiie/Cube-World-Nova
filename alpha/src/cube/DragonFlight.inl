@@ -77,7 +77,10 @@ struct DragonFigure {
 
 bool drawRidgeDragon(GameController &g,Creature &c,const plasma::Matrix<float> &view,
                      const plasma::Vector<4,float> &light,bool hideHead) {
-    if(c.m_entityData.race!=RaceDragon || legacy::memorial(c)==legacy::Dead)return false;
+    // A roost encounter has separate wing, jaw and tail joints driven by
+    // the shared attack clock in AnimationState, including for faded actors.
+    if(c.m_entityData.race!=RaceDragon || vigil::marked(c.m_entityData.questZone[2]) ||
+       legacy::memorial(c)==legacy::Dead)return false;
     const auto &e=c.m_entityData;
     const bool wyrm=e.questZone[2]==(legends::Tag|legends::Dragon);
     auto &sprites=g.m_world.m_spriteManager;
