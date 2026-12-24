@@ -342,7 +342,7 @@ void InventoryWidget::draw()
 
         // The footer: the bag's purse.
         if (m_viewMode == InventoryViewBag && m_footer > 0) {
-            const float y = getViewHeight() - (alpha?14.f:13.f)*k;
+            const float y = getViewHeight() - (alpha?9.f:13.f)*k;
             auto &choice=coin_drop::panel();
             const int balance=m_inventory->m_copperBalance;
             const bool enabled=m_game->m_player && m_inventory==&m_game->m_player->m_inventory &&
@@ -350,7 +350,7 @@ void InventoryWidget::draw()
             if(!enabled)choice={};
             auto button=[&](float x,float width,const std::wstring &label,bool active=true) {
                 const float fit=alpha?0.90f:1.f;
-                const skin::Rect q{x*k*fit,y-14.f*k,width*k*fit,20.f*k};
+                const skin::Rect q{x*k*fit,y-(alpha?13.f:14.f)*k,width*k*fit,(alpha?18.f:20.f)*k};
                 const bool over=active && local[0]>=q.x && local[0]<q.r() && local[1]>=q.y && local[1]<q.b();
                 skin::textTab(q,label,false,over,false);
                 return over && clicked;
@@ -642,7 +642,7 @@ int InventoryWidget::gridColumns()
 // The grid's rows: the cells from y 40 (under the header strip), 5 apart, above the footer.
 int InventoryWidget::gridRows()
 {
-    return (std::max)(1, static_cast<int>((getViewHeight() - GridTop() - m_footer * UiScale()) / (m_cellHeight + CellGap())));
+    return (std::max)(1, static_cast<int>((getViewHeight() - GridTop() - m_footer * UiScale() + .01f) / (m_cellHeight + CellGap())));
 }
 
 // A vendor's sections: at a town smith's stock (forge rows present) the list shows the chosen

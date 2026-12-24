@@ -1251,6 +1251,9 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
         SpriteWidget *slot = new SpriteWidget(m_engine, slotNode, this);
         plasma::Node *box = (i & 1 ? equipmentBoxLeft : equipmentBoxRight)->clone(m_gameScreen);
         box->moveIntoWidget(L"background", slot, true);
+        // Clear both PLX defaults ("Weapon 1" and the stack count) directly
+        // on each clone, including text nested below the slot's frame.
+        box->setText(L"");
         m_equipmentBoxes.push_back(box);
         m_equipmentSlots.push_back(slot);
     }
@@ -9630,9 +9633,11 @@ void GameController::update(int elapsed)
     // The skill screen: the two specializations and eleven skill buttons placed on the panel, with
     // their icons; the hovered one shows in the preview with a cyan frame. A skill whose prerequisite
     // has fewer than five points is greyed.
-    // 2.2.18: the skill book (SkillTreeView.inl) stands in for Alpha's one-page screen, whose nodes stay hidden.
+    // Bind the native PLX buttons only at their original size. Small windows use the scaled fallback.
     const bool skillBook = skill_view::replaces(*this);
-    m_skillPanel->setVisible(m_skillsOpen && !skillBook);
+    const bool nativeSkillSheet = m_skillsOpen && skillBook && ui_style::vanilla() &&
+        skin::state().alphaBook.k == 1.f;
+    m_skillPanel->setVisible(m_skillsOpen && (!skillBook || nativeSkillSheet));
     m_previewWidget->m_skill = -1;
     m_previewWidget->m_specialization = -1;
     if (m_skillsOpen && !skillBook) {
@@ -9853,7 +9858,7 @@ void GameController::update(int elapsed)
             m_specializationButtons[i]->setVisible(false);
     }
     m_skillButtons[SkillClassAbilityFourth]->setVisible(m_skillsOpen && !skillBook && fourthArt(player.classType, player.specialization) != AbilityNone);
-
+    if (nativeSkillSheet) skill_view::prepareAlphaButtons(*this);
 
     // The game menu's buttons brighten under the pointer. 2.2.12: the bar shows the menus that can
     // open now, centred (NovaMenuBar.h).

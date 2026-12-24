@@ -150,6 +150,7 @@ struct State {
     // height / 640, 1.7 at 1080p), and the scale of the space being drawn in now: the scale of the
     // node a hook paints, or 1 for a widget drawing in its own (already scaled) space.
     float scale = 1.f;
+    alpha_layout::BookLayout alphaBook{}; // shared by PLX buttons, drawn pages and hit testing
     float k = 1.f;
     Track tracks[64];
     std::vector<plasma::D3D9Vertex> vertices;
@@ -1139,11 +1140,18 @@ inline void drawEquip(GameController &g, plasma::Node *n)
         if (g.m_equipmentBoxes[i] == n) { index = i; break; }
     if (vanilla::on()) {
         if (index < 0) return;
-        static const wchar_t *hands[] = {L"Left Weapon", L"Right Weapon", L"Left Ring", L"Right Ring"};
-        const std::wstring label = index < 4 ? hands[index] : index == 5 ? L"Shoulder" : equipCaption(index);
         const bool right = (index & 1) != 0;
-        text(label, right ? r.x - 6.f*K() : r.r() + 6.f*K(), r.cy() + 3.f*K(),
-             fitSize(label, 9.f, 106.f*K()), vanilla::tone::white, right ? 2 : 0, true, 2.f);
+        auto caption=[&](const std::wstring &label,float dy) {
+            text(label, right ? r.x - 6.f*K() : r.r() + 6.f*K(), r.cy() + dy*K(),
+                 fitSize(label, 9.f, 106.f*K()), vanilla::tone::white, right ? 2 : 0, true, 2.f);
+        };
+        if (index < 2) {
+            caption(right ? L"Right" : L"Left", -3.f);
+            caption(L"Weapon", 9.f);
+        } else {
+            caption(index == 2 ? L"Left Ring" : index == 3 ? L"Right Ring" :
+                    index == 5 ? L"Shoulder" : equipCaption(index), 3.f);
+        }
         return;
     }
     if (worn) wellAura(r, item, 4001 + index * 53); // 2.2.39

@@ -34,7 +34,7 @@ You earn two class points for each level after level 1. At level 20 you have 38 
 
 When you open an older character, class ranks within the new budget stay in place. If the old build spent more, you get a free class reset and can reassign the new total. General practice and ranks are separate.
 
-Choose **Vanilla** in the interface settings for the Alpha inventory and facing equipment columns. The Skills screen opens directly to the full tree. Choose your class, a specialization or a character tree on the left. Use **Learn** to confirm changes and **Set I** or **Set II** to switch loadouts.
+Choose **Vanilla** in the interface settings for the Alpha inventory and facing equipment columns. The Skills screen keeps the specialization icons, four ability keys and travel skills on the left. Select a specialization, class or character skill group to see its full tree on the adjoining page. Use **Learn** to confirm changes and **Set I** or **Set II** to switch loadouts.
 
 ## Requirements
 

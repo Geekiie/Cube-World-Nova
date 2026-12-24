@@ -185,7 +185,7 @@ inline void drawStrip(GameController &g, Menu &m)
     // Patch 739: 460 (was 380), so "Hire for 1 silver and 10 copper   You have only 30c" is not cut short.
     const float most = (std::min)(460.f * k, float(g.m_windowWidth) - 24.f);
     const float W = std::clamp(widest + 2.f * padX, (std::min)(150.f * k, most), most);
-    const auto caption = m.body.empty() ? std::vector<std::wstring>() : wrapText(m.body, 9.f, W + 60.f * k, 2);
+    const auto caption = m.body.empty() ? std::vector<std::wstring>() : wrapText(m.body, 9.f, W + (ui_style::vanilla() ? -10.f : 60.f) * k, 2);
     const float captionH = caption.empty() ? 0.f : float(caption.size()) * 13.f * k + 6.f * k;
     const float H = captionH + float(n) * rowH + float((std::max)(0, n - 1)) * gap;
     const float x = std::floor((float(g.m_windowWidth) - W) * .5f);
@@ -199,7 +199,8 @@ inline void drawStrip(GameController &g, Menu &m)
         m.rows[size_t(i)] = r;
         if (moved && pointerIn(g, r) && m.choices[size_t(i)].enabled) m.hovered = i;
     }
-    for (int i = 0; i < n; ++i) {
+    if (ui_style::vanilla()) skin::card(m.box,0,0);
+    else for (int i = 0; i < n; ++i) {
         const auto &r = m.rows[size_t(i)];
         if (i == m.hovered && m.choices[size_t(i)].enabled) {
             skin::rounded(r, skin::kr(4), skin::rgba(.12f, .17f, .25f, .70f), skin::rgba(.08f, .11f, .17f, .70f));
@@ -216,15 +217,18 @@ inline void drawStrip(GameController &g, Menu &m)
         const auto &c = m.choices[size_t(i)];
         const auto &r = m.rows[size_t(i)];
         const bool lit = i == m.hovered && c.enabled;
-        const float noteW = c.note.empty() ? 0.f : noteGap + skin::textWidth(c.note, noteSize);
+        const auto note=fitLabel(c.note,noteSize,(W-2.f*padX)*.45f);
+        const float noteW = note.empty() ? 0.f : noteGap + skin::textWidth(note, noteSize);
         // Patch 739: half a pixel of room, or the widest row's own label is cut by rounding ("Bid 14 silv...").
         const auto label = fitLabel(c.label, size, W - 2.f * padX - noteW + .5f);
         const float total = skin::textWidth(label, size) + noteW;
         const float left = r.cx() - total * .5f, base = r.y + r.h * .5f + 4.f * k;
-        const skin::Color ink = !c.enabled ? skin::alpha(skin::pal::muted, .45f) : lit ? skin::pal::ink : skin::alpha(skin::pal::muted, .80f);
+        const skin::Color ink = !c.enabled ? skin::alpha(skin::pal::muted, .45f) :
+            ui_style::vanilla() ? (lit ? skin::vanilla::tone::cyan : skin::vanilla::tone::white) :
+            lit ? skin::pal::ink : skin::alpha(skin::pal::muted, .80f);
         skin::text(label, left, base, size, ink, 0, true, 2.f);
-        if (!c.note.empty())
-            skin::text(c.note, left + total - noteW + noteGap, base, noteSize,
+        if (!note.empty())
+            skin::text(note, left + total - noteW + noteGap, base, noteSize,
                        c.enabled ? skin::alpha(skin::pal::gold, lit ? 1.f : .75f) : skin::alpha(skin::pal::muted, .45f), 0, true, 2.f);
     }
     st.alpha = keepAlpha;
@@ -246,10 +250,20 @@ inline void draw(GameController &g, Menu &m)
     // Keep room for the conversation's own header and actions in a short window.
     st.k=(std::min)(st.k,(std::max)(.55f,(float(g.m_windowHeight)-16.f)/265.f));
     const float k = st.k;
-    const float W = (std::min)(520.f * k, float(g.m_windowWidth) - 24.f);
+    const bool alpha=ui_style::vanilla();
+    float W = (std::min)(520.f * k, float(g.m_windowWidth) - 24.f);
+    // Keep plain conversations compact. Embedded panels and item previews
+    // keep their full width. Measure the same strings used for the choices.
+    if (alpha && !m.slot && !m.extra) {
+        float need=(std::max)({300.f*k,skin::textWidth(m.title,12.f)+skin::textWidth(m.subtitle,9.f)+80*k,
+                                (std::min)(420*k,skin::textWidth(m.body,10.f)+30*k)});
+        for (const auto &c:m.choices)
+            need=(std::max)(need,skin::textWidth(c.label,10.f)+skin::textWidth(c.note,9.f)+110*k);
+        W=(std::min)(W,need);
+    }
     const int headerUnits = m.banner ? 46 : int(skin::HeaderHeight);
     const float pad = 14.f * k, headerH = float(headerUnits) * k;
-    const float rowH = 26.f * k, rowGap = 6.f * k, lineStep = 16.f * k;
+    const float rowH = (alpha?24.f:26.f) * k, rowGap = (alpha?2.f:6.f) * k, lineStep = 16.f * k;
     const float slotW = m.slot ? 72.f * k : 0.f;
     const auto lines = m.choicesOnly ? std::vector<std::wstring>() : wrapText(m.body, 10.f, W - 2 * pad, 6);
     const float bodyTop = headerH + 12.f * k;
@@ -271,7 +285,7 @@ inline void draw(GameController &g, Menu &m)
     float titleX = x + pad;
     if (m.banner) {
         const float b = float(skin::kr(1.5f));
-        titleX = pixel_art::banner(skin::Rect{x + b, y + b, W - 2 * b, headerH - b}, m.tint, m.picture);
+        if (!alpha) titleX = pixel_art::banner(skin::Rect{x + b, y + b, W - 2 * b, headerH - b}, m.tint, m.picture);
         if (m.badge) m.badge(x + W - pad - (headerH - 16.f * k), y + 8.f * k, headerH - 16.f * k);
     } else if (m.badge) {
         m.badge(x + pad, y + 5.f * k, headerH - 10.f * k);
@@ -302,8 +316,8 @@ inline void draw(GameController &g, Menu &m)
     const float glyphSize = rowH - 8.f * k;
     for (size_t i = begin; i < end; ++i) {
         const auto &c = m.choices[i];
-        skin::button(m.rows[i], int(i) == m.hovered && c.enabled, false, c.primary && c.enabled);
-        if (int(i) == m.hovered && c.enabled)
+        if (!alpha) skin::button(m.rows[i], int(i) == m.hovered && c.enabled, false, c.primary && c.enabled);
+        if (!alpha && int(i) == m.hovered && c.enabled)
             skin::fill(m.rows[i].x + 3.f * k, m.rows[i].y + 5.f * k, float(skin::kr(3)), m.rows[i].h - 10.f * k, skin::pal::accent);
         if (c.icon.category != ItemCategoryNone)
             skin::well(skin::Rect{m.rows[i].x + 8.f * k, m.rows[i].y + 2.f * k, rowH - 4.f * k, rowH - 4.f * k}, false,
@@ -361,7 +375,7 @@ inline void draw(GameController &g, Menu &m)
         const auto note=fitLabel(c.note,9.f,room*.43f);
         const float noteW=note.empty()?0.f:skin::textWidth(note,9.f)+12.f*k;
         label=fitLabel(label,10.f,room-noteW);
-        skin::text(label, textX, r.y + r.h * .5f + 4.f * k, 10.f, c.enabled ? skin::pal::ink : skin::alpha(skin::pal::muted, .6f), 0, true, 2.f);
+        skin::text(label, textX, r.y + r.h * .5f + 4.f * k, 10.f, c.enabled ? (alpha && int(i)==m.hovered ? skin::vanilla::tone::cyan : skin::pal::ink) : skin::alpha(skin::pal::muted, .6f), 0, true, 2.f);
         if (!note.empty())
             skin::text(note, r.r() - 10.f * k, r.y + r.h * .5f + 4.f * k, 9.f, c.enabled ? skin::pal::gold : skin::alpha(skin::pal::muted, .6f), 2, true, 2.f);
     }

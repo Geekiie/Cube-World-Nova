@@ -42,8 +42,7 @@ inline bool ready(plasma::Engine *engine) { return texture(engine, true) || text
 // most 620 pixels wide at the menus' scale and 90% of the window, its foot 8 pixels over the menu.
 inline skin::Rect place(int width, int height, float menuTop)
 {
-    (void)height;
-    const float k = skin::state().scale;
+    const float k = ui_style::vanilla() ? alpha_layout::logoScale(float(width),float(height)) : skin::state().scale;
     float w = (std::min)(620.f * k, float(width) * .9f);
     const float room = menuTop - 8.f * k - 10.f;
     if (w * .5f > room) w = (std::max)(64.f, room * 2.f);

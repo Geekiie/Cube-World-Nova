@@ -84,11 +84,12 @@ void pane(const skin::Rect &q, const wchar_t *label, bool hover, bool down, bool
 void StartMenuWidget::place(int windowWidth, int windowHeight)
 {
     const float k = skin::state().scale;
-    const float w = std::floor(MenuWidth * k), h = std::floor(MenuHeight * k);
+    const bool alpha = ui_style::vanilla();
+    const float w = std::floor((alpha ? 200.f : MenuWidth)*k), h = std::floor((alpha ? 150.f : MenuHeight)*k);
     if (std::fabs(viewWidth() - w) > .5f || std::fabs(getViewHeight() - h) > .5f)
         resizeTo(w, h, true);
     const float x = std::floor((float(windowWidth) - w) * .5f);
-    const float y = std::floor((std::min)(float(windowHeight) * .5f + 20.f * k, float(windowHeight) - h - 24.f));
+    const float y = std::floor((std::min)(float(windowHeight / 2) + (alpha ? 50.f : 20.f) * k, float(windowHeight) - h - 24.f));
     if (std::fabs(viewX() - x) > .5f || std::fabs(viewY() - y) > .5f)
         moveTo(x, y, true);
 }
@@ -115,7 +116,7 @@ void StartMenuWidget::draw()
             const float top=(10.f+i*50.f)*k;
             bool hot=std::fabs(pointer[0]-getContentWidth()*.5f)<100.f*k && pointer[1]>=top && pointer[1]<top+30.f*k;
             if(hot) m_hoveredButton=entries[i].button;
-            skin::text(entries[i].label,getContentWidth()*.5f,top+20.f*k,skin::fitSize(entries[i].label,18.f,196.f*k),skin::rgba(hot?.2f:1.f,1,1),1,false,4.f);
+            skin::text(entries[i].label,getContentWidth()*.5f,top+20.f*k,18.f,skin::rgba(hot?.2f:1.f,1,1),1,false,4.f);
             continue;
         }
         const skin::Rect q{left, std::floor((PaneTop + i * PanePitch) * k), std::floor(PaneWidth * k), std::floor(PaneHeight * k)};

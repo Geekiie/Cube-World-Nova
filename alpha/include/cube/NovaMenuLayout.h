@@ -182,51 +182,52 @@ inline void arrange(GameController &g, bool force = false)
     // stats panel, two facing equipment columns, and a work panel on the left.
     g.m_craftingWidget->m_verticalTabs = !ui_style::vanilla();
     if (ui_style::vanilla()) {
-        const bool work = craft || trade || enchant || adapt || voxel;
-        const float leftWidth = voxel ? float(BenchWidth) : work ? 350.f : 260.f;
-        const auto layout = alpha_layout::spread(float(W), float(H), leftWidth, enchant || adapt);
-        const float S = (bag || work) && !skills && !title ? layout.scale : alpha_layout::menuScale(float(W),float(H));
+        const bool fixedRight = enchant || adapt;
+        const bool split = bag && skills && !trade && !fixedRight;
+        const float leftWidth = bag && skills ? (split ? 300.f : alpha_layout::BookWidth) :
+                                voxel ? float(BenchWidth) : craft ? 350.f : 0.f;
+        const auto layout = alpha_layout::spread(float(W),float(H),leftWidth,
+                                                  trade || fixedRight || split ? 350.f : 0.f,bag,fixedRight);
+        const float S = !title && (bag || craft || trade || voxel || fixedRight)
+                        ? layout.scale : alpha_layout::menuScale(float(W),float(H));
         skin::state().scale = skin::state().k = S;
         for (InventoryWidget *grid : {g.m_inventoryWidget, g.m_tradeWidget, g.m_craftingWidget}) {
             grid->m_footer = 0;
             grid->m_trackTop = grid->m_trackBottom = 35;
         }
-        g.m_inventoryWidget->m_footer = BagFooter;
-        g.m_inventoryWidget->m_trackBottom += BagFooter;
-        g.m_tradeWidget->m_trackTop = 60; // clear the Smithy and Wares controls
+        g.m_inventoryWidget->m_footer = 20;
+        g.m_inventoryWidget->m_trackBottom += 20;
+        g.m_tradeWidget->m_trackTop = 60;
         g.m_tradeWidget->m_footer = VendorFooter;
         g.m_tradeWidget->m_trackBottom += VendorFooter;
-        const float top = layout.top, side = layout.side, bagX = layout.bagX;
         sizePanel(g.m_inventoryNode, alpha_layout::BagWidth*S, alpha_layout::BagHeight*S, g.m_inventoryWidget);
-        placePanel(g.m_inventoryNode, bagX, top);
-        sizePanel(sheet, 260.f*S, 206.f*S, g.m_characterWidget);
-        placePanel(sheet, (std::min)(20.f*S,side), top + 285.f*S);
+        placePanel(g.m_inventoryNode,layout.bagX,layout.top);
+        sizePanel(sheet,260.f*S,200.f*S,g.m_characterWidget);
+        placePanel(sheet,20.f*S,(std::min)(340.f*S,H-210.f*S));
         s.sheet = bag && !voxel && !skills;
-        sizePanel(g.m_systemPanel, 150.f*S, 120.f*S, g.m_systemWidget);
-        sizePanel(g.m_optionsPanel, 460.f*S, 616.f*S, g.m_optionsWidget);
-        for (auto *panel : {g.m_systemPanel, g.m_optionsPanel})
-            placePanel(panel, (W-widthOf(panel))*.5f, (H-heightOf(panel))*.5f);
-        sizePanel(g.m_tradePanel, 350.f*S, 568.f*S, g.m_tradeWidget);
-        sizePanel(g.m_craftingNode, 350.f*S, 285.f*S, g.m_craftingWidget);
-        sizePanel(g.m_blueprintNode, 350.f*S, 330.f*S, g.m_blueprintPreview);
-        sizePanel(g.m_voxelPanel, BenchWidth*S, BenchHeight*S, g.m_voxelWidget);
-        for (auto *panel : {g.m_tradePanel, g.m_craftingNode, g.m_enchantPanel, g.m_adaptionPanel, g.m_voxelPanel})
-            placePanel(panel, side, (std::max)(4.f,(std::min)(top, H-heightOf(panel)-8.f)));
-        placePanel(g.m_blueprintNode, side, top + 295.f*S);
-        placePanel(g.m_skillPanel, (W-300.f)*.5f, (H-460.f)*.5f);
+        sizePanel(g.m_systemPanel,150.f*S,120.f*S,g.m_systemWidget);
+        sizePanel(g.m_optionsPanel,460.f*S,616.f*S,g.m_optionsWidget);
+        for (auto *panel : {g.m_systemPanel,g.m_optionsPanel})
+            placePanel(panel,(W-widthOf(panel))*.5f,(H-heightOf(panel))*.5f);
+        sizePanel(g.m_tradePanel,350.f*S,568.f*S,g.m_tradeWidget);
+        sizePanel(g.m_craftingNode,350.f*S,285.f*S,g.m_craftingWidget);
+        sizePanel(g.m_blueprintNode,350.f*S,330.f*S,g.m_blueprintPreview);
+        sizePanel(g.m_voxelPanel,BenchWidth*S,BenchHeight*S,g.m_voxelWidget);
+        placePanel(g.m_craftingNode,layout.left,layout.top);
+        placePanel(g.m_blueprintNode,layout.left,layout.top+295.f*S);
+        placePanel(g.m_voxelPanel,layout.left,layout.top);
+        for (auto *panel : {g.m_tradePanel,g.m_enchantPanel,g.m_adaptionPanel})
+            placePanel(panel,layout.right,(std::max)(4.f,(std::min)(layout.top,H-heightOf(panel)-8.f)));
+        const auto page=alpha_layout::book(float(W),float(H),layout,bag,split);
+        skin::state().alphaBook=page;
+        placePanel(g.m_skillPanel,page.x,page.y);
         for (int i=0; i<int(g.m_equipmentBoxes.size()); ++i) {
-            auto *box = g.m_equipmentBoxes[i];
-            auto *shape = box ? box->getShape() : nullptr;
-            if (!shape) continue;
-            const auto lo = shape->getMinimum(), hi = shape->getMaximum();
-            const float fit = (std::min)(1.f, 51.f / (std::max)(1.f,hi[1]-lo[1]))*S;
-            scaleNode(box, fit);
-            auto *t = box->transformation();
-            const auto pivot = t->m_pivot.value();
-            const float tx = bagX + (i%2 ? alpha_layout::BagWidth*S - (hi[0]-lo[0])*fit : 0.f);
-            const float ty = top + (alpha_layout::EquipmentTop + (i/2)*alpha_layout::SlotPitch)*S;
-            t->m_translation = plasma::Vector<2,float>(
-                std::round(tx) - pivot[0] - fit*(lo[0]-pivot[0]), std::round(ty) - pivot[1] - fit*(lo[1]-pivot[1]));
+            auto *box=g.m_equipmentBoxes[i];
+            scaleNode(box,layout.gearScale);
+            auto *t=box->transformation();
+            const float tx=layout.bagX+(i%2)*400.f*S;
+            const float ty=layout.gearTop+(i/2)*alpha_layout::SlotPitch*layout.gearScale;
+            t->m_translation=plasma::Vector<2,float>(tx,ty)-t->m_pivot.value();
             t->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         }
         return;
