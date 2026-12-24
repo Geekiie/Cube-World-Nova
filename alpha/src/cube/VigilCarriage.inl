@@ -28,8 +28,21 @@ if(m_world.m_vigil && !m_drawPlayerOnly && m_cubeSprite && data.hostilityType==H
                 block(x,y,3.75f,.22f,.22f,.42f,brass);
             }
             block(0,side*1.45f,4.32f,3.86f,.2f,.25f,iron);
-            block(0,side*1.45f,4.57f,.19f,.19f,3.3f,brass);
+            // Crosshead and chain wheels stay inside the former
+            // 7.87-block uprights, clear of the diagonal return.
+            float y=side*1.45f;
+            block(0,y,4.57f,.19f,.19f,2.93f,brass);
+            for(int t:{-1,1}) {
+                block(.33f*t,y,4.57f,.31f,.21f,.28f,iron);
+                block(.19f*t,y,4.85f,.24f,.21f,.27f,iron);
+            }
+            block(0,y,6.87f,.71f,.23f,.76f,iron);
+            block(0,y,7.04f,.96f,.25f,.39f,iron);
+            block(0,y,7.08f,.36f,.36f,.35f,brass);
+            block(0,y,7.61f,.67f,.32f,.22f,brass);
         }
+        block(0,0,7.44f,.34f,2.82f,.28f,iron);
+        block(0,0,7.31f,.51f,.45f,.55f,brass);
         m_shader->setMaterialColor(drawColor);
     }
 }

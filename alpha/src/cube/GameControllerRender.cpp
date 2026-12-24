@@ -1,5 +1,6 @@
 #include "cube/SessionClock.h"
 #include "cube/VigilRuntime.h"
+#include "cube/VigilInventory.h"
 #include "cube/VigilPresence.h"
 #include "cube/VigilLand.h"
 #include "plasma/SmoothMeshShape.h"
@@ -702,6 +703,11 @@ void GameController::drawVoxelDeath(const VoxelDeath &death,float range)
 // Renders one frame after update: swaps in completed chunk meshes, gathers visible chunks and lights, draws the sky or map or waiting screen, then clouds, chunks, creatures, objects, effects, water and interface. Light radii are in blocks; colors are RGB or RGBA in the range zero to one. Model turning rates use degrees per millisecond, and interface positions use pixels. The normal sky clear color is opaque blue; player-only screenshots use white.
 void GameController::render()
 {
+    vigil::drawingCampaign=bool(m_world.m_vigil);
+    const auto *sceneState=m_world.m_vigil.get();
+    vigil::endingMs=sceneState&&sceneState->localScene==5&&sceneState->localSite==20&&
+        !m_mapOpen&&!m_drawPlayerOnly?sceneState->age:0;
+    vigil::endingRelease=vigil::endingMs>0&&(sceneState->record.story&vigil::Release)!=0;
     crown_footing::View crownGround(m_drawPlayerOnly?nullptr:&m_world);
     const int startTime = session_clock::stamp();
     // The cloud sprite is tinted the sky's blue.
@@ -1268,15 +1274,25 @@ void GameController::render()
         sky::at(m_world.m_generationSeed,m_world.m_day,nextTime)) : sky::Sky{};
     const float minuteFraction=float(((m_world.m_time%60000)+60000)%60000)/60000.f;
     const bool sealedVault=m_world.m_vigil && m_player && vigil::vault(vigil::where(m_player->m_entityData.position));
+    const int ashLand=m_world.m_vigil&&m_player&&!m_mapOpen&&!m_drawPlayerOnly?vigil::where(m_player->m_entityData.position):-1;
+    const bool authoredWeather=vigil::valid(ashLand);
+    if(authoredWeather) {
+        daylight=ashLand==9||ashLand==10||ashLand==17?.12f:ashLand==1||sealedVault?.31f:
+            ashLand==2||ashLand==18?.86f:ashLand==29?.52f:.63f;
+    }
     const float drizzleNow=!sealedVault && !underwater && !m_mapOpen && m_world.m_hasMarketWard?
         sky::rainfall(skyState,m_world.m_generationSeed,weatherX,weatherY):0.f;
     const float drizzleNext=!sealedVault && !underwater && !m_mapOpen && m_world.m_hasMarketWard?
         sky::rainfall(nextSky,m_world.m_generationSeed,weatherX,weatherY):0.f;
-    const float drizzle=drizzleNow+(drizzleNext-drizzleNow)*minuteFraction;
+    const float drizzle=authoredWeather?
+        vigil::weather(*m_world.m_vigil,ashLand):
+        drizzleNow+(drizzleNext-drizzleNow)*minuteFraction;
     // 2.2.222f: without a market ward (the menu world) there is no weather calendar, and the cloud
     // bank was read from an empty one (day 0, midnight): by the seed, some menu worlds stood under a
     // full grey overcast. No calendar, no front.
-    const float cloudBank=openCountry && m_world.m_hasMarketWard?
+    const float cloudBank=authoredWeather?(ashLand==2?.37f:ashLand==0?.66f:ashLand==19?.92f:
+        ashLand==1||sealedVault||ashLand==9||ashLand==10?.01f:ashLand==21||ashLand==29?.75f:.46f):
+        openCountry && m_world.m_hasMarketWard?
         sky::cloudBank(skyState,m_world.m_generationSeed,weatherX,weatherY,drizzleNow)*(1.f-minuteFraction)+
         sky::cloudBank(nextSky,m_world.m_generationSeed,weatherX,weatherY,drizzleNext)*minuteFraction:0.f;
     // Each land family and region mood grades the clear sky; an overcast below still greys it.
@@ -1791,6 +1807,12 @@ void GameController::render()
             const int i=vigil::where(viewer);
             if(vigil::valid(i)) {
                 float horizon=veil[i];
+                const auto &area=vigil::sites[i];
+                const float y=float(viewer[1]-Fixed(area.y())),x=float(viewer[0]-Fixed(area.x()));
+                if(i==0)horizon=254.f-115.f*std::clamp((y-110.f)/72.f,0.f,1.f);
+                if(i==1)horizon=111.f+139.f*std::clamp((std::hypot(x,y-14.f)-100.f)/55.f,0.f,1.f);
+                if(i==2||i==3||i==9||i==10||i==14||i==15||i==18||i==26||i==29)
+                    horizon=veil[i]+88.f*std::clamp((float(viewer[2])-area.z+12.f)/50.f,0.f,1.f);
                 if(i==19 && vigil::phase(m_world.m_vigil->viewPhases,19))horizon=72.f;
                 if(i==3 && vigil::brokenCourt(*m_world.m_vigil) && float(viewer[2])<vigil::sites[3].z-10)horizon=81.f;
                 worldSight=(std::min)(worldSight,horizon);
@@ -1971,7 +1993,7 @@ void GameController::render()
     };
     const int ashSky=m_world.m_vigil&&!m_mapOpen&&!m_drawPlayerOnly?vigil::where(viewer):-1;
     const bool dyingSun=ashSky==14||ashSky==15||ashSky==16||ashSky==20||ashSky==24||ashSky==25;
-    const bool fixedSky=dyingSun || ashSky==1||ashSky==9||ashSky==10||ashSky==17||vigil::vault(ashSky);
+    const bool fixedSky=vigil::valid(ashSky);
     if (!skyHidden && !fixedSky && cloudBank<.88f) m_device->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, sunQuad, sizeof(SunVertex));
     // 2.2.9: the ordinary moon, opposite the sun (up from dusk to dawn), in Alpha's stepped-corner
     // disc like the red moon's: a faint halo, the pale face, and the night's shadow disc slid across
@@ -2115,20 +2137,93 @@ void GameController::render()
                 f.radius=radius;f.color=color;lights.push_back(f);
             };
             float flicker=.9f+.1f*std::sin(float(m_world.getClock()%60000)*.013f);
-            glow(-12,56,2,14,{1.f,.54f*flicker,.19f});
-            glow(12,56,3,9,{.78f,.58f,.35f});
+            const auto firePad=vigil::campPad(i);
+            const int flameZ=vigil::ground(s.x()+firePad.x,s.y()+firePad.y)-s.z+2;
+            if(vigil::lit(m_world.m_vigil->record,i))
+                glow(firePad.x,firePad.y,flameZ,16,{1.f,.49f*flicker,.14f});
+            if(i==0) {
+                for(int side:{-1,1})glow(8*side,-77,5,17,{1.f,.46f*flicker,.12f});
+                // Cold light through the slit in the west cliff, with a
+                // narrow reflected band along the line of the stream.
+                glow(-240,317,14,24,{.28f,.33f,.43f});
+                glow(-217,281,18,31,{.18f,.24f,.34f});
+                glow(-170,229,23,42,{.24f,.29f,.35f});
+                glow(-76,205,18,30,{.22f,.28f,.36f});
+                glow(-186,100,46,24,{.32f,.27f,.23f});
+                glow(69,193,9,19,{.21f,.42f,.77f});
+            }
             if(i==1) {
-                glow(0,0,10,30,{1.f,.56f,.21f});
+                glow(-4,56,9,29,{.35f,.42f,.55f});
+                glow(5,49,5,13,{.23f,.21f,.20f});
+                glow(-4,21,5,24,{.39f,.33f,.28f});
+                glow(-38,22,18,17,{.37f,.31f,.27f});
+                glow(0,-67,3,17,{1.f,.43f*flicker,.12f});
+                glow(20,-14,4,12,{.88f,.52f*flicker,.26f});
+                for(int d:{-1,1}) {
+                    for(int y:{-30,-5,26,49})glow(16*d,y,3,12,{.85f,.45f*flicker,.18f});
+                    glow(8*d,76,4,16,{.65f,.49f,.32f});
+                }
                 for(int n=0;n<4;++n)if(m_world.m_vigil->record.quests&vigil::bit(28+n)) {
                     auto seat=vigil::throne(n);
                     glow(seat.x,seat.y-3,4,11,{1.f,.44f*flicker,.13f});
                 }
             }
-            if(vigil::defeated(m_world,i)) {
+            // Light entering through the cell grille, the patches of open
+            // canopy on the Road, and the small lamps in occupied alcoves.
+            if(i==2)glow(-146,106,1,14,{.73f,.46f*flicker,.25f});
+            if(i==3)glow(260,-118,-9,18,{.48f,.43f,.38f});
+            if(i==4) {
+                glow(-286,-155,10,33,{.39f,.42f,.39f});
+                glow(-252,-167,15,39,{.34f,.37f,.42f});
+                glow(-180,-103,24,27,{.40f,.43f,.37f});
+                glow(156,96,8,28,{.48f,.48f,.36f});
+                glow(-98,200,10,34,{.27f,.33f,.40f});
+            }
+            if(i==6) {
+                glow(-285,260,8,24,{.17f,.24f,.29f});
+                glow(-72,171,6,28,{.21f,.28f,.34f});
+            }
+            if(i==7) {
+                glow(-85,136,5,14,{.60f,.42f*flicker,.26f});
+                for(int side:{-1,1})glow(17*side,-50,2,21,{.28f,.18f*flicker,.08f});
+            }
+            // The buried halls have little sky. Bounce the lake's magma
+            // along the surviving brickwork, with a cooler shaft through the
+            // first row of cells and one at the bottom of the great hoist.
+            if(i==8) {
+                glow(238,-279,13,23,{.66f,.31f*flicker,.14f});
+                glow(229,-253,15,24,{.39f,.20f,.11f});
+                glow(227,-232,11,26,{.55f,.27f*flicker,.13f});
+                glow(-170,37,11,18,{.65f,.35f*flicker,.18f});
+            }
+            if(i==9)glow(-144,74,27,14,{.52f,.41f*flicker,.24f});
+            if(i==11) {
+                glow(-311,215,8,26,{.26f,.34f,.42f});
+                glow(-288,227,15,23,{.17f,.25f,.34f});
+                glow(-271,236,16,18,{.21f,.27f,.34f});
+            }
+            if(i==28)glow(-284,161,17,25,{.13f,.17f,.29f});
+            if(i==12)glow(90,177,7,16,{.67f,.45f*flicker,.23f});
+            if(i==13)glow(-3,-2,4,15,{.56f,.39f*flicker,.26f});
+            if(i==17) {
+                glow(284,141,flameZ+3,28,{.17f,.19f,.27f});
+                glow(-7,-44,7,25,{.20f,.23f,.36f});
+                glow(11,-36,4,19,{.11f,.14f,.23f});
+            }
+            if(i==20&&vigil::endingMs>0&&m_player) {
+                const bool dark=vigil::endingRelease;
+                const float power=dark?std::clamp((vigil::endingMs-10100.f)/15400.f,.02f,1.f):1.f;
+                glow(dark?12:0,dark?-9:-18,2,13,{power,power*.55f*flicker,power*.21f});
+                const auto &p=m_player->m_entityData.position;
+                glow(int(p[0])-s.x()+1,int(p[1])-s.y()+1,2,7,{power*.7f,power*.29f,power*.11f});
+            }
+            if(i==24)glow(38,-14,-2,23,{.56f,.32f*flicker,.21f});
+            if(vigil::lit(m_world.m_vigil->record,i+vigil::Count)) {
                 const auto fire=vigil::bossFire(i);
                 glow(fire.x,fire.y,2-(i==3?vigil::GreatwoodDrop:0),14,{1.f,.52f*flicker,.16f});
             }
             for(int k=0;k<vigil::outposts(i);++k) {
+                if(!vigil::lit(m_world.m_vigil->record,i+(2+k)*vigil::Count))continue;
                 auto pt=vigil::outpost(i,k);
                 glow(pt.x,pt.y,vigil::ground(s.x()+pt.x,s.y()+pt.y)-s.z+2,13,{1.f,.51f*flicker,.19f});
             }
@@ -2140,7 +2235,20 @@ void GameController::render()
                 glow(12*side,-43,4,13,{.98f,.53f*flicker,.26f});
                 glow(9*side,-68,12,22,{.66f,.78f,1.f});
             }
-            if(i==23)glow(0,-68,7,22,{1.f,.6f*flicker,.4f});
+            if(i==23) {
+                const auto &scene=*m_world.m_vigil;
+                const int phase=vigil::phase(scene.viewPhases,i);
+                glow(0,-68,7,22,{1.f,.6f*flicker,.4f});
+                glow(30,-126,5,18,{.35f,.36f,.42f});
+                if(phase>=2) {
+                    const float fire=phase==2?1.f:.62f;
+                    for(int side:{-1,1}) {
+                        glow(16*side,-63,4,31,{fire,fire*.34f*flicker,.08f});
+                        glow(21*side,-39,2,26,{fire,fire*.28f*flicker,.10f});
+                        if(phase==3)glow(6*side,-48,4,19,{.31f,.17f,.57f*flicker});
+                    }
+                }
+            }
             if(i==6)for(int j=0;j<3;++j) {
                 auto pt=vigil::brazier(j);
                 if(!(m_world.m_vigil->record.story&(vigil::Brazier<<j)))glow(pt.x,pt.y,3,21,{1.f,.59f*flicker,.13f});
@@ -2845,7 +2953,10 @@ void GameController::render()
                 }
                 // A survey hearth only burns once its party has actually kindled it.
                 const bool hearth=town_depths::surveyFire(object->unused38);
-                const bool burning=!hearth || town_depths::fireBurning(object->unused38,object->active);
+                const int brand=object->unused38;
+                const bool inAsh=m_world.m_vigil&&vigil::fixture(brand)&&vigil::hearth(vigil::slot(brand));
+                const bool burning=inAsh?vigil::lit(m_world.m_vigil->record,vigil::fireId(vigil::area(brand),vigil::slot(brand))):
+                    !hearth || town_depths::fireBurning(brand,object->active);
                 // Types 51 and 65, warmer.
                 // 2.2.16: the frame's fires, for their embers, smoke and crackle (NovaFx.inl), seen or not.
                 if ((object->type == StaticObjectFireStreetLight || object->type == StaticObjectCampfire) &&
@@ -3205,7 +3316,7 @@ void GameController::render()
                     int ceiling=0;
                     for(const auto &s:vigil::sites) {
                         const int dx=std::abs(cellX*200-s.x()),dy=std::abs((cellX%2+cellY*2)*100-s.y());
-                        if(dx<=280 && dy<=260)ceiling=(std::max)(ceiling,int(s.z)+66);
+                        if(dx<=544 && dy<=526)ceiling=(std::max)(ceiling,int(s.z)+136);
                     }
                     if(position[2]<Fixed(ceiling))position[2]=Fixed(ceiling);
                 }
@@ -3317,7 +3428,7 @@ void GameController::render()
         m_shader->setLampResponse(lampResponse);
     }
     float rainFilm=0.f;
-    if(openCountry && !cavernAir && !sealedVault) {
+    if(openCountry && !cavernAir && !sealedVault && !authoredWeather) {
         // Roads and roofs stay dark for about four and a half real minutes after the drops stop.
         int minutes=skyState.minute-45,day=skyState.day;
         if(minutes<0){minutes+=1440;--day;}
@@ -3327,11 +3438,12 @@ void GameController::render()
         if(auto *weatherField=m_world.getField(weatherX,weatherY))
             rainFilm*=1.f-storm::snowShare(weatherField->temperature);
     }
+    if(authoredWeather)rainFilm=ashLand==6?.46f:ashLand==0?.26f:drizzle;
     auto creatureSkyLight=[&](Creature &creature) {
         const auto &p=creature.m_entityData.position;
         // Reflected crypt light must also reach the rig beneath a solid
         // vaulted roof. Leave the ordinary sky contribution above this floor.
-        const int bounce=sealedVault && vigil::vault(vigil::where(p))?116:0;
+        const int bounce=sealedVault && vigil::vault(vigil::where(p))?142:ashLand==1?164:ashLand==0?184:authoredWeather?133:0;
         const int base=(std::max)(bounce,int(m_world.cubeLight(int(p[0]),int(p[1]),int(p[2]-.1f),nullptr,0)));
         if(moonBounce[3]<.002f)return base/255.f;
         const auto eye=creature.sightPosition();
@@ -5040,8 +5152,10 @@ void GameController::render()
         // "!"): someone who keeps a place, at their post and awake, wears its sign instead (RoleIcons.h):
         // steady, turned to the camera, about 0.7 blocks wide. News they carry shows as a small gold "!"
         // beside it; their grey "?" is left out. Alpha's own class sign below is not drawn over them.
+        // The Keeper's final gesture should have neither the role sign nor the fallback class lens.
+        const bool keeperInFinale = vigil::endingMs > 0 && data.questZone[2] == vigil::tag(20, vigil::FirstNPC);
         bool roleShown = false;
-        if (data.hostilityType == HostilityFriendlyNpc && m_player && creature != m_player && creature->m_drawFade > .5f) {
+        if (!keeperInFinale && data.hostilityType == HostilityFriendlyNpc && m_player && creature != m_player && creature->m_drawFade > .5f) {
             const auto gap = plasma::Vector<3, float>(data.position - m_player->m_entityData.position);
             const bool inRange = gap.squaredLength() < rumors::MarkerRange * rumors::MarkerRange;
             const int state = inRange ? rumors::marker(*this, *creature) : 0;
@@ -5086,7 +5200,7 @@ void GameController::render()
         // The sign over a friendly creature's head (hostility type 3): by its class (0x80..0x82, 0x83,
         // 0x89), or the quest mark (sprite 2315) when the region of its home zone holds a mission near the
         // player's level, green until the zone is discovered.
-        if (data.hostilityType == HostilityFriendlyNpc && !roleShown && ecology::role(data.questZone[2])==ecology::None && legacy::memorial(*creature)==legacy::Regular) {
+        if (!keeperInFinale && data.hostilityType == HostilityFriendlyNpc && !roleShown && ecology::role(data.questZone[2])==ecology::None && legacy::memorial(*creature)==legacy::Regular) {
             plasma::Vector<4, float> signColor(1.0f, 1.0f, 1.0f, 1.0f);
             Sprite *sign = 0;
             if (data.classType == ClassItemVendor || data.classType == ClassWeaponVendor ||
@@ -6383,6 +6497,7 @@ void GameController::render()
         arena_view::draw(*this); // patch 740: the colosseum's screen, a traveler's challenge and the bout's banners (ArenaView.inl)
         cook_pot::draw(*this); // 2.2.223: the cooking pot screen (CookingPotView.inl), while open
         sea_ships::draw(*this); // 2.2.12: the shipwright's yard and the helm line (SeaShipsView.inl)
+        if(m_world.m_vigil)vigil::panelDraw(*this);
         if (m_gameMenuOpen) {
             // The portraits restore 3D depth testing. A text-only overlay
             // has no panel triangles to disable it before the outlined glyphs.
@@ -7550,6 +7665,8 @@ bool GameController::isCameraAtFocus()
 #include "cube/ScarThreshold.h"
 #include "cube/widgets/InventoryWidget.h"
 #include "CookGiveView.inl" // 2.2.11: a village cook's give slot
+#include "VigilObjects.inl"
+#include "VigilPanels.inl"
 #include "WaystoneView.inl" // patch 712: the waystone menu and the teleport
 #include "ArenaView.inl" // patch 740: the colosseum's screen, challenge card and banners
 #include "CookingPotView.inl" // 2.2.223: the cooking pot screen

@@ -39,14 +39,7 @@ void Plan::shrines() {
                 beam(s*22,-79,10+j,s*(12-j),-69+j,2+j,timber,0,BlockTree);
             if(!night)lamp(s*7,-13,4);
         }
-        // The first crystal lizard sits in a cold side pocket behind the bend.
-        fissure(61,-81,14,20,true);
-        for(int k=0;k<8;++k) {
-            int x=46+k*4,y=-70+int(grain(k,31)%6);
-            beam(x,y,0,x+3,y-1,6+k%5,0x88bdda,1);
-            dot(x+3,y-1,7+k%5,0xe8fcff);
-        }
-        light(56,-69,3,true);
+        // The cold hollow lies beside the stream, below the cliff.
         arch(0,-81,0,9,15,false,night);
         for(int side:{-1,1}) {
             box(side*9,-82,0,3,1,14,timber);
@@ -60,9 +53,7 @@ void Plan::shrines() {
         break;
     }
     case 1: {
-        // The sunken ash circle and its five thrones occupy the living end
-        // of the shrine. There are two ways around the tall central seat.
-        for(int q=6;q<=19;q+=3)disk(-12,56,-1,q,1,q%2?p.wall:p.rock,1,BlockRoad);
+        // The central seat is seen first from the descent.
         for(int n=0;n<5;++n) {
             int x=-30+n*13,y=14+abs(n-2)*6;
             int z=level(x,y);
@@ -88,10 +79,8 @@ void Plan::shrines() {
                 dot(x,71,z,glaze(timber,p.rock));
             }
         }
-        // Narrow road outside the shrine leading to the lone swordsman.
-        tower(-80,-18,12,33,true);
+        // A tower above the point where the roof walk comes back.
         spire(-71,37,10,41);
-        bridge(-67,23,12,22,3,false);
         facade(0,-82,0,29,31,true);
         for(int y:{-65,-43,-19,6,32,65})rib(0,y,0,33,24);
         for(int a:{-16,16}) {
@@ -201,25 +190,11 @@ void Plan::shrines() {
         break;
     }
     case 6: {
-        for(int k=0;k<3;++k) {
-            const auto b=brazier(k);
-            const int x=b.x,y=b.y-8;
-            for(int h=0;h<25;++h) {
-                int w=h<3?6:h>21?5:4;
-                disk(x,y,h,w,1,h%6?p.wall:p.edge,2);
-            }
-            for(int d:{-1,1}) {
-                post(x+d*3,y+4,0,25,p.rock);
-                tapers(x+d*5,y+4,0,3);
-            }
-            disk(x,y,25,6,2,p.rock,2);
-            disk(x,y,27,4,1,iron);
-            light(x,y+4,4);
-        }
         for(int s:{-1,1}) {
             for(int j=0;j<6;++j) {
                 int x=s*(12+j*7),y=23+int(grain(j,s)%17);
-                foliage(x,y,15+j,0x586c39);
+                if(!alley(i,x,y)&&j+s!=1)
+                    foliage(x,y+j*s,9+int(grain(x,y)%18),j%3?0x586c39:0);
             }
             colonnade(35*s,-52,8,4,12,true);
             for(int k=0;k<6;++k) {
@@ -267,7 +242,11 @@ void Plan::undercroft() {
                 lamp(x,y,level(x,y)+4);
                 light(x,y,level(x,y)+3);
             }
-            for(int y:{-63,-42,-27})light(s*8,y,6);
+            for(int y:{-63,-42,-27}) {
+                box(s*35,y,0,1,1,5,p.wall);
+                dot(s*35,y,5,candle);
+                light(s*35,y,6);
+            }
             rock(s*23,-80,9,32,-s*6);
         }
         for(int y=-78;y<=52;y+=15)rib(0,y,0,37,y<0?26:17);
@@ -302,8 +281,11 @@ void Plan::undercroft() {
             colonnade(73*s,-32,5,5,7,true,true);
             for(int j=0;j<7;++j) {
                 int x=(22+3*j)*s,y=-80+3*j;
-                beam(x,y,0,x-6*s,y-1,9+j,bone);
-                beam(x-6*s,y-1,9+j,x-9*s,y-1,11+j,bone);
+                int high=7+j+(s>0?j%3:0);
+                RGB ribStone=glaze(p.rock,bone,j%3==0?2:1);
+                if((j+s)%4==0)high/=2;
+                beam(x,y,0,x-6*s,y-1,high,ribStone);
+                if(high>=9)beam(x-6*s,y-1,high,x-9*s,y-1,high+2,ribStone);
             }
         }
         colonnade(0,68,8,5,10,false,true);
@@ -544,8 +526,15 @@ void Plan::lothric() {
         // The climb starts on the far side of the east court. Its return
         // projects over the arena, stopping ten blocks beside the wyvern.
         for(int x=10;x<=35;++x) {
-            box(x,-48,7,0,2,1,x%6?glaze(slate,p.rock):iron);
-            if(x%5==0)box(x,-48,6,0,2,1,iron);
+            RGB tread=(x%6)?glaze(p.wall,p.edge):glaze(iron,p.wall);
+            box(x,-48,7,0,2,1,tread);
+            for(int side:{-1,1}) {
+                int y=-48+2*side;
+                dot(x,y,7,(x+side)%7?p.edge:p.rock);
+                if(x>31)post(x,y,x-32,6,p.wall);
+                if((x+side)%8==0)dot(x,y-side,7,glaze(ash,p.wall));
+            }
+            if(x==10)box(x,-48,7,0,2,1,p.inlay);
         }
         for(int s:{-1,1}) {
             for(int x=36;x<=55;++x) {
@@ -705,10 +694,17 @@ void Plan::farLands() {
         for(int s:{-1,1}) {
             spire(46*s,24,10,24,-s*11);
             for(int n=0;n<7;++n) {
-                int x=s*(37+n%3*4),y=-70+n*11;
-                rock(x,y,8,20+n*2,s*4);
-                beam(x,y,0,x+s*4,y+7,27,timber,1,BlockTree);
-                beam(x+s*4,y+7,27,x-s*32,y-4,39,timber,2,BlockTree);
+                int x=s*(37+int(grain(s,n)%12)),y=-71+n*11+int(grain(n,s)%5);
+                int fork=19+int(grain(x,y)%18);
+                rock(x,y,8,fork-6,s*4);
+                beam(x,y,0,x+s*4,y+7,fork,timber,1,BlockTree);
+                int reach=6+int(grain(y,x)%26);
+                beam(x+s*4,y+7,fork,x-s*reach,y-4,31+n*2,glaze(timber,slate),2,BlockTree);
+                if(n%3==1) {
+                    int u=x+s*13;
+                    beam(u,y,level(u,y),u-s*17,y+5,fork+13,p.rock,3);
+                    beam(u-s*17,y+5,fork+13,u-s*9,y+4,fork+16,p.wall,1);
+                }
                 if(n%2==0)brazierCup(x-4*s,y,0,3);
             }
             for(int k=0;k<8;++k) {
@@ -761,7 +757,10 @@ void Plan::farLands() {
                 pillar(side*34,y,0,32,2);
                 tapers(32*side,y,1,5);
             }
-            for(int n=0;n<5;++n)foliage(19*side,43-n*11,12+n,0x935355);
+            for(int n=0;n<5;++n) {
+                int x=side*(19+int(grain(side,n)%9)),y=42-n*11;
+                if(!alley(i,x,y)&&n%3!=1)foliage(x,y,6+n,0x854650);
+            }
         }
         // A scorched bridge on the left serves the dragon mechanism. Both
         // ends join dry ground. Its diagonal wing is a trail of burnt tiles.
@@ -814,24 +813,29 @@ void Plan::farLands() {
         for(int side:{-1,1}) {
             for(int n=0;n<5;++n) {
                 int x=side*(17+n*13),y=-87+int(grain(side,n)%6);
-                if(n!=1 && n!=3)spire(x,y,5+n%3,13+6*n,side*(8+n));
+                if(n!=1 && n!=3) {
+                    int u=side*(86+n*8),v=-121+n*4;
+                    if(n==2)v+=17;
+                    spire(u,v,4+int(grain(u,v)%4),7+int(grain(side,n)%7),side*(2+n));
+                }
                 else {
-                    int h=n*3+4;
+                    int h=n+2;
                     for(int j=-5;j<=5;++j)
                         post(x+j,y,0,h-abs(j)+int(grain(j,n)%3),glaze(ash,p.rock,2));
                     beam(x-4,y,h,x+5,y+4,h+5,p.wall,1);
                 }
-                rock(x-side*5,y,10,13+n,side*6);
+                rock(x-side*5,y,9,3+n,side*3);
             }
             for(int k=0;k<12;++k) {
                 int x=side*(34+int(grain(k,7)%38)),y=27-8*k;
                 grave(x,y,2+k%4,2*-side);
             }
-            pillar(side*18,39,0,17,2);
-            beam(side*18,39,15,side*9,39,21,p.wall,1);
+            int crown=side<0?8:13;
+            pillar(side*29,55,0,crown,2);
+            beam(side*29,55,crown-2,side*22,55,crown+3,p.wall,1);
         }
-        arch(31,-67,0,8,14,false,true);
-        facade(-44,2,0,18,25,false);
+        arch(87,-57,level(87,-57),8,14,false,true);
+        facade(-94,2,level(-94,2),18,25,false);
         for(int k=0;k<140;++k) {
             int x=int(grain(k,7)%67)-33,y=-79+int(grain(k,1)%65);
             if(!court(x,y))box(x,y,0,1,1,1+k%2,p.wall);
@@ -845,75 +849,7 @@ void Plan::farLands() {
 // skyline around the eclipse. A traveler should be able to identify the
 // side of a gate from its approach before the destination text appears.
 void Plan::sideRoutes() {
-    for(const auto &q:ways.d) {
-        if(q.id<0)continue;
-        int sign=(q.number%2)?1:-1;
-        auto x=[&](int forward,int side){return q.dx*forward-q.dy*side;};
-        auto y=[&](int forward,int side){return q.dy*forward+q.dx*side;};
-        int u=x(88,8*sign),v=y(88,8*sign);
-        if(i==0 || i==17 || i==4 || i==6 || i==21) {
-            grave(u,v,5,-sign);
-            grave(x(83,11*sign),y(83,11*sign),4);
-        } else if(i==8 || i==25 || i==28) {
-            rock(u,v,3,8,3*sign,i==28);
-        } else if(i==7 || i==11) {
-            cages(u,v,0,1,false);
-        } else {
-            pillar(u,v,0,8,1);
-            post(u,v,8,14,iron);
-            dot(u,v,11,palettes[q.id].inlay);
-        }
-        if(q.dx) {
-            for(int n=0;n<5;++n) {
-                int a=79-n*4,b=4+n*3;
-                int at=x(a,b*sign),bt=y(a,b*sign);
-                int z=level(at,bt);
-                post(at,bt,z-1,z+n/2,n%3?p.rock:p.wall);
-                if(n==1)light(at,bt,z+2,i==9||i==22||i==28);
-            }
-        }
-    }
     switch(i) {
-    case 0:case 17:
-        // A dry turn behind the cataract opens onto the crystal hollow.
-        rock(59,-52,6,16,4,true);
-        rock(79,-52,6,18,-6,true);
-        beam(59,-52,11,78,-52,16,p.rock,2);
-        for(int j=0;j<10;++j) {
-            int u=55+j,v=-49+j%3,h=5+j%4;
-            beam(u,v,0,u+2,v-2,h,0x73a3bb);
-            dot(u+2,v-2,h+1,0xbdedff);
-        }
-        light(67,-50,3,true);
-        break;
-    case 2:case 14: {
-        // The split corpse draped over the crenellations. One folded
-        // wing is still attached. A row of pale ribs marks the old stair.
-        const int s=i==2?-1:1;
-        const RGB hide=i==2?0x64584c:0x544044;
-        for(int j=0;j<30;++j) {
-            int x=s*(28+j),y=37-j/3,z=9+(j<18?j/2:9-(j-18)/2);
-            disk(x,y,z,3,4,hide);
-            post(x,y,z+3,z+5+j%3,bone);
-            if(j%3==0) {
-                beam(x,y-2,z+1,x-s*4,y-6,z-4,bone);
-                beam(x-s*4,y-6,z-4,x-s*3,y-6,z-7,p.edge);
-            }
-        }
-        for(int k=0;k<24;++k) {
-            int y=31-k,x=s*(45+k/2);
-            beam(x,y,18+k/2,x+s*(18-k/2),y,11+k/4,k%6?hide:p.rock);
-            if(k%6==0)beam(x,y,18+k/2,x+s*(23-k/2),y-4,10+k/4,bone);
-        }
-        box(26*s,37,8,3,3,3,hide);
-        box(22*s,38,7,2,2,2,p.wall);
-        for(int d:{-1,1}) {
-            beam(26*s,37+2*d,11,31*s,38+5*d,17,bone);
-            dot(24*s,37+3*d,9,i==2?0x272331:0xff8742);
-            dot(21*s,38+d,6,bone);
-        }
-        break;
-    }
     case 3:
         // Narrow handcart with an iron rim beside the hanging road.
         for(int s:{-1,1})for(int d=-3;d<=3;++d)

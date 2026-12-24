@@ -61,7 +61,7 @@ bool converse(Record &r,int i,int k,int choice) {
     case 27:
         if(k==Secondary) {
             if((q&Delivered)&&!(q&(Pardon|Refuse)))q|=choice?Refuse:Pardon;
-        } else if(r.bosses&bit(28))q|=Pardon;
+        }
         break;
     }
     return story!=r.story||quests!=q;

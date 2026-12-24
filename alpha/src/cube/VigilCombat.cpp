@@ -63,6 +63,17 @@ Vec rotated(const Vec &v,float radians) {
     return v*std::cos(radians)+turn(v)*std::sin(radians);
 }
 float dot(const Vec &a,const Vec &b) {return a[0]*b[0]+a[1]*b[1];}
+float faceYaw(float current,float target,int milliseconds,bool guest) {
+    // Opposite players often occupy the same attack chain. The signed
+    // shortest arc also turns at 180 degrees, where asin(sin(delta)) stalls.
+    if(milliseconds<=0)return current;
+    const float arc=std::remainder(target-current,360.f);
+    const float dt=float((std::clamp)(milliseconds,0,80));
+    const float cap=(guest?1.08f:1.32f)*dt;
+    const float follow=1.f-std::exp(-(guest?.027f:.042f)*dt);
+    const float step=std::abs(arc)<.05f?arc:arc*follow;
+    return std::remainder(current+(std::clamp)(step,-cap,cap),360.f);
+}
 bool floorUnder(World &w,const Point &center,const Body &e) {
     const Fixed z=center[2]-Fixed(.5f*e.appearance.size[2]);
     for(int i=0;i<3;++i)
@@ -161,6 +172,34 @@ struct Footprint {
     }
 };
 
+// Cap the body before the 32-block rescue boundary, not the attack. A
+// supported target on the outer lip still gets the telegraph and impact.
+// Never extend the impact past a blocked gate or unsupported end of a path.
+template<class Clearance>
+Point travelRoute(Footprint &field,Move move,const Point &start,const Point &launch,
+                  const Vec &dir,float reach,float body,int site,bool bounded,Clearance open) {
+    const auto &area=sites[site];
+    const Point center(area.x(),area.y()-48,area.z);
+    const float limit=bounded?(std::max)(31.25f,distance(start,center)):0.f;
+    Point landing=start,contact=start;
+    for(float i=.45f;i<=reach+.1f;i+=.45f) {
+        const Point step=start+Point(dir*i);
+        const int state=open(step);
+        if(state<0)break;
+        if(!state)continue;
+        contact=step;
+        if(!bounded || distance(step,center)<=limit)landing=step;
+    }
+    const float length=distance(start,contact);
+    if(move==Rush || move==Rampage)
+        field.put(Stamp::Bar,launch,dir,length+body+1.f,(move==Rush?1.22f:2.25f)+body*.5f);
+    else field.put(Stamp::Disc,launch+Point(dir*length),dir,body+(move==Dive?4.9f:3.4f));
+    return landing;
+}
+Point travelFrame(const Point &start,const Point &destination,Move move,float t) {
+    const float height=move==Dive?4.9f:move==Pounce?2.4f:0.f;
+    return start+Point(Vec(destination-start)*flightDistance(t))+Point(0,0,height*4.f*t*(1.f-t));
+}
 bool player(const Creature *c) {
     return c && c->m_entityData.hostilityType==HostilityPlayer && cube::foe::targetable(*c);
 }
@@ -227,7 +266,6 @@ void loose(World &w,Creature &actor,Creature &victim,ServerUpdates &out,
 
 // Hand timing offsets in milliseconds. Heavy bodies commit longer. Fury
 // chains shorten their recovery between swings and yield at the finisher.
-struct Rhythm {int wind,rest;};
 Rhythm cadence(int k,int stage,Move m,unsigned cursor) {
     const bool thrust=m==Pierce || m==Rush || m==Rampage;
     const bool high=m==Crush || m==Sunder;
@@ -276,6 +314,74 @@ Rhythm cadence(int k,int stage,Move m,unsigned cursor) {
     }
 }
 
+Rhythm duration(int t,int stage,Move m,unsigned cursor,bool hot) {
+    const int site=area(t),id=kind(t);
+    const bool lead=principal(t),member=subordinate(t);
+    Rhythm span{motion[m].wind,motion[m].rest};
+    if(m==Rise && !lead)span.wind=410;
+    if(m==Molt)span.wind=id==3?2300:lead?1450:870;
+    if(motion[m].power<=0.f)return span;
+    // Only the approach accelerates in a later phase. Preserve each
+    // authored recovery window, including the introductory openings.
+    const int pace=site==0?127:stage==3?86:stage==2?93:lead?100:member?116:107;
+    const auto timing=cadence(id,stage,m,cursor);
+    span.wind=(std::max)(330,span.wind*pace/100+timing.wind);
+    span.rest=(std::max)(145,span.rest+timing.rest);
+    if(site==0 && lead)span.rest+=185;
+    if(member)span.rest+=420;
+    if((id==25 && stage==1) || id==175) {
+        if(hot)span.rest=(std::max)(240,span.rest-130);
+        else {span.wind+=180;span.rest+=395;}
+    }
+    return span;
+}
+Repeats repeats(int id,int stage,Move m) {
+    switch(m) {
+    case Hail:case Rain:return {3,470};
+    case Maelstrom:return {3,420};
+    case Flail:return {2,395};
+    case Frenzy:return {1,360};
+    case Ashfall:return {2,510};
+    case Lightning:return {1,570};
+    case VolleyFire:return {2,345};
+    case Inward:return {2,475};
+    case Hammerfall:return {3,285};
+    case Lance:if(id==28)return {1,715};break;
+    case Slash:case Backcut:if(id==29 && stage>=2)return {1,240};break;
+    default:break;
+    }
+    return {0,1};
+}
+float frame(MotionTrack &track,const void *owner,unsigned long long now,int milliseconds,
+            int stage,Move move,int wire,Rhythm span) {
+    // Never mutate the entity or age the clock during after-image draws.
+    // A first sighting, new action or reappearance starts at the observed
+    // byte even in the middle of a long windup.
+    const bool same=track.owner==owner && now>=track.stamp && now-track.stamp<=180 &&
+                    track.move==move && track.stage==stage && wire>=track.wire;
+    if(milliseconds<=0)return same?track.progress:float(wire);
+    const int dt=(std::min)(80,milliseconds);
+    if(!same || !stage || move==Wait || !span.wind) {
+        track={owner,now,int(move),stage,wire,0,float(wire)};
+        return track.progress;
+    }
+    const bool loading=span.rest && wire<160;
+    const float speed=span.rest?(loading?160.f/span.wind:95.f/span.rest):255.f/span.wind;
+    const float boundary=loading?159.f:254.f;
+    // Advance through quantization, but coast for no more than 32 ms on
+    // packet loss. Preserve a monotone clock through a late correction.
+    track.age=wire==track.wire?(std::min)(32,track.age+dt):0;
+    const float ceiling=(std::min)(boundary,wire+32.f*speed);
+    const float target=(std::min)(ceiling,wire+track.age*speed);
+    const float predicted=track.progress+dt*speed;
+    const float corrected=target+(predicted-target)*std::exp(-.030f*dt);
+    float floor=(std::max)(track.progress,wire-23.f*speed);
+    if(span.rest && wire>=160)floor=(std::max)(160.f,floor);
+    track.progress=(std::max)(floor,(std::min)(corrected,ceiling));
+    track.stamp=now;track.wire=wire;
+    return track.progress;
+}
+
 Creature *anchor(World &,int);
 struct Fight final : Behavior {
     // No owning fields. Native Spawn and Creature destroy a Behavior through
@@ -305,6 +411,10 @@ struct Fight final : Behavior {
     void strike(World &,Creature &,Creature &,ServerUpdates &,bool=false);
     void residual(World &,Creature &,ServerUpdates &,int);
     void clear(Creature &);
+    void clock(Body &e,Rhythm interval) {
+        wind=interval.wind;rest=interval.rest;
+        e.manaCubeCount=spanWord(interval);
+    }
     bool company(World &,Creature &,int,ServerUpdates &);
     void accent(World &,Creature &,int,ServerUpdates &);
     void signature(World &,Creature &,Creature &,int,ServerUpdates &);
@@ -365,7 +475,7 @@ void Fight::clear(Creature &c) {
     auto &e=c.m_entityData;
     // Campaign enemies cannot earn XP. Their otherwise idle network field
     // carries the attack for rig-specific fingers, tail and weapon response.
-    move=Wait;e.xp=Wait;elapsed=wind=rest=0;trail=0;field.count=0;
+    move=Wait;e.xp=Wait;elapsed=0;clock(e,{0,0});trail=0;field.count=0;
     e.currentAbility=AbilityNone;e.binaryToggles.faceAim=false;
     e.acceleration={0.f,0.f,0.f};
     gesture(e,Pose::Idle);
@@ -522,14 +632,10 @@ void Fight::shape(World &w,Creature &c,Creature &target,Move m) {
         // Sample the body's route now. Keep the last supported landing short
         // of a ledge, and stop the charge on the near side of a closed gate.
         const float reach=(std::min)(d+(m==Rush?2.f:0.f),motion[m].range+body);
-        for(float i=.45f;i<=reach+.1f;i+=.45f) {
-            const Point step=start+Point(dir*i);
-            if(w.isBlocked(step,e.appearance.size,true))break;
-            if(floorUnder(w,step,e))destination=step;
-        }
-        const float distanceRun=distance(start,destination);
-        if(m==Rush || m==Rampage)bar(launch,dir,distanceRun+body+1.f,(m==Rush?1.22f:2.25f)+body*.5f);
-        else blast(launch+Point(dir*distanceRun),body+(m==Dive?4.9f:3.4f));
+        destination=travelRoute(field,m,start,launch,dir,reach,body,site,boss || member,[&](const Point &step){
+            if(w.isBlocked(step,e.appearance.size,true))return -1;
+            return floorUnder(w,step,e)?1:0;
+        });
         break;
     }
     case Torrent:arc(body+14.f,.67f);break;
@@ -587,28 +693,13 @@ void Fight::begin(World &w,Creature &c,Creature &target,ServerUpdates &out,Move 
     move=m;e.xp=m;focus=target.m_id;
     e.binaryToggles.faceAim=true;e.attackRotation=Vec(aim-e.position);
     gesture(e,motion[m].pose);
-    wind=motion[m].wind;rest=motion[m].rest;
-    if(motion[m].power>0.f) {
-        // The opening teaches readable actions. Later phases shorten the
-        // approach, not the window a player earns after evading a big swing.
-        const int pace=site==0?127:phase==3?86:phase==2?93:boss?100:member?116:107;
-        const auto timing=cadence(id,phase,m,cursor);
-        wind=(std::max)(330,wind*pace/100+timing.wind);
-        rest=(std::max)(145,rest+timing.rest);
-        if(site==0 && boss)rest+=185;
-        if(member)rest+=420;
-        if((id==25 && phase==1) || id==175) {
-            const bool hot=(w.getClock()/6100)%2==int(id==175);
-            if(hot)rest=(std::max)(240,rest-130);
-            else {wind+=180;rest+=395;}
-        }
-    }
+    const auto span=duration(e.questZone[2],phase,m,cursor,(w.getClock()/6100)%2==int(id==175));
+    clock(e,span);
     const Vec ink=tint(site);
     switch(m) {
     case Rise:case Molt:
-        if(!boss)wind=m==Rise?410:870;
         if(id==3 && m==Molt) {
-            wind=2300;pool=0;wipe=0;
+            pool=0;wipe=0;
             e.velocity=e.retreat=e.acceleration=Vec(0,0,0);
             c.m_foe.staggered=false;
             // Old missiles may not follow the party through the court.
@@ -676,12 +767,11 @@ void Fight::begin(World &w,Creature &c,Creature &target,ServerUpdates &out,Move 
     }
 }
 void Fight::rush(World &w,Body &e,ServerUpdates &out) {
-    const int flight=move==Dive?530:move==Rush?315:395;
+    const int flight=flightTime(move);
     const int air=elapsed-(wind-flight);
     if(air<0)return;
     const float t=std::clamp(float(air)/flight,0.f,1.f);
-    const float height=move==Dive?4.9f:move==Pounce?2.4f:0.f;
-    Point next=start+Point(Vec(destination-start)*t)+Point(0,0,height*4.f*t*(1.f-t));
+    const Point next=travelFrame(start,destination,move,t);
     const Vec d(next-e.position);
     const int steps=int(d.length()/.43f)+1;
     const Point from=e.position;
@@ -690,7 +780,7 @@ void Fight::rush(World &w,Body &e,ServerUpdates &out) {
         if(w.isBlocked(step,e.appearance.size,true)) {
             // A player pulling a door shut or a low ceiling can interrupt a
             // leap after the target reticle was placed. Never hit through it.
-            move=Stagger;e.xp=Stagger;wind=740;rest=elapsed=0;field.count=0;
+            move=Stagger;e.xp=Stagger;clock(e,{740,0});elapsed=0;field.count=0;
             gesture(e,Pose::Recoil);
             sound(out,e.position,SoundSmash1,.71f);
             return;
@@ -988,21 +1078,9 @@ void Fight::signature(World &w,Creature &c,Creature &victim,int prior,ServerUpda
         if(distance(e.position,victim.m_entityData.position)>2.3f && distance(to,home(e))<27.f &&
            floorUnder(w,to,e) && !w.isBlocked(to,e.appearance.size,true))e.position=to;
     }
-    int count=0,spacing=0;
-    switch(move) {
-    case Hail:case Rain:count=3;spacing=470;break;
-    case Maelstrom:count=3;spacing=420;break;
-    case Flail:count=2;spacing=395;break;
-    case Frenzy:count=1;spacing=360;break;
-    case Ashfall:count=2;spacing=510;break;
-    case Lightning:count=1;spacing=570;break;
-    case VolleyFire:count=2;spacing=345;break;
-    case Lance:if(id==28){count=1;spacing=715;}break;
-    case Slash:case Backcut:
-        if(id==29 && phase>=2){count=1;spacing=240;}
-        break;
-    default:return;
-    }
+    if(move==Inward || move==Hammerfall)return; // floor waves use their own marks below
+    const auto beats=repeats(id,phase,move);
+    const int count=beats.count,spacing=beats.spacing;
     for(int i=1;i<=count;++i) {
         const int due=wind+i*spacing;
         if(prior>=due || elapsed<due-spacing)continue;
@@ -1124,8 +1202,8 @@ void Fight::proceed(World &w,Creature &c,Creature &target,ServerUpdates &out,int
     // attack with enough time to move out of its radius.
     if((move==Inward || move==Hammerfall) && elapsed>=wind) {
         const bool cold=move==Inward;
-        const int echoes=cold?2:3;
-        const int spacing=cold?475:285;
+        const auto beats=repeats(id,phase,move);
+        const int echoes=beats.count,spacing=beats.spacing;
         for(int i=1;i<=echoes;++i) {
             const int due=wind+i*spacing;
             if(elapsed<due && due-elapsed>spacing)break;
@@ -1205,12 +1283,14 @@ bool Fight::company(World &w,Creature &c,int ms,ServerUpdates &out) {
         e.acceleration=e.velocity=e.retreat=Vec(0,0,0);e.attackRotation=a.attackRotation;
         e.binaryToggles.faceAim=true;e.rotation=a.rotation;
         e.buildingModel=a.buildingModel;e.interactionState=a.interactionState;e.xp=a.xp;
+        e.manaCubeCount=a.manaCubeCount;
         c.m_opponentId=lead->m_opponentId;
         return true;
     }
     if(entrance && choir) {
         e.velocity=e.retreat=e.acceleration=Vec(0,0,0);
         e.buildingModel=a.buildingModel;e.interactionState=a.interactionState;e.xp=a.xp;
+        e.manaCubeCount=a.manaCubeCount;
         return true;
     }
     if(choir && (Pose(e.buildingModel)==Pose::Waken || Pose(e.buildingModel)==Pose::Transform))clear(c);
@@ -1296,7 +1376,7 @@ bool Fight::Update(Creature *actor,World *world,int dt,ServerUpdates *updates) {
     if(move==Brace && e.mp>.001f && (e.blockPower<=0.f || e.actionLockTime>0)) {
         const bool broken=e.blockPower<=0.f;
         begin(w,c,*enemy,out,Stagger);
-        wind=broken?740:340;
+        clock(e,{broken?740:340,0});
         return true;
     }
     if(move==Stagger) {proceed(w,c,*enemy,out,ms);return true;}
@@ -1362,10 +1442,43 @@ bool Fight::Update(Creature *actor,World *world,int dt,ServerUpdates *updates) {
     return true;
 }
 #ifdef CUBE_SERVER
+bool edgeSweep(int &paths,int &contacts,int &airborne) {
+    const Point center(sites[0].x(),sites[0].y()-48,sites[0].z);
+    bool good=true;
+    paths=contacts=airborne=0;
+    for(Move move:{Rush,Rampage,Pounce,Dive})for(int n=0;n<16;++n) {
+        const Vec dir=rotated(Vec(0,1,0),n*Tau/16.f);
+        const Point from=center+Point(dir*24.f),victim=center+Point(dir*32.8f);
+        const float reach=move==Rush?10.8f:8.8f;
+        auto free=[](const Point &){return 1;};
+        Footprint field;
+        const Point end=travelRoute(field,move,from,from,dir,reach,1.f,0,true,free);
+        ++paths;
+        if(field.touches(victim,.42f))++contacts;
+        good&=distance(end,center)>30.75f && distance(end,center)<=31.251f;
+        for(int i=0;i<=20;++i) {
+            const Point p=travelFrame(from,end,move,i*.05f);
+            good&=distance(p,center)<=31.251f;
+            if(i==10 && float(p[2]-from[2])>2.f)++airborne;
+            if(i==20)good&=distance(p,end)<.001f && p[2].raw==from[2].raw;
+        }
+        field.count=0;
+        const Point open=travelRoute(field,move,from,from,dir,reach,1.f,0,false,free);
+        good&=distance(open,center)>32.f && field.touches(victim,.42f);
+        field.count=0;
+        const Point stop=travelRoute(field,move,from,from,dir,reach,1.f,0,true,
+            [&](const Point &p){return distance(p,from)>=1.f?-1:1;});
+        good&=distance(stop,from)<1.f && !field.touches(victim,.42f);
+        field.count=0;
+        const Point back=travelRoute(field,move,end,end,dir*(-1.f),7.f,1.f,0,true,free);
+        good&=distance(back,center)<25.f && field.touches(from,.42f);
+    }
+    return good && paths==64 && contacts==paths && airborne==32;
+}
 bool sample(const Creature &c,Sample &out) {
     auto *fight=dynamic_cast<const Fight *>(c.m_behavior);
     if(!fight)return false;
-    out={fight->move,fight->elapsed,fight->wind,fight->focus,fight->wipe};
+    out={fight->move,fight->elapsed,fight->wind,fight->focus,fight->wipe,fight->rest};
     return true;
 }
 #endif
@@ -1517,7 +1630,7 @@ void counter(World &w,Creature &target,Creature &attacker,const HitPacket &h,Ser
     }
     if(interrupt) {
         state->begin(w,target,attacker,out,fight::Stagger);
-        state->wind=s==28?2400:s==12?1270:840;
+        state->clock(target.m_entityData,{s==28?2400:s==12?1270:840,0});
     }
 }
 float wound(World &w,Creature &target,Creature *attacker,float damage,bool charged) {
@@ -1627,7 +1740,7 @@ void hazards(World &w,const std::list<Creature *> &players,int ms,ServerUpdates 
         const int x=int(foot[0]),y=int(foot[1]),s=district(x/256,y/256);
         auto &cd=p->m_skillCooldowns;
         const auto found=cd.find(Exposure);
-        if(s<0 || !hazard(s,x,y) || std::abs(float(foot[2]-sites[s].z))>1.6f ||
+        if(s<0 || !hazard(s,x,y) || std::abs(float(foot[2]-Fixed(ground(x,y))))>1.6f ||
            !(e.flags&(1<<CreatureFlagOnGround)) || e.rollTime>0) {
             if(found!=cd.end())cd.erase(found);
             continue;

@@ -31,6 +31,49 @@ inline int openDrop(World &w,int x,int y,int surface) {
     }
     return drop;
 }
+// Several walkable campaign beds use a tinted surface instead of swimming
+// water. Sample the loaded floor on the same lattice as the native survey.
+// A lower bank should fade under a bridge, and a distant vault stays dry.
+struct PaintedWater {
+    acoustics::Source seep,bank;
+    void sample(int i,const Field &column,int x,int y,int ear,int dx,int dy) {
+        const int z=column.m_groundZ,k=z-column.m_baseZ;
+        if(k<0 || k>=column.m_size || std::abs(z-ear)>28)return;
+        const auto &site=vigil::sites[i];
+        const int u=x-site.x(),v=y-site.y(),h=z+1-site.z;
+        if(std::abs(u)>=vigil::Reach || std::abs(v)>=vigil::Reach)return;
+        const int tile=column.m_blocks[k].blockType();
+        const float a=float(dx),b=float(dy),c=float(z-ear);
+        switch(i) {
+        case 6:case 12:case 22: // marsh edges and open cracks in the ice
+            if(tile==BlockBuilding && vigil::hazard(i,x,y)) {
+                if(i==12)seep.offer(a,b,c,23.f,.52f);
+                else bank.offer(a,b,c,27.f,.19f);
+            }
+            break;
+        case 8: // the lake road, excluding the hot rock and ballista shelf
+            if(tile==BlockRock && h>=-2 && h<=5 && v>=-156 && v<=152 &&
+               u*u+(v+48)*(v+48)>32*32 && vigil::onFootpath(i,u,v)) {
+                bank.offer(a,b,c,34.f,.36f);
+                seep.offer(a,b,c,17.f,.18f);
+            }
+            break;
+        case 9: // the river below the long bridge, away from the upper city
+            if(tile==BlockRock && v>208 && h<=-24 && vigil::onFootpath(i,u,v))
+                bank.offer(a,b,c,36.f,.19f);
+            break;
+        case 26: // flooded streets and the painted pool under the mausoleum
+            if((u>=-47 && u<=51 && v>=-70 && v<=-35 && h==0 && tile==BlockBuilding) ||
+               (h<=-5 && v>=-128 && v<=72 && tile==BlockRock && vigil::onFootpath(i,u,v)))
+                bank.offer(a,b,c,27.f,.19f);
+            break;
+        case 28: // glints in the wet stone of the chasm
+            if(tile==BlockRock && h==0 && u*u+(v+48)*(v+48)<30*30)
+                seep.offer(a,b,c,24.f,.38f);
+            break;
+        }
+    }
+};
 inline void survey(GameController &g,acoustics::Soundscape &s) {
     auto &w=g.m_world;
     const auto &p=g.m_player->m_entityData.position;
@@ -72,11 +115,14 @@ inline void survey(GameController &g,acoustics::Soundscape &s) {
     // Block-only scans never survey, stream or generate a missing zone.
     const bool coast=s.outdoors && !s.submerged && std::abs(ear)<=24 && w.m_livingGeography &&
         sea::column(w.m_generationSeed,x,y).c<sea::Line+.08f;
+    const int district=w.m_vigil?vigil::where(p):-1;
+    PaintedWater painted;
     auto probe=[&](int dx,int dy) {
         const int sx=x+dx,sy=y+dy;
         auto *local=w.zone(sx/256,sy/256);
         const Field *column=local?w.getField(sx,sy,local):nullptr;
         if(!column || !column->m_size)return;
+        if(district>=0 && !s.submerged)painted.sample(district,*column,sx,sy,ear,dx,dy);
         // Only a meeting of real salt water and dry land makes a breaker. An
         // unloaded neighbor, an inland stream, or the middle of the sea stays quiet.
         if(coast && !local->riverWater(sx,sy) && w.getBlock(sx,sy,0,local).blockType()==BlockWater &&
@@ -156,6 +202,19 @@ inline void survey(GameController &g,acoustics::Soundscape &s) {
             s.falls.offer(float(site.x-x)-3*site.du,float(site.y-y)-3*site.dv,dz,range);
         }
     }
+    if(district>=0) {
+        if(vigil::vault(district)||district==8||district==12) {
+            s.underground=true;s.family=-1;
+        }
+        // Native water owns its bearing and mix whenever the survey found it.
+        if(!s.shore.strength && !s.pool.strength && !s.trickle && !s.stream.strength &&
+           !s.brook.strength && !s.rapids.strength && !s.falls.strength) {
+            s.shore=painted.bank;
+            s.trickle=painted.seep.strength;
+            s.trickleDx=painted.seep.dx;s.trickleDy=painted.seep.dy;
+            if(s.underground)s.pool=painted.seep;
+        }
+    }
 }
 inline void step(GameController &g,int ms) {
     auto &s=g.m_fieldSoundscape;
@@ -175,22 +234,6 @@ inline void step(GameController &g,int ms) {
     s.poll-=ms;
     if(s.poll<=0){
         s.poll=520;survey(g,s);
-        if(g.m_world.m_vigil) {
-            const int i=vigil::where(p);
-            // Anchor the native positional loops to the visible water and masonry.
-            if(vigil::vault(i)||i==8||i==12) {
-                s.underground=true;s.family=-1;
-                s.damp=i==8?.42f:.85f;
-                s.trickle=i==8?.18f:i==28?.38f:.52f;
-                s.trickleDx=float(Fixed(vigil::sites[i].x()+(i==8?-25:25))-p[0]);
-                s.trickleDy=float(Fixed(vigil::sites[i].y()-14)-p[1]);
-            }
-            if(i==8||i==6||i==9||i==22||i==26) {
-                s.shore.strength=i==8?.36f:.19f;
-                s.shore.dx=float(Fixed(vigil::sites[i].x())-p[0]);
-                s.shore.dy=float(Fixed(vigil::sites[i].y()-89)-p[1]);
-            }
-        }
     }
     const float master=.01f*g.m_options.soundVolume;
     const float gain=master*(s.submerged?.22f:1.f);

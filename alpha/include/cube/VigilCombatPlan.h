@@ -85,6 +85,40 @@ constexpr Timing motion[]={
     {Pose::Breath,1200,780,9,1.12f}, // Siphon
 };
 static_assert(sizeof motion / sizeof *motion==MoveCount);
+// The host remains authoritative. The render clock can carry movement between
+// network samples, but cannot release an attack before the host's contact byte.
+struct Rhythm {int wind,rest;};
+// Only Vigil enemies use the last field of EntityData (manaCubeCount,
+// signed int, delta bit 47) as an animation clock. They never use player
+// pickups. Keep XP as the move ID and send milliseconds once per change.
+// Old hosts, dormant actors and uninitialized records use nominal timings.
+constexpr int spanWord(Rhythm x) {
+    return x.wind>0 && x.wind<=4095 && x.rest>=0 && x.rest<=4095
+        ? 0x56000000|(x.rest<<12)|x.wind : 0;
+}
+constexpr Rhythm readSpan(int word,Rhythm fallback) {
+    const Rhythm x{word&4095,int((unsigned(word)>>12)&4095u)};
+    return (unsigned(word)>>24)==0x56u && x.wind>0 && (x.rest>0)==(fallback.rest>0)
+        ? x : fallback;
+}
+float faceYaw(float current,float target,int milliseconds,bool guest);
+struct Repeats {int count,spacing;};
+struct MotionTrack {
+    const void *owner=nullptr;
+    unsigned long long stamp=0;
+    int move=-1,stage=-1,wire=-1,age=0;
+    float progress=0;
+};
+Rhythm duration(int tag,int stage,Move move,unsigned cursor,bool hot);
+Repeats repeats(int kind,int stage,Move move);
+float frame(MotionTrack &,const void *owner,unsigned long long now,int milliseconds,
+            int stage,Move move,int wire,Rhythm span);
+constexpr int flightTime(Move m) {return m==Dive?530:m==Rush?315:395;}
+constexpr float flightDistance(float t) {
+    // Retain forward velocity through the middle of a charge. Ease only
+    // the push-off and landing on the existing collision-swept path.
+    return t*(.46f+.54f*t*(3.f-2.f*t));
+}
 struct Pattern {
     Move open[8],late[8],last[8];
     int threshold,finalCut;
@@ -292,8 +326,10 @@ struct Sample {
     int elapsed=0,wind=0;
     long long focus=0;
     int idleMs=0;
+    int rest=0;
 };
 bool sample(const Creature &,Sample &);
+bool edgeSweep(int &paths,int &contacts,int &airborne);
 #endif
 
 static_assert(castSize==CastCount);

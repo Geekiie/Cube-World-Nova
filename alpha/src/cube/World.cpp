@@ -2627,7 +2627,7 @@ std::wstring World::createItemName(const Item &item)
 // looked up once, and a column is recomputed only when it or one of its four neighbours changed
 // in the previous round. An unchanged neighbourhood gives the unchanged value, so skipping it is
 // exact; once nothing changes, the remaining rounds are no-ops and stop.
-static void lightRounds(World &world,int x0,int y0,int x1,int y1,Zone *zone)
+static void lightRounds(World &world,int x0,int y0,int x1,int y1,Zone *zone,bool propagate=true)
 {
     if(x0>=x1 || y0>=y1)return;
     const int w=x1-x0,h=y1-y0,pw=w+2;
@@ -2658,6 +2658,62 @@ static void lightRounds(World &world,int x0,int y0,int x1,int y1,Zone *zone)
             if(block.isSolid())sky=false;
             else if(sky)block.color=plasma::Vector<3,unsigned char>(block.color[0],255,255);
             else block.color=plasma::Vector<3,unsigned char>(block.color[0],0,0);
+        }
+    }
+    // Tall cathedral interiors can contain hundreds of thousands of open
+    // voxels. Solve the identical sixteen rounds by carrying only increases
+    // from the previous round. Use the stock path for sea level, edits and
+    // arbitrary rectangles. Never propagate back into the read-only halo.
+    if(propagate&&world.m_vigil&&zone&&w==256&&h==256) {
+        bool above=true;
+        for(auto *f:fields)if(f&&f->m_size&&f->m_baseZ<=0){above=false;break;}
+        if(above) {
+            struct Cell {int column,height;};
+            std::vector<Cell> edge,next;
+            const int last=h*pw+w;
+            for(int y=1;y<=h;++y)for(int n=y*pw+1;n<=y*pw+w;++n) {
+                auto *f=fields[n];if(!f)continue;
+                for(int j=0;j<f->m_size;++j) {
+                    auto &b=f->m_blocks[j];
+                    if(b.isSolid()||b.color[2]==255)continue;
+                    const int z=f->m_baseZ+j;
+                    int value=(std::max)(lightAt(fields[n-1],z),lightAt(fields[n+1],z));
+                    if(value<255)value=(std::max)({value,lightAt(fields[n-pw],z),lightAt(fields[n+pw],z)});
+                    if(value<255)value=(std::max)({value,lightAt(f,z-1),lightAt(f,z+1)});
+                    b.color[1]=value*85/100;
+                    if(b.color[1]>MinimumBlockLight)edge.push_back({n,z});
+                    else b.color[2]=b.color[1]; // Reads of dim air always return at least MinimumBlockLight.
+                }
+            }
+            for(int round=1;!edge.empty();++round) {
+                for(auto cell:edge) {
+                    auto *f=fields[cell.column];
+                    auto &b=f->m_blocks[cell.height-f->m_baseZ];b.color[2]=b.color[1];
+                }
+                if(round==16)break;
+                next.clear();
+                for(auto cell:edge) {
+                    const int n=cell.column,z=cell.height;
+                    auto *from=fields[n];
+                    const auto value=from->m_blocks[z-from->m_baseZ].color[2]*85/100;
+                    auto spread=[&](int c,int level) {
+                        auto *f=fields[c];if(!f)return;
+                        const int k=level-f->m_baseZ;
+                        if(unsigned(k)>=unsigned(f->m_size))return;
+                        auto &b=f->m_blocks[k];
+                        if(b.isSolid()||b.color[1]>=value)return;
+                        if(b.color[1]==b.color[2])next.push_back({c,level});
+                        b.color[1]=value;
+                    };
+                    if(n%pw>1)spread(n-1,z);
+                    if(n%pw<w)spread(n+1,z);
+                    if(n>pw*2)spread(n-pw,z);
+                    if(n+pw<=last)spread(n+pw,z);
+                    spread(n,z-1);spread(n,z+1);
+                }
+                edge.swap(next);
+            }
+            return;
         }
     }
     std::vector<unsigned char> changed(size_t(w)*h,1),next(size_t(w)*h,0);
@@ -2704,6 +2760,33 @@ static void lightRounds(World &world,int x0,int y0,int x1,int y1,Zone *zone)
         if(!any)break;
     }
 }
+
+#ifdef CUBE_SERVER
+// Used only by the isolated host terrain survey. Compare both buffers
+// with the same fully loaded neighbour ring on each side of a seam.
+bool verifyVigilLight(World &w,Zone *zone) {
+    const int x=zone->m_position[0]*256,y=zone->m_position[1]*256;
+    std::vector<unsigned short> values;
+    lightRounds(w,x,y,x+256,y+256,zone);
+    for(int i=0;i<65536;++i) {
+        auto &f=zone->m_fields[i];
+        for(int j=0;j<f.m_size;++j) {
+            auto &b=f.m_blocks[j];
+            if(!b.isSolid())values.push_back((b.color[1]<<8)|b.color[2]);
+        }
+    }
+    lightRounds(w,x,y,x+256,y+256,zone,false);
+    size_t n=0;
+    for(int i=0;i<65536;++i) {
+        auto &f=zone->m_fields[i];
+        for(int j=0;j<f.m_size;++j) {
+            auto &b=f.m_blocks[j];
+            if(!b.isSolid()&&(n>=values.size()||values[n++]!=((b.color[1]<<8)|b.color[2])))return false;
+        }
+    }
+    return n==values.size();
+}
+#endif
 
 void World::computeLight(int x0, int y0, int x1, int y1, int margin, Zone *zone)
 {
@@ -5006,7 +5089,7 @@ bool World::saveZone(Zone *zone)
     if (!zone->m_modified && zone->m_blockChanges.empty())
         return true;
     std::stringstream key;
-    key << "zone" << zone->m_position[0] << "_" << zone->m_position[1];
+    key << (m_vigil?"nova/ash/terrain3/":"zone") << zone->m_position[0] << "_" << zone->m_position[1];
     BytesIO data;
     Serializer(&data).saveZone(zone);
     const bool deep=zone->m_scarInstance && zone->m_scarPageLoaded;
@@ -5180,8 +5263,8 @@ void World::setup(int seed, const std::string &name, LayoutSource layout, const 
         (layout==LayoutSource::LocalSave && !name.empty() && !vigil::numericConfiguration));
     auto setLivingOrigin = [&]() {
         if(special) {
-            const auto &s=vigil::sites[0];
-            m_spawnPoint={float(s.x()-8),float(s.y()+56),float(s.z)};
+            const auto entry=vigil::grave();
+            m_spawnPoint={float(entry[0]),float(entry[1]),float(entry[2])};
             return;
         }
         if (!m_livingGeography) return;

@@ -4,6 +4,7 @@
 #include "cube/WonderNights.h"
 #include "cube/TravelerIdentity.h"
 #include "cube/WollayResidents.h"
+#include "cube/VigilRuntime.h"
 #include "cube/ElixirItems.h" // patch 748: the apothecary's brewed potions (SettlementCounters.inl)
 #include "cube/MarketSaleBalance.h"
 #include "cube/TownWorkTiming.h"
@@ -2846,7 +2847,8 @@ void wardRaindrops(World &w,const Creature &player,int elapsed,ServerUpdates &ou
     const Point &pos=player.m_entityData.position;
     const int px=int(pos[0]),py=int(pos[1]),pz=int(pos[2]);
     const auto skyState=sky::at(w.m_generationSeed,w.m_day,w.m_time);
-    const float amount=sky::rainfall(skyState,w.m_generationSeed,px,py);
+    const float amount=w.m_vigil?vigil::weather(*w.m_vigil,vigil::where(pos)):
+        sky::rainfall(skyState,w.m_generationSeed,px,py);
     if (amount<.05f) return;
     unsigned tick=unsigned(w.m_clock)/110;
     const float drift=ecology::wind(w.m_generationSeed,px,py,w.m_clock)*amount;

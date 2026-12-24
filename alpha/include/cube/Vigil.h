@@ -27,7 +27,8 @@ int cap(const World &);
 void fixtures(World &,Zone &);
 void enter(World &);
 constexpr int Origin=8396928, Count=30;
-struct Site { const char *name; int col,row,z,level; constexpr int x() const {return Origin+256*col;} constexpr int y() const {return Origin+256*row;} };
+constexpr int SiteRadius=384;
+struct Site { const char *name; int col,row,z,level; constexpr int x() const {return Origin+768*col;} constexpr int y() const {return Origin+768*row;} };
 constexpr Site sites[Count]={
  {"Cemetery of Ash",0,1,109,1},
  {"Firelink Shrine",0,0,132,3},
@@ -64,6 +65,7 @@ struct Link {int a,b;};
 constexpr Link links[]={{0,1},{1,2},{2,3},{3,4},{4,5},{4,6},{6,7},{7,8},{7,9},{9,10},{9,11},{11,12},{2,13},{13,14},{14,15},{13,16},{16,17},{11,18},{18,19},{1,20},{5,21},{21,22},{21,23},{20,24},{24,25},{25,26},{26,27},{27,28},{27,29},{23,24},{13,15}};
 constexpr int Roads=sizeof(links)/sizeof(Link);
 constexpr bool warp(int n){return n==1||n==2||n==17||n==19||n==20||n==23||n==25||n==29||n==30;}
+constexpr bool door(int n){return n==0||n==6||n==8||n==13||n==14||n==22||n==27||n==28;}
 constexpr bool elevator(int n){return n==3||n==10||n==14||n==27;}
 static_assert(Count<=32 && Roads<=32);
 constexpr int Actor=0x56470000;

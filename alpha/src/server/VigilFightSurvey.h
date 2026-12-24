@@ -59,6 +59,7 @@ struct Readback {
         good&=packet.atEnd() && guest.hp==sent.hp && guest.questZone==sent.questZone &&
             guest.position==sent.position && guest.appearance.appearanceFlags==sent.appearance.appearanceFlags &&
             guest.extraAttackers==sent.extraAttackers && guest.currentAbility==sent.currentAbility && guest.xp==sent.xp &&
+            guest.manaCubeCount==sent.manaCubeCount &&
             guest.buildingModel==sent.buildingModel && guest.interactionState==sent.interactionState &&
             guest.speechExpression==sent.speechExpression && guest.rollTime==sent.rollTime;
         threat|=(guest.appearance.appearanceFlags&boss_hud::partyThreat)!=0;
@@ -106,6 +107,29 @@ struct Survey {
         w.m_creatures[id]=p;
         ++arrivals;
     }
+    // A district spans nine independent object/spawn arrays. Preserve each
+    // fixture's true zone address in interactions, even across a seam.
+    std::vector<Zone *> rooms;
+    Zone *ownerOf(int key,bool character=false) {
+        for(auto *room:rooms) {
+            if(character) {
+                for(auto *p:room->m_spawns)if(p->questZone[2]==key)return room;
+            } else {
+                for(const auto &o:room->m_objects)if(o.unused38==key)return room;
+            }
+        }
+        return nullptr;
+    }
+    void withdraw() {
+        // Leave the encounter but stay inside its streaming distance. This
+        // checks the wipe on the same living actor. At the new distant camp
+        // normal despawning could remove a healthy actor after the reset.
+        const int x=sites[s].x(),y=sites[s].y()+7;
+        for(long long id:{A,B}) {
+            const int xx=x+(id==A?-3:3);
+            stand(id,Point(xx,y,ground(xx,y))+Point(.5f,.5f,0));
+        }
+    }
     void leave(long long id) {
         auto *p=get(id);
         if(!p)return;
@@ -140,6 +164,8 @@ struct Survey {
         w.enterRegions();w.update(dt,&out,&in);w.leaveRegions();
         cost.push_back(std::chrono::duration<double,std::milli>(Clock::now()-begin).count());
         ++steps;
+        if(cost.back()>dt)log<<"SLOW site="<<s<<" kind="<<k<<" step="<<steps
+                             <<" ms="<<cost.back()<<" visitors="<<w.m_fieldTravelers.size()<<std::endl;
         if(striker && before>0.f) {
             int messages=0;float total=0;
             for(const auto &hit:out.hits)if(hit.targetId==subject && hit.attackerId==striker &&
@@ -167,6 +193,7 @@ struct Survey {
             if(fight::sample(*c,status)) {
                 const auto &e=c->m_entityData;
                 visit.gestures&=e.xp==status.move &&
+                    e.manaCubeCount==fight::spanWord({status.wind,status.rest}) &&
                     (Pose(e.buildingModel)==fight::motion[status.move].pose ||
                      (status.move==fight::Wait && Pose(e.buildingModel)==Pose::Dormant));
                 visit.focused[0]|=status.focus==A;
@@ -196,12 +223,12 @@ struct Survey {
         }
     }
     void frames(int ms) {for(int i=0;i<ms;i+=dt)tick();}
-    bool approach(const Point &center,long long id,float gap) {
+    bool approach(const Point &center,long long id,float gap,int bearing=0) {
         const auto &v=get(id)->m_entityData;
         const int origin=int(center[0]),row=int(center[1]);
         const float off=id==A?0.f:2.65f;
         for(int n=0;n<12;++n) {
-            const float a=off+.5235988f*n;
+            const float a=off+.5235988f*((bearing+n)%12);
             const int x=origin+int(std::round(std::sin(a)*gap));
             const int y=row+int(std::round(std::cos(a)*gap));
             if(hazard(s,x,y))continue;
@@ -218,8 +245,8 @@ struct Survey {
         }
         return false;
     }
-    bool nearby(Creature &c,long long id) {
-        return approach(c.m_entityData.position,id,c.m_entityData.appearance.size[0]*.5f+2.35f);
+    bool nearby(Creature &c,long long id,int bearing=0) {
+        return approach(c.m_entityData.position,id,c.m_entityData.appearance.size[0]*.5f+2.35f,bearing);
     }
     void reviveDuringFight() {
         auto &a=*get(A),&b=*get(B);
@@ -379,7 +406,7 @@ struct Survey {
                "returning traveler and late guest receive live threat");
         reviveDuringFight();
         if(k==3)collapse();
-        stand(A,camp(s));stand(B,camp(s));
+        withdraw();
         frames(5900);
         expect(phase(w.m_vigil->phases,s)==0 && enemy() && enemy()->m_fightingPlayers.empty() &&
                !enemy()->m_entityData.extraAttackers && std::abs(enemy()->maxHP()-initial)<.002f &&
@@ -393,6 +420,7 @@ struct Survey {
                    float(enemy()->m_entityData.position[2])>=site.z,"Greatwood wipe restores paved upper court");
         }
         const float hp=enemy()->m_entityData.hp;
+        stand(A,camp(s));
         tick(A,initial);
         expect(enemy() && enemy()->m_entityData.hp==hp,"no firing from the fire");
         if(!enemy())return;
@@ -405,7 +433,7 @@ struct Survey {
         const Move *seq=sequence(k,number);
         int remaining=0;
         for(int i=0;i<8 && seq[i]!=Wait;++i){++need[seq[i]];++remaining;}
-        int n=0,priorTime=-1;
+        int n=0,priorTime=-1,bearing=0;
         Move priorMove=Wait;
         bool tried=false,evaded=false;
         const int before=steps;
@@ -413,8 +441,20 @@ struct Survey {
             auto &c=*enemy();
             Sample now;
             if(!sample(c,now))return false;
+            if(now.move==Stagger && now.wind==740 &&
+               (priorMove==Pounce || priorMove==Rush || priorMove==Dive || priorMove==Rampage)) {
+                // Approach from another side after a wall or ceiling actually
+                // stops the charge. Require the original move to land in time.
+                bearing=(bearing+5)%12;
+                const auto &at=c.m_entityData.position;
+                const auto *target=get(now.focus);
+                const Vec gap=target?Vec(target->m_entityData.position-at):Vec(0,0,0);
+                log<<"TRAVEL_RETRY kind="<<k<<" phase="<<number<<" move="<<action[priorMove]
+                   <<" x="<<float(at[0]-sites[s].x())<<" y="<<float(at[1]-sites[s].y())<<" z="<<float(at[2])
+                   <<" dx="<<gap[0]<<" dy="<<gap[1]<<" dz="<<gap[2]<<" bearing="<<bearing<<std::endl;
+            }
             if(now.move==Wait || now.move==Rise || now.move==Molt) {
-                nearby(c,A);nearby(c,B);
+                nearby(c,A,bearing);nearby(c,B,bearing);
             }
             auto &e=c.m_entityData;
             int rolling=-1,contacts=0;
@@ -427,7 +467,8 @@ struct Survey {
                     log<<"ACTION kind="<<k<<" phase="<<number<<" "<<action[now.move]
                        <<" focus="<<now.focus<<" wind_ms="<<now.wind<<" time_ms="<<(steps-before)*dt
                        <<" hp="<<e.hp<<" pose="<<int(e.buildingModel)<<" move="<<e.xp
-                       <<" progress="<<int(e.interactionState)<<" guest="<<visit.second.guest.xp<<std::endl;
+                       <<" progress="<<int(e.interactionState)<<" guest="<<visit.second.guest.xp
+                       <<" rest_ms="<<now.rest<<" span="<<visit.second.guest.manaCubeCount<<std::endl;
                     if(need[now.move]>0) {--need[now.move];--remaining;}
                 }
                 // Exercise a real blocked attack without skipping a counter's tell.
@@ -1022,7 +1063,9 @@ struct Survey {
                     }
                     if(m!=fight::Wait && (int(m)!=previous[j] || sample.elapsed<last[j])) {
                         log<<"SUPPORT_ACTION kind="<<id<<" phase="<<stage<<" move="<<action[m]
-                           <<" focus="<<sample.focus<<" wind_ms="<<sample.wind<<std::endl;
+                           <<" focus="<<sample.focus<<" wind_ms="<<sample.wind
+                           <<" rest_ms="<<sample.rest<<" span="<<wire[j].guest.manaCubeCount
+                           <<" guest="<<wire[j].guest.xp<<std::endl;
                         if(needed[j][m]){--needed[j][m];--work;}
                     }
                     previous[j]=m;last[j]=sample.elapsed;
@@ -1055,7 +1098,7 @@ struct Survey {
             }
             k=s;
         }
-        stand(A,camp(s));stand(B,camp(s));frames(6100);
+        withdraw();frames(6100);
         bool clean=enemy() && !phase(w.m_vigil->phases,s) && enemy()->m_fightingPlayers.empty();
         for(auto *p:members)if(auto *c=get(p->creatureId))clean&=concealed(*c);
         expect(clean,"wipe clears entire group and shared participants");
@@ -1148,11 +1191,12 @@ struct Survey {
     static constexpr unsigned char pilgrim=49;
     Item archiveWeapon,archiveArmor;
     int archiveFlasks=0;
-    bool request(Creature &hero,int index,int code,Notice expected,ServerUpdates &out) {
+    bool request(Creature &hero,int index,int code,Notice expected,ServerUpdates &out,Zone *room=nullptr) {
         Interaction q;
         q.type=expected==Reinforced?InteractionTalk:InteractionUseObject;
         q.homeRevision=code;
-        q.position={sites[s].x()/256,sites[s].y()/256,index};
+        const auto &at=hero.m_entityData.position;
+        q.position={room?room->m_position[0]:int(at[0])/256,room?room->m_position[1]:int(at[1])/256,index};
         std::set<Zone *> changed;
         interact(w,hero,q,out,changed);
         int receipts=0;
@@ -1173,20 +1217,21 @@ struct Survey {
             const auto &o=z.m_objects[j];
             if(o.unused38!=fixtureTag)continue;
             stand(A,o.position+Point(0,2,0));
-            claimed=request(hero,j,Request,s==1?Found:Remember,gear);
+            claimed=request(hero,j,Request,s==1?Found:Remember,gear,&z);
             break;
         }
         if(s==1) {
             bool reinforced=false;
-            for(int j=0;j<int(z.m_spawns.size());++j) {
-                auto *smith=z.m_spawns[j];
+            auto *forge=ownerOf(tag(1,Andre),true);
+            for(int j=0;forge && j<int(forge->m_spawns.size());++j) {
+                auto *smith=forge->m_spawns[j];
                 if(smith->questZone[2]!=tag(1,Andre))continue;
                 smith->spawnRadius=72;
                 stand(A,smith->position+Point(0,2,0));
                 hero.m_fallStartHeight=float(hero.m_entityData.position[2]);
                 frames(480);
                 ServerUpdates receipt;
-                reinforced=request(hero,j,Request+1,Reinforced,receipt);
+                reinforced=request(hero,j,Request+1,Reinforced,receipt,forge);
                 smith->spawnRadius=0;
                 break;
             }
@@ -1214,7 +1259,7 @@ struct Survey {
         }
         leave(A);w.resetCreatures();w.m_projectiles.clear();
     }
-    enum Supply { Standard,Matched,Claimed };
+    enum Supply { Standard,Matched,Claimed,FieldGear,Maneuver };
     // A separate, real-time simulation of native class primaries.
     // Press and heavy-roll runs remain unassisted. The deliberate policy
     // can circle during windups and drink three native life potions, or
@@ -1237,7 +1282,8 @@ struct Survey {
         e.equipment=Equipment();
         e.classType=roleClass;
         if(directedLevel)e.level=directedLevel;
-        const bool earned=supply==Claimed;
+        const bool maneuver=supply==Maneuver;
+        const bool earned=supply==Claimed,late=supply==FieldGear || maneuver;
         if(earned)hero.m_legacySeal.fill(pilgrim);
         const int startLevel=e.level;
         const bool ranged=roleClass==ClassMage || roleClass==ClassRanger;
@@ -1260,6 +1306,16 @@ struct Survey {
                   supply==Matched?ItemRarityPurple:ItemRarityBlue);
             dress(e.equipment.chest,ItemCategoryChest,0,supply==Matched?ItemRarityBlue:ItemRarityGreen);
             dress(e.equipment.feet,ItemCategoryFeet,0,ItemRarityGreen);
+            if(late) {
+                // A fixed late-game warrior kit. No specific coffer roll,
+                // skill choices or character import is assumed by this run.
+                auto &gear=e.equipment;
+                dress(gear.weaponRight,ItemCategoryWeapon,WeaponGreatsword,ItemRarityYellow);
+                dress(gear.chest,ItemCategoryChest,0,ItemRarityPurple);
+                dress(gear.hands,ItemCategoryHands,0,ItemRarityBlue);
+                dress(gear.shoulder,ItemCategoryShoulder,0,ItemRarityBlue);
+                dress(gear.feet,ItemCategoryFeet,0,ItemRarityBlue);
+            }
             if(earned) {
                 auto &gear=e.equipment;
                 if(archiveWeapon.id==WeaponShield) {
@@ -1292,6 +1348,15 @@ struct Survey {
         int maxIdle=0,resets=0,fallSamples=0;
         float radiusPeak=0;
         bool precise=true,upper=false,lower=false,riding=false;
+        // Extra fixed-gear comparison. Leave every original control intact.
+        // Decisions are sampled more slowly than simulation or attack input.
+        constexpr int cadence=100;
+        int decisions=0,nextDecision=0,parries=0,caught=0,dashes=0,retreats=0;
+        int lowMs=0,candidates=0,locked=0,unsafe=0,nearby=0,sipped=0,broken=0;
+        bool holding=false,press=true,staminaOK=true;
+        Vec steer(0.f,0.f,0.f);
+        const float startingStamina=hero.m_stamina;
+        float minimum=startingStamina,spent=0.f;
         while(ms<90000 && e.hp>0.f && !downed::isDowned(hero) && !defeated(w,s)) {
             auto *c=enemy();
             bool prayer=false;
@@ -1343,7 +1408,94 @@ struct Survey {
                     radiusPeak=(std::max)(radiusPeak,fromCenter);
                     if(fromCenter>20.f)rimMs+=frame;
                     if(side.dot(offset)>0.f)side=-side;
-                    if(deliberate) {
+                    if(maneuver) {
+                        const bool low=e.hp<initial*.53f;
+                        if(low)lowMs+=frame;
+                        if(ms>=nextDecision) {
+                            nextDecision=ms+cadence;++decisions;
+                            // Only the currently displayed move and its progress
+                            // byte inform this policy. No access to future attacks
+                            // or exact elapsed/wind times for the decision.
+                            const auto move=fight::Move(a.move);
+                            const auto &motion=fight::motion[move];
+                            const int shown=b.interactionState;
+                            const bool attacking=motion.power>0.f && shown<160;
+                            const bool threatened=attacking && edge<motion.range+1.f;
+                            const bool barrage=flurry || move==fight::VolleyFire;
+                            const bool follow=barrage && shown>=160 && shown<227;
+                            const bool closeHit=threatened && !barrage && !fight::spell(move) &&
+                                                (edge<4.1f || fight::travel(move));
+                            const bool recent=threatened && shown>=160-(160*175)/(std::max)(200,motion.wind);
+                            const bool needsDrink=low && charges>0 && ms-lastDrink>3800 && !holding;
+                            const bool fixed=e.rollTime>0 || e.stunTime>0 || e.actionLockTime>0 ||
+                                             hero.m_moves.dashMs>0 || e.currentAbility==AbilityParry;
+                            const bool free=!fixed && !holding;
+                            const bool clear=!threatened && !follow;
+                            const float before=hero.m_stamina;
+                            const int priorRoll=rolls,priorDash=dashes;
+                            bool reacted=false;
+                            if(free && recent && closeHit && combat_moves::startParry(w,hero)) {
+                                ++parries;reacted=true;
+                            } else if(free && recent && combat_moves::evadeLockMs(hero)<=0 &&
+                                      (e.flags&((1<<CreatureFlagOnGround)|(1<<CreatureFlagInWater))) &&
+                                      combat_moves::affords(hero.m_stamina,combat_moves::RollStamina)) {
+                                Vec path=side;
+                                if(!barrage && edge<4.f && !needsDrink)path=side*.6f+direction*.8f;
+                                if(fromCenter>17.f) {
+                                    ++rimRolls;
+                                    if((offset+path*8.f).length()>26.f)path=side;
+                                }
+                                e.velocity=path*40.f+Vec(0,0,5);
+                                e.rollTime=RollDurationMs;e.currentAbility=AbilityNone;
+                                hero.m_stamina-=combat_moves::RollStamina;
+                                hero.m_moves.evadeQueued=0;++rolls;reacted=true;
+                            }
+                            if(needsDrink) {
+                                ++candidates;
+                                if(!free || reacted || (e.currentAbility!=AbilityNone &&
+                                    e.timeSinceAbility<hero.attackDuration()))++locked;
+                                else if(!clear)++unsafe;
+                                else if(edge<=3.f)++nearby;
+                                else {
+                                    // Same three L45 potions as the fixed gear
+                                    // control. The host owns all healing ticks.
+                                    Item drink;drink.category=ItemCategoryConsumable;
+                                    drink.id=ConsumableLifePotion;drink.level=short(1+4*((startLevel-1)/4));
+                                    e.actionItem=drink;e.currentAbility=AbilityDrink;e.timeSinceAbility=0;
+                                    ++drinks;--charges;lastDrink=ms;holding=true;
+                                }
+                            }
+                            const bool retreat=needsDrink && edge<=3.f && fromCenter<18.f;
+                            const bool closeGap=!needsDrink && edge>6.f && edge<13.f &&
+                                                hero.m_stamina>=.44f && (offset+direction*5.f).length()<25.f;
+                            if(free && !holding && !reacted && clear && (retreat || closeGap)) {
+                                const Vec dash=retreat?side*.6f-direction*.8f:direction;
+                                if(combat_moves::startDash(w,hero,dash[0],dash[1],nullptr)) {
+                                    ++dashes;if(retreat)++retreats;reacted=true;
+                                }
+                            }
+                            const float debit=(rolls-priorRoll)*combat_moves::RollStamina+
+                                             (dashes-priorDash)*combat_moves::DashStamina;
+                            spent+=debit;
+                            staminaOK&=std::isfinite(hero.m_stamina) &&
+                                combat_moves::affords(before,debit) &&
+                                std::abs((before-hero.m_stamina)-debit)<=combat_moves::StaminaSlack+.00001f;
+                            steer=direction*(edge>1.55f?80.f:0.f);
+                            if((holding || needsDrink) && edge<10.f)
+                                steer=side*48.f-direction*60.f;
+                            else if(barrage && (threatened || follow))
+                                steer=side*70.f+direction*(edge>4.f?35.f:0.f);
+                            else if(threatened && !closeHit && edge<4.f)steer=side*65.f;
+                            if(fromCenter>21.f) {
+                                const Vec radial=offset*(1.f/fromCenter);
+                                steer-=radial*((std::max)(0.f,steer.dot(radial))+
+                                               (std::min)(52.f,(fromCenter-21.f)*10.f));
+                                if(steer.length()>80.f)steer*=80.f/steer.length();
+                            }
+                            press=!reacted && !holding && !needsDrink && !fixed && !recent;
+                        }
+                        e.acceleration=steer;commit=press;
+                    } else if(deliberate) {
                         // Movement and attack choices use only the current
                         // tell and visible recovery. No forecast of the next move.
                         const bool thirsty=!prayer && charges>0 && e.hp<initial*.53f && ms-lastDrink>3800;
@@ -1356,7 +1508,9 @@ struct Survey {
                                 const auto &book=v.party[A].book;
                                 expect(accepted && int(book.charges)==charges-1 && book.upgrades==1,
                                        "each drink spends one persisted reinforced charge");
-                                if(accepted)hero.stopActions();
+                                // As in the client's Drank receipt, only switch
+                                // the item and ability below. stopActions() would
+                                // refill stamina and clear the player's counters.
                             }
                             if(accepted) {
                                 Item flask;flask.category=ItemCategoryConsumable;flask.id=ConsumableLifePotion;
@@ -1387,7 +1541,7 @@ struct Survey {
                             }
                         }
                     }
-                    if(react && (deliberate?(danger && power>=1.f):power>=1.25f) &&
+                    if(!maneuver && react && (deliberate?(danger && power>=1.f):power>=1.25f) &&
                        left>0 && left<=(deliberate?210:160) &&
                        e.rollTime<=0 && e.stunTime<=0 && e.actionLockTime<=0 &&
                        (e.flags&((1<<CreatureFlagOnGround)|(1<<CreatureFlagInWater))) &&
@@ -1425,8 +1579,22 @@ struct Survey {
             }
             ServerUpdates out;
             const float hpStart=e.hp;
+            const auto parryAt=hero.m_moves.parriedAt;
             w.enterRegions();w.update(frame,&out,nullptr);w.leaveRegions();
             ms+=frame;duelMs+=frame;
+            if(maneuver) {
+                if(hero.m_moves.parriedAt!=parryAt)++caught;
+                minimum=(std::min)(minimum,hero.m_stamina);
+                staminaOK&=std::isfinite(hero.m_stamina) && hero.m_stamina>=0.f && hero.m_stamina<=1.f;
+                if(holding) {
+                    if(e.currentAbility!=AbilityDrink){++broken;holding=false;}
+                    else if(e.timeSinceAbility>=e.actionItem.cooldown()) {
+                        // The normal client releases its completed drink here.
+                        e.currentAbility=AbilityNone;e.actionItem=Item{};
+                        ++sipped;holding=false;
+                    }
+                }
+            }
             float reported=0,reportedIn=0;
             for(const auto &h:out.hits)if(h.hitType==HitTypeDamage && h.damage>0) {
                 if(h.targetId==subject && h.attackerId==A) {
@@ -1468,9 +1636,21 @@ struct Survey {
         const char *result=won?"win":e.hp<=0.f || downed::isDowned(hero)?"fell":"timeout";
         const bool baseline=roleClass==ClassWarrior && kit==0;
         maxGap=(std::max)(maxGap,ms-lastHit);
-        log<<(earned?"EARNED ":supply==Matched?"MATCHED ":directedLevel?"KILN ":baseline?"DUEL ":deliberate?"LOADOUT ":"PRIMARY ")<<"site="<<s<<" mode="<<(deliberate?"deliberate":react?"roll":"press")
+        if(maneuver) {
+            if(holding)++broken;
+            log<<"TACTICS site="<<s<<" cadence="<<cadence<<" decisions="<<decisions
+               <<" low_ms="<<lowMs<<" candidates="<<candidates<<" locked="<<locked
+               <<" unsafe="<<unsafe<<" nearby="<<nearby<<" finished="<<sipped<<" broken="<<broken
+               <<" parries="<<parries<<" caught="<<caught<<" dashes="<<dashes<<" retreats="<<retreats
+               <<" start="<<startingStamina<<" minimum="<<minimum<<" end="<<hero.m_stamina
+               <<" spent="<<spent<<" verified="<<staminaOK<<std::endl;
+            expect(decisions>0 && candidates==locked+unsafe+nearby+drinks && drinks==sipped+broken &&
+                   staminaOK && caught<=parries && charges+drinks==reserve,
+                   "maneuver drinks, server parries and stamina costs reconcile");
+        }
+        log<<(maneuver?"MANEUVER ":late?"GAEL ":earned?"EARNED ":supply==Matched?"MATCHED ":directedLevel?"KILN ":baseline?"DUEL ":deliberate?"LOADOUT ":"PRIMARY ")<<"site="<<s<<" mode="<<(deliberate?"deliberate":react?"roll":"press")
            <<" level="<<startLevel<<" class="<<roleClass<<" weapon="
-           <<(earned?(archiveWeapon.id==WeaponShield?"blue-sword+purple-shield":"purple-roll"):
+           <<(late?"yellow-greatsword":earned?(archiveWeapon.id==WeaponShield?"blue-sword+purple-shield":"purple-roll"):
               supply==Matched?"purple-greatsword":s?"blue-greatsword":roleClass==ClassMage?(kit==1?"wand":kit==2?"bangles":"staff"):
               roleClass==ClassRogue?(kit==1?"longsword":kit==2?"wraps":"daggers"):
               roleClass==ClassRanger?(kit==1?"crossbow":kit==2?"boomerang":"bow"):
@@ -1484,7 +1664,7 @@ struct Survey {
            <<" max_radius="<<radiusPeak<<" max_idle="<<maxIdle<<" restored="<<resets
            <<" reach_ms="<<reachMs<<" ready_ms="<<readyMs<<" lock_ms="<<lockedMs<<" gap_ms="<<maxGap
            <<" rim_ms="<<rimMs<<" rim_rolls="<<rimRolls<<" prayers="<<prayers<<" interrupts="<<interrupts
-           <<" reserve="<<reserve<<" left="<<charges<<" armor="<<(earned?"blue-roll":supply==Matched?"blue-chest":s?"green":"starter")
+           <<" reserve="<<reserve<<" left="<<charges<<" armor="<<(late?"purple-chest+blue-set":earned?"blue-roll":supply==Matched?"blue-chest":s?"green":"starter")
            <<" claim="<<(earned?int(archiveWeapon.id):-1)<<","<<(earned?int(archiveArmor.category):-1)<<std::endl;
         if(earned) {
             const auto &book=v.party[A].book;
@@ -1508,8 +1688,8 @@ struct Survey {
     void dangerousFloor() {
         if(s!=6 && s!=8 && s!=12 && s!=22 && s!=25)return;
         int x=0,y=0;
-        for(int r=0;r<60 && !x;++r)for(int a=5;a<=65;++a) {
-            const int xx=sites[s].x()+a,yy=sites[s].y()+35-r;
+        for(int r=-352;r<=352 && !x;r+=4)for(int a=-352;a<=352;a+=4) {
+            const int xx=sites[s].x()+a,yy=sites[s].y()+r;
             if(!hazard(s,xx,yy) || !hazard(s,xx-1,yy) || !hazard(s,xx,yy+1))continue;
             int z=ground(xx,yy);
             if(!w.getBlock(xx,yy,z-1,nullptr).isSolid() || w.getBlock(xx,yy,z,nullptr).isSolid() ||
@@ -1533,25 +1713,160 @@ struct Survey {
         expect(visit.contacts==after,"exiting floor clears exposure");
         leave(A);
     }
+    // Numerical presentation-clock checks only. The pose renderer and the
+    // real network route are exercised separately in the combined pass.
+    void motionClocks() {
+        using namespace fight;
+        int paths=0,hits=0,airborne=0;
+        const bool edge=edgeSweep(paths,hits,airborne);
+        log<<"EDGE paths="<<paths<<" contacts="<<hits<<" airborne="<<airborne<<" valid="<<edge<<std::endl;
+        expect(edge,"radial travel, clipped landings, blocked paths and rim contacts");
+        int turns=0;
+        bool facing=true;
+        for(bool guest:{false,true})for(int step:{8,16,40,125})
+            for(float from:{-179.f,0.f,179.f})for(float arc:{-359.f,-180.f,-179.f,0.f,179.f,180.f,359.f}) {
+                const float target=std::remainder(from+arc,360.f);
+                float at=from;
+                const float limit=(guest?1.08f:1.32f)*(std::min)(step,80);
+                for(int j=0;j<1000;j+=step) {
+                    const float delta=std::remainder(target-at,360.f);
+                    const float next=faceYaw(at,target,step,guest);
+                    const float advance=std::remainder(next-at,360.f);
+                    facing&=std::isfinite(next) && advance*delta>=-.0001f &&
+                              std::abs(advance)<=(std::min)(std::abs(delta),limit)+.001f;
+                    at=next;
+                }
+                facing&=std::abs(std::remainder(target-at,360.f))<.05f;
+                ++turns;
+            }
+        log<<"FACING turns="<<turns<<" valid="<<facing<<std::endl;
+        expect(facing,"host and guest shortest turns through seams and reversals");
+        bool exact=true;
+        int samplesClocked=0;
+        auto validate=[&](Rhythm actual,Rhythm fallback) {
+            const Rhythm seen=readSpan(spanWord(actual),fallback);
+            exact&=seen.wind==actual.wind && seen.rest==actual.rest && spanWord(actual)!=0;
+            ++samplesClocked;
+        };
+        for(int site:{2,25})for(bool hot:{false,true})for(unsigned i=1;i<=8;++i) {
+            const int stage=site==2?2:1;
+            for(int m=Rise;m<MoveCount;++m)
+                validate(duration(tag(site,0),stage,Move(m),i,hot),duration(tag(site,0),stage,Move(m),1,true));
+        }
+        const Rhythm first=duration(tag(2,0),2,Rush,1,true);
+        const Rhythm second=duration(tag(2,0),2,Rush,2,true);
+        const Rhythm third=duration(tag(2,0),2,Rush,3,true);
+        const Rhythm hot=duration(tag(25,0),1,Dive,1,true);
+        const Rhythm cold=duration(tag(25,0),1,Dive,1,false);
+        exact&=second.wind<first.wind && third.rest>second.rest && hot.wind<cold.wind && hot.rest<cold.rest;
+        for(int ms:{340,740,840,1270,2400})validate({ms,0},{580,0});
+        for(int legacy:{0,1,-1,0x56000000,0x56000001}) {
+            const Rhythm nominal=readSpan(legacy,{480,310});
+            exact&=nominal.wind==480 && nominal.rest==310;
+        }
+        log<<"CADENCE samples="<<samplesClocked<<" valid="<<exact<<std::endl;
+        expect(exact,"per-move clocks, guard breaks and legacy fallback");
+        for(int hz:{30,60,120}) {
+            int runs=0,samples=0,subframes=0,contacts=0,restarts=0;
+            float ahead=0,behind=0;
+            bool accurate=true;
+            for(int actionId=Rise;actionId<MoveCount;++actionId) {
+                const Move move=Move(actionId);
+                // Use a fast later-stage clock and a slow opening. Hold one
+                // packet at 120 ms to exercise catch-up across a lost sample.
+                for(int site:{0,29}) {
+                    const int stage=site?3:1;
+                    const Rhythm span=duration(tag(site,0),stage,move,1,true);
+                    const int total=span.wind+span.rest;
+                    MotionTrack track;
+                    float last=-1.f;
+                    int byte=-1;
+                    bool landed=false;
+                    for(int n=0,elapsed=0;elapsed<total;elapsed=(++n*1000)/hz) {
+                        int packet=elapsed/40*40;
+                        if(packet==120)packet=80;
+                        const bool loading=packet<span.wind;
+                        const int wire=!span.rest?255*packet/span.wind:loading?160*packet/span.wind:
+                                       160+95*(packet-span.wind)/span.rest;
+                        const float rate=!span.rest?255.f/span.wind:loading?160.f/span.wind:95.f/span.rest;
+                        const int step=n?elapsed-(n-1)*1000/hz:1;
+                        const float shown=fight::frame(track,this,elapsed,step,stage,move,wire,span);
+                        const float ghost=fight::frame(track,this,elapsed,0,stage,move,wire,span);
+                        accurate&=std::isfinite(shown) && shown>=last && shown<=255.f && shown==ghost;
+                        if(span.rest) {
+                            accurate&=(shown<160.f)==loading;
+                            if(!loading && !landed){++contacts;landed=true;}
+                        }
+                        ahead=(std::max)(ahead,(shown-wire)/rate);
+                        behind=(std::max)(behind,(wire-shown)/rate);
+                        if(wire==byte && shown>last)++subframes;
+                        byte=wire;last=shown;++samples;
+                    }
+                    // A change of identity, a guard break and a late guest
+                    // should all resume directly at the new sample.
+                    const float entry=fight::frame(track,&track,total+1,8,stage,move,89,span);
+                    const float reset=fight::frame(track,&track,total+9,8,stage,Stagger,0,{740,0});
+                    const float late=fight::frame(track,&track,total+299,8,stage,Stagger,115,{740,0});
+                    if(entry==89.f && reset==0.f && late==115.f)++restarts;
+                    accurate&=!span.rest || landed;
+                    ++runs;
+                }
+            }
+            log<<"MOTION hz="<<hz<<" runs="<<runs<<" frames="<<samples<<" interposed="<<subframes
+               <<" contacts="<<contacts<<" resumed="<<restarts<<" lead_ms="<<ahead
+               <<" lag_ms="<<behind<<" valid="<<accurate<<std::endl;
+            expect(accurate && subframes>0 && runs==restarts && ahead<32.01f && behind<23.01f,
+                   "bounded pose clock resumes smoothly and never crosses a contact early");
+        }
+    }
     int run() {
         if(!active(w) || !w.m_vigil->writable || w.m_client || !w.m_creatures.empty() ||
            w.m_vigil->record.bosses || w.m_vigil->record.gates)return 8;
         const auto began=Clock::now();
+        motionClocks();
         // Set passage flags in this disposable encounter fixture. The separate
         // story survey requires actual choices and interactions on each route.
         w.m_vigil->record.story=~(Contraption|Mimic|Bridge|End);
         for(int i:route) {
             s=i;
             const int x=sites[i].x()/256,y=sites[i].y()/256;
-            w.generateZone(x,y);
-            auto *z=w.zone(x,y);
-            if(!z){expect(false,"missing generated zone");continue;}
+            rooms.clear();
+            for(int dx=-1;dx<=1;++dx)for(int dy=-1;dy<=1;++dy) {
+                if(!w.zone(x+dx,y+dy))w.generateZone(x+dx,y+dy);
+                auto *room=w.zone(x+dx,y+dy);
+                if(room && district(x+dx,y+dy)==s)rooms.push_back(room);
+            }
             if(i)expect(slain(w,tag(i,1)),"closed gate suppresses foes");
             for(int r=0;r<Roads;++r)if(links[r].b==i)w.m_vigil->record.gates|=bit(r);
             std::vector<std::pair<Spawn *,float>> actors;
-            for(auto *post:z->m_spawns) {
-                if(foe(post->questZone[2]))actors.emplace_back(post,post->spawnRadius);
+            int edge=0;
+            bool slots[LastActorSlot+1]={};
+            bool validPosts=true;
+            for(auto *room:rooms)for(auto *post:room->m_spawns) {
+                const int t=post->questZone[2];
+                if(foe(t)) {
+                    actors.emplace_back(post,post->spawnRadius);
+                    const int zx=room->m_position[0],zy=room->m_position[1];
+                    validPosts&=area(t)==s && !slots[slot(t)] && int(post->position[0])/256==zx &&
+                                int(post->position[1])/256==zy && (!boss(t) || core(i,zx,zy));
+                    slots[slot(t)]=true;
+                    edge+=!core(i,zx,zy);
+                }
                 post->spawnRadius=0; // isolate opponents, leaving the measured spawn unchanged
+            }
+            for(int n=0;n<=LastActorSlot;++n)validPosts&=slots[n]==foe(tag(i,n));
+            // Keep the prior ordering across generation and ownership changes.
+            std::sort(actors.begin(),actors.end(),[](const auto &a,const auto &b){
+                return slot(a.first->questZone[2])<slot(b.first->questZone[2]);
+            });
+            auto *z=ownerOf(tag(i,Flame));
+            log<<"DISTRICT site="<<s<<" rooms="<<rooms.size()<<" posts="<<actors.size()
+               <<" outer="<<edge<<" valid="<<validPosts<<" camp="<<bool(z)<<std::endl;
+            expect(rooms.size()==9 && validPosts && z,"nine zones own all posts and the active fire");
+            if(!z) {
+                for(int dx=-1;dx<=1;++dx)for(int dy=-1;dy<=1;++dy)
+                    if(w.zone(x+dx,y+dy))w.removeZone(x+dx,y+dy);
+                continue;
             }
             if(i==28)w.m_vigil->record.story|=Bridge;
             group(actors);
@@ -1589,6 +1904,8 @@ struct Survey {
                     duel(*entry.first,entry.second,true,ClassWarrior,0,true,38,Matched);
                     duel(*entry.first,entry.second,true,ClassWarrior,0,true,38,Claimed);
                 }
+                if(i==29)duel(*entry.first,entry.second,true,ClassWarrior,0,true,48,FieldGear);
+                if(i==29)duel(*entry.first,entry.second,true,ClassWarrior,0,true,48,Maneuver);
                 if(!i) {
                     duel(*entry.first,entry.second,true,ClassRogue);
                     duel(*entry.first,entry.second,true,ClassMage);
@@ -1603,8 +1920,13 @@ struct Survey {
                 }
             }
             dangerousFloor();
-            if(i==1 || i==15)provisions(*z);
-            w.removeZone(x,y);
+            if(i==1 || i==15) {
+                auto *goods=ownerOf(tag(i,i==1?Shard:Coffer));
+                if(goods)provisions(*goods);
+                else expect(false,"missing traveler provisions");
+            }
+            rooms.clear();
+            for(int dx=-1;dx<=1;++dx)for(int dy=-1;dy<=1;++dy)w.removeZone(x+dx,y+dy);
         }
         for(k=0;k<fight::castSize;++k)if(fight::stages(k) && !seen[k])expect(false,"missing encounter");
         progression();

@@ -1,5 +1,6 @@
 #pragma once
 #include "cube/VigilRuntime.h"
+#include "cube/VigilInventory.h"
 #include "cube/VigilRoster.h"
 #include <fstream>
 
@@ -60,7 +61,7 @@ inline int assist(GameController &g) {
     case 12:r.gates&=~bit(17);r.story|=Meditation;break;
     case 13:r.gates&=~bit(20);break;
     case 14:r.gates&=~bit(29);break;
-    case 15:r.gates&=~bit(19);r.story|=Crown;break;
+    case 15:r.gates|=bit(19);r.story|=Crown;light(r,20);break;
     default:return last;
     }
     return last=step;
@@ -81,7 +82,7 @@ inline void sample(GameController &g) {
     const int setup=assist(g);
     const auto *v=g.m_world.m_vigil.get();
     std::ostringstream text;
-    text<<"tick\tactive\tentry\tenabled\tprompt\tnpc\tobject\tx\ty\tz\tsize\tyaw\tpitch\tzoom\tclass\tlevel\tright\tleft\titems\tability\tcheckpoint\tscene\tphases\tboom\tspeaker\tline\tfoes\thp\tboss_hp\tassist\tcharges\tcapacity\tmax_hp\tstory\tbosses\tgates\tquests\tfires\trests\tage\tlower\tposts\tmesh\tcamera\tinside\tavatar\tvisible\n";
+    text<<"tick\tactive\tentry\tenabled\tprompt\tnpc\tobject\tx\ty\tz\tsize\tyaw\tpitch\tzoom\tclass\tlevel\tright\tleft\titems\tability\tcheckpoint\tscene\tphases\tboom\tspeaker\tline\tfoes\thp\tboss_hp\tassist\tcharges\tcapacity\tmax_hp\tstory\tbosses\tgates\tquests\tfires\trests\tage\tlower\tposts\tmesh\tcamera\tinside\tavatar\tvisible\tpanel\trow\tseated\theld\tbench\tloose\n";
     text<<now<<'\t'<<bool(v)<<'\t'<<(form?flat(g.m_worldSeedNode->getText(L"edit",true)):"")
         <<'\t'<<(form && skin::greyed(1)!=g.m_createWorldButton)<<'\t'
         <<(g.m_crosshair?flat(g.m_crosshair->getText()):"")<<'\t'
@@ -159,7 +160,9 @@ inline void sample(GameController &g) {
         <<'\t'<<(v?v->record.fires:0)<<'\t'<<(v?v->record.rests:0)
         <<'\t'<<(v?v->age:0)<<'\t'<<(v&&brokenCourt(*v))<<'\t'<<posts.str()
         <<'\t'<<g.m_loadedMeshRadius<<'\t'<<eye.str()<<'\t'<<inside<<'\t'<<avatar
-        <<'\t'<<visible.str()<<'\n';
+        <<'\t'<<visible.str()<<'\t'<<(v?int(v->panel):0)<<'\t'<<(v?v->row:0)<<'\t'<<(v?v->seated:0)
+        <<'\t'<<(v?KeyRing(*v).size:0)<<'\t'<<(g.m_voxelPanel&&g.m_voxelPanel->isVisible()?1:0)
+        <<'\t'<<(v?v->carried.loose():0)<<'\n';
     record=text.str();
     }
     playtest::ui::publish("qa-state.tsv",record);

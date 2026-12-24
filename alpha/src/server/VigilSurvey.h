@@ -2,6 +2,7 @@
 // Opted-in, pre-listener checks in a disposable server installation.
 // Keep the failing place and actor id in the isolated survey report.
 #include "cube/VigilRuntime.h"
+#include "cube/TravelerIdentity.h"
 #include "cube/VigilMail.h"
 #include "cube/VigilLand.h"
 #include "cube/VigilRoster.h"
@@ -17,6 +18,7 @@
 #include <string>
 #include <vector>
 
+namespace cube { bool verifyVigilLight(World &,Zone *); }
 namespace cube::vigil {
 namespace survey_detail {
 struct Log {
@@ -36,18 +38,43 @@ inline Zone *generate(World &w,int i) {
     return w.zone(x,y);
 }
 
+constexpr int Side=Reach*2,Cells=Side*Side;
+inline Zone* sector(World &w,int i,int x,int y) {
+    const auto &a=sites[i];
+    int zx=(a.x()+x)/256,zy=(a.y()+y)/256;
+    if(!w.zone(zx,zy))w.generateZone(zx,zy);
+    return w.zone(zx,zy);
+}
+inline std::vector<Zone *> loadSite(World &w,int i) {
+    std::vector<Zone *> all;
+    for(int y:{-256,0,256})for(int x:{-256,0,256})all.push_back(sector(w,i,x,y));
+    return all;
+}
+inline void releaseSite(World &w,int i) {
+    const auto &s=sites[i];
+    for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x)w.removeZone(s.x()/256+x,s.y()/256+y);
+}
+inline Pad axis(int i,int road,int distance) {
+    auto edge=links[road];
+    int j=edge.a==i?edge.b:edge.a;
+    const auto &s=sites[i],&d=sites[j];
+    int dx=d.col-s.col,dy=d.row-s.row;
+    return {dx?distance*dx:seam(road),dy?distance*dy:seam(road)};
+}
+
 // Traverse real native solids with and without hazard tiles. A graph edge
 // allows a one-block step up or down and the clearance for a human player.
 // This checks voxel collision, independently of progression and door states.
 struct Walk {
     std::vector<short> z;
     std::vector<unsigned char> reached;
-    explicit Walk(Zone &zone,int i,bool dry):z(65536,-1),reached(65536,0) {
+    explicit Walk(const std::vector<Zone *> &all,int i,bool dry):z(Cells,-1),reached(Cells,0) {
         const Site &s=sites[i];
-        for(int n=0;n<65536;++n) {
-            const int x=(n%256)-128,y=(n/256)-128;
+        for(int n=0;n<Cells;++n) {
+            const int x=(n%Side)-Reach,y=(n/Side)-Reach;
             if(dry && hazard(i,s.x()+x,s.y()+y))continue;
-            auto &f=zone.m_fields[n];
+            const int u=x+Reach,v=y+Reach;
+            auto &f=all[u/256+3*(v/256)]->m_fields[u%256+256*(v%256)];
             if(!f.m_size || f.m_groundZ<2)continue;
             int at=f.m_groundZ-f.m_baseZ;
             if(at<0 || at>=f.m_size) continue;
@@ -60,25 +87,26 @@ struct Walk {
             }
         }
         std::vector<int> queue;
-        queue.reserve(65536);
-        constexpr int start=(128-8)+(128+56)*256;
-        if(z[start]!=s.z)return;
+        queue.reserve(Cells);
+        const auto p=campPad(i);
+        const int start=(Reach+p.x+4)+(Reach+p.y)*Side;
+        if(z[start]!=ground(s.x()+p.x+4,s.y()+p.y))return;
         reached[start]=1;
         queue.push_back(start);
         for(size_t k=0;k<queue.size();++k) {
             int n=queue[k];
-            for(int step:{-256,-1,1,256}) {
+            for(int step:{-Side,-1,1,Side}) {
                 int m=n+step;
-                if(m<0 || m>=65536 || reached[m] || z[m]<0)continue;
-                if((n%256==255 && step==1) || (n%256==0 && step==-1))continue;
+                if(m<0 || m>=Cells || reached[m] || z[m]<0)continue;
+                if((n%Side==Side-1 && step==1) || (n%Side==0 && step==-1))continue;
                 if(std::abs(z[n]-z[m])>1)continue;
                 reached[m]=1;queue.push_back(m);
             }
         }
     }
     bool path(int x,int y,int level) const {
-        if(x< -128 || y< -128 || x>127 || y>127)return false;
-        int n=x+128+(y+128)*256;
+        if(x< -Reach || y< -Reach || x>Reach-1 || y>Reach-1)return false;
+        int n=x+Reach+(y+Reach)*Side;
         return reached[n] && z[n]==level;
     }
 };
@@ -86,11 +114,11 @@ struct Walk {
 // A second, independent walk uses native body and object collision.
 // Start at every arrival seam and follow adjacent ground squares. Model
 // already-unlocked gates for this route only and restore them before return.
-inline void arrivals(World &w,Zone &zone,int i,const Walk &dry,Log &log,bool broken=false) {
+inline void arrivals(World &w,const std::vector<Zone *> &all,int i,const Walk &dry,Log &log,bool broken=false) {
     const auto &site=sites[i];
     const plasma::Vector<3,float> body(.92f,.92f,2.2f);
     std::vector<Zone::Object *> doors;
-    for(auto &o:zone.m_objects) {
+    for(auto *z:all)for(auto &o:z->m_objects) {
         const int k=slot(o.unused38);
         if(!fixture(o.unused38)||k<Gate||k>=Gate+Roads||!o.active)continue;
         Point at=o.position;at[2]+=Fixed(1.15f);
@@ -98,13 +126,32 @@ inline void arrivals(World &w,Zone &zone,int i,const Walk &dry,Log &log,bool bro
         o.active=0;doors.push_back(&o);
         log.check(!w.isBlocked(at,body,true),i,"released object collision",k-Gate);
     }
-    std::vector<unsigned char> clear(65536,0);
-    for(int n=0;n<65536;++n)if(dry.z[n]>0) {
-        Point at{Fixed(site.x()-128+n%256)+.5f,Fixed(site.y()-128+n/256)+.5f,Fixed(dry.z[n])+1.15f};
+    std::vector<unsigned char> clear(Cells,0);
+    for(int n=0;n<Cells;++n)if(dry.z[n]>0) {
+        Point at{Fixed(site.x()-Reach+n%Side)+.5f,Fixed(site.y()-Reach+n/Side)+.5f,Fixed(dry.z[n])+1.15f};
         clear[n]=!w.isBlocked(at,body,true) && w.isOnGround(at,body);
     }
-    auto index=[](int x,int y){return x+128+256*(y+128);};
-    std::vector<int> starts,goals{index(-9,56),index(12,59),index(3,-48)};
+    auto index=[](int x,int y){return x+Reach+Side*(y+Reach);};
+    std::vector<int> starts,goals;
+    if(hasBoss(i))goals.push_back(index(3,-48));
+    if(i==0)starts.push_back(index(-238,320));
+    for(auto *z:all)for(auto *a:z->m_spawns) {
+        if(!speaker(a->questZone[2]))continue;
+        goals.push_back(index(int(a->position[0])-site.x(),int(a->position[1])-site.y()));
+    }
+    for(int n=0;n<routeCount(i);++n) {
+        auto at=routePoint(i,n);
+        if(!broken)log.out<<"WAY "<<i<<" "<<n<<" "<<at.x<<" "<<at.y<<" "<<ground(site.x()+at.x,site.y()+at.y)<<"\n";
+        const bool in=std::abs(at.x)<Reach&&std::abs(at.y)<Reach;
+        bool ok=false;
+        for(int dx=-2;dx<=2&&in&&!ok;++dx)for(int dy=-2;dy<=2;++dy) {
+            if(at.x+dx< -Reach||at.x+dx>=Reach||at.y+dy< -Reach||at.y+dy>=Reach)continue;
+            int m=index(at.x+dx,at.y+dy);
+            if(clear[m]&&dry.reached[m]){ok=true;goals.push_back(m);break;}
+        }
+        if(!ok)log.out<<"UNREACHED at "<<at.x<<","<<at.y<<" n="<<n<<"\n";
+        log.check(ok,i,"planned path",n);
+    }
     for(int n=0;n<4;++n) {
         int fire=i+n*Count;
         if(!validFire(fire))continue;
@@ -116,90 +163,71 @@ inline void arrivals(World &w,Zone &zone,int i,const Walk &dry,Log &log,bool bro
     }
     // Check the actual objects from a standing point in reach. The
     // collection or interaction block itself may deliberately be solid.
-    for(const auto &o:zone.m_objects) {
+    for(auto *z:all)for(const auto &o:z->m_objects) {
         if(!fixture(o.unused38))continue;
         int k=slot(o.unused38);
         if(k>=Gate && k<Gate+Roads)continue;
         if(i==3 && k==Trophy && !broken)continue;
         const int x=int(o.position[0])-site.x(),y=int(o.position[1])-site.y();
         int at=-1;
-        for(int d:{3,2,4})for(int step:{d,-d,256*d,-256*d}) {
+        for(int d:{3,2,4})for(int step:{d,-d,Side*d,-Side*d}) {
             int m=index(x,y)+step;
-            if(m>=0 && m<65536 && clear[m] && dry.reached[m] && std::abs(dry.z[m]-int(o.position[2]))<=1)
+            if(m>=0 && m<Cells && clear[m] && dry.reached[m] && std::abs(dry.z[m]-int(o.position[2]))<=1)
                 at=m;
         }
         log.check(at>=0,i,"standing point by fixture",k);
         if(at>=0)goals.push_back(at);
     }
     if(i==18)goals.push_back(index(41,-48));
-    // Verify the actual return landings as well as decorative sightlines.
-    // These sit beyond a blind bend, elevated floor or second staircase.
-    switch(i) {
-    case 0:case 17:goals.push_back(index(72,-50));goals.push_back(index(60,-59));break;
-    case 8:goals.push_back(index(-47,-93));goals.push_back(index(-60,-74));break;
-    case 11:goals.push_back(index(36,-69));break;
-    case 15:goals.push_back(index(42,1));goals.push_back(index(42,21));break;
-    case 16:goals.push_back(index(-78,-17));break;
-    case 19:goals.push_back(index(65,-54));break;
-    case 21:goals.push_back(index(-29,-36));break;
-    case 23:case 24:goals.push_back(index(82,21));break;
-    case 25:goals.push_back(index(0,14));break;
-    case 26:goals.push_back(index(-22,-58));break;
-    case 27:goals.push_back(index(-32,12));break;
-    case 28:goals.push_back(index(-80,-17));break;
-    }
     for(int j=0;j<Roads;++j) {
         if(warp(j))continue;
         const int to=links[j].a==i?links[j].b:links[j].b==i?links[j].a:-1;
         if(!valid(to))continue;
         const int dx=sites[to].col-site.col,dy=sites[to].row-site.row;
-        const int edge=dx+dy>0?127:128;
-        starts.push_back(index(edge*dx,edge*dy));
-        goals.push_back(index(dx*95,dy*95));
-        // Do not accept a flood that can bypass a boulder by running
-        // round the outside of the tower or dropping off its handrail.
-        // Sweep the intended aisle at full avatar height. On steep roads
-        // both returning flights must work, including each turning step.
+        const int edge=dx+dy>0?Reach-1:Reach;
+        auto at=axis(i,j,edge);
+        starts.push_back(index(at.x,at.y));
+        auto landing=axis(i,j,354);
+        goals.push_back(index(landing.x,landing.y));
         bool safe=true;
-        const bool turn=elevator(j)||std::abs(sites[to].z-site.z)>48;
-        auto checkStep=[&](int f,int side) {
-            int u=f*dx-side*dy,v=f*dy+side*dx,n=index(u,v);
-            const int expected=ground(site.x()+u,site.y()+v);
-            auto &field=zone.m_fields[n];
-            bool pass=clear[n] && dry.path(u,v,expected);
-            for(int h=0;h<5;++h)pass&=!field.getBlock(expected+h-field.m_baseZ).isSolid();
-            if(!pass && safe)log.out<<"AISLE from="<<i<<" to="<<to<<" f="<<f<<" side="<<side
-                <<" native="<<int(clear[n])<<" ground="<<expected<<" walk="<<dry.z[n]<<std::endl;
-            safe&=pass;
-        };
-        for(int f=95;f<=edge;++f) {
-            if(!turn||f<=107||f>=124)
-                for(int t=-2;t<=2;++t)checkStep(f,t);
-            if(turn && f>=105 && f<=126)for(int sign:{-1,1})
-                for(int t=f<=107||f>=124?3:15;t<=17;++t)checkStep(f,sign*t);
+        const bool bent=elevator(j)||std::abs(sites[to].z-site.z)>48;
+        for(int f=354;f<=edge;++f) {
+            auto p=axis(i,j,f);
+            for(int t=-17;t<=17;++t) {
+                const int delta=std::abs(t);
+                const bool center=delta<=2&&(!bent||f<=363||f>=380);
+                const bool turn=bent&&f>=361&&f<=382&&delta>=(f<=363||f>=380?3:15);
+                if(!center&&!turn)continue;
+                int u=p.x-t*dy,v=p.y+t*dx;
+                if(!clear[index(u,v)]||!dry.path(u,v,ground(site.x()+u,site.y()+v))) {
+                    if(safe)log.out<<"AISLE site="<<i<<" road="<<j<<" f="<<f<<" t="<<t<<"\n";
+                    safe=false;
+                }
+            }
         }
-        log.check(safe,i,"full native crossing and return flights",j);
+        log.check(safe,i,"native crossing",j);
     }
-    std::vector<int> distance(65536,-1),queue;
-    queue.reserve(65536);
+    std::vector<int> distance(Cells,-1),queue;
+    queue.reserve(Cells);
     for(int start:starts) {
         queue.clear();
         std::fill(distance.begin(),distance.end(),-1);
         if(clear[start]) {queue.push_back(start);distance[start]=0;}
         for(size_t k=0;k<queue.size();++k) {
             const int n=queue[k];
-            for(int step:{-256,-1,1,256}) {
+            for(int step:{-Side,-1,1,Side}) {
                 int m=n+step;
-                if(m<0 || m>=65536 || !clear[m] || distance[m]>=0)continue;
-                if((n%256==255 && step==1) || (n%256==0 && step==-1))continue;
+                if(m<0 || m>=Cells || !clear[m] || distance[m]>=0)continue;
+                if((n%Side==Side-1 && step==1) || (n%Side==0 && step==-1))continue;
                 if(std::abs(dry.z[n]-dry.z[m])>1)continue;
                 queue.push_back(m);distance[m]=distance[n]+1;
             }
         }
         bool good=true;
-        log.out<<"WALK site="<<i<<" from="<<start%256-128<<","<<start/256-128<<" fire_npc_arena_exits=";
+        log.out<<"WALK site="<<i<<" from="<<start%Side-Reach<<","<<start/Side-Reach<<" fire_npc_arena_exits=";
         for(int goal:goals) {
             log.out<<distance[goal]<<",";
+            if(distance[goal]<0)log.out<<"miss@"<<goal%Side-Reach<<"/"<<goal/Side-Reach<<";";
             good&=distance[goal]>=0;
         }
         log.out<<std::endl;
@@ -217,7 +245,7 @@ inline void cables(World &w,Log &log) {
         std::vector<Zone::Object *> closed;
         bool ok=true;
         for(int i:{link.a,link.b}) {
-            auto *zone=w.zone(sites[i].x()/256,sites[i].y()/256);
+            auto pt=axis(i,j,354);auto *zone=sector(w,i,pt.x,pt.y);
             if(!zone){ok=false;continue;}
             for(auto &o:zone->m_objects)if(o.unused38==tag(i,Gate+j) && o.active) {
                 closed.push_back(&o);o.active=0;
@@ -237,8 +265,8 @@ inline void cables(World &w,Log &log) {
             for(int n=0;n<=1024;++n) {
                 float t=float(n)/1024;
                 t=t*t*(3.f-2.f*t);
-                const float span=96.f+64.f*t;
-                Point feet{Fixed(a.x())+Fixed(.5f+span*dx),Fixed(a.y())+Fixed(.5f+span*dy),
+                const float span=354.f+60.f*t;
+                Point feet{Fixed(a.x()+(dx?0:seam(j)))+Fixed(.5f+span*dx),Fixed(a.y()+(dy?0:seam(j)))+Fixed(.5f+span*dy),
                            Fixed(a.z)+Fixed((b.z-a.z)*t)+Fixed(carriageRise(j,t))};
                 auto wouldBlock=[&](const plasma::Vector<3,float> &size) {
                     Point center=feet;
@@ -270,9 +298,12 @@ inline void shoulders(World &w,Log &log) {
     v.record.fires=(1u<<Count)-1;
     v.record.story=Drawn|Kindled|Banner|Basin|Flames|Chalice|Vows|Bell|Return|Bridge;
     std::vector<std::pair<Zone::Object *,int>> gates;
-    for(const auto &a:sites)if(auto *z=w.zone(a.x()/256,a.y()/256))
+    for(int j=0;j<Roads;++j)if(!warp(j))for(int i:{links[j].a,links[j].b}) {
+        const Pad p=axis(i,j,360);
+        auto *z=sector(w,i,p.x,p.y);
         for(auto &o:z->m_objects)if(fixture(o.unused38) && slot(o.unused38)>=Gate && slot(o.unused38)<Gate+Roads)
             gates.emplace_back(&o,int(o.active));
+    }
     long long visitor=319;
     while(w.m_creatures.count(visitor))++visitor;
     auto p=std::make_unique<Creature>(visitor);
@@ -286,6 +317,7 @@ inline void shoulders(World &w,Log &log) {
     std::set<Zone *> changed;
     ServerUpdates out;
     for(int j=0;j<Roads;++j)if(!warp(j))for(bool lock:{true,false}) {
+        if(lock&&!door(j))continue;
         v.record.gates=((1u<<Roads)-1) & ~(lock?bit(j):0u);
         for(auto &g:gates)g.first->active=lock && slot(g.first->unused38)==Gate+j;
         const Link &link=links[j];
@@ -296,8 +328,11 @@ inline void shoulders(World &w,Log &log) {
             if(lock && !accessible(v.record,i))continue;
             bool pass=accessible(v.record,i)&&(lock||accessible(v.record,other));
             s.book.checkpoint=i;
-            for(int f:{95,103,104,116,125})for(int side:{-6,0,6}) {
-                int x=a.x()+dx*f-dy*side,y=a.y()+dy*f+dx*side;
+            for(int f:{354,363,365,370,381})for(int t:{-2,0,2}) {
+                const bool turn=(elevator(j)||std::abs(a.z-b.z)>48)&&f>363&&f<380;
+                const int side=turn?(t>0?15+t:-15+t):t;
+                const auto atPad=axis(i,j,f);
+                int x=a.x()+atPad.x-dy*side,y=a.y()+atPad.y+dx*side;
                 Point at{Fixed(x)+.5f,Fixed(y)+.5f,Fixed(ground(x,y))+1.15f};
                 bool walk=!w.isBlocked(at,body.appearance.size,true)&&w.isOnGround(at,body.appearance.size);
                 body.position=at;
@@ -305,9 +340,9 @@ inline void shoulders(World &w,Log &log) {
                 tick(w,party,25,out,changed);
                 bool sealed=false;
                 for(const auto &e:out.scarPassages)sealed|=e.player==p->m_id&&e.reply==Receipt+Sealed;
-                const bool recall=lock&&f>=104;
+                const bool recall=lock&&f>=365;
                 const bool position=recall?
-                    int(body.position[0])==a.x()+dx*92 && int(body.position[1])==a.y()+dy*92 :
+                    int(body.position[0])==a.x()+axis(i,j,350).x && int(body.position[1])==a.y()+axis(i,j,350).y :
                     int(body.position[0])==x && int(body.position[1])==y;
                 bool dry=true;
                 if(recall) {
@@ -348,17 +383,37 @@ inline void terrain(World &w,Log &log) {
         if(i==3 && !w.zone(s.x()/256,s.y()/256))
             log.check(!setGreatwoodCourt(w,true)&&!w.zone(s.x()/256,s.y()/256),
                       i,"deferred floor change does not load absent zone");
-        Zone *zone=generate(w,i);
+        const auto all=loadSite(w,i);
+        Zone *zone=all[4];
         auto ms=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-before).count();
         log.check(zone!=nullptr,i,"generated");
         if(!zone)continue;
-        Walk field(*zone,i,false),dry(*zone,i,true);
-        arrivals(w,*zone,i,dry,log);
+        if(i==5||i==15)for(auto *z:all)
+            log.check(z&&verifyVigilLight(w,z),i,"light propagation matches all native voxels");
+        Walk field(all,i,false),dry(all,i,true);
+        arrivals(w,all,i,dry,log);
+        if(i==9) {
+            // Two paths occupy the same columns. The flood sees one of
+            // them. Sweep real bodies along each of the two independent levels.
+            const plasma::Vector<3,float> body(.92f,.92f,2.2f);
+            auto fits=[&](int x,int y,int floor) {
+                Point at{Fixed(s.x()+x)+.5f,Fixed(s.y()+y)+.5f,Fixed(floor)+1.15f};
+                if(w.isBlocked(at,body,true)||!w.isOnGround(at,body)) {
+                    log.out<<"CROSSING "<<x<<' '<<y<<' '<<floor<<std::endl;
+                    return false;
+                }
+                return true;
+            };
+            bool top=true,below=true;
+            for(int y=166;y<=277;++y)top&=fits(-51,y,y>=222?80:y>=195?81:82);
+            for(int x=-68;x<=-34;++x)below&=fits(x,239+(x+53)/5,50);
+            log.check(top,i,"Irithyll continuous upper bridge");
+            log.check(below,i,"Irithyll dry crossing beneath the arches");
+        }
         unsigned hazards=0,obstructions=0,blocks=0;
         for(int y=-128;y<=127;++y)for(int x=-128;x<=127;++x) {
             auto &f=zone->m_fields[x+128+(y+128)*256];
-            blocks+=unsigned(f.m_size);
-            if(hazard(i,s.x()+x,s.y()+y))++hazards;
+
             if(x*x+(y+48)*(y+48)>30*30)continue;
             if(!hasBoss(i))continue;
             for(int h=0;h<24;++h) {
@@ -366,21 +421,26 @@ inline void terrain(World &w,Log &log) {
                 if(f.getBlock(s.z+h-f.m_baseZ).isSolid())++obstructions;
             }
         }
+        blocks=0;
+        for(auto *z:all)for(int n=0;n<65536;++n) {
+            blocks+=unsigned(z->m_fields[n].m_size);
+            if(hazard(i,z->m_position[0]*256+n%256,z->m_position[1]*256+n/256))++hazards;
+        }
         log.out<<"AREA "<<s.name<<" generation_ms="<<ms<<" blocks="<<blocks
                <<" hazard_cells="<<hazards<<" dry_reachable="<<std::count(dry.reached.begin(),dry.reached.end(),1)
                <<" objects="<<zone->m_objects.size()<<" spawns="<<zone->m_spawns.size()<<std::endl;
         log.check(zone->m_travelCampBase==int(zone->m_objects.size()),i,"network fixture prefix");
         log.check(!obstructions,i,"arena headroom",int(obstructions));
         log.check((hazards>0)==(i==6 || i==8 || i==12 || i==22 || i==25),i,"hazards");
-        log.check(dry.path(0,-48,s.z),i,"safe arena approach");
+        if(hasBoss(i))log.check(dry.path(0,-48,s.z),i,"safe arena approach");
         if(i==3) {
             // Run once with the original slab, then exercise the same live
             // toggle that receives a host receipt or a late zone install.
             const int floor=s.z-GreatwoodDrop;
             const auto *storage=zone->m_fields[128+80*256].m_blocks;
             log.check(setGreatwoodCourt(w,true)&&!setGreatwoodCourt(w,true),i,"pit opens once");
-            Walk below(*zone,i,true);
-            arrivals(w,*zone,i,below,log,true);
+            Walk below(all,i,true);
+            arrivals(w,all,i,below,log,true);
             bool supported=true;
             for(int y=-81;y<=-15;++y)for(int x=-33;x<=33;++x) {
                 if(x*x+(y+48)*(y+48)>33*33)continue;
@@ -401,7 +461,7 @@ inline void terrain(World &w,Log &log) {
                 treads&=below.path(x,-61+j,floor+j);
             log.check(treads,i,"continuous east return stair");
             log.check(setGreatwoodCourt(w,false)&&!setGreatwoodCourt(w,false)&&
-                      zone->m_fields[128+80*256].m_blocks==storage&&Walk(*zone,i,true).path(0,-48,s.z),
+                      zone->m_fields[128+80*256].m_blocks==storage&&Walk(all,i,true).path(0,-48,s.z),
                       i,"intact court restored in place");
         }
         if(i==18) {
@@ -414,38 +474,50 @@ inline void terrain(World &w,Log &log) {
             }
             log.check(ok,i,"east stair reaches wyvern plunge ledge");
         }
-        log.check(int(zone->m_spawns.size())==zone->m_baseSpawnCount,i,"fixed spawn slots");
-        for(auto *a:zone->m_spawns) {
+        for(auto *z:all) {
+            log.check(int(z->m_spawns.size())==z->m_baseSpawnCount,i,"fixed spawn slots");
+            int seq=0;
+            for(auto *a:z->m_spawns) {
             int t=a->questZone[2];
             const int x=int(a->position[0])-s.x(), y=int(a->position[1])-s.y();
-            log.check(!(foe(t) && x==-8 && y==56) && marked(t) && area(t)==i && identities.insert(a->creatureId).second &&
+            if(foe(t))log.out<<"ROLE "<<i<<" "<<slot(t)<<" "<<kind(t)<<"\n";
+            log.out<<"ACTOR "<<i<<" "<<slot(t)<<" "<<x<<" "<<y<<" "<<int(a->position[2])<<" "<<seq++<<"\n";
+            log.check(!(foe(t) && x==campPad(i).x+4 && y==campPad(i).y) && marked(t) && area(t)==i && identities.insert(a->creatureId).second &&
                       field.path(x,y,int(a->position[2])),i,"actor approach",slot(t));
         }
+        }
         std::set<std::pair<int,int>> subjects;
-        for(auto &o:zone->m_objects) {
+        for(auto *z:all) {
+            int seq=0;
+            for(auto &o:z->m_objects) {
             log.check(subjects.emplace(int(o.position[0]),int(o.position[1])).second,
                       i,"distinct interaction point",slot(o.unused38));
             const int x=int(o.position[0])-s.x(), y=int(o.position[1])-s.y();
+            log.out<<"PLACE "<<i<<" "<<slot(o.unused38)<<" "<<x<<" "<<y<<" "<<int(o.position[2])<<" "<<seq++<<"\n";
+            log.check(slot(o.unused38)!=Stone && slot(o.unused38)!=Passage+1 && slot(o.unused38)!=Passage+19,i,"no guide tablets");
             if(i==3 && slot(o.unused38)==Trophy)continue; // exercised in the lower court above
             log.check(fixture(o.unused38) && dry.path(x,y,int(o.position[2])),i,"fixture dry path",slot(o.unused38));
+        }
         }
         for(int j=0;j<Roads;++j) {
             if(warp(j))continue;
             const int q=links[j].a==i?links[j].b:links[j].b==i?links[j].a:-1;
             if(!valid(q))continue;
             const int dx=sites[q].col-s.col,dy=sites[q].row-s.row;
-            const int dist=dx+dy>0?127:128;
+            const int dist=dx+dy>0?Reach-1:Reach;
+            const auto edge=axis(i,j,dist);
             bool clear=true;
             for(int t=-2;t<=2;++t)
-                clear&=dry.path(dist*dx-t*dy,dist*dy+t*dx,(s.z+sites[q].z)/2);
+                clear&=dry.path(edge.x-t*dy,edge.y+t*dx,(s.z+sites[q].z)/2);
             log.check(clear,i,"walk to matching seam",j);
             if(clear)++ends[j];
         }
+        releaseSite(w,i);
     }
     for(int j=0;j<Roads;++j)if(!warp(j))log.check(ends[j]==2,-1,"both directions",j);
     cables(w,log);
     shoulders(w,log);
-    const int zx=Origin/256+3,zy=Origin/256;
+    const int zx=Origin/256-7,zy=Origin/256-8;
     w.generateZone(zx,zy);
     auto *z=w.zone(zx,zy);
     log.check(z && !z->m_travelCampBase && z->m_spawns.empty() && z->m_objects.empty() && !z->cell.kind,-1,"outer sea remains empty");

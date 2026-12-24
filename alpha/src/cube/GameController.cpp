@@ -1,5 +1,6 @@
 #include "cube/SessionClock.h"
 #include "cube/VigilRuntime.h"
+#include "cube/VigilInventory.h"
 #include "cube/VigilLand.h"
 #include "cube/VigilPresence.h"
 #include "cube/VigilCombat.h"
@@ -4628,6 +4629,11 @@ static float s_pressedPointerY;
 // after the screen closes it neither attacks nor uses a skill; the button's release ends it.
 static bool s_uiPressLeft = false, s_uiPressRight = false;
 
+static bool vigilPanelVisible(const GameController &g)
+{
+    return g.m_world.m_vigil && g.m_world.m_vigil->panel!=vigil::State::Closed;
+}
+
 // A button went down (0 left, 1 right, 2 middle). The left button works the start and game menus,
 // the skill screen (spending points, learning or resetting them), the crafting list, the spirit
 // cubes, the equipment slots (exchanged with the stack carried by the pointer), the inventory, the
@@ -4639,6 +4645,10 @@ void GameController::handleButtonDown(int button)
 {
     if (button == plasma::MOUSE_BUTTON_LEFT) s_uiPressLeft = isCursorVisible();
     else if (button == plasma::MOUSE_BUTTON_RIGHT) s_uiPressRight = isCursorVisible();
+    if(m_world.m_vigil&&vigil::panelClick(*this,button==plasma::MOUSE_BUTTON_LEFT)) {
+        if(button==plasma::MOUSE_BUTTON_LEFT)m_dialogueClick=true;
+        return;
+    }
     if (guild_board::fieldReading()) {
         if(button==plasma::MOUSE_BUTTON_LEFT) m_dialogueClick=true;
         return;
@@ -5341,9 +5351,17 @@ void GameController::handleKeyDown(unsigned char key)
 // The chat's warnings are red (RGBA, 0..1).
 {
     if (m_characterCreationScreen->isVisible() || m_worldCreationScreen->isVisible() ||
-        m_characterListScreen->isVisible() || m_connectScreen->isVisible() || m_worldListScreen->isVisible() ||
-        m_engine->getFocusWidget())
+        m_characterListScreen->isVisible() || m_connectScreen->isVisible() || m_worldListScreen->isVisible())
         return;
+    if(vigilPanelVisible(*this)) {
+        // The gamepad's Back command sends I over an open backpack. Return
+        // to the backpack before allowing the second press to close it.
+        if(!m_world.m_vigil->fromFire && (key=='I'||key=='B'))key=VK_ESCAPE;
+        vigil::panelKey(*this,key);
+        return;
+    }
+    if(m_engine->getFocusWidget())return;
+    if(m_world.m_vigil&&vigil::panelKey(*this,key))return;
     if (cook_give::key(*this,key)) return;
     if (ware_card::key(*this,key)) return; // patch 736: the card of a ware on display (Esc, arrows, Enter)
     if (waystones::key(*this,key)) return; // patch 712: the waystone menu
@@ -5446,6 +5464,10 @@ void GameController::handleKeyDown(unsigned char key)
         static plasma::Vector<3, int> unused(0, 0, 0); // never read
         switch (key) {
         case VK_ESCAPE:
+            if(m_world.m_vigil&&m_voxelPanel->isVisible()&&m_inventoryNode->isVisible()) {
+                toggleInventoryWidget();
+                break;
+            }
             m_mapOpen = false;
             m_gameMenuOpen = !m_gameMenuOpen;
             break;
@@ -5505,6 +5527,10 @@ void GameController::handleKeyUp(unsigned char key)
 void GameController::handleMouseMove(float x, float y)
 {
     Controller::handleMouseMove(x, y);
+    if(vigilPanelVisible(*this)) {
+        m_engine->movePointer(x,y);
+        return;
+    }
     static std::uint64_t lastTime = session_clock::milliseconds();
     std::uint64_t now = session_clock::milliseconds();
     int milliseconds = int((std::min)(std::uint64_t(2147483647), now - lastTime));
@@ -5577,6 +5603,9 @@ void GameController::handleMouseMove(float x, float y)
 
 void GameController::handleMouseWheel(int delta)
 {
+    if(vigilPanelVisible(*this)&&delta) {
+        vigil::panelKey(*this,delta>0?VK_UP:VK_DOWN);return;
+    }
     if (guild_board::fieldReading()) { guild_board::fieldWheel(*this,delta); return; }
     if(delta) {
         const auto direction=static_cast<unsigned char>(delta>0?VK_UP:VK_DOWN);
@@ -5637,6 +5666,7 @@ bool GameController::isClassMasterNearby()
 
 bool GameController::isCursorVisible()
 {
+    if(vigilPanelVisible(*this))return true;
     if (controls::editing() || (m_connected && m_remoteArrivalPending)) return true;
     if (escort_choice::isOpen() || downed::decisionOpen() || guild_board::cardOpen() || guild_board::menuOpen() || forge_review::isOpen() || ware_card::isOpen() || reedwake::isOpen() || choir::isOpen() || legacy::decisionOpen() || cook_give::isOpen() || cook_pot::isOpen() || sea_ships::yardOpen() || waystones::isOpen() || arena_view::isOpen()) return true;
     if (m_chatWidget && m_chatWidget->m_typeboxActive)
@@ -8278,6 +8308,10 @@ void GameController::toggleCraftingWidget()
 void GameController::toggleInventoryWidget()
 {
     m_inventoryNode->setVisible(!m_inventoryNode->isVisible());
+    if(m_world.m_vigil&&!m_inventoryNode->isVisible()&&m_voxelPanel->isVisible()) {
+        m_voxelWidget->cancelUpgrade();
+        m_voxelPanel->setVisible(false);
+    }
     if(m_world.m_hasMarketWard && m_inventoryNode->isVisible()) m_itemOpenGlint=640;
     m_inventoryWidget->updateRows();
     m_inventoryWidget->updateScrollButton();
@@ -11490,6 +11524,17 @@ void GameController::update(int elapsed)
         if(health>0 && health<.18f && !m_travelHeartLow) m_travelHeartLow=true;
         if(health>.32f || health<=0) m_travelHeartLow=false;
     }
+    // A rest can open Travel during receipt processing, after the keyboard
+    // and pad were sampled. Keep the held edges for release tracking, but
+    // do not let the same frame move, jump, pick up, or use a second object.
+    const bool vigilPanel=vigilPanelVisible(*this);
+    const bool rawInteract=m_inputs[InputKeyR],rawPickUp=m_inputs[InputKeyE];
+    const bool rawCall=m_inputs[InputKeyT],rawQuick=m_inputs[InputKeyQ];
+    if(vigilPanel) {
+        std::fill_n(m_inputs,InputCount,false);
+        m_moveStick=m_lookStick=plasma::Vector<2,int>(0,0);
+        m_ringMenuOpen=false;
+    }
     // The quick item: the selected usable item's count on the last ability button and its sprite; Q
     // uses it (sound 50 when its level is above the player's). Without usable items the ring menu
     // closes.
@@ -11556,20 +11601,15 @@ void GameController::update(int elapsed)
         m_journeyPressed=artPressed;
     }
     const bool quickPressed=m_inputs[InputKeyQ] && !m_quickWasDown;
-    m_quickWasDown=m_inputs[InputKeyQ];
+    m_quickWasDown=rawQuick;
     m_quickItemWidget->m_sprite=nullptr;
     m_quickItemWidget->m_item=nullptr;
     std::wstring quickQuantity=L" ";
     // 2.2.222: the belt slot keeps its picture and count while a menu is open (it blanked with the bag,
     // the map or any card); only Q waits for the pointer to hide.
     if(m_world.m_vigil) {
-        // This display is never inserted into a bag, belt slot or character file.
         const auto &b=m_world.m_vigil->carried;
-        m_quickDisplay=Item{};
-        m_quickDisplay.category=ItemCategoryConsumable;
-        m_quickDisplay.id=ConsumableLifePotion;
-        m_quickDisplay.level=1;
-        m_quickItemWidget->m_item=&m_quickDisplay;
+        m_quickItemWidget->m_sprite=vigil::model(*this,b.charges?vigil::Relic::Estus:vigil::Relic::EmptyFlask);
         quickQuantity=std::to_wstring(b.charges)+L"/"+std::to_wstring(b.capacity());
         if(quickPressed && !cursorShown && !m_ringMenuOpen && !m_mapOpen)
             vigil::drink(*this);
@@ -13092,7 +13132,11 @@ void GameController::update(int elapsed)
         !shopping::takingCover(*partner) && cook_give::canOffer(*this,*partner);
     const bool vigilUse=m_world.m_vigil && !cursorShown && !downedInput && !m_mapOpen && !m_ringMenuOpen &&
         vigil::input(*this,partner,campObject,m_inputs[InputKeyR],interactWasDown,milliseconds);
-    if(vigilUse) {
+    if(vigilPanel) {
+        // This campfire already owns the pointer. Never offer the
+        // underlying cooking station while seated or inspecting the bag.
+        m_crosshair->setText(L"");
+    } else if(vigilUse) {
         // The host acknowledges the action with a personal receipt.
     } else if (updateChatMenu(*this,m_inputs[InputKeyR] && !interactWasDown)) {
     } else if (downedInput) {
@@ -13515,6 +13559,7 @@ void GameController::update(int elapsed)
         if(line!=m_crosshair->getText())m_crosshair->setText(line);
     }
 
+    if(m_world.m_vigil)m_world.m_vigil->showingReply=false;
     // Each speech bubble follows its speaker: its anchor glides towards the speaker's drawn position
     // (less the pending step height), and the bubble is placed on the screen above the speaker's head.
     for (int i = 0; i < (int)m_speechBubbles.size(); i++) {
@@ -13558,6 +13603,18 @@ void GameController::update(int elapsed)
             if (voice==m_conversationWidget || (voice==m_speechWidgets.back() && m_livingDeliberate)) {
                 origin[0]=speech_frame::readableOrigin(view[0],speech_frame::tipX,speech_frame::width,float(m_engine->viewportWidth()));
                 origin[1]=speech_frame::readableOrigin(view[1],speech_frame::tipY,speech_frame::height,float(m_engine->viewportHeight()));
+                if(m_world.m_vigil) {
+                    m_world.m_vigil->showingReply=true;
+                    // The upper strip belongs to the compass and status.
+                    // A speaker in the corner must also clear the area name.
+                    const float w=float(m_engine->viewportWidth()),h=float(m_engine->viewportHeight());
+                    const float ceiling=(std::max)(0.f,(std::min)(52.f,h-speech_frame::height));
+                    origin[1]=(std::max)(ceiling,origin[1]);
+                    if(origin[1]<165.f) {
+                        const float gap=(std::max)(0.f,w-speech_frame::width);
+                        origin[0]=std::clamp(origin[0],(std::min)(202.f,gap*.42f),gap-(std::min)(388.f,gap*.54f));
+                    }
+                }
             }
             m_speechBubbles[i]->transformation()->m_translation=origin-m_speechBubbles[i]->transformation()->m_pivot.value();
             m_speechBubbles[i]->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
@@ -13592,7 +13649,9 @@ void GameController::update(int elapsed)
             const int lost = death_toll::toll(m_player->m_inventory.m_copperBalance, m_player->m_entityData.level);
             m_player->m_inventory.m_copperBalance -= lost;
             // The nearest angel statue (SurfaceShrines.h revival; a town's depths wake in that town).
-            m_player->m_entityData.position = m_world.m_vigil ? vigil::arrival(m_world.m_vigil->checkpoint) :
+            m_player->m_entityData.position = m_world.m_vigil ?
+                (vigil::lit(m_world.m_vigil->record,m_world.m_vigil->checkpoint) ?
+                 vigil::arrival(m_world.m_vigil->checkpoint) : vigil::grave()) :
                 m_world.respawnPosition(m_player->m_entityData.position);
             if(m_world.m_vigil)m_player->m_entityData.position[2]+=Fixed(.5f*m_player->m_entityData.appearance.size[2]);
             if(m_world.m_livingGeography) {
@@ -13961,7 +14020,7 @@ void GameController::update(int elapsed)
             if (!m_startScreen->isVisible() && !m_characterCreationScreen->isVisible() &&
                 !m_worldCreationScreen->isVisible() && !m_characterListScreen->isVisible() &&
                 !m_connectScreen->isVisible() && !m_worldListScreen->isVisible() &&
-                !downed::holdsStill(*this)) // 2.2.15: a reviver holds still (PartyDowned.h)
+                !vigilPanel && !downed::holdsStill(*this)) // 2.2.15: a reviver holds still (PartyDowned.h)
                 moveCharacter(milliseconds);
             m_player->m_entityData.setToggles((1 << CreatureToggleFaceAim), false);
             if (m_player->m_entityData.binaryToggles.gliding &&
@@ -14837,9 +14896,9 @@ void GameController::update(int elapsed)
                 plasma::Vector<3, float>(aimPoint - m_player->m_entityData.position);
         }
     }
-    interactWasDown = m_inputs[InputKeyR];
-    pickUpWasDown = m_inputs[InputKeyE];
-    callWasDown = m_inputs[InputKeyT];
+    interactWasDown = vigilPanel?rawInteract:m_inputs[InputKeyR];
+    pickUpWasDown = vigilPanel?rawPickUp:m_inputs[InputKeyE];
+    callWasDown = vigilPanel?rawCall:m_inputs[InputKeyT];
 
     // The attacks and skills (not while the pointer shows, nor in build mode). The teleport input
     // starts Teleport to City on its press. Each bound skill of the bar (the right button, then keys 1
@@ -15283,9 +15342,15 @@ void GameController::update(int elapsed)
         !m_worldListScreen->isVisible()) {
         float factor = 0.0f;
         blend(factor, 1.0f, milliseconds, 0.025f);
-        m_cameraFocus[0] += Fixed(factor) * (m_player->m_entityData.position[0] - m_cameraFocus[0]);
-        m_cameraFocus[1] += Fixed(factor) * (m_player->m_entityData.position[1] - m_cameraFocus[1]);
-        Fixed height = m_player->m_entityData.position[2] - Fixed(m_player->m_stepOffset);
+        auto target=m_player->m_entityData.position;
+        if(const auto *v=m_world.m_vigil.get();v&&v->camera&&v->localScene==5&&!m_mapOpen) {
+            target[0]+=Fixed(v->ceremonyX);
+            target[1]+=Fixed(v->ceremonyY);
+            target[2]+=Fixed(v->ceremonyZ);
+        }
+        m_cameraFocus[0] += Fixed(factor) * (target[0] - m_cameraFocus[0]);
+        m_cameraFocus[1] += Fixed(factor) * (target[1] - m_cameraFocus[1]);
+        Fixed height = target[2] - Fixed(m_player->m_stepOffset);
         if (!m_characterCreationScreen->isVisible() && !m_worldCreationScreen->isVisible()) {
             unsigned char ability = m_player->m_entityData.currentAbility;
             if (ability == AbilitySleep || ability == AbilitySit) {

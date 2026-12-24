@@ -1,7 +1,7 @@
 // Included after Nova's pose selection, before its interpolation. The host
 // progresses the three wire bytes, so interruptions, late arrivals and spectators
 // see the same point in a stroke. Movement across the floor stays in host physics.
-float vigilWing=0.f;
+float vigilWing=0.f,vigilPhase=float(m_creature->m_entityData.interactionState);
 if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature->m_entityData.hp>0) {
     using V=plasma::Vector<3,float>;
     using P=vigil::Pose;
@@ -17,19 +17,81 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
     const bool beast=role==R::Beast && (k!=43 || d.speechExpression>1);
     const bool drake=shape==F::Wyvern || shape==F::Prince || shape==F::Oceiros;
     const auto pose=static_cast<P>(d.buildingModel);
-    const float p=d.interactionState;
+    const M move=unsigned(d.xp)<M::MoveCount?M(d.xp):M::Wait;
+    const int tag=d.questZone[2],stage=int(d.speechExpression);
+    const bool saddle=(k==169 && stage>=2) || (k==170 && stage==1);
+    const int source=saddle?vigil::tag(vigil::area(tag),vigil::Boss):tag;
+    // A second rush, a cold demon and a guard break can have very
+    // different timings from the opening move. Respect the current host
+    // interval even on the first frame for a late observer.
+    const auto fallback=vigil::fight::duration(source,stage,move,1,true);
+    const auto timing=d.hostilityType==HostilityEnemy && stage>0 && move!=M::Wait
+        ? vigil::fight::readSpan(d.manaCubeCount,fallback):fallback;
+    // One tiny interpolation record per stable post on the rendering
+    // thread. No actor pointers are dereferenced from the record. The
+    // combat byte stays intact for hit checks, late joins and spectators.
+    static thread_local vigil::fight::MotionTrack tracks[vigil::Count][vigil::LastActorSlot+1]{};
+    auto &clock=tracks[vigil::area(tag)][vigil::slot(tag)];
+    const auto now=tell::tellNowMs();
+    const bool continuous=clock.owner==m_creature && now>=clock.stamp && now-clock.stamp<=180;
+    const float p=vigil::fight::frame(clock,m_creature,now,milliseconds,stage,move,d.interactionState,timing);
+    vigilPhase=p;
     auto ease=[](float n) {n=std::clamp(n,0.f,1.f);return n*n*(3.f-2.f*n);};
-    const float t=p/255.f, arch=std::sin(3.14159265f*t), shift=ease((p-118.f)/42.f);
-    // Anticipation to 110, short hold, contact on frame 160, hang and return.
-    const float load=ease(p/96.f)*(1.f-shift);
-    const float hit=shift*(1.f-ease((p-180.f)/75.f));
-    const float active=load+hit;
-    const float breath=std::sin((float(tell::tellNowMs()%90000)*.0036f)+k*.76f);
+    constexpr float pi=3.14159265f;
+    const float t=p/255.f;
+    const bool attack=pose>=P::Cut && pose<=P::Breath;
+    const bool blow=attack && timing.rest>0;
+    const bool club=pose==P::Slam || pose==P::Leap;
+    const bool cut=pose==P::Cut || pose==P::Sweep || pose==P::Reverse;
+    const bool drawBow=pose==P::Shoot && (a.right==G::Bow || a.right==G::Greatbow);
+    const bool shooting=pose==P::Shoot;
+    const bool channel=pose==P::Cast || pose==P::Breath;
+    const auto beats=vigil::fight::repeats(vigil::kind(source),stage,move);
+    // Release is measured in milliseconds, not a fixed proportion of a
+    // boss's anticipation. Feet set before the shoulder begins to unwind.
+    const float release=shooting?103.f:pose==P::Sweep?205.f:club?194.f:channel?188.f:
+                        move==M::Kick || move==M::Bite?112.f:pose==P::Lunge?133.f:154.f;
+    const float pre=timing.wind*(p/160.f-1.f);
+    const float post=(std::max)(0.f,(p-160.f)*timing.rest/95.f);
+    const float led=(std::min)(release,timing.wind*.47f);
+    const float start=(std::max)(1.f,timing.wind-led);
+    const float phase=blow?(p<160.f?pre:post):0.f;
+    const float liftTime=timing.wind+pre;
+    const float coil=blow?ease(liftTime/start):0.f;
+    const float shift=blow?ease(1.f+pre/(std::max)(1.f,led)):0.f;
+    const float cycle=beats.count?std::clamp(post/beats.spacing,0.f,float(beats.count)):0.f;
+    const float beat=cycle-std::floor(cycle);
+    const float last=float(beats.spacing*beats.count);
+    const float releaseMs=(std::max)(64.f,timing.rest-last);
+    const float settle=blow?ease((post-last)/releaseMs):0.f;
+    const float weight=shift*(1.f-settle);
+    const float swingBack=std::sin(pi*beat);
+    const float repeated=swingBack*swingBack;
+    const float rebound=weight*repeated;
+    const float contactMs=phase<0.f?phase:post-beats.spacing*std::round(cycle);
+    const float jolt=blow?ease(1.f-std::abs(contactMs)/(contactMs<0?54.f:128.f)):0.f;
+    const float follow=blow?ease(post/98.f)*(1.f-ease((post-last)/releaseMs)):0.f;
+    const float load=blow?coil*(1.f-shift)+rebound*(cut?.78f:shooting?.56f:.23f):
+                     move==M::Hallow?ease(t*2.8f)*(1.f-ease((t-.76f)/.24f)):0.f;
+    const float hit=blow?weight-rebound*(cut?.78f:shooting?.56f:.23f):
+                    move==M::Hallow?ease((t-.63f)/.25f)*(1.f-ease((t-.89f)/.11f)):0.f;
+    const float active=(std::min)(1.f,load+hit);
+    const float arch=pose==P::Recoil?
+        ease(t/.16f)*(1.f-ease((t-.24f)/.76f)):std::sin(pi*t);
+    const float air=blow && vigil::fight::travel(move)?
+        std::clamp(1.f+pre/vigil::fight::flightTime(move),0.f,1.f):0.f;
+    const float flight=4.f*air*(1.f-air);
+    // Exact periodic waves do not jump at a timer wrap. The slot offset
+    // breaks up groups of the same model standing on adjacent posts.
+    const float breath=std::sin(float(now%2100)*(2.f*pi/2100.f)+k*.76f+vigil::slot(tag)*.93f);
     const float heavy=role==R::Maul?1.23f:role==R::Shade?.86f:1.f;
     const float curl=d.speechExpression>1?1.16f:1.f;
-    const bool attack=pose>=P::Cut && pose<=P::Breath;
     const float flinch=d.stunTime>0?.15f:1.f;
-    if(pose!=P::Idle)blendRate=(std::max)(blendRate,attack && p>115.f?.065f:.029f);
+    const float anchor=attack?active:(pose==P::Guard)?ease(t/.14f)*(1.f-ease((t-.82f)/.18f)):arch;
+    // Nova blends offsets and angles exponentially per elapsed millisecond.
+    // Stay responsive through impact, softer on entry and exit. Do not let
+    // guard, weapon or native race pose defaults choose the campaign rate.
+    blendRate=.024f+.023f*anchor+.035f*jolt;
 
     if(!beast) {
         // Shoulder sash and counterpoise, relaxed wrist at the native grip.
@@ -44,7 +106,7 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
         }
         if(attack || pose==P::Guard || pose==P::Waken || pose==P::Transform) {
             // A running leg must not drag the held weapon past the target.
-            const float remain=(1.f-active)*.12f;
+            const float remain=1.f-anchor;
             rightHandPosition=V(8.6f,3.5f,-3.9f)*(1.f-remain)+rightHandPosition*remain;
             leftHandPosition=V(-8.6f,3.5f,-3.9f)*(1.f-remain)+leftHandPosition*remain;
         }
@@ -185,9 +247,9 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
     } else if(pose==P::Guard) {
         const float brace=ease(t/.14f)*(1.f-ease((t-.82f)/.18f));
         bodyRotation[0]-=9.f*brace;bodyRotation[2]-=12.f*brace;
-        leftHandOffset=V(5.f,5.f,4.6f)*brace;
-        leftHandRotation=V(3.f,0.f,12.f)*brace;
-        rightHandOffset=V(.7f,-2.4f,3.1f)*brace;
+        leftHandOffset+=(V(5.f,5.f,4.6f)-leftHandOffset)*brace;
+        leftHandRotation+=(V(3.f,0.f,12.f)-leftHandRotation)*brace;
+        rightHandOffset+=(V(.7f,-2.4f,3.1f)-rightHandOffset)*brace;
         rightHandRotation[1]+=52.f*brace;
         specialSquash=.07f*brace;
     } else if(pose==P::Displace) {
@@ -208,7 +270,7 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
         const float recoil=load-hit;
         if(!beast && pose<=P::Leap) {
             pairedStrike=true;
-            attackTrail=p>118.f && p<190.f;
+            attackTrail=blow && ((phase>-led*.80f && phase<68.f) || (cycle>.4f && contactMs>-111.f && contactMs<55.f));
         }
         if(beast) {
             if(pose==P::Breath || pose==P::Cast) {
@@ -219,7 +281,7 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
                 vigilWing-=41.f*load+19.f*hit;
                 specialSquash=-.11f*load+.09f*hit;
             } else if(pose==P::Leap) {
-                const float sail=std::sin(ease((p-65.f)/95.f)*3.14159265f);
+                const float sail=flight;
                 handsTurn[1]+=13.f*sail;
                 headRotation[0]+=17.f*load-12.f*hit;
                 tailRotation[0]+=39.f*sail;
@@ -284,7 +346,7 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
         }
         case P::Leap: case P::Slam: {
             const bool leap=pose==P::Leap;
-            const float flying=leap?std::sin(3.14159265f*ease((p-76.f)/84.f)):0.f;
+            const float flying=leap?flight:0.f;
             rightHandOffset+=V(-1.3f*load-4.4f*hit,1.f*load+7.6f*hit,12.f*load-1.6f*hit);
             rightHandRotation[0]=rightHandRotation[0]*(1.f-active)+53.f*load-102.f*hit;
             rightHandRotation[1]+=17.f*load;
@@ -299,19 +361,19 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
                 bodyRotation[2]-=18.f*load;
                 headRotation[2]+=13.f*load;
                 leftHandOffset+=V(5.f*active,9.f*active-2.f*hit,5.f*active);
-                leftHandRotation=V(-5.f*active,-6.f*hit,31.f*active);
+                leftHandRotation=leftHandRotation*(1.f-active)+V(-5.f*active,-6.f*hit,31.f*active);
                 rightHandOffset+=V(2.f,-2.f,-4.f)*active;
                 rightHandRotation[1]+=43.f*active;
                 bodyOffset[1]-=1.2f*hit;
                 break;
             }
             const bool crank=a.right==G::Crossbow;
-            if((a.right==G::Bow || a.right==G::Greatbow) && p>50.f && p<160.f)m_leftWeaponSprite=spriteManager->sprite(SpriteArrow);
+            if(drawBow && p>42.f && p<160.f)m_leftWeaponSprite=spriteManager->sprite(SpriteArrow);
             bodyRotation[2]+=19.f*load;
             rightHandOffset+=V(-6.f*active,8.f*active,5.f*active);
             leftHandOffset+=V(7.f*active,(crank?3.f:1.f)*load-3.5f*hit,5.f*active);
             headRotation[2]-=17.f*load;
-            rightHandRotation=V((crank?-5.f:0.f)*active,7.f*hit,-32.f*active);
+            rightHandRotation=rightHandRotation*(1.f-active)+V((crank?-5.f:0.f)*active,7.f*hit,-32.f*active);
             bodyOffset[1]-=1.4f*hit;
             break;
         }
@@ -394,6 +456,174 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
         case M::Rain: headRotation[0]+=31.f*load;rightHandRotation[0]+=42.f*load;bodyRotation[0]+=16.f*hit;break;
         case M::Siphon: leftHandOffset+=V(6.f,9.f,3.f)*draw;bodyRotation[0]+=19.f*hit;break;
         default:break;
+        }
+        // Distinct chains of motion run over the authored grips. Weight moves
+        // first, the shoulders turn next and the tool passes the center line
+        // last. Pitch the return past the attack line before settling the feet.
+        if(blow) {
+            const float across=pose==P::Reverse || move==M::Hook?-1.f:1.f;
+            const float drive=phase<0.f?ease(1.f+phase/(led+75.f)):1.f;
+            const float lead=(drive-shift)*active;
+            const float elbow=std::sin(pi*shift)+rebound;
+            const float settleStep=std::sin(pi*settle);
+            const float trail=follow*(1.f-.72f*repeated);
+            const float brake=weight*ease(post/72.f)*(1.f-ease((post-72.f)/155.f));
+            const float step=std::sin(pi*coil)*(1.f-shift);
+            const float planted=coil*(1.f-settle);
+            const float stride=(pose==P::Charge?flight:0.f);
+            if(!beast) {
+                const bool rooted=k==15 || k==169 || k==7 || k==174 || (k==19 && stage==1);
+                if(!rooted) {
+                    const float pivot=across*(cut?1.f:pose==P::Lunge?.63f:.35f);
+                    bodyOffset+=V(pivot*(.72f*load-.88f*hit),-1.1f*load+1.26f*hit+.56f*lead,
+                                  -.72f*step-.5f*load-.92f*jolt+.32f*settleStep);
+                    bodyRotation[1]+=pivot*(5.f*load-6.f*trail);
+                    headRotation[2]-=pivot*(9.f*lead+6.f*trail);
+                    leftFootLift+=1.32f*step+.84f*settleStep;
+                    rightFootLift+=1.13f*trail+.83f*elbow;
+                    leftFootSwing+=13.f*load-18.f*trail;
+                    rightFootSwing+=13.f*trail-9.f*load;
+                    // The weapon advances before the trailing foot catches up.
+                    bodyRotation[0]-=5.f*lead+4.f*brake;
+                    headOffset[1]+=.58f*jolt-.44f*lead;
+                }
+                if(cut && move!=M::Kick) {
+                    const bool broad=pose==P::Sweep;
+                    const float radius=broad?1.28f:1.f;
+                    rightHandOffset+=V(across*(4.1f*elbow-3.8f*trail),radius*(4.3f*elbow-2.2f*trail),
+                                       (broad?1.2f:3.1f)*elbow-1.7f*brake);
+                    rightHandRotation+=V(-13.f*elbow+11.f*brake,across*17.f*trail,across*(18.f*lead+26.f*trail));
+                    bodyRotation[2]+=across*(36.f*lead+13.f*trail);
+                    leftHandOffset+=V(-across*1.4f*elbow,-2.7f*trail,1.2f*step);
+                    if(a.left!=G::Bare && a.left!=G::Tower && a.left!=G::Kite && a.left!=G::Round) {
+                        leftHandOffset+=V(-2.6f*lead,3.3f*trail,2.6f*elbow);
+                        leftHandRotation[2]-=across*28.f*(elbow+trail);
+                    }
+                } else if(move==M::Kick) {
+                    attackTrail=false;
+                    rightHandOffset+=V(5.f,-8.f,1.f)*hit;
+                    rightHandRotation[0]+=39.f*hit;
+                    rightFootLift+=1.8f*elbow+1.2f*hit;
+                    rightFootSwing-=13.f*trail;
+                    bodyRotation[1]-=9.f*hit;
+                } else if(club) {
+                    // A two-hand lift bends the trunk ahead of the wrists.
+                    // Continue the arc in front of the face on the way down.
+                    rightHandOffset+=V(1.7f*step,4.5f*elbow,3.7f*elbow+1.45f*brake);
+                    rightHandRotation[0]+=17.f*step-21.f*elbow+14.f*brake;
+                    bodyRotation[0]-=21.f*lead+4.f*jolt;
+                    headRotation[0]+=8.f*lead+8.f*brake;
+                    specialSquash+=.036f*jolt-.035f*elbow;
+                } else if(pose==P::Lunge || pose==P::Charge) {
+                    const bool sickle=a.right==G::Scythe || a.right==G::Sickle;
+                    const float reach=sickle?3.4f:1.7f;
+                    rightHandOffset+=V((sickle?5.f:-1.5f)*elbow,reach*(jolt-trail)+1.2f*lead,1.8f*elbow);
+                    rightHandRotation[2]+=(sickle?-29.f:11.f)*trail;
+                    leftHandOffset[1]+=1.3f*elbow-2.1f*stride;
+                    bodyRotation[0]-=8.f*stride+7.f*lead;
+                    if(!rooted && stride>0.f) {
+                        const float feet=std::sin(air*pi*3.f)*stride;
+                        leftFootSwing+=31.f*feet;rightFootSwing-=31.f*feet;
+                        leftFootLift+=(std::max)(0.f,feet)*2.f;
+                        rightFootLift-=(std::min)(0.f,feet)*2.f;
+                    }
+                } else if(shooting) {
+                    // String draw and crossbow recoil stay visible after the
+                    // projectile has left. Only the string hand snaps forward.
+                    if(drawBow) {
+                        leftHandOffset+=V(-1.8f*load,-3.f*load+4.f*elbow,1.f*elbow);
+                        rightHandOffset[1]+=1.6f*load-.72f*jolt;
+                        rightHandRotation[0]+=8.f*jolt-6.f*brake;
+                        leftHandRotation[1]+=26.f*load-15.f*trail;
+                    } else if(a.left==G::Crossbow) {
+                        leftHandRotation[0]+=18.f*jolt-8.f*brake;
+                        leftHandOffset[1]-=2.45f*jolt;
+                    } else {
+                        rightHandRotation[0]+=15.f*jolt-6.f*brake;
+                        rightHandOffset[1]-=2.1f*jolt;
+                    }
+                    bodyRotation[0]+=5.f*jolt-2.2f*brake;
+                } else if(channel) {
+                    const float swirl=std::sin(pi*2.f*(coil+cycle))*planted;
+                    leftHandOffset+=V(2.2f*swirl,1.6f*lead,2.1f*rebound-.8f*jolt);
+                    rightHandRotation[2]+=15.f*swirl-16.f*jolt;
+                    rightHandOffset[2]+=1.4f*lead+2.4f*rebound-1.6f*jolt;
+                    headRotation[0]+=6.f*swirl+7.f*jolt;
+                }
+            } else {
+                // Chest bearings lead the head and tail. Avoid taking the
+                // mount out from under the rider when crossing the floor.
+                const float mass=saddle?.35f:1.f;
+                bodyOffset+=V(0,mass*(1.25f*hit-.78f*load),mass*(-.65f*load-.74f*jolt+.7f*flight));
+                headOffset+=V(1.1f*elbow,1.32f*lead+.88f*jolt,.95f*trail-.9f*brake);
+                headRotation[0]-=11.f*lead-7.f*brake;
+                tailRotation[2]+=across*(15.f*step-19.f*trail);
+                tailRotation[0]+=16.f*lead-9.f*brake;
+                rightHandOffset[1]+=1.9f*step-1.5f*brake;
+                leftHandOffset[1]+=2.1f*trail-1.2f*step;
+                if(drake) {
+                    vigilWing+=(14.f*elbow-8.f*brake-17.f*rebound);
+                    headRotation[2]+=9.f*lead-8.f*rebound;
+                    jawGape+=12.f*jolt+6.f*trail;
+                } else if(move==M::Bite) {
+                    jawGape=(std::max)(0.f,jawGape-16.f*jolt+9.f*brake);
+                    headOffset[1]+=1.8f*jolt;
+                } else if(pose==P::Charge) {
+                    const float bound=std::sin(air*pi*4.f)*stride;
+                    bodyOffset[2]+=.76f*bound;
+                    rightFootSwing+=34.f*bound;leftFootSwing+=31.f*bound;
+                    rightHandOffset[1]-=1.95f*bound;leftHandOffset[1]-=1.8f*bound;
+                }
+            }
+            // Continuations use the same spacing as Fight::signature. The
+            // repeating attacks have a visible second action for every stamp.
+            if(move==M::Maelstrom) {
+                const float turn=cycle+.043f*std::sin(2.f*pi*beat);
+                creatureRotation[2]+=360.f*turn;
+                bodyRotation[1]+=14.f*weight*std::sin(pi*cycle);
+                const float reach=weight*std::cos(pi*cycle);
+                rightHandOffset+=V(2.f*weight,1.6f*reach,3.1f*reach);
+                leftHandOffset+=V(-2.f*weight,-1.6f*reach,-3.1f*reach);
+                leftFootLift+=1.85f*rebound;
+                rightFootSwing+=24.f*reach;
+                leftHandRotation[0]+=29.f*reach;
+            } else if(move==M::Flail || move==M::Frenzy) {
+                const float pass=weight*std::sin(2.f*pi*cycle);
+                bodyRotation[2]+=37.f*pass;
+                rightHandOffset+=V(4.f*pass,2.f*jolt,2.f*rebound);
+                leftHandOffset+=V(-3.f*pass,2.f*rebound,1.2f*jolt);
+                headRotation[2]-=16.f*pass;
+            } else if(k==29 && beats.count && (move==M::Slash || move==M::Backcut)) {
+                // The second hit is the trailing cloak following the blade.
+                bodyRotation[1]+=13.f*rebound;
+                leftHandOffset+=V(-4.f*rebound,3.4f*jolt,3.3f*rebound);
+                leftHandRotation[1]-=48.f*rebound;
+            } else if(move==M::Lance && k==28) {
+                headRotation[2]+=31.f*weight*std::sin(1.5f*pi*cycle);
+                jawGape+=14.f*weight;
+                vigilWing-=24.f*rebound;
+            } else if(move==M::Hammerfall || move==M::Lightning || move==M::Inward) {
+                bodyOffset[2]+=.35f*rebound-.48f*jolt;
+                headRotation[0]+=6.f*rebound-4.f*jolt;
+                rightHandRotation[0]+=9.f*rebound;
+                leftHandOffset[2]+=2.1f*rebound;
+            } else if(move==M::Hail || move==M::Rain || move==M::Ashfall) {
+                leftHandOffset+=V(2.5f*weight*std::sin(pi*cycle),1.35f*rebound,3.4f*rebound);
+                leftHandRotation[1]+=34.f*rebound;
+                bodyRotation[2]+=13.f*weight*std::sin(pi*cycle);
+            }
+            if(k==23 && move==M::Hook) {
+                // The scythe blade catches on the return stroke.
+                rightHandOffset+=V(2.2f*lead,-3.4f*trail,-1.8f*trail);
+                rightHandRotation[1]+=33.f*trail;
+                bodyRotation[2]+=26.f*trail;
+            }
+            if(k==0 || k==17) {
+                const float heft=stage>1 && k==0?1.5f:1.f;
+                rightHandRotation[1]-=12.f*lead;
+                bodyRotation[1]+=heft*(7.f*lead-4.f*trail);
+                leftHandOffset+=V(-1.8f*heft*trail,2.4f*lead,1.f*step);
+            }
         }
         // Local secondary motion. Handedness, armor and ground posture
         // remain recognizable between the shared combat gestures.
@@ -563,8 +793,7 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
     }
     // Signature locomotion and burden. Blend wrist attitudes out over the
     // anticipation but retain crouching, riding and slithering through contact.
-    const float ready=attack?1.f-active:pose==P::Idle?1.f:
-                      (pose==P::Waken || pose==P::Transform)?1.f-arch:0.f;
+    const float ready=1.f-anchor;
     switch(shape) {
     case F::Gundyr:
         rightHandRotation[1]-=68.f*ready;leftHandOffset[1]+=2.8f*ready;
@@ -734,5 +963,123 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
     if(d.stunTime>0) {
         rightHandOffset*=flinch;leftHandOffset*=flinch;
         rightHandRotation*=flinch;leftHandRotation*=flinch;
+    }
+    // The native blend already covers torso and weapon rotations. These
+    // auxiliary channels otherwise bypass it completely. Carry their previous
+    // values through interruptions, including an early guard break.
+    struct Limbs {
+        float swingL=0,swingR=0,heelL=0,heelR=0,wing=0,jaw=0,squash=0;
+        V handL{0.f,0.f,0.f},handR{0.f,0.f,0.f};
+    };
+    static thread_local Limbs cache[vigil::Count][vigil::LastActorSlot+1]{};
+    auto &prior=cache[vigil::area(tag)][vigil::slot(tag)];
+    const float gain=continuous?1.f-std::exp(-float((std::max)(0,milliseconds))*blendRate):1.f;
+    auto carry=[&](auto &current,auto &last) {
+        current=last+(current-last)*gain;
+        if(milliseconds>0)last=current;
+    };
+    carry(leftFootSwing,prior.swingL);carry(rightFootSwing,prior.swingR);
+    carry(leftFootLift,prior.heelL);carry(rightFootLift,prior.heelR);
+    carry(vigilWing,prior.wing);carry(jawGape,prior.jaw);
+    carry(specialSquash,prior.squash);
+    carry(leftHandPosition,prior.handL);carry(rightHandPosition,prior.handR);
+}
+// Story speakers use the same body blend. Their hands return to the
+// native stride when moving. These occupations never trigger combat events.
+if(vigilBody && vigil::marked(m_creature->m_entityData.questZone[2]) &&
+   vigil::slot(m_creature->m_entityData.questZone[2])>=vigil::FirstNPC &&
+   vigil::slot(m_creature->m_entityData.questZone[2])<=vigil::FirstNPC+6 &&
+   m_creature->m_entityData.hp>0 && m_creature->m_entityData.currentAbility==AbilityNone) {
+    using V=plasma::Vector<3,float>;
+    using Visitor=vigil::art::Friend;
+    const int tag=m_creature->m_entityData.questZone[2];
+    const auto now=tell::tellNowMs()+unsigned(257*vigil::slot(tag)+91*vigil::area(tag));
+    auto ease=[](float n){n=std::clamp(n,0.f,1.f);return n*n*(3.f-2.f*n);};
+    auto loop=[&](int period){return float(now%period)/period;};
+    const float quiet=1.f-ease(float(m_creature->m_walkAmplitude)*1.6f);
+    const float air=std::sin(loop(2780)*6.2831853f);
+    const float glance=std::sin(loop(7860)*6.2831853f);
+    const float moment=loop(6470);
+    const float offer=ease((moment-.35f)/.15f)*(1.f-ease((moment-.67f)/.21f));
+    bodyOffset[2]+=.25f*air*quiet;
+    headRotation[2]+=5.f*glance*quiet;
+    blendRate=(std::max)(blendRate,.022f);
+    switch(vigil::art::traveler(tag)) {
+    case Visitor::Smith: {
+        const float phase=loop(4170)*4170.f;
+        float raised=0,hit=0,bounce=0;
+        // Two close taps, a firmer third stroke, then inspect the work.
+        for(float start:{0.f,920.f,1850.f}) {
+            const float age=phase-start;
+            const float down=ease((age-412.f)/162.f);
+            raised+=ease(age/405.f)*(1.f-down)*(start>1800.f?1.f:.79f);
+            hit+=down*(1.f-ease((age-640.f)/270.f));
+            bounce+=ease((age-574.f)/74.f)*(1.f-ease((age-648.f)/174.f));
+        }
+        rightHandOffset+=V(-3.6f,6.6f+1.8f*hit,-1.6f+9.3f*raised+1.5f*bounce)*quiet;
+        leftHandOffset+=V(3.3f,6.f,-3.4f+.25f*air)*quiet;
+        rightHandRotation[0]+=(-51.f+94.f*raised-44.f*hit+18.f*bounce)*quiet;
+        rightHandRotation[1]+=11.f*raised*quiet;
+        bodyRotation[0]+=(-13.f+13.f*raised-7.f*hit)*quiet;
+        bodyRotation[2]+=(8.f*hit-13.f*raised)*quiet;
+        headRotation[0]+=(-16.f+5.f*raised-5.f*hit)*quiet;
+        break;
+    }
+    case Visitor::Keeper:
+        rightHandOffset+=V(-6.f,4.5f,1.5f+.4f*air+2.5f*offer)*quiet;
+        leftHandOffset+=V(6.f,4.f,1.25f+.4f*air+2.5f*offer)*quiet;
+        leftHandRotation[1]+=53.f*quiet;rightHandRotation[1]-=53.f*quiet;
+        headRotation[0]-=(7.f+12.f*offer)*quiet;break;
+    case Visitor::Painter: {
+        const float turn=std::sin(loop(1340)*6.2831853f);
+        const float arc=std::cos(loop(1340)*6.2831853f);
+        rightHandOffset+=V(-3.f+turn*2.f*offer,2.f+6.f*offer,1.4f+offer*(4.f+1.4f*arc))*quiet;
+        rightHandRotation+=V(-42.f-19.f*offer,13.f*turn*offer,-12.f*arc)*quiet;
+        leftHandOffset+=V(3.5f,4.f,1.3f+.4f*air)*quiet;
+        headRotation[1]+=(7.f+turn*offer*6.f)*quiet;break;
+    }
+    case Visitor::Knight:
+        rightHandOffset+=V(-3.2f-3.f*offer,3.3f+1.9f*offer,2.f+5.7f*offer)*quiet;
+        rightHandRotation[0]+=(-5.f+32.f*offer)*quiet;
+        leftHandOffset+=V(2.f,3.f,1.f+.35f*air)*quiet;
+        headRotation[0]+=(-4.f+19.f*offer)*quiet;break;
+    case Visitor::Thief:
+        bodyRotation[0]-=15.f*quiet;
+        rightHandRotation+=V(-39.f,22.f*offer,31.f)*quiet;
+        rightHandOffset+=V(-1.f,1.f,-.5f+.45f*air)*quiet;
+        leftHandOffset+=V(2.9f,3.4f,1.7f+2.f*offer)*quiet;
+        headRotation[2]+=11.f*glance*quiet;break;
+    case Visitor::Emma:
+        rightHandOffset+=V(-5.3f,5.6f,1.8f+.34f*air)*quiet;
+        leftHandOffset+=V(4.7f,5.4f,1.4f+.34f*air+1.3f*offer)*quiet;
+        rightHandRotation[0]-=47.f*quiet;
+        headRotation[0]-=(13.f-9.f*offer)*quiet;break;
+    case Visitor::Ludleth:
+        bodyRotation[0]-=10.f*quiet;
+        rightHandOffset+=V(-3.7f,5.4f,1.9f+2.2f*offer)*quiet;
+        rightHandRotation[0]-=(51.f+14.f*offer)*quiet;
+        leftHandOffset+=V(3.4f,3.f,1.f+.36f*air)*quiet;break;
+    case Visitor::Pilgrim:case Visitor::Handmaid:
+        bodyRotation[0]-=8.f*quiet;
+        rightHandOffset+=V(-1.4f,4.5f,.74f+.28f*air)*quiet;
+        rightHandRotation[1]+=9.f*quiet;
+        leftHandOffset+=V(3.7f,2.2f+4.f*offer,1.7f+2.1f*offer)*quiet;
+        leftHandRotation[0]-=41.f*offer*quiet;break;
+    case Visitor::Anri:case Visitor::Shira:
+        rightHandOffset+=V(-4.f,4.1f,3.5f+.32f*air)*quiet;
+        bodyRotation[2]+=9.f*quiet;headRotation[0]-=7.f*offer*quiet;break;
+    case Visitor::Horace:case Visitor::Lapp:
+        bodyRotation[1]+=3.f*glance*quiet;
+        leftHandOffset+=V(2.f,4.f,2.5f+.4f*air)*quiet;
+        rightHandOffset[1]+=2.f*quiet;break;
+    case Visitor::Gael:case Visitor::Corvian:case Visitor::Hag:
+        bodyRotation[0]-=(17.f+2.8f*air)*quiet;
+        leftHandOffset+=V(3.f,4.2f,1.f+.6f*air)*quiet;
+        rightHandOffset+=V(-2.7f,2.5f+3.f*offer,.62f+3.f*offer)*quiet;
+        headRotation[0]+=11.f*offer*quiet;break;
+    case Visitor::Patches:
+        bodyRotation[2]+=15.f*quiet;headRotation[1]+=9.f*offer*quiet;
+        leftHandOffset+=V(2.5f,2.f+5.f*offer,.3f+5.f*offer)*quiet;
+        leftHandRotation[0]-=64.f*offer*quiet;break;
     }
 }

@@ -1,11 +1,13 @@
 #pragma once
 #include "cube/VigilRules.h"
+#include "cube/VigilLand.h"
 #include "cube/ServerUpdates.h"
 #include "cube/Interaction.h"
 #include <array>
 #include <list>
 #include <map>
 #include <set>
+#include <vector>
 namespace cube {
 class GameController;
 namespace vigil {
@@ -34,7 +36,7 @@ struct Session {
     std::array<unsigned char,16> seal{};
     int retry=0, drinking=0;bool dead=false;
     int blocked=0, transit=0, road=-1, destination=-1;
-    bool loaded=false;
+    bool loaded=false,relocate=false;
     Point from{},to{};
 };
 struct State {
@@ -52,6 +54,15 @@ struct State {
     int checkpoint=0,localScene=0,localSite=-1,age=0;
     std::uint64_t viewPhases=0;
     Passport carried;
+    // Client-only state for the bonfire and the shared inventory panel.
+    // Each game owns its selection and the host-validated object it rested at.
+    enum Panel { Closed, TravelList, KeyItems } panel=Closed;
+    bool fromFire=false;
+    int row=0,top=0,details=0,flash=0;
+    plasma::Vector<3,int> fireAddress{-1,-1,-1};
+    Point seatedAt{};
+    struct Hit {float x,y,w,h;int action;};
+    std::vector<Hit> buttons;
     unsigned seated=0;
     int offeredFire=0;
     int holding=0,offer=-1,choice=0,offeredAt=-1;
@@ -59,9 +70,17 @@ struct State {
     std::map<long long,std::pair<int,int>> riders;
     float oldYaw=0,oldPitch=0,oldDistance=0;
     bool camera=false;
+    int conversationMs=0;
+    bool showingReply=false;
+    float ceremonyX=0,ceremonyY=0,ceremonyZ=0;
+    float turnYaw=0,turnPitch=0,shiftYaw=0,shiftPitch=0;
     int giant=-1;
     float zoomOffset=0, zoomAnchor=0;
 };
+inline float weather(const State &v,int i) {
+    return i==21?.54f:i==22?.34f:i==6?.27f:
+        i==19&&((v.viewPhases>>(2*19))&3u)?.84f:0.f;
+}
 constexpr std::uint64_t LowerCourtFlag=std::uint64_t(1)<<60;
 static_assert(2*Count<=60);
 inline bool brokenCourt(const State &v) {
@@ -76,13 +95,17 @@ inline int courtBase(const State &v,int i) {
 }
 inline int phase(std::uint64_t bits,int i){return valid(i)?int((bits>>(2*i))&3):0;}
 inline int where(const Point &p) {
-    const int x=int(p[0])/256,y=int(p[1])/256;
-    for(int i=0;i<Count;++i)if(sites[i].x()/256==x&&sites[i].y()/256==y)return i;
-    return -1;
+    return district(int(p[0])/256,int(p[1])/256);
+}
+inline Point grave() {
+    const int x=sites[0].x()-238,y=sites[0].y()+320;
+    return {Fixed(x)+.5f,Fixed(y)+.5f,Fixed(ground(x,y))+.1f};
 }
 inline Point camp(int i) {
-    const auto &s=sites[valid(i)?i:0];
-    return {Fixed(s.x()-8)+.5f,Fixed(s.y()+56)+.5f,Fixed(s.z)+.1f};
+    if(!valid(i))i=0;
+    const auto &s=sites[i];const auto pos=campPad(i);
+    const int x=s.x()+pos.x+4,y=s.y()+pos.y;
+    return {Fixed(x)+.5f,Fixed(y)+.5f,Fixed(ground(x,y))+.1f};
 }
 inline bool fixture(int t){return marked(t)&&valid(area(t))&&slot(t)>=Flame;}
 inline bool speaker(int t){return marked(t)&&valid(area(t))&&slot(t)>=FirstNPC&&slot(t)<=Tertiary;}

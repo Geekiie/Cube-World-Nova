@@ -4,6 +4,7 @@
 #include "cube/widgets/VoxelWidget.h"
 #include "cube/widgets/InventoryWidget.h"
 #include "cube/VigilMail.h"
+#include "cube/VigilInventory.h"
 #include "cube/VigilLand.h"
 #include "cube/PartyDowned.h"
 #include "cube/TravelerIdentity.h"
@@ -69,7 +70,6 @@ const wchar_t *verb(int t) {
     const int k=slot(t),i=area(t);
     if(hearth(k))return L"Rest";
     if(k==Shard||k==Find)return L"Pick up";
-    if(k==Stone)return L"Read";
     if(k==Wheel)return i==11?L"Meditate":L"Turn";
     if(k==Coffer)return L"Open";
     if(k==Ritual)return i==0?L"Draw sword":i==7?L"Touch goblet":i==13?L"Place basin":
@@ -82,52 +82,12 @@ const wchar_t *verb(int t) {
 
 #include "VigilDialogue.inl"
 
+std::wstring fireName(int fire){return title(fire);}
 namespace {
-std::wstring reading(const State &v,int page) {
-    const auto &r=v.record;
-    if(page==0)return stones[v.offeredAt];
-    std::wstring text;
-    auto item=[&](bool enabled,const wchar_t *name){if(enabled){if(!text.empty())text+=L" / ";text+=name;}};
-    if(page==1)return L"Estus Flask   "+std::to_wstring(v.carried.charges)+L"/"+
-        std::to_wstring(v.carried.capacity())+L"    Shards   "+std::to_wstring(v.carried.loose());
-    if(page==2) {
-        item(r.story&Sword,L"Coiled Sword");item(r.story&Banner,L"Small Lothric Banner");
-        item(r.story&Doll,L"Small Doll");item(r.story&Basin,L"Basin of Vows");
-        item(r.story&ArchiveKey,L"Grand Archives Key");
-    } else if(page==3) {
-        item(r.bosses&bit(6),L"Watchers");item(r.bosses&bit(10),L"Aldrich");
-        item(r.bosses&bit(12),L"Yhorm");item(r.bosses&bit(15),L"Lothric");
-        if(!text.empty())text=L"Cinders   "+text;
-    } else if(page==4) {
-        item(r.quests&Cell,L"Cell Key");item(r.quests&Loretta,L"Loretta's Bone");
-        item(r.quests&Armour,L"Catarina Armour");item(r.quests&OldCell,L"Old Cell Key");
-        item(r.story&Eyes,L"Eyes of a Fire Keeper");item(r.story&Path,L"Path of the Dragon");
-    } else {
-        item(r.story&Scrap,L"Painting Scrap");item(r.story&Contraption,L"Contraption Key");
-        item(r.story&Envoy,L"Small Envoy Banner");item(r.story&Blood,L"Blood of the Dark Soul");
-    }
-    return text;
-}
-void selectNext(State &v,bool reverse=false) {
-    if(v.offer==Stone) {
-        do {v.choice=(v.choice+(reverse?5:1))%6;}while(reading(v,v.choice).empty());
-        return;
-    }
-    if(!hearth(v.offer)){if(v.offeredAt!=20)v.choice=1-v.choice;return;}
-    // Move between districts, showing each one's known fires together.
-    int n=(v.choice%Count)*4+v.choice/Count;
-    for(int j=1;j<=Fires;++j) {
-        int page=(n+(reverse?-j:j)+Fires)%Fires;
-        int fire=page/4+Count*(page%4);
-        if(travel(v.record,v.offeredFire,fire)){v.choice=fire;return;}
-    }
-}
 std::wstring option(State &v) {
-    if(v.offer==Stone)return controls::interactionPrompt("interact",L"Read next")+L"   "+
-        controls::interactionPrompt("interact",L"Close",true);
-    std::wstring text=hearth(v.offer)?title(v.choice):answer(v.offeredAt,v.offer,v.choice!=0);
+    std::wstring text=answer(v.offeredAt,v.offer,v.choice!=0);
     if(v.offer==Andre&&v.choice)text+=L" ("+std::to_wstring(v.carried.loose())+L")";
-    if(v.offeredAt!=20||hearth(v.offer))text+=L"   "+controls::interactionPrompt("interact",L"Next");
+    if(v.offeredAt!=20)text+=L"   "+controls::interactionPrompt("interact",L"Next");
     return text+L"   "+controls::interactionPrompt("interact",L"Choose",true);
 }
 }
@@ -138,7 +98,7 @@ bool drink(GameController &g) {
        e.currentAbility==AbilityEat||g.m_world.m_vigil->localScene==5)return false;
     Interaction use;
     use.type=InteractionUseObject;use.homeRevision=Drink;
-    use.position={sites[i].x()/256,sites[i].y()/256,0};
+    use.position={int(e.position[0])/256,int(e.position[1])/256,0};
     if(!wollay::signHomeAction(g,use))return false;
     p.m_interactions.push_back(use);return true;
 }
@@ -147,24 +107,7 @@ bool input(GameController &g,Creature *npc,Zone::Object *o,bool down,bool was,in
     if(v.localScene==5&&p.m_entityData.hp>0) {
         v.offer=-1;v.pressing=false;g.m_crosshair->setText(L"");return true;
     }
-    // Interaction consumes the preceding frame's hover. A director receipt
-    // and a bonfire reply can arrive together, before the first pinned hit.
-    // Reacquire the same reachable fire across that one-frame boundary.
-    auto subject=g.m_hoveredObject;
-    if(hearth(v.offer) && valid(v.offeredAt) && p.m_entityData.hp>0 &&
-       (p.m_entityData.currentAbility==AbilitySit || v.localScene==6) &&
-       (!o || o->unused38!=tag(v.offeredAt,v.offer))) {
-        const auto &s=sites[v.offeredAt];
-        if(auto *zone=g.m_world.zone(s.x()/256,s.y()/256)) {
-            int index=-1;
-            for(auto &fire:zone->m_objects) {
-                ++index;
-                if(fire.unused38!=tag(v.offeredAt,v.offer) ||
-                   !g.m_world.canTouch(p.sightPosition(),fire,4.5f))continue;
-                o=&fire;npc=nullptr;subject={s.x()/256,s.y()/256,index};break;
-            }
-        }
-    }
+    const auto subject=g.m_hoveredObject;
     const bool person=npc&&speaker(npc->m_entityData.questZone[2]);
     if(p.m_entityData.hp<=0||(!person&&(!o||!fixture(o->unused38)))) {
         v.offer=-1;v.pressing=false;return false;
@@ -175,8 +118,9 @@ bool input(GameController &g,Creature *npc,Zone::Object *o,bool down,bool was,in
     const auto id=person?npc->m_entityData.spawnSlot:subject;
     if(i!=v.offeredAt||v.offer!=k){v.offer=-1;v.pressing=false;}
     if(k==Trophy&&!(v.record.bosses&bit(i))){g.m_crosshair->setText(L"");return true;}
-    if(k!=Stone&&!hearth(k)&&v.offer>=0&&!question(i,k,v.record))v.offer=-1;
-    const wchar_t *action=person?L"Talk":i==1&&k==Flame&&!(v.record.story&Kindled)?L"Embed sword":verb(t);
+    if(v.offer>=0&&!question(i,k,v.record))v.offer=-1;
+    const wchar_t *action=person?L"Talk":i==1&&k==Flame&&!(v.record.story&Kindled)?L"Embed sword":
+        hearth(k)&&!lit(v.record,fireId(i,k))?L"Light":verb(t);
     g.m_crosshair->setText(v.offer>=0?option(v):controls::interactionPrompt("interact",action));
     auto send=[&](int arg) {
         Interaction use;
@@ -187,17 +131,20 @@ bool input(GameController &g,Creature *npc,Zone::Object *o,bool down,bool was,in
     if(v.offer>=0) {
         if(down&&!was){v.pressing=true;v.holding=0;}
         if(down&&v.pressing&&(v.holding+=ms)>=560) {
-            if(k!=Stone)send(hearth(k)?v.choice+1:v.choice);
+            send(v.choice);
             v.pressing=false;v.offer=-1;
         }
         if(!down&&was&&v.pressing) {
-            v.pressing=false;selectNext(v,g.m_inputs[InputKeyShift]!=0);
-            g.speakNearby(who,k==Stone?reading(v,v.choice):option(v),true);
+            v.pressing=false;if(v.offeredAt!=20)v.choice=1-v.choice;
+            g.speakNearby(who,option(v),true);
         }
     } else if(down&&!was) {
         if((person||k==Ritual)&&question(i,k,v.record)) {
-            v.offer=k;v.offeredAt=i;v.choice=0;g.speakNearby(who,k==Stone?reading(v,v.choice):option(v),true);
-        } else send(0);
+            v.offer=k;v.offeredAt=i;v.choice=0;g.speakNearby(who,option(v),true);
+        } else {
+            if(hearth(k))v.fireAddress=subject;
+            send(0);
+        }
     }
     return true;
 }
@@ -243,63 +190,75 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
         if(scene==8)p.m_entityData.currentAbility=AbilitySit;
         if(scene==4)ui_feel::runes((Thrones&bit(i))?L"Lord of Cinder fallen":L"Victory",
             i==0?L"Coiled Sword":i==5?L"Small Doll":i==29?L"Blood of the Dark Soul":
-            (Thrones&bit(i))?L"Cinders of a Lord":i==20?L"Approach the First Flame.":L"A bonfire can now be lit.");
+            (Thrones&bit(i))?L"Cinders of a Lord":L"");
     }
     switch(e.reply-Receipt) {
     case Rested:
         p.stopActions();b.currentAbility=AbilitySit;b.timeSinceAbility=0;b.hp=p.maxHP();
-        v.offeredFire=v.choice=v.checkpoint;v.offeredAt=i;
-        v.offer=v.choice<Count?Flame:v.choice<2*Count?Trophy:v.choice<3*Count?Trail:Trail2;
-        selectNext(v);
-        if(v.choice==v.checkpoint){v.offer=-1;say(title(v.checkpoint)+L" · Estus replenished");}
-        else say(option(v));
+        v.offeredFire=v.checkpoint;v.offer=-1;
+        panelOpen(g);
         break;
     case Ascend:case Dismount:case Travelled:case Sealed:case Arrival:
-        v.offer=-1;
+        v.offer=-1;v.panel=State::Closed;v.fromFire=false;
         if(e.reply!=Receipt+Ascend)p.stopActions();
         b.position=e.position;b.velocity=b.acceleration=b.retreat={0,0,0};
         p.m_fallStartHeight=float(e.position[2]);p.m_drawnPosition=e.position;
         if(downed::isDowned(p))p.m_downAnchor=e.position;
         if(e.reply!=Receipt+Ascend)g.m_cameraFocus=e.position;
         if(e.reply==Receipt+Sealed)say(L"The road is sealed.");
-        if(e.reply==Receipt+Travelled)say(title(i));
+        if(e.reply==Receipt+Travelled) {
+            if(e.anchor==1)b.hp=p.maxHP();
+            g.clearNearbySpeech();
+        }
         break;
     case Drank:
         if(b.hp<=0)return;
-        p.stopActions();
         b.actionItem=Item{};b.actionItem.category=ItemCategoryConsumable;
         b.actionItem.id=ConsumableLifePotion;b.actionItem.level=short(b.level);
+        b.actionItem.modifier=0x56474631u;
         b.currentAbility=AbilityDrink;b.timeSinceAbility=0;b.rollTime=0;
         break;
-    case Dry:say(L"Estus empty. Rest at a bonfire.");break;
+    case Dry:say(L"The flask is empty.");break;
     case Sated:say(L"Already at full health.");break;
     case Smith:
+        g.clearNearbySpeech();
         g.m_voxelWidget->open(bench::Tag);
         g.m_inventoryWidget->setTabIndex(InventoryTabEquipment);
         g.m_voxelWidget->cancelUpgrade();
         g.m_voxelPanel->setVisible(true);g.m_inventoryNode->setVisible(true);
         break;
     case Reinforced:g.speakNearby(e.anchor,L"Take good care of it. Estus now holds "+std::to_wstring(v.carried.capacity())+L" charges.",true);break;
-    case Spoken:g.speakNearby(e.anchor,response(i,slot(int(e.anchor)),r),true);break;
-    case Read:v.choice=0;v.offer=Stone;v.offeredAt=i;say(stones[i]);break;
+    case Spoken:
+        if(g.speakNearby(e.anchor,response(i,slot(int(e.anchor)),r),true)&&
+            v.offer<0&&!v.localScene&&!v.conversationMs) {
+            // Briefly let the listener see past their own shoulder. The
+            // ordinary follow camera still handles walls and low ceilings.
+            v.conversationMs=4100;v.shiftYaw=v.shiftPitch=0;
+            v.turnYaw=g.m_targetCameraRotation[2];v.turnPitch=g.m_targetCameraRotation[0];
+        }
+        break;
     case Busy:say(L"Someone is still fighting or in transit.");break;
     case Empty:say(L"Already taken.");break;
-    case Granted:case Remember:say(e.reply==Receipt+Remember?L"Treasure of the fallen":L"Supplies recovered");break;
-    case Found:ui_feel::runes(e.anchor==Shard?L"Estus Shard":pickup(i),e.anchor==Shard?L"Take it to Andre at Firelink.":L"");break;
+    case Granted:case Remember:
+        // The native pickup stream already names and shows each award.
+        break;
+    case Found:
+        v.flash=2600;v.details=int(groundItem(i,int(e.anchor)));
+        break;
     case Failed:say(L"Could not save. Nothing was spent.");break;
     case Locked:say(locked(e.anchor));break;
     case Missing:
-        if(e.anchor==Shard)say(i==11?L"The Mimic still lives.":L"Bring Andre an Estus Shard.");
-        else if(e.anchor==Flame)say(L"The shrine needs the Coiled Sword.");
-        else if(e.anchor==Find)say(i==14?locked(14):i==16||i==17||i==25?L"Check again after the battle.":L"Already taken.");
+        if(e.anchor==Shard)say(i==11?L"The chest stirs.":L"No Estus Shard.");
+        else if(e.anchor==Flame)say(L"A hollow in the ashes.");
+        else if(e.anchor==Find)say(i==14?locked(14):i==16||i==17||i==25?L"Something stirs nearby.":L"Already taken.");
         else if(e.anchor==Wheel)say(i==11?locked(17):i==21?locked(22):L"The mechanism is already set.");
-        else if(e.anchor==Ritual)say(i==13?L"Emma holds the basin. Return after three lords fall.":L"The altar is still.");
-        else say(L"Bring this lord's cinders to the throne.");
+        else if(e.anchor==Ritual)say(i==13?L"The basin is missing.":L"The altar is still.");
+        else say(L"This throne stands empty.");
         break;
     case Invoked:
-        if(e.anchor>=Beacon&&e.anchor<=Beacon3)say(has(r.story,Flames)?L"The way to the Watchers lies open.":L"One tower goes dark.");
+        if(e.anchor>=Beacon&&e.anchor<=Beacon3)say(has(r.story,Flames)?L"The last flame dies out.":L"One tower goes dark.");
         else if(e.anchor==Wheel)say(i==11?L"The mountain draws closer.":i==21?L"The library stairs descend.":i==23?L"The chapel floor shifts.":L"The lift descends to the chapel.");
-        else if(e.anchor!=Ritual)say(has(r.quests,0xf0000000u)?L"The thrones are filled. Speak to the Fire Keeper.":L"A lord returns to the throne.");
+        else if(e.anchor!=Ritual)say(has(r.quests,0xf0000000u)?L"The thrones are filled.":L"A lord returns to the throne.");
         break;
     case Opened:ui_feel::runes(L"Passage opened");break;
     }
@@ -313,6 +272,12 @@ void view(GameController &g,int ms) {
     auto &v=*g.m_world.m_vigil;
     if(!g.m_player)return;
     auto &p=*g.m_player;
+    auto &action=p.m_entityData;
+    if(action.currentAbility==AbilityDrink&&action.actionItem.modifier==0x56474631u&&
+       action.timeSinceAbility>=action.actionItem.cooldown()) {
+        action.currentAbility=AbilityNone;
+        action.actionItem=Item{};
+    }
     const int i=where(p.m_entityData.position);
     if(g.m_world.m_client && (brokenCourt(v)||v.courtApplied) && (v.courtPoll-=ms)<=0) {
         setGreatwoodCourt(g.m_world,brokenCourt(v));
@@ -336,17 +301,39 @@ void view(GameController &g,int ms) {
             const int beat=(37600-v.age)/120;
             const float time=beat*.12f;
             const auto &site=sites[20];
+            const auto keeper=npc(20,0);
+            const Pad flame{0,-18};
+            // Coals at the handoff continue to burn after the interactable
+            // sword disappears. The Keeper's coals dwindle as the light goes.
+            const Pad source=left?keeper:flame;
+            const float power=left?std::clamp((v.age-10100.f)/15400.f,0.f,1.f):
+                .6f+.4f*std::sin((std::min)(time,29.f)*.108f);
+            for(int n=0;n<7&&power>.01f;++n) {
+                float a=time*3.f+n*2.4f;
+                const float radius=.11f+.09f*(n%4);
+                Particle spark{};
+                spark.type=ParticleGlow;spark.lifetime=540+110*(n%4);
+                spark.size=(.09f+.045f*(n%3))*power;
+                spark.position={Fixed(site.x()+source.x)+Fixed(.5f+radius*std::cos(a)),
+                    Fixed(site.y()+source.y)+Fixed(.5f+radius*std::sin(a)),
+                    Fixed(site.z)+Fixed(left?1.55f:.25f)};
+                spark.startPosition=spark.position;
+                spark.color={1.f,n%2?.75f:.32f,.09f,.94f};
+                spark.velocity={.11f*std::sin(a),-.16f,power*(1.23f+.62f*(n%4))};
+                spark.spin={.23f,.33f,a};
+                g.m_particles.push_back(spark);
+            }
             for(int j=0;j<4;++j) {
                 const int n=beat*4+j;
                 const float angle=n*2.399963f;
-                const float reach=5.f+float((n*19)%91);
-                const float x=(j&1?-1.f:1.f)*(5.f+std::sin(angle)*3.f+reach*.08f);
+                const float reach=float((n*19)%97)/96.f;
+                const float x=(j&1?-1.f:1.f)*(2.5f+std::sin(angle)*1.5f+reach*4.f);
                 const float plume=.55f+float((n*37)%27)*.13f;
                 Particle ember;
                 ember.type=ParticleGlow;ember.size=.095f+.025f*(n%4);
                 ember.lifetime=2100+70*(n%12);
-                ember.position={Fixed(site.x()+12)+Fixed(x-11.f*reach/96.f),
-                    Fixed(site.y()+56)-Fixed(reach),Fixed(site.z)+Fixed(left?.45f:plume+2.f)};
+                ember.position={Fixed(site.x()+keeper.x)+Fixed(x+(flame.x-keeper.x)*reach),
+                    Fixed(site.y()+keeper.y)+Fixed((flame.y-keeper.y)*reach),Fixed(site.z)+Fixed(left?.45f:plume+2.f)};
                 ember.startPosition=ember.position;
                 ember.color=left?plasma::Vector<4,float>(1.f,.80f,.42f,.92f):
                     plasma::Vector<4,float>(1.f,.39f,.13f,.88f);
@@ -357,20 +344,38 @@ void view(GameController &g,int ms) {
             if(beat%4==0) {
                 Light glint{};glint.radius=8.f;glint.duration=1170;
                 glint.color=left?plasma::Vector<3,float>(.66f,.54f,.32f):plasma::Vector<3,float>(.54f,.24f,.08f);
-                glint.position={Fixed(site.x()+12)+Fixed(3.f*std::sin(time)),
-                                Fixed(site.y()+55)+Fixed(2.f*std::cos(time)),Fixed(site.z+3)};
+                glint.color*=power;
+                glint.position={Fixed(site.x()+source.x)+Fixed(1.3f*std::sin(time)),
+                                Fixed(site.y()+source.y)+Fixed(1.2f*std::cos(time)),Fixed(site.z+2)};
                 g.m_lights.push_back(glint);
             }
         }
-        auto caption=[&](int remaining,const wchar_t *line) {
-            if(before>=remaining&&v.age<remaining)g.speakNearby(p.m_id,line,true);
-        };
-        caption(36500,left?L"The Fire Keeper kneels at the edge of the ashes.":L"The last cinder stirs beneath a gauntlet.");
-        caption(30500,left?L"She lifts the flame in both hands.":L"A thin thread of flame curls around your wrist.");
-        caption(24100,left?L"Above the Kiln the circle of the sun grows dim.":L"The flame spreads across the armour.");
-        caption(17800,left?L"The wind carries away the last red sparks.":L"The sun hangs motionless above the thrones.");
-        caption(11100,left?L"Far away, in the dark, a new fire may yet awaken.":L"The world has been given a little more time.");
-        caption(4800,left?L"The End of Fire":L"To Link the First Flame");
+        if(before>=4800&&v.age<4800)ui_feel::runes(left?L"The End of Fire":L"To Link the First Flame");
+    }
+    if(v.conversationMs>0) {
+        auto &yaw=g.m_targetCameraRotation[2];
+        auto &pitch=g.m_targetCameraRotation[0];
+        const float dyaw=std::remainder(yaw-v.turnYaw-v.shiftYaw,360.f);
+        const float dpitch=pitch-v.turnPitch-v.shiftPitch;
+        const auto *speaker=g.m_world.creatureByID(g.m_livingSpeaker);
+        const bool cancel=std::abs(dyaw)>.35f||std::abs(dpitch)>.35f||v.localScene||g.m_mapOpen||
+            v.panel!=State::Closed||p.m_entityData.hp<=0;
+        if(cancel) {
+            // Manual camera motion always wins. On a new scene drop
+            // the shoulder adjustment before that director captures its origin.
+            if(v.localScene) {yaw-=v.shiftYaw;pitch-=v.shiftPitch;}
+            v.conversationMs=0;
+        } else {
+            const auto &pos=p.m_entityData.position;
+            if(!speaker||speaker==&p||plasma::Vector<3,float>(speaker->m_entityData.position-pos).squaredLength()>49.f)
+                v.conversationMs=(std::min)(v.conversationMs,430);
+            v.conversationMs=(std::max)(0,v.conversationMs-ms);
+            const float a=std::clamp((std::min)(v.conversationMs,4100-v.conversationMs)/430.f,0.f,1.f);
+            const float weight=a*a*(3.f-2.f*a);
+            v.shiftYaw=33.f*weight;
+            v.shiftPitch=std::clamp(106.f-v.turnPitch,-8.f,14.f)*weight;
+            yaw=v.turnYaw+v.shiftYaw;pitch=v.turnPitch+v.shiftPitch;
+        }
     }
     // Back off smoothly for exceptionally tall bodies with the ordinary
     // collision boom. A deliberate scroll always overrides automatic framing.
@@ -426,25 +431,56 @@ void view(GameController &g,int ms) {
             g.m_targetCameraRotation[2]=v.oldYaw+arc*(8.f-16.f*ease);
             g.m_cameraDistance=v.oldDistance-arc*2.5f;
         } else if(ending) {
-            // The dark disc is over the far arena. Follow the falling light
-            // down to the two travelers, then hold the new sky in the frame.
-            const float bearing=std::atan2(float(Fixed(sites[i].x())-p.m_entityData.position[0]),
-                float(p.m_entityData.position[1]-Fixed(sites[i].y()-48)))*57.2957795f;
-            const float swing=(v.record.story&Release?1.f:-1.f)*4.5f*std::sin(6.2831853f*t);
-            g.m_targetCameraRotation[2]=v.oldYaw+std::remainder(bearing-v.oldYaw,360.f)*std::clamp(5.f*t,0.f,1.f)+swing;
-            g.m_targetCameraRotation[0]=93.f-5.f*arc-2.f*ease;
-            g.m_cameraDistance=v.oldDistance+4.f*arc;
+            // The last gesture plays just above the knees. Sweep around
+            // the actual offering instead of pointing at the distant throne.
+            const bool keeper=(v.record.story&Release)!=0;
+            const auto altar=keeper?npc(20,0):Pad{0,-18};
+            const auto &site=sites[20];
+            const auto &body=p.m_entityData;
+            const float dx=float(Fixed(site.x()+altar.x)-body.position[0])+.5f;
+            const float dy=float(Fixed(site.y()+altar.y)-body.position[1])+.5f;
+            const float distance=std::hypot(dx,dy);
+            const float nearAngle=distance>.05f?std::atan2(dx,-dy)*57.2957795f:v.oldYaw;
+            const float bearing=std::atan2(float(Fixed(site.x())-body.position[0]),
+                float(body.position[1]-Fixed(site.y()-48)))*57.2957795f;
+            auto sweep=[&](float from,float to) {
+                const float u=std::clamp((t-from)/(to-from),0.f,1.f);
+                return u*u*(3.f-2.f*u);
+            };
+            const float enter=sweep(0.f,.14f),depart=sweep(.53f,.78f);
+            const float close=enter-depart;
+            const float offset=(std::min)(keeper?.46f:.29f,2.3f/(std::max)(.01f,distance));
+            v.ceremonyX=close*dx*offset;
+            v.ceremonyY=close*dy*offset;
+            v.ceremonyZ=-close*(.5f*body.appearance.size[2]+.32f);
+            const float side=nearAngle-(keeper?72.f:89.f);
+            const float turn=v.oldYaw+std::remainder(side-v.oldYaw,360.f)*enter-
+                (keeper?30.f:47.f)*sweep(.075f,.52f);
+            const float orbit=turn+std::remainder(bearing-turn,360.f)*depart;
+            const float restore=sweep(.935f,1.f);
+            g.m_targetCameraRotation[2]=orbit+std::remainder(v.oldYaw-orbit,360.f)*restore;
+            const float pitch=v.oldPitch+(105.f-v.oldPitch)*enter-7.f*sweep(.09f,.47f)-11.f*depart;
+            g.m_targetCameraRotation[0]=pitch+(v.oldPitch-pitch)*restore;
+            const float distanceShot=keeper?10.3f:8.8f;
+            const float boom=v.oldDistance+(distanceShot-v.oldDistance)*enter+
+                            (14.f-distanceShot)*depart;
+            g.m_cameraDistance=boom+(v.oldDistance-boom)*restore;
         } else {
             const auto *actor=g.m_world.creatureByID(0x5647000000000000LL|tag(i,Boss));
             const auto &site=sites[i];
             const Point focus=actor?actor->m_entityData.position:Point(Fixed(site.x()),Fixed(site.y()-48),Fixed(site.z));
             const auto gap=focus-p.m_entityData.position;
             const float bearing=std::atan2(float(gap[0]),-float(gap[1]))*57.2957795f;
-            const float aim=std::clamp(std::remainder(bearing-v.oldYaw,360.f),-44.f,44.f);
+            const float aim=std::remainder(bearing-v.oldYaw,360.f);
+            if(reveal&&t>.60f&&std::abs(aim)>12.f) {
+                // Keep a boss that woke behind us in view on the first
+                // actionable frame. Do not swing back to an empty doorway.
+                v.oldYaw+=aim*std::clamp(ms/130.f,0.f,1.f);
+            }
             const bool mounted=i==19&&reveal;
             const float sweep=mounted?(24.f-14.f*ease)*arc:
                 shot.pan*(fall?-.8f:1.f)*std::sin(t*6.2831853f)*arc;
-            g.m_targetCameraRotation[2]=v.oldYaw+aim*arc+sweep;
+            g.m_targetCameraRotation[2]=v.oldYaw+std::remainder(bearing-v.oldYaw,360.f)*arc+sweep;
             g.m_targetCameraRotation[0]=v.oldPitch+(mounted?6.f:reveal?shot.tilt:9.f-shot.tilt*.25f)*arc;
             g.m_cameraDistance=v.oldDistance+(fall?5.f:shot.pull)*arc;
         }

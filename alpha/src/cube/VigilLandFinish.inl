@@ -75,13 +75,6 @@ void Plan::dress() {
         light(-38,34,17);
         break;
     case 2:
-        // Put the forge up against the wall, past the pickup shelf.
-        box(75,-23,0,3,1,3,timber);
-        box(75,-23,3,2,1,1,iron);
-        box(74,-23,4,1,1,1,iron);
-        box(75,-23,5,3,1,1,slate);
-        beam(71,-23,5,68,-23,6,slate);
-        light(78,-21,5);
         // The banner is raised on a balcony looking past the gatehouse.
         // Hold the vaulted opening over a chipped parapet, not the road.
         arch(19,-82,0,6,13);
@@ -242,7 +235,6 @@ void Plan::dress() {
         break;
     case 20:
         for(int s:{-1,1}) {
-            light(s*5,-19,3);
             for(int j=0;j<10;++j) {
                 int u=s*(13+j*3),v=-78+j+int(grain(j,s)%5)-2;
                 int ht=2+int(grain(s,j)%6);
@@ -349,7 +341,7 @@ void Plan::dress() {
         // Partly buried ribs of the old capital punctuate the break
         // between two tower stumps. The central ash run stays level.
         for(int k=-4;k<=4;++k) {
-            const int x=k*3,y=-87+abs(k),h=5+int(grain(k,127)%7);
+            const int x=k*3,y=-98+abs(k),h=1+int(grain(k,127)%3);
             post(x,y,0,h,glaze(p.wall,ash,2));
             beam(x,y,h,x+2,y+1,h+2,p.wall);
             for(int a=1;a<=2;++a)post(x+a,y,0,h/2,glaze(p.edge,p.ground));

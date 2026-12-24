@@ -72,7 +72,8 @@ void GameController::updateRainAudio(int ms)
         const auto &p=m_player->m_entityData.position;
         const int x=int(p[0]),y=int(p[1]),z=int(p[2]);
         const auto state=sky::at(m_world.m_generationSeed,m_world.m_day,m_world.m_time);
-        float amount=sky::rainfall(state,m_world.m_generationSeed,x,y);
+        float amount=m_world.m_vigil?vigil::weather(*m_world.m_vigil,vigil::where(p)):
+            sky::rainfall(state,m_world.m_generationSeed,x,y);
         auto *f=m_world.getField(x,y);
         // Under water or deep below ground the rain is out of hearing.
         if((m_world.m_vigil && vigil::vault(vigil::where(p))) ||

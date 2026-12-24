@@ -31,7 +31,20 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     step(800);
     Stamp undelivered;
     auto act=[&](Creature *p,int i,int k,int answer,Notice expected) {
-        Zone *zone=generate(w,i);
+        // Generate the subject's owning sector, not a synthetic center address.
+        Pad pos{0,0};
+        if(k>=FirstNPC&&k<=Tertiary)pos=npc(i,k-FirstNPC);
+        if(k==Flame)pos=campPad(i);
+        if(k==Shard)pos=shard(i);
+        if(k==Find)pos=relic(i);
+        if(k==Coffer)pos=coffer(i);
+        if(k==Trail||k==Trail2)pos=outpost(i,k-Trail);
+        if(k>=Beacon&&k<=Beacon3)pos=brazier(k-Beacon);
+        if(k>=Passage&&k<Passage+Roads)pos=portal(i);
+        if(k>=Gate&&k<Gate+Roads)pos=axis(i,k-Gate,360);
+        if(k>=Lift&&k<Lift+Roads)pos=axis(i,k-Lift,351);
+        if(k==Wheel)pos=lever(i);
+        Zone *zone=sector(w,i,pos.x,pos.y);
         if(!zone){log.check(false,i,"zone for request",k);return;}
         Interaction q;
         q.homeRevision=Request+answer;
@@ -61,6 +74,11 @@ inline void story(World &w,Log &log,bool right,bool reload) {
                     const int center=axis?sites[i].y():sites[i].x();
                     at[axis]+=Fixed(int(at[axis])<center?2:-2);
                 } else at[1]+=Fixed(2);
+                // Use the same body origin as a standing player and the
+                // wire client. The approach can be in a neighbouring zone.
+                const int u=int(at[0])-sites[i].x(),vpos=int(at[1])-sites[i].y();
+                if(!sector(w,i,u,vpos)){log.check(false,i,"missing approach",k);return;}
+                at[2]+=Fixed(p->m_entityData.appearance.size[2]*.5f+.09f);
                 p->m_entityData.position=at;
                 q.position[2]=n;break;
             }
@@ -106,6 +124,8 @@ inline void story(World &w,Log &log,bool right,bool reload) {
         const auto &book=v.party[a->m_id].book;
         log.check(book.checkpoint==20&&book.shards==Shards&&!book.loose()&&book.capacity()==15&&book.charges==15,20,"visitor flask");
         log.check(book.chests==all&&book.honors==besieged,20,"one claim per reward");
+        log.check((book.memories&bit(27))&&(r.quests&(Pardon|Refuse))==(right?Refuse:Pardon),
+                  27,"Shira gift and Patches decision persist separately");
         const auto &guest=v.party[b->m_id].book;
         log.check(guest.chests==1&&guest.honors==1&&guest.shards==bit(1)&&guest.capacity()==3&&guest.checkpoint==0,0,"independent guest progression");
     };
@@ -126,6 +146,7 @@ inline void story(World &w,Log &log,bool right,bool reload) {
             if(Shards&bit(i))act(a,i,Shard,0,Empty);
             if(hasBoss(i))log.check(slain(w,tag(i,Boss)),i,"no revived boss");
         }
+        generate(w,3);
         const auto &court=sites[3];
         step(800);
         log.check(brokenCourt(v) && !w.getBlock(court.x(),court.y()-48,court.z-1,nullptr).isSolid() &&
@@ -141,11 +162,46 @@ inline void story(World &w,Log &log,bool right,bool reload) {
         const auto end=r.story&End;
         act(a,20,Ritual,0,Missing);
         log.check((r.story&End)==end,20,"ending branch immutable");
+        // A passport from the single-sector release has no terrain marker.
+        // Only the disposable survey database gets this third visitor.
+        auto *older=player(135,42);
+        Passport old;old.checkpoint=2;old.shards=bit(1);old.charges=1;
+        const auto oldKey=traveler::key("nova/ash/2/visitors/",older->m_legacySeal.data());
+        log.check(w.m_database.write(oldKey,reinterpret_cast<const char *>(&old),sizeof(old)),2,"legacy visitor fixture");
+        party.push_back(older);
+        step(200);
+        const auto here=arrival(2);
+        const auto &seen=v.party[older->m_id].book;
+        auto &at=older->m_entityData.position;
+        log.check(at[0].raw==here[0].raw&&at[1].raw==here[1].raw&&int(at[2])==int(here[2])+1&&
+            seen.checkpoint==2&&seen.charges==1&&seen.loose()==1,2,"legacy visitor at preserved fire with shards");
+        v.party.erase(older->m_id);
+        at=camp(0);
+        step(200);
+        log.check(where(at)==0,0,"visitor relocates only once");
+        older->m_entityData.hp=0;
+        step(150);
+        old.shards|=bit(2);old.chests|=bit(1);
+        log.check(w.m_database.write(oldKey,reinterpret_cast<const char *>(&old),sizeof(old)),2,"overlapping reconnect claim");
+        older->m_entityData.hp=10;
+        step(200);
+        const auto &restored=v.party[older->m_id].book;
+        log.check(where(at)==2&&restored.loose()==2&&restored.chests==bit(1)&&restored.charges==3,
+            2,"death refill preserves other session claims");
         return;
     }
     auto road=[&](int j) {
         auto [i,dest]=links[j];
-        act(a,i,(warp(j)?Passage:Gate)+j,0,warp(j)?Travelled:Opened);
+        if(j==1||j==19) {
+            log.check(travel(r,1,dest),i,"new shrine destination visible",j);
+            act(a,i,Flame,dest+1,Travelled);
+        } else if(warp(j)||door(j))act(a,i,(warp(j)?Passage:Gate)+j,0,warp(j)?Travelled:Opened);
+        else {
+            const auto p=axis(i,j,352);
+            const int x=sites[i].x()+p.x,y=sites[i].y()+p.y;
+            a->m_entityData.position={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(ground(x,y))+1.15f};
+            step(450);
+        }
         log.check(accessible(r,dest)&&(r.gates&bit(j)),i,"unlocked destination",j);
         if(warp(j))log.check(where(a->m_entityData.position)==dest,i,"passage arrival",j);
         if(elevator(j))for(int from:{i,dest}) {
@@ -157,7 +213,7 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     };
     auto explore=[&](int i) {
         log.check(accessible(r,i),i,"unlocked before arrival");
-        act(a,i,Flame,0,Rested);act(a,i,Stone,0,Read);
+        act(a,i,Flame,0,Rested);
         for(int k=0;k<outposts(i);++k) {
             act(a,i,Trail+k,0,Rested);
             act(a,i,Trail+k,i+1,Travelled);
@@ -193,7 +249,7 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     };
     auto visit=[&](int i){explore(i);settle(i);};
     auto talk=[&](int i,int k=FirstNPC){act(a,i,k,int(right),Spoken);};
-    log.check(r.fires==1&&!r.story&&!r.bosses&&!r.gates,-1,"initial state");
+    log.check(!r.fires&&!r.story&&!r.bosses&&!r.gates,-1,"initial state");
     act(a,0,Gate,0,Locked);act(a,0,Flame,Count,Locked);
     a->m_entityData.position=camp(12);step(800);
     log.check(where(a->m_entityData.position)==0,12,"skip recovery");
@@ -208,12 +264,13 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     log.check(!v.party.count(b->m_id),0,"disconnect cleanup");
     delete b;b=player(36,2);party.push_back(b);step(900);act(b,0,Coffer,0,Empty);
     a->m_entityData.hp=1;
-    Interaction sip;sip.type=InteractionUseObject;sip.position={sites[0].x()/256,sites[0].y()/256,0};sip.homeRevision=Drink;
+    Interaction sip;sip.type=InteractionUseObject;sip.position={int(a->m_entityData.position[0])/256,int(a->m_entityData.position[1])/256,0};sip.homeRevision=Drink;
     interact(w,*a,sip,out,changed);interact(w,*a,sip,out,changed);
     log.check(v.party[a->m_id].book.charges==3,0,"one debit under repeated input");
     a->m_entityData.hp=0;step(200);a->m_entityData.hp=10;step(700);
     log.check(v.party[a->m_id].book.charges==4&&where(a->m_entityData.position)==0,0,"death refill");
-    road(0);act(a,1,Passage+1,0,Locked);visit(1);
+    road(0);log.check(!lit(r,2),1,"High Wall hidden before embedding");visit(1);
+    log.check(lit(r,2)&&travel(r,1,2),1,"High Wall open on embed");
     act(a,1,Andre,0,Smith);act(b,1,Shard,0,Found);
     road(1);visit(2);talk(2);act(a,2,Passage+2,0,Locked);
     road(12);talk(13);act(a,13,Ritual,0,Missing);road(2);
@@ -235,7 +292,7 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     road(14);explore(15);act(a,15,Wheel,0,Invoked);settle(15);road(30);
     act(a,11,Wheel,0,Invoked);road(17);visit(18);road(18);
     explore(19);act(a,19,Ritual,0,Invoked);settle(19);
-    act(a,1,Passage+19,0,Locked);
+    act(a,1,Flame,21,Locked);
     const int seats[]={Throne,Throne2,Throne3,Throne4};
     for(int k:seats)act(a,1,k,0,Invoked);
     if(right)talk(1);
@@ -249,7 +306,15 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     road(29);if(!right)road(23);
     visit(24);talk(24);road(24);visit(25);road(25);visit(26);talk(26);
     road(26);explore(27);act(a,27,Gate+27,0,Locked);kill(w,tag(27,19),out);
-    talk(27,Secondary);settle(27);road(27);visit(28);talk(27);
+    if(right)talk(27,Secondary);
+    settle(27);road(27);visit(28);
+    if(right)talk(27,Secondary);
+    log.check(!(v.party[a->m_id].book.memories&bit(27)),27,"no substitute for Shira");
+    talk(27);
+    log.check((v.party[a->m_id].book.memories&bit(27))&&
+              (r.quests&(Pardon|Refuse))==(right?unsigned(Refuse):0u),27,"Shira leaves the Lapp choice alone");
+    if(!right)talk(27,Secondary);
+    talk(27);
     act(a,27,Ritual,0,Invoked);road(28);visit(29);talk(23);
     visit(20);
     if(right)talk(20);else act(a,20,Ritual,0,Invoked);

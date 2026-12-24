@@ -3,6 +3,7 @@
 #include "cube/VigilRoster.h"
 #include "cube/VigilLand.h"
 #include "cube/World.h"
+#include "cube/TalkHold.h"
 #include "cube/Spawn.h"
 #include "cube/RaceIds.h"
 #include "cube/CreatureIds.h"
@@ -85,15 +86,31 @@ Session *session(World &w,Creature &p) {
         s.key=traveler::key("nova/ash/2/visitors/",p.m_legacySeal.data());
         if(!load(w,s.key,s.book)||!s.book.sane())return nullptr;
         s.seal=p.m_legacySeal;s.loaded=true;
+        // Old saves kept exact coordinates in the one-zone plan. Keep their
+        // progression and checkpoint, but never stand them inside new solids.
+        BytesIO marker,prior;bool marked=false,existing=false;
+        const auto key=traveler::key("nova/ash/terrain3/arrived/",s.seal.data());
+        if(w.m_database.readOptional(key,marker,marked)&&!marked&&
+           w.m_database.readOptional(s.key,prior,existing)) {
+            s.relocate=existing;
+            const char layout=3;
+            w.m_database.write(key,&layout,1);
+        }
     }
     return &s;
 }
 float distance2(const Point &a,const Point &b) {
     return plasma::Vector<3,float>(a-b).squaredLength();
 }
-Point pad(int i,int j,int edge=98) {
+Point pad(int i,int j,int edge=360) {
     const auto &a=sites[i],&b=sites[j];
-    return {Fixed(a.x()+edge*(b.col-a.col))+.5f,Fixed(a.y()+edge*(b.row-a.row))+.5f,Fixed(a.z)};
+    int offset=0;
+    for(int n=0;n<Roads;++n) {
+        auto link=links[n];
+        if((link.a==i&&link.b==j)||(link.b==i&&link.a==j)){offset=seam(n);break;}
+    }
+    return {Fixed(a.x()+(a.col==b.col?offset:edge*(b.col-a.col)))+.5f,
+            Fixed(a.y()+(a.row==b.row?offset:edge*(b.row-a.row)))+.5f,Fixed(a.z)};
 }
 void fx(ServerUpdates &out,const Point &at,int sound,int count) {
     ServerUpdates::ParticlePacket b;
@@ -168,13 +185,15 @@ bool fighting(World &w) {
     return false;
 }
 void doors(World &w,ServerUpdates &out,std::set<Zone *> &changed) {
-    for(int i=0;i<Count;++i) {
-        const int x=sites[i].x()/256,y=sites[i].y()/256;
+    for(int n=0;n<Roads;++n) {
+        if(!door(n))continue;
+        const auto at=pad(links[n].a,links[n].b);
+        const int x=int(at[0])/256,y=int(at[1])/256;
         auto *z=w.zone(x,y);if(!z)continue;
         for(int k=0;k<int(z->m_objects.size());++k) {
             auto &o=z->m_objects[k];if(!fixture(o.unused38))continue;
             const int road=slot(o.unused38)-Gate;
-            if(unsigned(road)>=Roads)continue;
+            if(road!=n)continue;
             const bool locked=!(w.m_vigil->record.gates&bit(road));
             if(bool(o.active)==locked)continue;
             w.setObjectActive(&o,&out,locked);
@@ -210,7 +229,12 @@ void enter(World &w) {
     if(!w.m_client && w.m_layoutSource==LayoutSource::LocalSave) {
         Record r;
         v.writable=load(w,Ledger,r) && !(r.bosses>>Count) && !(r.fires>>Count) && !(r.gates>>Roads);
-        if(v.writable)v.record=r;
+        if(v.writable) {
+            // Existing kindled shrines must gain the first destination as well.
+            if(r.story&Kindled){unlock(r,1);light(r,2);}
+            if(r.story&Crown){unlock(r,19);light(r,20);}
+            v.record=r;
+        }
     }
 }
 int cap(const World &w){return active(w)?ceiling(w.m_vigil->record):0;}
@@ -291,17 +315,17 @@ void fixtures(World &w,Zone &z) {
     const auto &s=sites[i];
     auto here=[&](int x,int y){return Point(Fixed(s.x()+x)+.5f,Fixed(s.y()+y)+.5f,Fixed(s.z));};
     auto put=[&](int k,int type,Point pos,float width,float depth,float height,int rot=0) {
+        if(int(pos[0])/256!=z.m_position[0]||int(pos[1])/256!=z.m_position[1])return;
         Zone::Object o;o.type=type;o.rotation=rot;o.position=pos;o.size={width,depth,height};
         o.unused38=tag(i,k);o.transitionTime=1000;
         if(k>=Gate&&k<Lift)o.active=!(w.m_vigil->record.gates&bit(k-Gate));
         z.m_objects.push_back(o);
     };
-    put(Flame,StaticObjectCampfire,here(-12,56),2.4f,2.4f,.5f);
-    put(Coffer,StaticObjectChest,here(60,-32),2.8f,1.8f,1.8f);
-    put(Stone,StaticObjectRuneStone,here(-60,32),1.6f,.8f,3.2f);
     auto surface=[&](Pad q){
         auto pos=here(q.x,q.y);pos[2]=Fixed(ground(s.x()+q.x,s.y()+q.y));return pos;
     };
+    put(Flame,StaticObjectCampfire,surface(campPad(i)),2.4f,2.4f,.5f);
+    put(Coffer,StaticObjectChest,surface(coffer(i)),2.8f,1.8f,1.8f);
     if(hasBoss(i)) {
         auto fire=here(bossFire(i).x,bossFire(i).y);
         if(i==3)fire[2]-=Fixed(GreatwoodDrop);
@@ -309,41 +333,42 @@ void fixtures(World &w,Zone &z) {
     }
     for(int n=0;n<outposts(i);++n)put(Trail+n,StaticObjectCampfire,surface(outpost(i,n)),2.2f,2.2f,.45f);
     if(Shards&bit(i))put(Shard,StaticObjectChest,surface(shard(i)),1.2f,1.f,1.f);
-    put(Find,StaticObjectChest,here(-60,-32),1.5f,1.f,1.f);
+    put(Find,StaticObjectChest,surface(relic(i)),1.5f,1.f,1.f);
     if(i==6)for(int n=0;n<3;++n)
         put(Beacon+n,StaticObjectLever,surface(brazier(n)),1.25f,1.25f,2.f);
     if(i==1) {
         int n=0;
         for(int k:{Throne,Throne2,Throne3,Throne4})
-            put(k,StaticObjectRuneStone,surface(throne(n++)),1.5f,1.2f,3.5f);
+            put(k,StaticObjectLever,surface(throne(n++)),1.5f,1.2f,3.5f);
     }
     if(i==0||i==7||i==13||i==19||i==20||i==27)
-        put(Ritual,StaticObjectRuneStone,here(0,i==0?-44:-18),1.4f,1.f,1.7f);
+        put(Ritual,StaticObjectLever,here(0,i==0?-44:-18),1.4f,1.f,1.7f);
     if(i==11||i==15||i==21||i==23)
-        put(Wheel,StaticObjectLever,here(60,32),1.3f,1.3f,2);
+        put(Wheel,StaticObjectLever,surface(lever(i)),1.3f,1.3f,2);
     for(int n=0;n<Roads;++n) {
         const int a=links[n].a,b=links[n].b;
         if(warp(n)) {
-            if(i==a||(n==shortcut&&i==b)) {
-                Pad q=(i==1&&n==19)?Pad{0,-66}:portal(i);
-                put(Passage+n,StaticObjectRuneStone,here(q.x,q.y),1.6f,1.2f,3.5f);
+            if(n!=1&&n!=19&&(i==a||(n==shortcut&&i==b))) {
+                put(Passage+n,StaticObjectLever,surface(portal(i)),1.6f,1.2f,3.5f);
             }
             continue;
         }
-        if(i==a)put(Gate+n,StaticObjectGate,pad(i,b),9,.8f,10,sites[i].col!=sites[b].col?1:0);
+        if(i==a&&door(n))put(Gate+n,StaticObjectGate,pad(i,b),9,.8f,10,sites[i].col!=sites[b].col?1:0);
         if(elevator(n)&&(i==a||i==b)) {
-            const int j=i==a?b:a;Point at=pad(i,j,95);
+            const int j=i==a?b:a;Point at=pad(i,j,351);
             at[sites[i].col==sites[j].col?0:1]+=Fixed(3);
             put(Lift+n,StaticObjectLever,at,1.4f,1.4f,2);
         }
     }
-    auto npc=[&](int k,const char *name,int race,int job,int x) {
+    auto spawnSpeaker=[&](int k,const char *name,int race,int job) {
+        const Point pos=surface(npc(i,k-FirstNPC));
+        if(int(pos[0])/256!=z.m_position[0]||int(pos[1])/256!=z.m_position[1])return;
         auto *a=new Spawn;
-        a->hostilityType=HostilityFriendlyNpc;a->position=here(x,56);
+        a->hostilityType=HostilityFriendlyNpc;a->position=pos;
         a->setName(name);a->spawnRadius=72;a->level=s.level;
         a->questZone={s.x(),s.y(),tag(i,k)};
         a->creatureId=0x5647000000000000LL|tag(i,k);
-        a->race=race;a->classType=static_cast<unsigned char>(job);a->rotation=90.f;
+        a->race=race;a->classType=static_cast<unsigned char>(job);a->rotation=std::atan2(float(Fixed(s.x())-pos[0]),float(pos[1]-Fixed(s.y())))*57.2957795f;
         fillAppearance(a->race,a->appearance,nullptr);
         w.equip(a,false);
         if(k==FirstNPC) {
@@ -352,6 +377,7 @@ void fixtures(World &w,Zone &z) {
             coat.material=ItemMaterialClothing;coat.level=short(s.level);coat.modifier=1783+151*i;
             if(i==12)a->appearance.size*=.82f;
         }
+        speakerRig(*a);
         if(job==ClassItemVendor)w.fillGeneralShop(a,z.m_position[0],z.m_position[1]);
         else if(job==ClassWeaponVendor)w.fillWeaponShop(a,z.m_position[0],z.m_position[1]);
         else if(job==ClassArmorVendor)w.fillArmorShop(a,z.m_position[0],z.m_position[1]);
@@ -361,22 +387,22 @@ void fixtures(World &w,Zone &z) {
         nullptr,"Fire Keeper","Greirat","Siegward","Anri","Gael",nullptr,"Anri",nullptr,"Anri",
         nullptr,"Siegward","Siegward","Emma",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,
         "Fire Keeper","Painter","Corvian","Painter","Lapp",nullptr,"Lapp","Shira",nullptr,nullptr};
-    if(speakers[i])npc(FirstNPC,speakers[i],i==1||i==4||i==7||i==9||i==13||i==20||i==21||i==23||i==27?
-        RaceHumanFemale:RaceHumanMale,ClassAnalyzer,12);
-    auto second=[&](const char *name){npc(Secondary,name,RaceHumanMale,ClassAnalyzer,22);};
+    if(speakers[i])spawnSpeaker(FirstNPC,speakers[i],i==1||i==4||i==7||i==9||i==13||i==20||i==21||i==23||i==27?
+        RaceHumanFemale:RaceHumanMale,ClassAnalyzer);
+    auto second=[&](const char *name){spawnSpeaker(Secondary,name,RaceHumanMale,ClassAnalyzer);};
     switch(i) {
     case 1:
-        npc(Andre,"Andre",RaceDwarfMale,ClassAnalyzer,-22);
+        spawnSpeaker(Andre,"Andre",RaceDwarfMale,ClassAnalyzer);
         second("Greirat");
-        npc(FirstNPC+4,"Shrine Handmaid",RaceHumanFemale,ClassItemVendor,4);
-        npc(FirstNPC+5,"Ludleth",RaceDwarfMale,ClassArmorVendor,-4);
-        npc(FirstNPC+6,"Greirat",RaceHumanMale,ClassWeaponVendor,22);
+        spawnSpeaker(FirstNPC+4,"Shrine Handmaid",RaceHumanFemale,ClassItemVendor);
+        spawnSpeaker(FirstNPC+5,"Ludleth",RaceDwarfMale,ClassArmorVendor);
+        spawnSpeaker(FirstNPC+6,"Greirat",RaceHumanMale,ClassWeaponVendor);
         break;
     case 4:second("Horace");break;
-    case 5:second("Siegward");npc(Tertiary,"Patches",RaceHumanMale,ClassAnalyzer,-22);break;
-    case 9:second("Siegward");npc(Tertiary,"Pilgrim",RaceHumanMale,ClassAnalyzer,-22);break;
+    case 5:second("Siegward");spawnSpeaker(Tertiary,"Patches",RaceHumanMale,ClassAnalyzer);break;
+    case 9:second("Siegward");spawnSpeaker(Tertiary,"Pilgrim",RaceHumanMale,ClassAnalyzer);break;
     case 21:second("Corvian");break;
-    case 24:npc(FirstNPC+4,"Stone-humped Hag",RaceHumanFemale,ClassItemVendor,4);break;
+    case 24:spawnSpeaker(FirstNPC+4,"Stone-humped Hag",RaceHumanFemale,ClassItemVendor);break;
     case 27:second("Lapp");break;
     }
 }
@@ -412,7 +438,8 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
     if(q.homeRevision==Drink) {
         auto &body=p.m_entityData;
         if(q.type!=InteractionUseObject||s->drinking>0||body.stunTime>0||
-           body.currentAbility==AbilityDrink||body.currentAbility==AbilityEat)return;
+           (body.currentAbility==AbilityDrink&&body.timeSinceAbility<body.actionItem.cooldown())||
+           body.currentAbility==AbilityEat)return;
         if(!b.charges){tell(Dry);return;}
         if(body.hp>=p.maxHP()){tell(Sated);return;}
         --b.charges;
@@ -427,6 +454,9 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         auto *a=z->m_spawns[id[2]];if(!a||!speaker(a->questZone[2]))return;
         auto *c=w.creatureByID(a->creatureId);
         if(!c||c->m_entityData.hp<=0||distance2(c->m_entityData.position,p.m_entityData.position)>64)return;
+        // Face the traveler whose signed interaction we accepted. The
+        // closest player may simply be walking past a conversation.
+        talkhold::begin(*c,p,true);
         const int k=slot(a->questZone[2]);
         s->blocked=350;
         if(i==1&&k==Andre) {
@@ -437,10 +467,14 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
             fx(out,c->m_entityData.position,SoundLevelUp2,18);tell(Reinforced,c->m_id);return;
         }
         const bool newly=converse(r,i,k,choice);
-        const bool prize=!(b.memories&bit(i))&&
+        if(newly&&(r.story&Crown)&&!(v.record.story&Crown)){unlock(r,19);light(r,20);}
+        // Multiple residents can share a district. Patches cannot make
+        // Shira's handoff, or forgive himself on account of Midir's death.
+        const bool keeperOfGift=(i==1?k==Secondary:k==FirstNPC);
+        const bool prize=keeperOfGift&&!(b.memories&bit(i))&&
             ((i==12&&(r.quests&PromiseKept)&&(r.bosses&bit(12)))||
              (i==9&&(r.quests&Vengeance))||(i==27&&(r.bosses&bit(28)))||
-             (i==23&&(r.story&Pigment))||(i==1&&k==Secondary&&(r.quests&Stay)));
+             (i==23&&(r.story&Pigment))||(i==1&&(r.quests&Stay)));
         if(prize)b.memories|=bit(i);
         if(prize ? !award(w,p,out,*s,b,r,i,true,false) : newly&&!commit(w,r,s,&b)) {
             tell(Failed);return;
@@ -454,7 +488,6 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
     const int k=slot(o.unused38);
     if(choice && !hearth(k))return;
     s->blocked=350;
-    if(k==Stone){tell(Read);return;}
     if(hearth(k)) {
         const int current=fireId(i,k);
         if(k==Trophy&&!(r.bosses&bit(i))){tell(Locked,-1);return;}
@@ -462,14 +495,21 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         const bool shrine=i==1&&!(r.story&Kindled);
         if(shrine) {
             if(!(r.story&Sword)){tell(Missing,Flame);return;}
+            if(choice)return;
             r.story|=Kindled;
+            unlock(r,1);light(r,2);
         }
         if(choice) {
             if(!travel(r,current,choice-1)){tell(Locked,-1);return;}
             b.checkpoint=choice-1;
+            b.charges=b.capacity();
             if(!commit(w,r,s,&b)){tell(Failed);return;}
             fx(out,p.m_entityData.position,SoundMagic02,30);
-            move(w,p,out,arrival(choice-1),(choice-1)%Count,Travelled);return;
+            p.m_entityData.hp=p.maxHP();
+            move(w,p,out,arrival(choice-1),(choice-1)%Count,Travelled);
+            out.scarPassages.back().anchor=1; // Bonfire journey also restores the receiving client's HP.
+            if(choice-1==20&&i==1)crossing(w,out,20,8);
+            return;
         }
         light(r,current);b.checkpoint=current;b.charges=b.capacity();
         for(auto &mask:r.dead)mask&=bit(25)|bit(26);
@@ -544,7 +584,7 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         int road=k-Lift;
         if(!(r.gates&bit(road))){tell(Locked,road);return;}
         const auto link=links[road];int to=i==link.a?link.b:link.a;
-        s->road=road;s->destination=to;s->from=pad(i,to,96);s->to=pad(to,i,96);
+        s->road=road;s->destination=to;s->from=pad(i,to,354);s->to=pad(to,i,354);
         s->transit=4100;fx(out,o.position,SoundGate,25);
         move(w,p,out,s->from,i,Ascend);return;
     } else return;
@@ -579,6 +619,12 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
         auto &body=p->m_entityData;
         auto *s=session(w,*p);
         if(s) {
+            if(s->relocate&&body.hp>0) {
+                s->relocate=false;
+                const int home=int(s->book.checkpoint);
+                const bool known=lit(v.record,home);
+                move(w,*p,out,known?arrival(home):grave(),known?home%Count:0,Arrival);
+            }
             s->blocked=(std::max)(0,s->blocked-ms);
             s->drinking=(std::max)(0,s->drinking-ms);
             // Zero health can arrive a tick before the host decides whether
@@ -587,10 +633,14 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
             if(downed::holds(*p))s->dead=false;
             else if(body.hp<=0)s->dead=true;
             if(s->dead&&body.hp>0&&!downed::holds(*p)) {
-                Passport b=s->book;b.charges=b.capacity();
-                if(commit(w,v.record,s,&b)) {
+                // A second socket can have claimed loot between the fall and
+                // the respawn. Refill the last committed inventory.
+                Passport b;
+                if(load(w,s->key,b)&&b.sane()) {
+                    b.charges=b.capacity();
+                    if(!commit(w,v.record,s,&b))continue;
                     s->dead=false;
-                    move(w,*p,out,arrival(int(b.checkpoint)),int(b.checkpoint)%Count,Arrival);
+                    move(w,*p,out,lit(v.record,int(b.checkpoint))?arrival(int(b.checkpoint)):grave(),int(b.checkpoint)%Count,Arrival);
                 }
             }
         }
@@ -622,11 +672,11 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
         if(refresh&&s&&body.hp>0&&(!accessible(v.record,i)||int(body.position[2])<4)) {
             int home=int(s->book.checkpoint);
             if(!lit(v.record,home))home=0;
-            move(w,*p,out,arrival(home),home%Count,Sealed);i=home%Count;
+            move(w,*p,out,lit(v.record,home)?arrival(home):grave(),home%Count,Sealed);i=home%Count;
         } else if(s&&body.hp>0&&valid(i)) {
-            // A second route can make both ends accessible while this
-            // particular portcullis is still down. Guard both approaches,
-            // including the air over the buttresses, until the chain falls.
+            // Open continuous paths as a party reaches the approach. Physical
+            // locks belong only to specific architectural doors. Check the far
+            // side as well when a second entrance is already available.
             const auto &a=sites[i];
             for(int road=0;road<Roads;++road) {
                 if(warp(road)||(v.record.gates&bit(road)))continue;
@@ -634,11 +684,21 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
                 if(i!=link.a && i!=link.b)continue;
                 const int j=i==link.a?link.b:link.a;
                 const auto &other=sites[j];
-                int span=(int(body.position[0])-a.x())*(other.col-a.col)+
-                         (int(body.position[1])-a.y())*(other.row-a.row);
-                if(span<104)continue;
-                move(w,*p,out,pad(i,j,92),i,Sealed);
-                break;
+                const int dx=int(body.position[0])-a.x(),dy=int(body.position[1])-a.y();
+                const int span=dx*(other.col-a.col)+dy*(other.row-a.row);
+                if(span<326)continue;
+                const int across=(a.col==other.col?dx:dy)-seam(road);
+                if(!door(road)&&std::abs(across)<=42) {
+                    Record r=v.record;
+                    if(unlock(r,road)&&commit(w,r)) {
+                        notify(w,out,i);notify(w,out,j);
+                        continue;
+                    }
+                }
+                if(span>=365&&std::abs(across)<=42) {
+                    move(w,*p,out,pad(i,j,350),i,Sealed);
+                    break;
+                }
             }
         }
         if(valid(i)&&(body.hp>0||downed::holds(*p)))occupied|=bit(i);

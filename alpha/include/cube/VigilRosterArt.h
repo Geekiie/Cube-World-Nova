@@ -3,6 +3,8 @@
 // Build only the pieces a visible actor needs, once per device and stage.
 #include "cube/VigilRosterSpec.h"
 #include "cube/Sprite.h"
+#include "cube/SpriteManager.h"
+#include "cube/SpriteIds.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -86,6 +88,85 @@ struct Clay {
 };
 
 
+// The player's loaded parts provide the eye pixels, forelocks, ears, shirt
+// seams, mittens and soles. Only the local copy is fitted to the new costume.
+// Never edit a shared Sprite or copy the marker colors used by the native rig.
+inline Ink shade(Ink c,int percent) {
+    auto channel=[percent](Ink v) {return (std::min)(255u,(v&255u)*unsigned(percent)/100u);};
+    return (channel(c>>16)<<16)|(channel(c>>8)<<8)|channel(c);
+}
+enum class Cut { Face, Hair, Cloth, Glove, Shoe };
+inline bool piece(Clay &g,SpriteManager *sprites,int id,Cut cut,Ink dye,Ink other=0,
+                  int dx=0,int dy=0,int dz=0) {
+    auto *src=sprites?sprites->sprite(id):nullptr;
+    if(!src || !src->m_voxels)return false;
+    const int w=src->sizeX(),d=src->sizeY(),h=src->sizeZ();
+    bool copied=false;
+    for(int z=0;z<h;++z)for(int y=0;y<d;++y)for(int x=0;x<w;++x) {
+        const Pixel &v=src->voxel(x,y,z);
+        if(src->isEmpty(&v,false))continue;
+        const int r=v[0],green=v[1],b=v[2],light=(r+green*2+b)/4;
+        Ink c=(unsigned(r)<<16)|(unsigned(green)<<8)|b;
+        switch(cut) {
+        case Cut::Face:
+            // Preserve lashes and iris highlights at native resolution.
+            if(c==0x8433ff || c==0x5514b8)c=shade(other?other:dye,light<90?70:90);
+            else if(r>green && r>b && r>140)c=shade(dye,light*100/215);
+            break;
+        case Cut::Hair:
+            // Human hair sources include alignment copies of the underlying
+            // skin and face. Paint only the neutral strands and the ribbon.
+            if((std::max)({r,green,b})-(std::min)({r,green,b})<=6)c=shade(dye,light*100/245);
+            else if(c==0x233042 && other)c=other;
+            else continue;
+            break;
+        case Cut::Cloth:
+            if(c==0x8433ff || c==0x85f200)c=other;
+            else if((c==0x4c7c82 || c==0x574b74) && other)c=shade(other,light==112?90:75);
+            else c=shade(dye,45+light/2);
+            break;
+        case Cut::Glove:
+            c=r>210 && green<225 && r>b+24?shade(other,light*100/215):shade(dye,42+light*2/5);
+            break;
+        case Cut::Shoe:
+            c=z==0?shade(dye,53):shade(dye,45+light*2/5);
+            break;
+        }
+        g.put(dx+x-w/2,dy+y-d/2,dz+z-h/2,c);
+        copied=true;
+    }
+    return copied;
+}
+// Use an even-sized voxel frame for original human heads. Their center line
+// falls between x=-1 and x=0. Two-pixel pupils are asymmetric at that scale.
+inline void portrait(Clay &g,SpriteManager *sprites,int head,int hair,Ink skin,Ink locks,
+                     int lift=0,int forward=0) {
+    if(!piece(g,sprites,head,Cut::Face,skin,locks,0,forward,lift)) {
+        g.bevel(0,forward,lift-2,5,4,4,skin);
+        for(int x:{-4,3}) {
+            g.block(x,forward+4,lift-4,x,forward+4,lift-2,shadow);
+            g.put(x,forward+4,lift-3,pearl);
+        }
+    }
+    if(hair>=0)piece(g,sprites,hair,Cut::Hair,locks,shade(locks,55),0,forward,lift);
+}
+inline void bootsAndHands(Clay &hand,Clay &shoe,SpriteManager *sprites,int glove,int boot,
+                          Ink skin,Ink cuff,Ink leather,Ink stitch) {
+    if(!piece(hand,sprites,glove,Cut::Glove,cuff,skin))hand.bevel(0,0,0,2,3,2,skin);
+    if(!piece(shoe,sprites,boot,Cut::Shoe,leather))shoe.bevel(0,0,0,2,3,1,leather);
+    if(glove!=SpriteHand2) {
+        hand.stroke(-1,-2,1,1,-2,1,shade(cuff,124));
+        hand.put(1,-2,1,stitch);
+    }
+    if(boot==SpriteIronFoot1 || boot==SpriteBoot) {
+        shoe.stroke(-1,2,1,1,2,1,shade(leather,120));
+        shoe.put(1,0,1,stitch);
+    } else {
+        shoe.stroke(-1,1,0,1,1,0,shade(leather,130));
+        shoe.put(1,-1,0,stitch);
+    }
+}
+
 // Four-sided tapered spines, feathers, hair tips and chips on broken blades.
 inline void barb(Clay &g,int x,int y,int z,int u,int v,int t,Ink base,Ink tip) {
     g.stroke(x,y,z,(2*x+u)/3,(2*y+v)/3,(2*z+t)/3,base,1);
@@ -101,37 +182,103 @@ inline void fracture(Clay &g,int s,int y,int z,Ink hot) {
 #include "cube/VigilRosterBeasts.inl"
 #include "cube/VigilRosterArms.inl"
 
-inline void gloves(Clay &g,Clay &boot,int k,Pigment p,int phase) {
+inline void gloves(Clay &g,Clay &boot,int k,Pigment p,int phase,SpriteManager *sprites) {
     const auto [cloth,metal,edge,fire]=p;
     const auto f=castList[k].form;
     const bool claws=crawler(f) || f==Form::Goat || f==Form::Gargoyle ||
         f==Form::Demon || f==Form::Greatwood || f==Form::Serpent;
-    boot.bevel(0,0,0,2,3,2,cloth);
-    boot.block(-2,-2,-2,2,2,-2,shadow);boot.block(-1,3,-1,1,3,0,metal);
-    boot.block(-1,-1,1,1,1,2,metal);
-    g.bevel(0,0,0,2,2,2,metal);
-    g.block(-2,-2,0,2,-1,1,cloth);g.block(-1,2,0,1,2,1,edge);
-    g.block(-2,-1,1,2,-1,2,edge);
-    g.bevel(-2,1,-1,1,1,1,metal);
+    if(clothed(f)) {
+        const bool armored=cladInSteel(f);
+        const bool flesh=f==Form::Wild || f==Form::Friede || f==Form::Giant || f==Form::Gael;
+        const Ink fleshTone=f==Form::Friede?0xfccdb5:f==Form::Wild?0xe8b890:
+            armored?shade(metal,69):0xb2826b;
+        bootsAndHands(g,boot,sprites,flesh?SpriteHand2:armored?SpriteIronHand1:
+            castList[k].style==Role::Mage?SpriteSilkHand1:SpriteWoolHand1,
+            armored?SpriteIronFoot1:castList[k].style==Role::Mage?SpriteSilkFoot1:SpriteLinenFoot1,
+            fleshTone,metal,armored?metal:cloth,edge);
+        if(armored) {
+            g.stroke(-2,-1,1,2,-1,1,edge);
+            g.stroke(-2,1,1,1,1,1,shade(metal,118));
+            boot.put(0,2,1,edge);
+        }
+    } else {
+        boot.bevel(0,0,0,2,3,2,cloth);
+        boot.block(-2,-2,-2,2,2,-2,shadow);boot.block(-1,3,-1,1,3,0,metal);
+        boot.block(-1,-1,1,1,1,2,metal);
+        g.bevel(0,0,0,2,2,2,metal);
+        g.block(-2,-2,0,2,-1,1,cloth);g.block(-1,2,0,1,2,1,edge);
+        g.block(-2,-1,1,2,-1,2,edge);
+        g.bevel(-2,1,-1,1,1,1,metal);
+    }
+    if(f==Form::Wolf || f==Form::Hound || f==Form::Rat || f==Form::Lycan) {
+        const Ink pad=f==Form::Rat?0xbf756a:shade(cloth,68);
+        for(Clay *paw:{&g,&boot}) {
+            paw->bevel(0,-1,1,2,2,2,cloth);
+            paw->stroke(-1,0,-2,1,0,-2,pad);
+            for(int n=-1;n<=1;++n) {
+                const int y=3-std::abs(n);
+                paw->block(2*n,y,-1,2*n,y+1,0,metal);
+                paw->put(2*n,y,-2,pad);
+            }
+        }
+    }
     if(claws)for(int i=-1;i<=1;++i) {
         boot.stroke(i*2,2,-1,i*2,4,-2,edge);
         g.stroke(i*2,1,0,i*2,4,-1,k==25?ember:edge);
+    }
+    if(f==Form::Giant) {
+        // Exposed knuckles and different bindings on the same bare-hand rig.
+        const Ink hide=k==119?0x826d66:0x976855;
+        g.bevel(0,-2,0,2,1,2,hide);
+        for(int x=-1;x<=1;++x)g.put(x,2,1,shade(hide,x==0?126:110));
+        g.put(-2,1,0,hide);
+        if(k==119) {
+            g.rim(0,-3,0,2,metal);
+            g.rim(0,-4,0,2,shade(metal,80));
+            g.put(0,-3,2,edge);
+            g.rim(2,-3,-2,1,steel);g.put(2,-3,-2,0);
+        } else {
+            g.stroke(-2,-2,1,2,-3,1,0xa37757);
+            g.stroke(-2,-3,2,1,-2,2,0xc1996e);
+            g.put(-2,-2,2,edge);
+        }
     }
     if(f==Form::Crab) {
         g.bevel(0,0,0,3,3,2,metal);
         g.stroke(2,1,0,3,5,1,edge,1);g.stroke(-2,1,0,-1,5,0,metal,1);
     }
     if(f==Form::Wolnir) {
+        // The native right palm mirrors +X. Bend the broken bones back
+        // toward that edge on both hands, leaving the elbow joint free.
+        g.block(-3,-3,-2,3,3,2,0);
         g.bevel(0,0,0,3,3,1,bone);
         for(int i=-2;i<=2;++i) {
-            g.stroke(i,2,0,i*2,5,-1,bone);g.put(i*2,6,-1-std::abs(i)/2,pearl);
+            const int length=6-std::abs(i)/2;
+            g.stroke(i,1,0,i*2,length-1,-1,bone);
+            g.put(i*2,length-1,0,0xa69375);
+            g.put(i*2,length,-1,pearl);
+            g.put(i*2,length,-2,0xcbb598);
             g.put(i,2,1,0xbca689);
         }
         for(int s:{-1,1}) {
             g.stroke(s,-1,0,s*2,-8,1,bone,1);
-            g.stroke(s,-4,2,s*2,-8,2,0x95826b);
+            g.stroke(s,-4,2,s*2,-7,2,0x95826b);
             g.bevel(2*s,-8,1,2,1,2,bone);
+            const int x=s>0?6:2,y=s>0?-14:-12,z=s>0?2:1;
+            g.stroke(s*2,-8,1,x,y,z,bone,1);
+            g.stroke(s*2,-8,2,x,y,z+1,0xb4a081);
+            g.stroke(s*2,-9,0,x,y,z-1,0x857563);
+            g.put(x,y-1,z,0x584a43);
+            g.put(x+s,y-1,z+1,pearl);
+            g.put(x-s,y-1,z,0xcdb894);
         }
+        // The broken fastening remains on the splintered wrist after
+        // the last gold band shatters. Keep it visibly duller than a seal.
+        g.stroke(-4,-8,1,-4,-9,-1,0x90715a);
+        g.rim(-4,-9,-2,1,0x977f62);
+        g.put(-4,-9,-2,0);
+        g.stroke(-4,-9,-3,-4,-10,-4,0x5d4e43);
+        g.put(-4,-10,-5,0xb89772);
         if(phase<3) {
             g.rim(0,-3,1,3,0x986a39);g.rim(0,-4,1,3,gold);
             g.rim(0,-4,1,4,pearl);g.rim(0,-5,1,4,gold);
@@ -176,9 +323,9 @@ inline void release(IDirect3DDevice9 *device) {shelf().erase(device);}
 
 #include "cube/VigilPeople.inl"
 
-inline const Body *dress(int t,unsigned stage,Sprite *source) {
+inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *sprites) {
     if(!marked(t) || !source)return nullptr;
-    if(slot(t)>=FirstNPC && slot(t)<=FirstNPC+6)return visitor(t,source->m_device);
+    if(slot(t)>=FirstNPC && slot(t)<=FirstNPC+6)return visitor(t,source->m_device,sprites);
     const int k=kind(t);
     if(k<0)return nullptr;
     // Ordinary actors with a second behavior pattern can reuse one sculpture.
@@ -198,12 +345,14 @@ inline const Body *dress(int t,unsigned stage,Sprite *source) {
     if(k==23 && phase==3)p={0x2a213a,0x635577,0xe0cede,0xb888ff};
     if((k==0 || k==17 || k==20 || k==29) && phase>1)p.fire=ember;
     if(k==5 && phase>1)p.cloth=0x902735;
-    Clay face(23,23,23),jaw(23,23,23),body(27,29,25),hand(11,k==7?19:13,11),foot(7,9,5);
+    const bool fitted=clothed(f);
+    Clay face(fitted?24:23,23,23),jaw(23,23,23),body(fitted?28:27,29,25);
+    Clay hand(k==7?17:11,k==7?31:fitted?12:13,fitted?10:11),foot(7,fitted?10:9,fitted?6:5);
     if(k==43 && phase==1) {
-        helm(face,32,p,phase);chest(body,32,p,phase);
+        helm(face,32,p,phase,sprites);chest(body,32,p,phase,sprites);
     } else if(crawler(f))quadruped(face,jaw,body,k,p,phase);
     else if(!apparition(face,jaw,body,k,p,phase)) {
-        helm(face,k,p,phase);chest(body,k,p,phase);
+        helm(face,k,p,phase,sprites);chest(body,k,p,phase,sprites);
     }
     if(k==191) {
         for(int s:{-1,1}) {
@@ -284,7 +433,9 @@ inline const Body *dress(int t,unsigned stage,Sprite *source) {
         model.growth=limb.bake(device);
     }
     if(k==7 && phase==1) {
-        Clay trim(11,3,11);
+        // Animation places the band at (0,1,1) from the hand mesh corner.
+        // Match the new center while keeping the ring at local (0,-7,1).
+        Clay trim(hand.w,hand.d-16,hand.h);
         trim.rim(0,0,0,3,0x986a39);trim.rim(0,0,0,4,gold);trim.rim(0,1,0,4,pearl);
         model.bracelet=trim.bake(device);
     }
@@ -311,7 +462,7 @@ inline const Body *dress(int t,unsigned stage,Sprite *source) {
         }
         sun.rim(0,0,0,7,gold);model.halo=sun.bake(device);
     }
-    gloves(hand,foot,k,p,phase);
+    gloves(hand,foot,k,p,phase,sprites);
     if(hasHands(f))model.hands=hand.bake(device);
     if(hasLegs(f))model.feet=foot.bake(device);
     model.hideLeft=(k==23 && phase<3) || (k==13 && phase<2) || (k==29 && phase<2);

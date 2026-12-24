@@ -480,7 +480,9 @@ void draw(GameController &g)
     // closing scene is playing. Defeat notices belong to the fall itself.
     if(g.m_world.m_vigil) {
         const int scene=g.m_world.m_vigil->localScene;
-        if(scene>0 && scene!=4)return;
+        if((scene>0 && scene!=4)||g.m_world.m_vigil->showingReply)return;
+        const int i=vigil::where(g.m_player->m_entityData.position);
+        if(scene!=4&&vigil::phase(g.m_world.m_vigil->viewPhases,i))return;
     }
     const float keepAlpha = s.alpha, keepK = s.k;
     s.alpha = 1.f;

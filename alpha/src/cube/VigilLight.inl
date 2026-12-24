@@ -5,9 +5,9 @@ if(m_world.m_vigil&&!m_mapOpen&&!m_drawPlayerOnly&&!underwater) {
     const auto &v=*m_world.m_vigil;
     struct Wash {unsigned horizon,zenith,key,ground;};
     constexpr Wash grade[vigil::Count]={
-        {0x949eac,0x454659,0xe7dcd6,0x96929a},
-        {0x624a41,0x211f31,0xf6bd88,0x84727a},
-        {0xb6a6a0,0x585667,0xf9deba,0x948d8d},
+        {0xd1c7bc,0x68646d,0xffe6d4,0x81849b},
+        {0x404351,0x12131e,0xc1c4e5,0x6e7593},
+        {0xf6db9e,0x807565,0xffd098,0x888392},
         {0xb09d80,0x565268,0xf1ca93,0x92817b},
         {0x9c9380,0x43515c,0xcccfc3,0x858c80},
         {0x978886,0x454158,0xe1ba9a,0x8c858a},
@@ -36,14 +36,87 @@ if(m_world.m_vigil&&!m_mapOpen&&!m_drawPlayerOnly&&!underwater) {
         {0x324261,0x0d142a,0x8aa3ed,0x526784},
         {0xa0958b,0x433c46,0xe4c6ae,0x8a8080}
     };
-    const auto &q=grade[vigil::valid(district)?district:12];
+    // Evaluate each side at the same world point. Blending the base tables
+    // first made the low river, poison mist and shrine snap at the boundary.
+    auto smooth=[](float x) {
+        x=std::clamp(x,0.f,1.f);
+        return x*x*(3.f-2.f*x);
+    };
+    auto mix=[](Wash a,Wash b,float t) {
+        auto channel=[&](unsigned x,unsigned y) {
+            unsigned c=0;
+            for(int shift:{0,8,16}) {
+                float lo=float((x>>shift)&255),hi=float((y>>shift)&255);
+                c|=unsigned(lo+(hi-lo)*t+.5f)<<shift;
+            }
+            return c;
+        };
+        return Wash{channel(a.horizon,b.horizon),channel(a.zenith,b.zenith),
+                    channel(a.key,b.key),channel(a.ground,b.ground)};
+    };
+    struct Air {
+        Wash tint;
+        plasma::Vector<3,float> direction;
+        float shade,fill,cold,stream,roof;
+    };
+    auto airAt=[&](int i) {
+        const auto &a=vigil::sites[i];
+        const float x=float(viewer[0]-Fixed(a.x())),y=float(viewer[1]-Fixed(a.y()));
+        const float z=float(viewer[2]-Fixed(a.z));
+        const float stream=i==0?smooth((y-110.f)/65.f):0.f;
+        const float shrine=i==1?smooth((142.f-std::hypot(x,y-14.f))/49.f):0.f;
+        const float roof=i==2?smooth((z-10.f)/33.f):0.f;
+        Wash tint=grade[i];
+        if(i==0)tint=mix(tint,{0xb6bcc7,0x565e72,0xdaddec,0x929db1},stream);
+        if(i==1)tint=mix(grade[0],tint,shrine);
+        if((i==2||i==3||i==13)&&vigil::has(v.record.bosses,vigil::Lords))
+            tint={0xce7652,0x713c42,0xf6ac77,0x756478};
+        if(i==9)tint=mix(tint,{0x647f9e,0x17223d,0xabbce8,0x637595},smooth((-z-1.f)/14.f));
+        if(i==6)tint=mix(tint,{0x88874f,0x354038,0xb9ae69,0x68745a},smooth((12.f-z)/14.f));
+        if(i==4)tint=mix(tint,{0xc3b38f,0x667277,0xeee8ce,0x9ca496},.62f);
+        plasma::Vector<3,float> sun(-.55f,-.70f,.45f);
+        if(i==18||i==19)sun={.45f,-.41f,.79f};
+        else if(i==9||i==10||i==21||i==22)sun={-.62f,.41f,.67f};
+        const float interior=std::clamp((std::max)(shrine,stream*.76f)+.32f*flash_trace::state().indoor,0.f,1.f);
+        const float shade=vigil::vault(i)||i==17?.7f:interior;
+        const float fill=i==17?.174f:i==28?.164f:i==1?.209f:i==0?.267f:i==4?.258f:
+                         i==22||i==21?.24f:i==24?.222f:.196f;
+        return Air{tint,sun,shade,fill,i==8||i==12||i==20?1.01f:1.18f,stream,roof};
+    };
+    const int current=vigil::valid(district)?district:12;
+    const auto &anchor=vigil::sites[current];
+    const float u=float(viewer[0]-Fixed(anchor.x())),vpos=float(viewer[1]-Fixed(anchor.y()));
+    auto air=airAt(current);
+    if(vigil::valid(district)&&(std::max)(std::abs(u),std::abs(vpos))>292.f) {
+        for(int n=0;n<vigil::Roads;++n) {
+            const auto edge=vigil::links[n];
+            if(vigil::warp(n)||(district!=edge.a&&district!=edge.b))continue;
+            int j=district==edge.a?edge.b:edge.a;
+            auto &b=vigil::sites[j];
+            int dx=b.col-anchor.col,dy=b.row-anchor.row;
+            float along=dx*u+dy*vpos,side=std::abs((dx?vpos:u)-vigil::seam(n));
+            if(along<=292.f||side>=110.f)continue;
+            const float t=smooth((along-292.f)/184.f)*smooth((110.f-side)/68.f);
+            const auto other=airAt(j);
+            air.tint=mix(air.tint,other.tint,t);
+            air.direction+=(other.direction-air.direction)*t;
+            air.fill+=(other.fill-air.fill)*t;
+            air.shade+=(other.shade-air.shade)*t;
+            air.cold+=(other.cold-air.cold)*t;
+            air.stream+=(other.stream-air.stream)*t;
+            air.roof+=(other.roof-air.roof)*t;
+        }
+    }
+    const Wash q=air.tint;
+    const float deep=air.shade,hollow=air.stream,rooftop=air.roof;
+    lightDirection=air.direction*(1.f/(std::max)(.01f,air.direction.length()));
+    moonBounce={0.f,0.f,0.f,0.f};
+    roomFill[0]=air.fill*.94f;
+    roomFill[1]=air.fill;
+    roomFill[2]=air.fill*air.cold;roomFill[3]=1.f;
     const bool pit=district==3 && vigil::brokenCourt(v);
     const float depth=pit?std::clamp((float(vigil::sites[3].z)-float(viewer[2]))/29.f,0.f,1.f):0.f;
-    // Keep moonlit cities, the cemetery eclipse and the shrine independent of
-    // the normal day cycle. Other exterior grades still respond to the sun.
-    const bool fixed=vigil::vault(district)||district==1||district==9||district==10||
-        district==13||district==17||district==20||district==23;
-    const float dusk=fixed?.86f:.77f+.23f*daylight;
+    const float dusk=.94f-.27f*deep+.052f*rooftop;
     const float ending=v.localScene==5?std::clamp(1.f-v.age/30000.f,0.f,1.f):1.f;
     const bool released=(v.record.story&vigil::Release)!=0;
     const float dawn=(district==20&&(v.record.story&vigil::End))?ending:0.f;
@@ -75,6 +148,11 @@ if(m_world.m_vigil&&!m_mapOpen&&!m_drawPlayerOnly&&!underwater) {
         terrainAmbient[c]=(terrainAmbient[c]+.5f*fork)*blackout;
         frontLight[c]=(frontLight[c]+fork+frost*(c==0?1.f:.1f))*blackout;
         backLight[c]*=blackout;
+        // Separate skylight and bounce from localized warm practical lamps.
+        terrainAmbient[c]*=.95f-.11f*deep+.05f*rooftop+.11f*hollow;
+        frontLight[c]*=.93f-.20f*deep+.09f*rooftop;
+        backLight[c]*=1.02f-.05f*deep;
+        fogColor[c]+=deep*.42f*(channel(0x1a2235)-fogColor[c]);
         if(tempest) {
             fogColor[c]=channel(0x9d9b93)+fork*.5f;
             skyColor0[c]=channel(0xaaa699)+fork;

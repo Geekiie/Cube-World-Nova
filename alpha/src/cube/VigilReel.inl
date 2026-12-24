@@ -38,6 +38,16 @@ void motes(GameController &g,const State &v,int i,int ms) {
                 .035f+.01f*(n%4),snow?2950:1680);
         }
     }
+    if(i==23&&phase(v.viewPhases,i)>=2&&now/90!=(now-ms)/90) {
+        // Embers rise along the sides of the nave as the bowl spills.
+        for(int side:{-1,1})for(int bank=0;bank<2;++bank) {
+            const int j=int(now/90)%193;
+            const int x=side*(bank?21:16),y=(bank?-39:-63)+(j*13+side*5)%15-7;
+            Point at={Fixed(site.x()+x),Fixed(site.y()+y),Fixed(site.z)+.16f};
+            fleck(at,phase(v.viewPhases,i)==3&&bank?0x9c69fb:0xff9c31,
+                {-.57f*side,.23f,1.5f+(j%7)*.36f},.053f+(j%5)*.017f,1300);
+        }
+    }
     if(v.localSite!=i||v.localScene<1||v.localScene>4||v.age<=0||v.age/65==(v.age+ms)/65)return;
     const bool fall=v.localScene==4;
     const auto *target=g.m_world.creatureByID(0x5647000000000000LL|tag(i,Boss));

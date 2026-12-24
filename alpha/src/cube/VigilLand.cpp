@@ -11,17 +11,20 @@
 #include <atomic>
 #include <cmath>
 #include <vector>
+#include <memory>
+#include <initializer_list>
+#include "cube/VigilLandWatch.h"
 
 namespace cube::vigil {
 int district(int zx,int zy) {
-    // Region snapshots ask about hundreds of empty sectors per district.
-    // Keep the map allocation-free and independent of load order.
+    // Each streamed sector belongs to exactly one site. Origin is the
+    // middle block of a full sector, including in the negative branches.
     static constexpr auto map=[]() constexpr {
         std::array<unsigned char,16*16> tab{};
         for(int i=0;i<Count;++i)tab[(5+sites[i].col)+16*(5+sites[i].row)]=static_cast<unsigned char>(i+1);
         return tab;
     }();
-    const unsigned x=unsigned(zx-Origin/256+5),y=unsigned(zy-Origin/256+5);
+    const unsigned x=unsigned(zx-Origin/256+16)/3,y=unsigned(zy-Origin/256+16)/3;
     return x<16 && y<16?int(map[x+y*16])-1:-1;
 }
 
@@ -90,31 +93,7 @@ RGB glaze(RGB base,RGB accent,unsigned parts=1) {
     }
     return out;
 }
-// Plan the journey in section as well as in plan. The first three entries
-// are the trail centre at the lip, dogleg and last turn (y=34, 14, 0).
-// A negative rise cuts a ravine instead. Tangled shores and ridgelines have
-// separate relief, so the camp and boss floor can remain exact save points.
-struct Trail { int lip,turn,door,rise,west,east,width; };
-constexpr Trail paths[Count]={
-    {-11,-26,-12, 7, 14,-7,5}, {3,0,0,0, 8,14,8}, {17,28,9,-10,-12,14,5},
-    {-18,-28,-18, 9,11,-14,4}, {12,26,22,-6,-7,8,5}, {-15,-20,0,14,11,16,6},
-    {9,-7,-12,0,3,2,4}, {-18,-25,-4,-13,16,12,4}, {13,20,11,0,5,9,5},
-    {0,-7,-16,10,-14,15,5}, {0,0,0,16,17,17,9}, {-18,-33,-22,-10,13,12,4},
-    {12,18,10,0,6,10,4}, {-8,-7,0,5,12,16,7}, {9,23,15,13,18,-16,5},
-    {-14,-26,-18,15,-15,14,6}, {12,20,1,-9,6,9,6}, {-11,-26,-12,7,14,-7,5},
-    {17,28,27,7,21,-14,5}, {-12,-15,0,14,-21,17,5}, {14,9,-7,11,-11,9,5},
-    {-13,-30,-22,12,16,-18,5}, {15,24,7,0,9,12,4}, {5,0,-4,8,18,13,6},
-    {18,29,10,-12,-16,18,4}, {-14,-7,9,0,7,9,4}, {-12,-22,-14,-10,15,-12,6},
-    {10,22,14,13,19,-14,6}, {-18,-24,-6,-15,17,15,4}, {-10,11,12,8,7,11,7}
-};
-int trail(int i,int y) {
-    const auto &t=paths[i];
-    if(y>=50 || y<=-14)return 0;
-    if(y>=34)return t.lip*(50-y)/16;
-    if(y>=14)return t.lip+(t.turn-t.lip)*(34-y)/20;
-    if(y>=0)return t.turn+(t.door-t.turn)*(14-y)/14;
-    return t.door*(14+y)/14;
-}
+bool ceremony(int x,int y) {return sq(x)+sq(y+18)<=sq(21)||sq(x-12)+sq(y+9)<=sq(21);}
 bool court(int x,int y) {return sq(x)+sq(y+48)<=sq(31);}
 // The east stair turns once below the paved court. Its upper outlet is
 // independent of the through road, the riverside fire and the east hoist.
@@ -131,10 +110,6 @@ bool outlet(int x,int y) {
     return (x>=38 && x<=44 && y>=-32 && y<=-19) ||
            (x>=38 && x<=62 && y>=-25 && y<=-19);
 }
-bool protectedPad(int x,int y) {
-    return (abs(y-56)<=6 && abs(x)<=27) ||
-           (abs(abs(x)-60)<=5 && abs(abs(y)-32)<=5);
-}
 bool deck(int i,int x,int y) {
     return i==18 && x>=10 && x<=35 && abs(y+48)<=2;
 }
@@ -145,152 +120,25 @@ int rootBranch(int x) {
     return 8+(x<0?(x+54)/8:(54-x)/8);
 }
 int gallery(int i,int x,int y) {
-    // Walk up from the inner concourse onto a real overhanging floor.
     if(i==1 && abs(x+41)<=4 && y>=18 && y<=49)return clamp(49-y,0,13);
-    if(i==15 && abs(x-42)<=9 && y>=8 && y<=49)return clamp(49-y,0,16);
-    if(i==15 && abs(x-42)<=3 && y>=-8 && y<8)return y+8;
-    if(i==16 && abs(x-42)<=6 && y>=8 && y<=49)return clamp(49-y,0,12);
-    if(i==15 && abs(x+64)<=7 && y>=-66 && y<=-37)return clamp(-37-y,0,13);
+    if(i==15 && abs(x-42)<=9 && y>=9 && y<=47)return clamp(47-y,0,16);
     if(i==25 && abs(x)<=54 && abs(y-rootBranch(x))<=3)return clamp(54-abs(x),0,13);
     return -1;
 }
-bool passage(int i,int x,int y) {
-    // Secondary paths have their own landings. The narrow return and the
-    // blind turn behind a rock, screen or shelf distinguish these from roads.
-    switch(i) {
-    case 2:
-        return abs(x-19)<=4 && y>=-88 && y<=-77;
-    case 0:case 17:
-        return (abs(x-60)<=4 && y>=-47 && y<=-31) ||
-               (x>=57 && x<=74 && (abs(y+45)<=3 || abs(y+59)<=4)) ||
-               (abs(x-72)<=3 && y>=-61 && y<=-43);
-    case 8:
-        // The lake is entered from behind the court. A ledge above the
-        // first lava shelf lets the traveler reach the catacombs or the
-        // interior fire without starting the king's fight.
-        return (abs(y+93)<=3 && x>=-63 && x<=5) ||
-               (abs(x+60)<=4 && y>=-95 && y<=-29);
-    case 11:
-        return (abs(x-60)<=3 && y>=-71 && y<=-29) ||
-               (abs(y+69)<=3 && x>=9 && x<=62);
-    case 15:
-        return (x>=39 && x<=62 && abs(y+32)<=3) ||
-               (abs(x-42)<=3 && y>=-34 && y<=-8);
-    case 16:
-        return (abs(x+78)<=3 && y>=-33 && y<=3) ||
-               (x>=-81 && x<=-58 && abs(y+32)<=3);
-    case 19:
-        return x>=56 && x<=69 && y>=-62 && y<=-30;
-    case 21:
-        return (x>=-63 && x<=-22 && abs(y+36)<=3) ||
-               (abs(x+25)<=3 && y>=-37 && y<=-16);
-    case 23:case 24:
-        return (x>=57 && x<=84 && abs(y-44)<=3) ||
-               (abs(x-82)<=3 && y>=-3 && y<=46);
-    case 25:
-        return (abs(x)>=54 && abs(x)<=62 && abs(y-8)<=3) || (x>=-6 && x<=62 && abs(y)<=3);
-    case 26:
-        return (abs(y+59)<=4 && x>=4 && x<=63) ||
-               (abs(x+49)<=3 && y>=-60 && y<=-29) ||
-               (abs(y+58)<=3 && x>=-52 && x<=5);
-    case 28:
-        return abs(x+80)<=4 && y>=-33 && y<=4 ||
-               abs(y+32)<=3 && x>=-83 && x<=-58;
-    default:return false;
+
+#include "VigilLandAtlas.inl"
+
+// Guide the small clusters of grave markers, lamps, columns and posts
+// around actual turns in the last approach rather than laying down a
+// second, parallel pattern in the player path.
+int trail(int i,int y) {
+    int preferred=0,best=200;
+    for(int x=-48;x<=48;++x) {
+        int v=chart(i).read(x,y).edge;
+        const int score=abs(x)+v*4;
+        if(score<best) {preferred=x;best=score;}
     }
-}
-bool shardAisle(int i,int x,int y) {
-    if(i!=2&&i!=3&&i!=4&&i!=5&&i!=6&&i!=8&&i!=10&&i!=11&&i!=15&&i!=16)return false;
-    const auto b=shard(i);
-    // Keep the false wall intact. Both the ruin tunnel and the prison
-    // chest room are entered from the side through their own doorways.
-    if(i==8 || i==11) {
-        int d=(i==8?1:-1)*(x-b.x);
-        return abs(y-b.y)<=2 && d>=0 && d<=15;
-    }
-    return abs(x-b.x)<=2 && y>=b.y && y<=b.y+15;
-}
-bool detour(int i,int x,int y) {
-    // Keep an ungated approach from a side court to each secondary fire.
-    if(passage(i,x,y))return true;
-    if(i==1)for(int n=0;n<4;++n) {
-        const auto b=throne(n);
-        if(abs(x-b.x)<=4 && y>=b.y-2 && y<=54)return true;
-    }
-    if(i==27 && abs(x+32)<=5 && y>=-19 && y<=56)return true;
-    if(i==8 && x>=17 && x<=36 && abs(y-16)<=4)return true;
-    if(i==6)for(int n=0;n<3;++n) {
-        const auto b=brazier(n);
-        const int u=b.x<0?-60:60;
-        if(x>=min(u,b.x)-4 && x<=max(u,b.x)+4 && abs(y-b.y)<=4)return true;
-    }
-    for(int k=0;k<2;++k) {
-        const auto b=outpost(i,k);
-        if(!b.x)break;
-        const int u=b.x<0?-60:60;
-        if(abs(x-b.x)<=6 && abs(y-b.y)<=6)return true;
-        if(x>=min(u,b.x)-3 && x<=max(u,b.x)+3 && abs(y-b.y)<=3)return true;
-        if(b.y< -32 && abs(x-u)<=4 && y>=b.y-3 && y<=-29)return true;
-    }
-    if(i==1 || i==15 || i==16)return false;
-    if(shardAisle(i,x,y))return true;
-    const auto b=shard(i);
-    const int u=b.x<0?-60:60;
-    if(u==b.x && b.y==-32)return false;
-    if(x>=min(u,b.x)-3 && x<=max(u,b.x)+3 && abs(y-b.y)<=3)return true;
-    return b.y< -32 && abs(x-u)<=4 && y>=b.y-3 && y<=-29;
-}
-bool alley(int i,int x,int y) {
-    const int a=abs(x);
-    // Don't tunnel through a rear altar with no road on its far side.
-    // Offset passages only need a walkable ledge in front of the apse.
-    if(y<=-68 && y>=-82) {
-        const auto pad=portal(i);
-        if(a<=abs(pad.x)+4 && y>=pad.y-3) {
-            for(int j=0;j<Roads;++j)
-                if(warp(j)&&(links[j].a==i || (j==30 && links[j].b==i)))return true;
-        }
-        if(detour(i,x,y))return true;
-    }
-    if((max(a,abs(y))>85 || y<=-74) && min(a,abs(y))<=7) {
-        const int edge=y<=-74?73:85;
-        for(int road=0;road<Roads;++road) {
-            if(warp(road))continue;
-            int to=links[road].a==i?links[road].b:links[road].b==i?links[road].a:-1;
-            if(to<0)continue;
-            if(x*(sites[to].col-sites[i].col)+y*(sites[to].row-sites[i].row)>edge)return true;
-        }
-        return false;
-    }
-    if(!hasBoss(i) && y>=-77 && y<=-12 && a<=5)return true;
-    if(y>48 && abs(y-56)<=4 && a<=64)return true;
-    if(y>=-37 && y<=55 && abs(a-60)<=4)return true;
-    if(abs(y)<=4 && a>=52)return true;
-    if(y>=46 && a<=5)return true;
-    if(detour(i,x,y) || gallery(i,x,y)>=0)return true;
-    if(i==1 && a<38 && y<=37 && y>=-17)
-        return y>=32 || y<=-11 || abs(a-33)<=3;
-    if(i==18 && x>=35 && x<=64 && abs(y+48)<=4)return true;
-    if(i==18 && abs(x-60)<=4 && y>=-52 && y<=-35)return true;
-    // A side gate into a church transept, or a roof route to the approach.
-    if(abs(y-18)<=3 && a<=60 && (i==2 || i==4 || i==5 || i==7 ||
-       i==9 || i==11 || i==14 || i==15 || i==18 || i==21 || i==24 || i==27))return true;
-    return y>=-18 && y<=55 && abs(x-trail(i,y))<=paths[i].width;
-}
-bool scars(int i,int x,int y) {
-    if(i!=6 && i!=8 && i!=12 && i!=22 && i!=25)return false;
-    if(abs(x)>80 || y< -75 || y>47 || court(x,y) || protectedPad(x,y) || alley(i,x,y))return false;
-    const int a=abs(x),n=int(grain((x+130)/4,(y+130)/4,i)%5);
-    switch(i) {
-    case 6:return sq(a-32)+sq(y-20)<sq(23+n) || sq(a-47)*2+sq(y+32)<sq(17+n);
-    case 8:return abs(a-(23+(y+13)/4))<5+n && y>=-10 && y<=37 ||
-                  sq(a-45)+sq(y+24)<sq(12+n);
-    case 12:return sq(a-34)+sq(y-15)<sq(19+n) || sq(x+51)*2+sq(y+41)<sq(18+n);
-    case 22:return abs(a-37+(y+13)/4)<2+n && y>-6 && y<40 ||
-                   sq(a-44)+sq(y+33)<sq(12+n);
-    case 25:return sq(x-28)+sq(y-21)<sq(18+n) || sq(x+38)+sq(y-2)<sq(15+n);
-    default:return false;
-    }
+    return preferred;
 }
 struct Road {
     int id=-1;  // neighbour
@@ -319,7 +167,9 @@ bool bent(const Road &r,int z) { return lift(r) || abs(sites[r.id].z-z)>48; }
 int stair(int z,const Road &r,int f,int side) {
     if(f<=102) return z;
     const int change=(sites[r.id].z+z)/2-z;
-    if(!bent(r,z)) return z+change*min(24,f-102)/24;
+    // Keep both jambs at the host's activation datum. Even the largest
+    // straight run rises at most 22 blocks from here to its seam.
+    if(!bent(r,z)) return z+change*clamp(f-104,0,23)/23;
     const int a=abs(side);
     const int along=f<=107 ? clamp(a-4,0,10) :
                     f<=123 ? 10+f-107 : 26+clamp(13-a,0,7);
@@ -330,70 +180,7 @@ bool walk(int z,const Road &r,int f,int s) {
     if(!bent(r,z)) return s<=7;
     return s<=20 && (f<=107 || f>=124 || s>=14);
 }
-// Seam heights use the same formula on both sides. Away from a crossing,
-// eroded stacks and talus break the vertical edge well inside the sector.
-int height(int i,const Ways &ways,int x,int y) {
-    const int z=sites[i].z,a=abs(x),b=abs(y);
-    const int f=max(a,b), s=min(a,b);
-    const auto &t=paths[i];
-    if(f>97) {
-        const Road &r=ways.at(x,y);
-        if(walk(z,r,f,s)) return stair(z,r,f,s);
-        if(r.id>=0 && s<=20 && bent(r,z) && f>107)
-            return stair(z,r,f,14)-clamp(13-s,0,3);
-        if(f>=124)return 1;
-    }
-    if(court(x,y)||protectedPad(x,y))return z;
-    if(i==3 && (pit(x,y)||stairwell(x,y)||outlet(x,y)))return z;
-    // The director tracks the cinder at ground height from a wide arc.
-    // Keep the front of the hollow clear, climb to the summit off camera.
-    if(i==20 && a<=20 && y>=-21 && y<=25)
-        return z+clamp((y-8)*11/16,0,11);
-    const int level=gallery(i,x,y);
-    if(level>=0)return z+level;
-    if(detour(i,x,y))return z;
-    if(scars(i,x,y))return z-1;
-    if(i==18 && x>=35 && x<=50 && abs(y+48)<=4)
-        return z+clamp(49-x,0,8);
-    const bool path=alley(i,x,y);
-    if(path && f<=97 && (a>=51 || y<=-12 || y>=48))return z;
-    int step=clamp(min(51-a,min(48-y,12+y)),0,16);
-    int h=t.rise*step/16;
-    if(path && f<=97)return z+h;
-    if(i==27 && x>=-53 && x<=-11 && y>=-3 && y<=36)
-        return z-clamp(min(y+3,36-y),0,12);
-    if(i==29 && f<82 && y< -18) {
-        // Receding ridges skirt Gael's open running space. The ramp crests
-        // stay low enough to survey the salt flats from the broken mausoleum.
-        int d=min(abs(x+41)+abs(y+54),abs(x-44)+abs(y+42));
-        int rise=clamp(18-d/2,0,13);
-        return z+min(rise,clamp(a-31,0,15));
-    }
-    // Fanned cliff courses made from two independent broken contour lines.
-    const int erosion=int(grain((x+128)/5,(y+128)/4,i)%5);
-    const int toe=int(grain((x+128)/12,(y+128)/11,i)%10);
-    const int lip=103+toe-erosion-(s>42?(s-42)*2/5:0);
-    if(f>=lip-8) {
-        const int distance=max(0,f-lip+8);
-        return max(1,z-distance*distance*(z+45)/276);
-    }
-    if((i==6 || i==8 || i==12 || i==22 || i==25) && a<68 && y<47)return z;
-    // Preserve a route beside each outlying tower. Ramps rise at most
-    // one block per step and flatten out on the ledge around the post.
-    if(a>=65) {
-        int slope=clamp(min(a-65,b-5),0,16);
-        if(y>44)slope=min(slope,clamp(abs(y-56)-4,0,16));
-        h=(x>0?t.east:t.west)*slope/16;
-    }
-    if(y>66) {
-        h=(x>0?t.west:t.east)*clamp(min(y-66,a-7),0,16)/16;
-    }
-    if(y<=-18 && a<54) {
-        if(i==29 || i==20 || i==19 || i==28)return z;
-        h=0;
-    }
-    return max(2,z+h);
-}
+#include "VigilLandContour.inl"
 
 struct Run {
     short x,y,lo,hi;
@@ -406,12 +193,23 @@ struct Plan {
     const Site &site;
     const Colors &p;
     const Ways ways;
+    const Chart &map;
+    const int west,north;
+    int bias=0;
+    bool contains(int x,int y,int apron=0) const {
+        return x>=west-apron && x<=west+255+apron && y>=north-apron && y<=north+255+apron;
+    }
+    int cell(int x,int y) const {return x-west+256*(y-north);}
     std::vector<Run> runs;
-    explicit Plan(Zone &v,int area) :zone(v),i(area),site(sites[i]),p(palettes[i]),ways(i) {
+    explicit Plan(Zone &v,int area) :zone(v),i(area),site(sites[i]),p(palettes[i]),ways(i),
+        map(chart(area)),west(v.m_position[0]*256-site.x()),north(v.m_position[1]*256-site.y()) {
         runs.reserve(28000);
     }
     void post(int x,int y,int a,int b,RGB color,int type=BlockBuilding) {
-        if(x< -128 || x>127 || y< -128 || y>127 || a>b) return;
+        if(!contains(x,y) || a>b) return;
+        a+=bias;b+=bias;
+        if(b+site.z<1)return;
+        a=max(a,1-site.z);
         runs.push_back({short(x),short(y),short(a),short(b),color,type});
     }
     void dot(int x,int y,int z,RGB color,int type=BlockBuilding) {post(x,y,z,z,color,type);}
@@ -433,7 +231,45 @@ struct Plan {
             box(bx,by,bz-size,size,size,size*2+1,color,type);
         }
     }
+    bool fitting=false;
+    struct Wick {int x,y,z;bool cold;};
+    std::vector<Wick> wicks;
     void light(int x,int y,int z,bool cold=false) {
+        if(!contains(x,y))return;
+        if(fitting && protectedWalk(x,y) && z<level(x,y)+12)return;
+        wicks.push_back({x,y,z+bias,cold});
+    }
+    // Geometry is carved after the lights are specified. Attach only
+    // to surviving surfaces on the actual floor or a bracket on a wall.
+    void affix() {
+        auto solid=[&](int x,int y,int z) {
+            if(!contains(x,y))return false;
+            const auto &f=zone.m_fields[cell(x,y)];
+            int j=site.z+z-f.m_baseZ;
+            return j>=0&&j<f.m_size&&f.m_blocks[j].isSolid();
+        };
+        std::vector<Wick> installed;
+        for(auto a:wicks) {
+            const int x=a.x,y=a.y;
+            int z=a.z;
+            // Seat a wick one step above a solid candle cap. Seek the
+            // lower lip for lamps specified at the top of a short stand.
+            if(solid(x,y,z))++z;
+            if(solid(x,y,z)||solid(x,y,z+1))continue;
+            if(!solid(x,y,z-1)&&!solid(x-1,y,z)&&!solid(x+1,y,z)&&
+               !solid(x,y-1,z)&&!solid(x,y+1,z)) {
+                if(!solid(x,y,z-2))continue;
+                --z;
+            }
+            if(protectedWalk(x,y)&&z<=level(x,y)+2)continue;
+            if(std::any_of(installed.begin(),installed.end(),[&](Wick w) {
+                return x==w.x&&y==w.y&&abs(z-w.z)<=1;
+            }))continue;
+            installed.push_back({x,y,z,a.cold});
+            emitWick(x,y,z,a.cold);
+        }
+    }
+    void emitWick(int x,int y,int z,bool cold) {
         auto lamp=World::makeTorch(Region::Record::DungeonPyramid,
             {Fixed(site.x()+x)+.5f,Fixed(site.y()+y)+.5f,Fixed(site.z+z)},0.f);
         lamp.color=cold ? plasma::Vector<3,float>(.2f,.65f,.83f) :
@@ -477,10 +313,35 @@ struct Plan {
     }
     void tower(int x,int y,int r,int h,bool roof);
     void hall(int x,int y,int w,int l,int h,bool damaged,bool ice=false);
-    int level(int x,int y) const{return height(i,ways,x,y)-site.z;}
+    int level(int x,int y) const{return height(i,ways,x,y)-site.z-bias;}
     void roads();
     void fixtures();
-    void margin();
+    void horizons();
+    void frontiers();
+    void ruins();
+    void mountains();
+    void lanterns();
+    void verges();
+    void handwork();
+    bool protectedWalk(int x,int y) const {
+        if(map.read(x,y).aisle||max(abs(x),abs(y))>=342)return true;
+        if(hasBoss(i)&&sq(x)+sq(y+48)<=sq(i==3?39:33))return true;
+        if((i==3&&(outlet(x,y)||stairwell(x,y)))||deck(i,x,y)||span(i,x,y))return true;
+        if(i==9&&(causeway(x,y)||riverbed(x,y)))return true;
+        if(i==18&&abs(y+48)<=6&&abs(x-42)<=11)return true;
+        return gallery(i,x,y)>=0;
+    }
+    void ashBasin();
+    void hearth();
+    void dragonWall();
+    void ley(int x,int y,int s=1);
+    void campDetails();
+    void monument(int x,int y,int r,int h,int style=0);
+    void ridge(int x,int y,int r,int h,int tilt=0);
+    void chapel(int x,int y,int w,int d,int h,bool ice=false);
+    void tenement(int x,int y,int w,int d,int h,bool snow=false);
+    void fence(int x,int y,int u,int v,int h,bool stone=false);
+    void oakTree(int x,int y,int h,int crown=0);
     void landmarks();
     void shrines();
     void undercroft();
@@ -518,9 +379,14 @@ struct Plan {
 };
 } // namespace
 
+int routeCount(int i){return valid(i)?int(chart(i).stops.size()):0;}
+Pad routePoint(int i,int n) {
+    return valid(i)&&unsigned(n)<chart(i).stops.size()?chart(i).stops[n]:Pad{};
+}
+bool onFootpath(int i,int x,int y) {return valid(i)&&alley(i,x,y);}
 int ground(int x,int y) {
     const int i=district(x/256,y/256);
-    if(i<0) return 1;
+    if(i<0) return hinterland(x,y);
     return height(i,Ways(i),x-sites[i].x(),y-sites[i].y());
 }
 bool hazard(int i,int x,int y) {
@@ -534,14 +400,29 @@ namespace {
 #include "VigilLandVault.inl"
 #include "VigilLandFinish.inl"
 
+#include "VigilLandVistas.inl"
+#include "VigilLandPilgrimage.inl"
+#include "VigilLandRegions.inl"
+#include "VigilLandBanks.inl"
+#include "VigilLandDetails.inl"
 Block Plan::floor(int x,int y,int z) const {
-    const int a=abs(x),b=abs(y),f=max(a,b),s=min(a,b),k=y+48;
+    const int a=abs(x),b=abs(y),f=max(a,b),k=y+48;
     const int grainy=int(grain((x+128)/4,(y+128)/3,i)%13)-6;
     const int fine=int(grain(x,y,i)%7)-3;
-    if(f>97 && walk(site.z,ways.at(x,y),f,s))
-        return tint(s==6?p.edge:(f%9==0?p.inlay:p.wall),fine,BlockRoad);
-    if(z==1)return tint(0x273248,0,BlockWater);
-    if(f>97 || site.z-z>19)return tint(p.rock,grainy,BlockRock);
+    if(f>=345) {
+        auto &r=ways.at(x,y);
+        int side=sideOf(r,x,y);
+        if(walk(site.z,r,f-256,side))
+        {
+            const int rough=int(grain(x/4,y/5,i)%4);
+            RGB edge=i==4||i==6||i==16?0x5d633f:
+                i==9||i==10||i==21||i==22||i==23?0xbcc7d5:p.rock;
+            RGB bed=glaze(p.ground,rough==2?p.wall:p.rock);
+            if(side>=5+rough)bed=glaze(bed,edge,2);
+            if(lift(r)&&abs(f-354)<4)bed=oak;
+            return tint(bed,grainy+fine,BlockRoad);
+        }
+    }
     if(scars(i,x,y)) {
         const bool lip=!scars(i,x-1,y)||!scars(i,x+1,y)||!scars(i,x,y-1)||!scars(i,x,y+1);
         if(i==8)return tint(lip?0xb14429:(x+y)%5?0xec5622:0xffbf51,fine,BlockBuilding);
@@ -555,8 +436,9 @@ Block Plan::floor(int x,int y,int z) const {
         if(i==15)return tint(y%4?slate:p.wall,grainy,BlockBuilding);
         return tint(a%6?p.wall:p.edge,fine,BlockBuilding);
     }
-    const bool inCourt=abs(k)<34 && a<=35;
-    const bool road=alley(i,x,y)||protectedPad(x,y);
+    const bool inCourt=abs(k)<34 && a<=35 && hasBoss(i);
+    const auto tr=map.read(x,y);
+    const bool road=tr.edge<=0;
     const int q=sq(x)+sq(k);
     const int row=(128+y)/4,tile=(128+x+3*(row%2))/6;
     const unsigned worn=grain(tile,row,i);
@@ -586,11 +468,14 @@ Block Plan::floor(int x,int y,int z) const {
         }
         case 5:case 9:case 15:case 23:
             if(a<7 && k> -26) {
-                RGB cloth=i==9?0x76405a:i==23?0x7a5145:p.banner;
+                if(i==23&&a>=5&&k%5<=int(chip%4))return flag(glaze(0x302729,stone));
+                RGB cloth=i==9?0x76405a:i==23?0x823e38:p.banner;
                 if(a==6 || (a==4 && k%5==0))cloth=glaze(cloth,p.inlay,2);
                 if((i==15 || i==23) && chip%4==0)return flag(stone);
                 return flag(glaze(cloth,p.ground));
             }
+            if(i==23&&a>15+int(chip%6)&&grain(x,k)%5)
+                return flag(glaze(stone,0xe3ddd6,chip%3+1));
             return flag(a==17 || (a>16 && x%8==0 && k%8==0)?glaze(stone,p.edge,2):stone);
         case 6:return flag(chip%11==0?glaze(stone,0x622c21,3):glaze(stone,0x2b2934,2));
         case 7:return rubble(glaze(0x423640,chip%12?p.rock:bone));
@@ -601,15 +486,23 @@ Block Plan::floor(int x,int y,int z) const {
                 return rubble(glaze(joint?0x211b27:stone,chip%11?0x241b30:0x3b3443,3));
             return flag(stone);
         }
-        case 12:return flag(a==12 || abs(k)==18?glaze(stone,p.edge,2):glaze(stone,p.rock));
-        case 14:return flag(a<=4?glaze(stone,p.rock):a==7 || abs(k)%14==0?glaze(stone,p.edge):stone);
+        case 12:return flag(glaze(stone,chip%7?p.rock:0x513434,2));
+        case 14:return flag(a<=4?glaze(stone,p.rock):chip%9?stone:glaze(stone,p.edge));
         case 16:{
             const bool skim=(k*3+x+int(worn%4))%17==0 && chip%3==0;
             return rubble(glaze(stone,skim?0x798b80:chip%5?0x243834:0x47594d,3));}
         case 18:return flag(glaze(stone,0xcbb185));
         case 19:return sod(glaze(0xd4d9e0,chip%4?p.edge:p.wall));
-        case 20:return rubble(chip%19==0 && grain(x,y)%4==0?0xf39479:glaze(p.ground,chip%11?p.rock:0x945245));
-        case 22:return flag(q>390 && chip%3==0 && grain(x,y)%4==0?
+        case 20:{
+            int crest=(fold(x,k,18,20)/7+k+x/4+92)%17;
+            if((crest==3||crest==5)&&chip%3&&grain(x,k)%4==1)
+                return rubble(chip%2?0xb74739:0x802f37);
+            return rubble(chip%19==0&&grain(x,y)%4==0?0xf39479:
+                   glaze(p.ground,chip%11?(crest<3?ash:p.rock):0x945245));}
+        case 22:
+            if(q>410&&grain(x/6,k/5)%6==0&&grain(x,y)%5==0)
+                return sod(chip%2?0xa99ac7:0xd5cde5);
+            return flag(q>390 && chip%3==0 && grain(x,y)%4==0?
                             0xe5e4ef:glaze(0x95bad5,chip%5==0?p.edge:p.wall));
         case 28:{
             // A film of open water would mask the near-black bed with
@@ -619,139 +512,235 @@ Block Plan::floor(int x,int y,int z) const {
         case 29:{
             // Lines of buried paving showing through wind-blown ash.
             // Distinct short runs curl around the remains of the apse.
-            const int wave=(x+k/3+int(grain((x+128)/8,(k+48)/6)%3)+90)%14;
+            const int wave=(x+k/3+fold(x,k,22,29)/5+sq(k)/110+168)%21;
             RGB dust=wave<2?0xbfb1a6:wave<5?0xac9f95:0x9e948f;
             if(worn%13==0 && joint)dust=glaze(dust,p.rock,2);
             return tint(glaze(dust,chip%9?p.edge:p.wall),fine+grainy/2,BlockSand);}
         default:break;
         }
     }
-    if((i==0 || i==17) && abs(x-trail(i,y))<4 && y>21 && y<47)
-        return flag(glaze(0x38536a,i?p.rock:p.edge));
-    if(i==21 || i==22 || (i==9 || i==10 || i==23) && !road)
-        return tint(glaze(p.edge,p.ground),fine,BlockSnow);
-    if(i==20 || i==24 || i==29)return sod(glaze(p.ground,chip%3?p.edge:p.rock));
-    if(i==4 && (!road || chip%3==0))return sod(chip%4==0?0x975634:0x756142);
-    if(road && (i==3 || i==6 || i==12 || i==25) && (a<46 || y>42))
-        return flag(y%5 && x%5?oak:timber);
-    if(i==26 && !road && (y< -33 || x>65))return flag(glaze(p.rock,0x3d5a55,2));
-    if(road || i==2 || i==5 || i==13 || i==15)return flag(stone);
-    if(i==0 || i==3 || i==6 || i==16 || i==26)return sod(glaze(p.ground,0x647146));
-    return rubble(glaze(p.ground,p.rock));
+    if(i==1&&q<sq(30))return flag(stone);
+    if(i==1&&abs(x)<36&&y>16&&y<80) {
+        int d=sq(x+4)+sq(y-56);
+        return flag(abs(d-9*9)<10||abs(d-19*19)<18?p.edge:d<65?glaze(ash,slate,2):stone);
+    }
+    if(road) {
+        switch(tr.kind) {
+        case Stone:case Hall:return flag(stone);
+        case Wood:return flag(glaze((x+y)%4?oak:timber,p.rock));
+        case Span:
+            if(i==7||i==21||i==3)return flag((x+3*y)%4?oak:timber);
+            return flag(tr.edge==-1&&chip%7<2?glaze(stone,p.edge):stone);
+        case Risers:return flag(glaze(stone,(z/3+tile+row)%5==0?p.wall:p.rock));
+        case Wall:return flag((x/7+y/9)%5?stone:glaze(stone,p.edge));
+        case Roof:return flag(glaze(slate,chip%5?p.wall:p.rock));
+        case Root:{
+            int line=(x+2*y+fold(x,y,10,i)/9+2048)%9;
+            if(i==22&&(line<2||chip%11==0))return rubble(glaze(p.edge,ash));
+            return rubble(glaze(timber,line>3?oak:p.rock,line==3?3:1));}
+        case Grave:return sod(glaze(i==17?0x464858:i==5?0x776452:0x727068,chip%5?p.ground:p.rock));
+        case Crypt:return flag(glaze(stone,chip%9?p.rock:bone,2));
+        case Silt:
+            if(i==0||i==4||i==9||i==16||i==17||i==8||i==28) {
+                // The channel is shallow enough to wade end to end.
+                // Use pale, broken reflections over lapis, silt or jade.
+                // A completely wet terrain pass saturates blue in Nova.
+                int ripple=(2*y+x/4+fold(x,y,11,i)/6+2048)%19;
+                RGB pool=i==0?0x6589a2:i==4?0x536c68:i==9?0x536d8a:i==16?0x4e827e:
+                    i==8?0x594750:i==17?0x33394b:0x313b5a;
+                if(tr.edge>=-int(chip%4))return rubble(glaze(pool,p.ground,3));
+                if(ripple<2&&chip%4!=0)return rubble(glaze(pool,i==0?0xcde6e8:p.edge,2));
+                if(i==0&&ripple==4&&chip%13==0)return tint(pool,0,BlockWet);
+                if(ripple<6||chip%6==0)pool=glaze(pool,i==0?0x93b3ba:p.rock);
+                return rubble(pool);
+            }
+            if(i==6||i==12||i==25)return sod(glaze(p.ground,0x47432d,2));
+            if(i==26)return rubble(glaze(p.rock,0x324239,2));
+            if(i==8)return rubble(glaze(0x4b4145,chip%8?p.ground:p.rock));
+            return rubble(glaze(i==17?0x222133:i==28?0x1c2b43:0x455465,chip%12?p.rock:p.edge));
+        case Ice:return rubble(glaze(0xa0b5cf,chip%6?p.edge:p.rock));
+        case Snow:return tint(glaze(p.edge,p.ground),fine,BlockSnow);
+        case Ash:return tint(glaze(p.ground,chip%9?p.edge:p.rock),fine+grainy,BlockSand);
+        case Cloud:return sod(glaze(0xd4d9e0,p.wall));
+        case Ruin:return rubble(glaze(stone,p.rock));
+        default:return sod(glaze(p.ground,i==4?0x89643e:0x5c6045,2));
+        }
+    }
+    const int ledge=fold(x,y,19,i+131);
+    if(i==9||i==10||i==21||i==22||i==23)
+        return tint(glaze(p.edge,p.rock,ledge<-20?2:1),fine+grainy,BlockSnow);
+    if(i==20||i==24||i==29)return tint(glaze(p.ground,ledge>12?p.edge:p.rock),fine+grainy,BlockSand);
+    if(i==4||i==6||i==16||i==26||i==3)
+        return sod(glaze(i==4?0x785933:0x58613d,ledge>6?p.ground:p.rock,2));
+    if(i==0||i==17)return rubble(glaze(p.rock,ledge>2?p.ground:0x4a5044,2));
+    return rubble(glaze(p.rock,ledge>2?p.wall:p.ground,ledge< -8?1:2));
 }
 
 void Plan::draw() {
-    landmarks();
-    sideRoutes();
-    relics();
-    camps();
-    margin();
+    const bool middle=west==-128&&north==-128;
+    if(middle) {
+        landmarks();
+        sideRoutes();
+        dress();
+    }
+    // Every far landmark is clipped in site space, so spires, canopies
+    // and cell vaults continue across zone edges with no duplicate lamps.
+    horizons();
+    lanterns();
     roads();
+    camps();
     fixtures();
-    dress();
-    // Allocate each Field once. A tall roof costs space only for columns it
-    // crosses, while exposed sides extend down to their lowest neighbour.
-    struct Limits { int floor,base,top; };
-    std::vector<Limits> limits(256*256);
-    auto cell=[](int x,int y){return x+128+(y+128)*256;};
-    for(int y=-128;y<=127;++y) for(int x=-128;x<=127;++x) {
-        int h=height(i,ways,x,y);
-        limits[cell(x,y)]={h,span(i,x,y)?site.z-14:gallery(i,x,y)>6?site.z-2:h-2,h};
-        if(i==3 && (sq(x)+sq(y+48)<=sq(39) || (x>=25&&x<=46&&y>=-69&&y<=-24)))
-            limits[cell(x,y)].base=site.z-GreatwoodDrop-2;
+    campDetails();
+    // First cut the large architectural masses at the width of
+    // the street. Small furniture and banks can overlap its shoulders.
+    const auto masonry=runs.size();
+    fitting=true;
+    verges();
+    handwork();
+    if(Shards&bit(i))relics();
+
+    struct Limits {int floor,base,top;short open,roof;};
+    std::vector<Limits> limits(65536);
+    for(int y=north;y<north+256;++y)for(int x=west;x<west+256;++x) {
+        const int h=height(i,ways,x,y);
+        const Trace t=map.read(x,y);
+        const int f=max(abs(x),abs(y));
+        int base=h-2,open=0,roof=0;
+        if(i==3 && (sq(x)+sq(y+48)<=sq(39) || (x>=25&&x<=46&&y>=-69&&y<=-24)))base=site.z-GreatwoodDrop-2;
+        if(covered(t.kind)&&t.edge<=2 && f<342 && f>(i==11||i==7?48:74)) {
+            int radius=t.kind==Crypt?12:17;
+            const int clear=radius+clamp(-int(t.edge),0,8);
+            roof=t.h-max(0,int(t.edge))+clear;
+            if(t.edge>0&&t.kind==Crypt)roof=max(h,roof);
+        }
+        if(gallery(i,x,y)>6)base=min(base,site.z-2);
+        if((spans(t.kind)&&t.edge<=0&&!court(x,y)&&f>54)||span(i,x,y)) {
+            const int gap=span(i,x,y)?clamp(min(y+3,36-y),0,12):i==7||i==21||i==25?27:18;
+            if(h>gap+2) {
+                open=h-gap;
+                base=min(base,open-2);
+            }
+        }
+        if(i==9&&riverbed(x,y)) {
+            base=min(base,site.z-32);
+            open=0;
+        }
+        if(i==1 && abs(x+4)<53&&abs(y-48)<56&&h<=site.z+30)base=min(base,site.z-4);
+        limits[cell(x,y)]={h,base,max(h,roof+3),short(open),short(roof)};
     }
     for(const auto &r:runs) {
         auto &b=limits[cell(r.x,r.y)];
         b.base=min(b.base,site.z+r.lo);
         b.top=max(b.top,site.z+r.hi+1);
     }
-    for(int y=-128;y<=127;++y) for(int x=-128;x<=127;++x) {
+    const bool hot=i==8||i==25,ice=i==9||i==10||(i>=21&&i<=23);
+    for(int y=north;y<north+256;++y)for(int x=west;x<west+256;++x) {
         const int n=cell(x,y);
         auto &b=limits[n];
-        for(int offset:{-256,-1,1,256}) {
-            if((offset==-1 && x==-128) || (offset==1 && x==127)) continue;
-            if(n+offset>=0 && n+offset<65536)
-                b.base=min(b.base,limits[n+offset].floor-1);
+        for(int d:{-256,-1,1,256}) {
+            if((d==-1&&x==west)||(d==1&&x==west+255)||(n+d<0||n+d>=65536)) {
+                const int u=x+(d==1)-(d==-1),v=y+(d==256)-(d==-256);
+                b.base=min(b.base,ground(site.x()+u,site.y()+v)-1);
+                continue;
+            }
+            b.base=min(b.base,limits[n+d].floor-1);
         }
         Field &f=zone.m_fields[n];
-        const bool hot=i==8 || i==25,ice=i==9 || i==10 || (i>=21 && i<=23);
-        f.humidity=i==6 || i==26?.92f:hot?.04f:.47f;
+        f.humidity=i==6||i==26?.92f:hot?.04f:.47f;
         f.temperature=ice?.08f:hot?.97f:.49f;
         f.firelands=hot?1.f:0.f;
-        f.m_groundZ=b.floor-1;
-        f.m_baseZ=b.base;
+        f.m_groundZ=b.floor-1;f.m_baseZ=b.base;
         f.resize(b.top-b.base,0);
-        for(int h=b.base;h<b.floor-1;++h)
+        for(int h=b.base;h<b.floor-1;++h) {
+            if(b.open&&h>=b.open&&h<b.floor-2) {
+                const bool pier=abs(x%17)<=1&&abs(y%17)<=1;
+                if(!pier)continue;
+            }
             f.m_blocks[h-b.base]=tint(p.rock,int(grain(x/3,y/4,h/4)%15)-7,BlockRock);
-        f.m_blocks[b.floor-1-b.base]=floor(x,y,b.floor);
-    }
-    for(auto &r:runs) {
-        Field &f=zone.m_fields[cell(r.x,r.y)];
-        const int base=site.z-f.m_baseZ;
-        for(int h=r.lo;h<=r.hi;++h) {
-            const int texture=int(grain((int(r.x)+128)/3,(int(r.y)+128)/4,h/3)%11)-5;
-            f.m_blocks[h+base]=tint(r.rgb,texture,r.type);
         }
-    }
-    // All shoreline detail has landed. Clear even the outermost tiles of
-    // the crossing, including both hairpins on steep roads. Keep the iron
-    // cable piers, gate jambs and side walls outside the walking lanes.
-    for(const auto &r:ways.d)if(r.id>=0) {
-        const bool turn=bent(r,site.z);
-        for(int f=98;f<=(r.dx+r.dy>0?127:128);++f) {
-            const int width=f<=102?4:turn?19:6;
-            for(int c=-width;c<=width;++c) {
-                const int t=abs(c);
-                if(!walk(site.z,r,f,t) || (turn && t==14 && f>=108 && f<124))continue;
-                if(lift(r) && t==5 && f==116)continue;
-                const int x=f*r.dx-c*r.dy,y=f*r.dy+c*r.dx;
-                auto &field=zone.m_fields[cell(x,y)];
-                const int base=field.m_groundZ+1-field.m_baseZ;
-                for(int k=0;k<8 && base+k<field.m_size;++k)field.m_blocks[base+k]=Block();
+        f.m_blocks[b.floor-1-b.base]=floor(x,y,b.floor);
+        if(b.roof>0) {
+            auto t=map.read(x,y);
+            const bool buttress=t.edge>0&&t.kind==Crypt;
+            for(int h=max(b.floor,buttress?b.floor:int(b.roof));h<=b.roof+2;++h) {
+                const auto color=t.kind==Crypt?glaze(p.rock,p.wall):glaze(p.wall,p.ground);
+                f.m_blocks[h-b.base]=tint(color,int(grain(x/3,y/4,h/3)%13)-6,BlockBuilding);
             }
         }
     }
-    // Carve arched passages after placing architecture. The cleared height
-    // follows the local stair tread, including raised and descending routes.
-    const auto pickupPad=shard(i);
-    const int shelf=height(i,ways,pickupPad.x,pickupPad.y);
-    for(int y=-97;y<=97;++y)for(int x=-97;x<=97;++x) {
-        const bool ring=hasBoss(i) && (i==3?pit(x,y):court(x,y)),safe=protectedPad(x,y)||(i==3&&outlet(x,y));
-        const bool rafters=i==1 && abs(x+41)<=4 && y>=24 && y<=47;
-        const bool pickup=shardAisle(i,x,y);
-        const bool camera=(abs(x)<=20 && y>=57 && y<=73) || pickup || rafters ||
-            (i==2 && abs(x-19)<=4 && y>=-88 && y<=-78) ||
-            (i==20 && abs(x)<=20 && y>=-21 && y<=9) ||
-            (i==23 && abs(x-82)<=3 && y>=30 && y<=46) ||
-            (abs(x-60)<=3 && y>=-32 && y<=-16) ||
-            (abs(x+60)<=3 && y>=32 && y<=48);
-        const bool shoulder=((abs(x)>=90 && abs(y)<=6) || (abs(y)>=90 && abs(x)<=6)) && ways.at(x,y).id>=0;
-        if(!safe && !camera && !ring && !shoulder && !alley(i,x,y))continue;
-        Field &f=zone.m_fields[cell(x,y)];
-        int start=f.m_groundZ+1;
-        const bool tunnel=pickup&&(i==8||i==11);
-        const int clearTop=rafters?site.z+28:pickup&&!tunnel?shelf+11:0;
-        const int limit=min(f.m_baseZ+f.m_size,max(clearTop,start+(ring?24:tunnel?9:camera?13:8)));
-        for(int k=start;k<limit;++k) {
-            if(deck(i,x,y) && k==site.z+7)continue;
-            f.m_blocks[k-f.m_baseZ]=Block();
+    auto install=[&](const Run &r) {
+        Field &f=zone.m_fields[cell(r.x,r.y)];
+        const int base=site.z-f.m_baseZ;
+        for(int h=r.lo;h<=r.hi;++h) {
+            const int texture=int(grain((int(r.x)+384)/3,(int(r.y)+384)/4,h/3)%11)-5;
+            f.m_blocks[h+base]=tint(r.rgb,texture,r.type);
         }
-        const int loft=gallery(i,x,y);
-        if(span(i,x,y)) {
-            int depth=clamp(min(y+3,36-y),0,12);
-            for(int k=site.z-depth;k<site.z-2;++k)
-                f.m_blocks[k-f.m_baseZ]=Block();
+    };
+    for(std::size_t n=0;n<masonry;++n)install(runs[n]);
+    // Clear the actual walking surface. Open a vault through a supporting
+    // wall rather than deleting a whole facade. Avoid erasing the upper
+    // wyvern ledge and the return steps at the broken Greatwood floor.
+    for(int y=north;y<north+256;++y)for(int x=west;x<west+256;++x) {
+        int d=max(abs(x),abs(y));
+        const auto t=map.read(x,y);
+        bool ring=hasBoss(i)&&(i==3?pit(x,y):court(x,y));
+        const Road &r=ways.at(x,y);
+        int side=sideOf(r,x,y);
+        bool passage=d>=345&&walk(site.z,r,d-256,side);
+        if(!ring && !passage && t.edge>0)continue;
+        // Preserve camera headroom at the inside corners of galleries.
+        const bool landing=cameraPad(i,x,y);
+        const bool shaft=passage&&lift(r)&&side<=4;
+        int clearance=ring?25:shaft?39:landing?15:passage?9:t.edge< -3?12:10;
+        auto &f=zone.m_fields[cell(x,y)];
+        const int start=f.m_groundZ+1;
+        int limit=min(f.m_baseZ+f.m_size,start+clearance);
+        for(int h=start;h<limit;++h) {
+            if(deck(i,x,y)&&h==site.z+7)continue;
+            if(i==0&&abs(y-320)<=4&&h<start+3) {
+                int u=x+238;
+                if(abs(u)==3 || (y==324&&abs(u)<=2&&h==start) ||
+                   (u>=-10&&u<=-5))continue;
+            }
+            f.m_blocks[h-f.m_baseZ]=Block();
         }
-        if(loft>6) {
-            // An upper walk leaves a traversable bay underneath, except
-            // the timber crosspieces bearing the rafters and thrust piers.
-            const bool support=y%10==0 && abs(x)%5==0;
-            for(int k=max(f.m_baseZ,site.z);k<start-2 && !support;++k)
-                f.m_blocks[k-f.m_baseZ]=Block();
+        if(i==0&&abs(y-320)<=4&&abs(x+238)<=3)
+            f.m_blocks[start-f.m_baseZ-1]=tint(glaze(p.ground,slate),int(grain(x,y)%7)-3,BlockRock);
+        if(!f.m_blocks[start-f.m_baseZ-1].isSolid())
+            f.m_blocks[start-f.m_baseZ-1]=floor(x,y,start);
+        if(gallery(i,x,y)>6) {
+            if(y%10||x%5)
+                for(int k=max(f.m_baseZ,site.z);k<start-2;++k)f.m_blocks[k-f.m_baseZ]=Block();
             f.m_blocks[site.z-1-f.m_baseZ]=tint(p.wall,0,BlockBuilding);
         }
     }
-    if(i==3)undercourt();
+    // A detail placed in several adjacent columns cannot protrude
+    // sideways into a protected actor, prompt, camera, flight or step.
+    for(std::size_t j=masonry;j<runs.size();++j) {
+        auto r=runs[j];
+        if(protectedWalk(r.x,r.y)) {
+            if(max(abs(int(r.x)),abs(int(r.y)))>=342)continue;
+            const auto &column=limits[cell(r.x,r.y)];
+            int head=hasBoss(i)&&court(r.x,r.y)?25:cameraPad(i,r.x,r.y)?15:12;
+            r.lo=short(max(int(r.lo),column.floor-site.z+head));
+            if(r.lo>r.hi)continue;
+        }
+        install(r);
+    }
+    // Cut the old river channel last, including any diagonal struts
+    // along the side of the span. The northern district and its shore
+    // both remain reachable independently via the pilgrim's kitchen.
+    if(i==9)for(int x=-68;x<=-34;++x)for(int y=estuary(x)-8;y<=estuary(x)+8;++y) {
+        if(!contains(x,y))continue;
+        auto &f=zone.m_fields[cell(x,y)];
+        int lo=site.z-30-f.m_baseZ;
+        if(lo<=0||lo>f.m_size)continue;
+        int top=min(f.m_size,lo+23-abs(y-estuary(x)));
+        for(int b=lo;b<top;++b)f.m_blocks[b]=Block();
+        f.m_blocks[lo-1]=tint((y+x/3)%7?0x536d8a:0x889bb6,int(grain(x,y)%9)-4,BlockRock);
+    }
+    if(i==3&&middle)undercourt();
+    affix();
 }
 } // namespace
 
@@ -807,16 +796,18 @@ void landscape(World &,Zone &zone) {
         Plan(zone,i).draw();
         return;
     }
-    // The outer sea, with no standard mission, decoration or monster rolls.
-    for(int n=0;n<65536;++n) {
-        Field &f=zone.m_fields[n];
-        f.humidity=.86f;
-        f.temperature=.32f;
-        f.m_groundZ=-1;
-        f.m_baseZ=-1;
-        f.resize(2,0);
-        f.m_blocks[0]=tint(0x272438,0,BlockRock);
-        f.m_blocks[1]=tint(0x273248,0,BlockWater);
+    // Continue the rock and sediment beyond the playable routes. No
+    // ordinary world spawns, flora, or open-water border around a district.
+    const int west=zone.m_position[0]*256,north=zone.m_position[1]*256;
+    for(int y=north;y<north+256;++y)for(int x=west;x<west+256;++x) {
+        int h=hinterland(x,y);
+        Field &f=zone.m_fields[x-west+256*(y-north)];
+        f.humidity=.32f;
+        f.temperature=.39f;
+        f.m_groundZ=h-1;
+        f.m_baseZ=h-5;
+        f.resize(5,0);
+        for(int k=0;k<5;++k)f.m_blocks[k]=tint(k<4?0x413e46:0x514f56,int(grain(x/4,y/4,k/2)%17)-8,BlockRock);
     }
 }
 } // namespace cube::vigil

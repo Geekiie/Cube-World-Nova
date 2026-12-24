@@ -98,8 +98,15 @@ void Plan::colonnade(int x,int y,int w,int count,int h,bool along,bool ruin) {
         const int d=(n*2+1-count)*w;
         const bool broken=ruin && (n==0 || n%3==2);
         arch(x+(along?0:d),y+(along?d:0),0,w,h,along,broken);
+        // A broken arch has no central keystone to carry a cornice.
+        // Keep a few attached rubble courses on the surviving pier.
+        if(broken) {
+            int u=x+(along?0:d-w),v=y+(along?d-w:0);
+            box(u,v,h+3,1,1,2,p.wall);
+            dot(u,v,h+5,p.edge);
+            continue;
+        }
         for(int s=-w;s<=w;++s) {
-            if(broken && s>1)continue;
             int j=d+s,u=x+(along?0:j),v=y+(along?j:0);
             post(u,v,h+w,h+w+1,p.wall);
             dot(u,v,h+w+2,p.edge);
@@ -122,6 +129,15 @@ void Plan::spire(int x,int y,int r,int h,int lean) {
         }
     }
     int w=max(2,r-h/16)+2,u=x+lean;
+    if(i==29) {
+        // Shrouded silhouettes of buried domes, each with a different
+        // broken line. Ash has erased the red roofs and gilded finials.
+        for(int k=0;k<=w;++k) {
+            int q=max(1,w-sq(k)/w);
+            disk(u,y,foot+h+k,q,1,glaze(p.rock,ash,k%4?1:2),2);
+        }
+        return;
+    }
     for(int k=0;k<w*3;++k) {
         int q=w-k/3;
         disk(u,y,foot+h+k,q,1,k%7?p.banner:p.rock,2);
@@ -271,69 +287,140 @@ void Plan::bridge(int x,int y,int z,int span,int w,bool rope) {
     }
 }
 void Plan::roads() {
+    // No succession of frontier gates. A road follows its destination:
+    // riverbank, pass, staircase, gallery, or the few real doors.
     for(const auto &r:ways.d) {
-        if(r.id<0) continue;
-        auto x=[&](int f,int c){return f*r.dx-c*r.dy;};
-        auto y=[&](int f,int c){return f*r.dy+c*r.dx;};
-        arch(x(98,0),y(98,0),0,8,lift(r)?19:13,r.dy==0);
-        for(int s:{-1,1}) {
-            // A nine-wide gate seals the opening right up to the jambs.
-            // Wings run along the crest outside the flanking stair returns.
-            // The cable itself and the call plates remain on the open side.
-            const int reach=bent(r,site.z)?23:16;
-            for(int a=5;a<=reach;++a) {
-                const int u=x(98,s*a),v=y(98,s*a);
-                const int h=a<=7?11:max(3,10-(a-8)/2);
-                post(u,v,height(i,ways,u,v)-site.z,h-1,p.wall);
-                dot(u,v,h,p.edge);
-                dot(u,v,1,p.rock);
-                if(a%4==0)post(u,v,h+1,h+2,p.wall);
-                if(a==5)post(u,v,2,9,iron);
+        if(r.id<0)continue;
+        auto x=[&](int f,int s){return r.dx?(f+256)*r.dx:seam(r.number)+s;};
+        auto y=[&](int f,int s){return r.dy?(f+256)*r.dy:seam(r.number)+s;};
+        if(!contains(x(107,0),y(107,0),48))continue;
+        bool door=links[r.number].a==i&&
+            (r.number==0||r.number==6||r.number==8||r.number==13||r.number==14||
+             r.number==22||r.number==27||r.number==28);
+        bool steep=bent(r,site.z);
+        if(door) {
+            int high=r.number==8?25:r.number==13||r.number==28?23:r.number==22?13:17;
+            arch(x(104,0),y(104,0),0,10,high,r.dy==0);
+            for(int s:{-1,1}) {
+                for(int j=9;j<=27;++j) {
+                    int px=x(104,s*j),py=y(104,s*j);
+                    int bottom=level(px,py),top=high-(j-9)/2;
+                    post(px,py,bottom,top,i==21?timber:p.wall);
+                    dot(px,py,top+1,p.edge);
+                }
+                int px=x(99,12*s),py=y(99,12*s);
+                int base=min(0,level(px,py));
+                pillar(px,py,base,high+6-base,1);
+                for(int k=0;k<5;++k) {
+                    int w=s*(14+k*3),h=high-k*2+int(grain(k,r.number)%4);
+                    int u=x(103-k%2,w),v=y(103-k%2,w);
+                    post(u,v,min(0,level(u,v)),h,p.rock);
+                    post(u,v,h+1,h+2,i==21?0xcedcf0:p.wall);
+                    if(i==21)beam(u,v,h,u+s*2,v-3,h+4,timber);
+                    if(i==7)for(int j=2;j<h;j+=6)box(u,v,j,1,1,1,glaze(p.wall,bone));
+                    if((i==13||i==27)&&k==1)screen(u,v,h/2,2,11,r.dx!=0,glaze(p.banner,p.edge));
+                }
+                brazierCup(x(98,s*9),y(98,s*9),0,4);
             }
-            const int c=s*11;
-            pillar(x(98,c),y(98,c),0,17,1);
-            post(x(98,c),y(98,c),17,21,p.banner);
-            light(x(98,c),y(98,c),22,r.id==9 || r.id==10 || r.id==22);
-            // Engraved rosettes facing into the precinct match the next district.
-            box(x(95,c),y(95,c),8,1,1,3,palettes[r.id].inlay);
-            if(!bent(r,site.z)) {
-                for(int f=103;f<=128;++f) {
-                    const int z=stair(site.z,r,f,7)-site.z;
-                    post(x(f,s*7),y(f,s*7),z,z+(f%5?1:3),f%5?p.wall:p.edge);
+        }
+        for(int s:{-1,1}) {
+            if(!steep) {
+                int course=r.number;
+                for(int f=91;f<=128;++f) {
+                    int u=x(f,s*9),v=y(f,s*9),z=stair(site.z,r,f,7)-site.z;
+                    if(course==0||course==4||course==5||course==16||course==18||course==21) {
+                        if(f%11==0) {
+                            if(course==0||course==16)grave(u,v,f%5+3,s);
+                            else rock(u,v,3,5+f%7,s*2,course==21);
+                        }
+                    } else if(course==26||course==12||course==9||course==13||course==28) {
+                        post(u,v,min(level(u,v),z-4),z+1,p.wall);
+                        dot(u,v,z+2,p.edge);
+                        if(f%9==0)pillar(u,v,z+2,4,1);
+                    } else {
+                        int top=course==7||course==6?16:9;
+                        if(f%14==0)pillar(u,v,z,top,1);
+                        post(u,v,z+top,z+top+2,course==24?timber:p.wall);
+                        if(course==7||course==6) {
+                            post(u,v,min(level(u,v),z),z+top,p.rock);
+                            for(int c=0;c<=9;++c)post(x(f,s*c),y(f,s*c),z+top,z+top+3,p.rock);
+                            if(f%19==0)light(x(f,s*6),y(f,s*6),z+6);
+                        }
+                    }
                 }
                 continue;
             }
             for(int f=104;f<128;++f) {
-                const int z=stair(site.z,r,f,20)-site.z;
-                post(x(f,s*20),y(f,s*20),z-1,z+1,p.wall);
-                if(f==107 || f==122) light(x(f,s*20),y(f,s*20),z+2);
+                int z=stair(site.z,r,f,20)-site.z;
+                post(x(f,s*21),y(f,s*21),min(level(x(f,s*21),y(f,s*21)),z-1),z+1,p.wall);
+                if(f==107||f==122)light(x(f,s*20),y(f,s*20),z+3);
             }
-            // Cut through the parapet only at the two landings.
-            for(int f=108;f<124;++f) {
-                const int z=stair(site.z,r,f,14)-site.z;
-                post(x(f,s*14),y(f,s*14),z-1,z,p.edge);
+            if(!lift(r))continue;
+            // Keep the cable sweep and the two return flights open.
+            // The anchors stand beyond both stairs; the deeper piers
+            // visually carry the gear when seen from the lower landing.
+            for(int f:{91,102,114,126}) {
+                int u=x(f,s*24),v=y(f,s*24),z=stair(site.z,r,f,20)-site.z;
+                int low=min(level(u,v),z-14);
+                int high=z+(i==28?36:i==9||i==11?31:i==3?22:15);
+                box(u,v,low,2,2,high-low,p.rock);
+                for(int k=4;k<=high-z;k+=9)box(u,v,z+k,2,2,1,p.wall);
+                if(i==28||i==11||i==9) {
+                    int a=x(f,s*22),b=y(f,s*22);
+                    beam(a,b,z+5,a,b,high,iron);
+                    for(int k=7;k<high-z;k+=3)dot(a,b,z+k,brass);
+                    if(i==28) {
+                        rock(x(f,s*31),y(f,s*31),9,26,s*5,true);
+                        beam(u,v,high,x(f,s*19),y(f,s*19),high+6,slate,1);
+                    }
+                } else for(int k:{-1,1}) {
+                    beam(u,v,z,x(f+k*6,s*23),y(f+k*6,s*23),high-3,timber);
+                    if(i==4)post(x(f+k*4,s*22),y(f+k*4,s*22),high-12,high-3,0x6d7142,BlockLeaves);
+                }
             }
-            if(!lift(r)) continue;
-            // Latticed rail supports and cables follow the moving carriage.
             for(int f=98;f<=128;++f) {
                 const int z=(sites[r.id].z-site.z)*(f-98)/60;
                 const int u=x(f,s*5),v=y(f,s*5);
                 post(u,v,z+12,z+13,iron);
                 dot(u,v,z+14,f%3==0?brass:timber);
-                if(f==102 || f==116) {
-                    const int foot=height(i,ways,u,v)-site.z;
-                    post(u,v,foot,z+15,iron);
+                if(f==102||f==116) {
+                    post(u,v,level(u,v),z+15,iron);
                     box(u,v,z+14,1,1,2,brass);
                     light(u,v,z+16);
                 }
             }
         }
         if(lift(r)) {
-            box(x(98,0),y(98,0),-1,r.dx?3:4,r.dx?4:3,1,oak);
-            for(int c=-4;c<=4;++c) {
-                dot(x(101,c),y(101,c),-1,c%2?iron:brass);
-                dot(x(95,c),y(95,c),-1,c%2?iron:brass);
+            // Cross girders above the maximum arced cable rise and
+            // the rider's roof. Beyond the inner wall they disappear
+            // into a split stone vault over the entire lower flight.
+            const bool cavern=i==27||i==28;
+            const int high=max(0,sites[r.id].z-site.z);
+            for(int f:{102,114,126}) {
+                int crown=high+39+(f==114?3:0);
+                for(int s:{-1,1}) {
+                    int u=x(f,s*24),v=y(f,s*24);
+                    box(u,v,min(0,level(u,v)),1,1,crown+1-min(0,level(u,v)),iron);
+                    beam(u,v,crown-13,x(f,s*12),y(f,s*12),crown,iron,1);
+                    box(u,v,crown-1,2,2,2,brass);
+                }
+                beam(x(f,-24),y(f,-24),crown,x(f,24),y(f,24),crown,iron,1);
+                box(x(f,0),y(f,0),crown-3,2,2,4,glaze(iron,brass));
+                beam(x(f,0),y(f,0),crown-2,x(f,0),y(f,0),crown+5,brass);
             }
+            if(cavern)for(int f=89;f<128;++f)for(int a=-30;a<=30;++a) {
+                int u=x(f,a),v=y(f,a);
+                int archZ=high+52-abs(a)/2+int(grain(u/3,v/4)%5);
+                int low=abs(a)>23?min(0,level(u,v)):archZ;
+                post(u,v,low,archZ+4,glaze(p.rock,slate),BlockRock);
+                if(abs(a)<22&&(f%11==3||f%11==4))
+                    post(u,v,archZ-4,archZ,p.wall);
+                if(abs(a)>10&&abs(a)<22&&grain(u,v)%25==2)
+                    post(u,v,archZ-10,archZ,p.rock,BlockRock);
+            }
+            box(x(98,0),y(98,0),-1,r.dx?3:4,r.dx?4:3,1,oak);
+            for(int c=-4;c<=4;++c)for(int k:{95,101})
+                dot(x(k,c),y(k,c),-1,c%2?iron:brass);
         }
     }
 }

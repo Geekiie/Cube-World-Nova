@@ -35,7 +35,7 @@ constexpr bool validFire(int n) {
     return unsigned(n)<Fires&&(n<Count||(n<2*Count?hasBoss(n%Count):outposts(n%Count)>n/Count-2));
 }
 struct Record {
-    unsigned version=2, fires=1, gates=0, bosses=0, story=0, rests=0;
+    unsigned version=2, fires=0, gates=0, bosses=0, story=0, rests=0;
     unsigned dead[Count]={}, embers=0, paths[2]={}, quests=0;
 };
 struct Passport {

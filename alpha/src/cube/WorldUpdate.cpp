@@ -65,6 +65,7 @@
 #include "cube/TownDepths.h"
 #include "cube/VigilRuntime.h"
 #include "cube/VigilCombat.h"
+#include "cube/VigilCombatPlan.h"
 #include "cube/VigilRoster.h"
 #include "DepthRun.h"
 #include "cube/WollayScar.h"
@@ -7031,6 +7032,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         // Facing: a climber faces the wall and looks up; otherwise the head levels, and the body turns to
         // the aim (toggle faceAim) or to the way it walks.
         float &head = creature->m_entityData.headRotation;
+        const bool vigilEnemy=m_vigil && creature->m_entityData.hostilityType==HostilityEnemy &&
+                              vigil::foe(creature->m_entityData.questZone[2]);
         if (toggles.climbing && (creature->m_entityData.flags & (1 << CreatureFlagAtWall)) && !toggles.gliding) {
             float up = 45.0f;
             blend(head, up, milliseconds, 0.005f);
@@ -7064,7 +7067,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         heading = (float)(-acosf(along) / 3.141592653589793 * 180.0);
                     else
                         heading = (float)(acosf(along) / 3.141592653589793 * 180.0);
-                    blend(turn, interpolateAngle(turn, heading, 1.0f), milliseconds, 0.1f);
+                    if(vigilEnemy)turn=vigil::fight::faceYaw(turn,heading,milliseconds,false);
+                    else blend(turn, interpolateAngle(turn, heading, 1.0f), milliseconds, 0.1f);
                 }
                 plasma::Vector<3, float> look = aim;
                 if (look.squaredLength() > 0.0f) {
@@ -7198,7 +7202,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             plasma::Vector<3, float> &drawnTurn = creature->m_drawnRotation;
             drawnTurn[0] = interpolateAngle(drawnTurn[0], creature->m_entityData.rotation[0], follow);
             drawnTurn[1] = interpolateAngle(drawnTurn[1], roll, follow);
-            if (creature->m_entityData.hostilityType != HostilityFriendlyNpc || creature == m_localPlayer)
+            if(vigilEnemy)drawnTurn[2]=vigil::fight::faceYaw(drawnTurn[2],turn,milliseconds,true);
+            else if (creature->m_entityData.hostilityType != HostilityFriendlyNpc || creature == m_localPlayer)
                 drawnTurn[2] = interpolateAngle(drawnTurn[2], turn, follow);
             else {
                 // 2.2.14 (the player: NPCs "turning to follow the player look very choppy"): the host turns

@@ -28,7 +28,13 @@ void Plan::pennants(int x,int y,int x2,int y2,int h) {
 
 void Plan::grave(int x,int y,int h,int tilt) {
     int z=level(x,y);
-    box(x,y,z,1,0,1,p.rock);
+    if(protectedWalk(x,y)||protectedWalk(x+tilt,y))return;
+    // Carve the route around whole headstones. A marker half-erased
+    // by a street used to leave its capital suspended on the bank.
+    for(int dx=min(-1,tilt);dx<=max(1,tilt+1);++dx) {
+        if((!fitting&&alley(i,x+dx,y))||protectedWalk(x+dx,y))return;
+    }
+    for(int u=x-1;u<=x+1;++u)post(u,y,min(level(u,y),z-1),z,p.rock);
     for(int k=1;k<=h;++k) {
         int u=x+k*tilt/h;
         dot(u,y,z+k,k==2?p.edge:p.wall);
@@ -36,7 +42,7 @@ void Plan::grave(int x,int y,int h,int tilt) {
         if(k==h-2 && h>3)dot(u,y+1,z+k,glaze(p.rock,p.wall));
     }
     if(h>4)dot(x+tilt+1,y,z+h-1,p.edge);
-    dot(x-1,y+1,z,glaze(p.ground,p.rock));
+    dot(x-1,y+1,level(x-1,y+1),glaze(p.ground,p.rock));
     if(grain(x,y)%4==0)dot(x+1,y+1,z,0xb7a264,BlockLeaves);
 }
 
@@ -62,7 +68,7 @@ void Plan::rock(int x,int y,int r,int h,int lean,bool cold) {
         for(int k=0;k<high;k+=4) {
             int dx=x+u+lean*k/h;
             RGB surface=cold?glaze(0x74a4cc,p.edge):glaze(p.rock,p.wall,unsigned(1+((k/4+cut)%2)));
-            post(dx,y+v,base+k,base+min(k+3,high-1),surface,BlockRock);
+            post(dx,y+v,k?base+k:min(base,level(dx,y+v)),base+min(k+3,high-1),surface,BlockRock);
         }
         if(cold)dot(x+u+lean*(high-1)/h,y+v,base+high,p.edge,BlockSnow);
     }
@@ -104,13 +110,14 @@ void Plan::bell(int x,int y,int z,int r) {
 void Plan::foliage(int x,int y,int h,int color) {
     // Split, rooted crown. The drape is longer on the sheltered branches.
     int z=level(x,y);
+    if((fitting&&protectedWalk(x,y))||(!fitting&&alley(i,x,y)))return;
     int skew=(x%3);
     beam(x,y,z,x+skew,y-1,z+h,timber,h>12?1:0,BlockTree);
     for(int j=0;j<7;++j) {
         double a=j*.8976+.18*(grain(x,y)%7);
         int dx=int((h/2)*std::cos(a)),dy=int((h/2)*std::sin(a));
         int u=x+dx,v=y+dy,top=z+h+j%3*2;
-        beam(x,y,z+3,x+dx/2,y+dy/2,z,timber,0,BlockTree);
+        beam(x,y,z+3,x+dx/2,y+dy/2,min(z,level(x+dx/2,y+dy/2)),timber,0,BlockTree);
         beam(x+skew,y,z+h/2,u,v,top-2,timber,0,BlockTree);
         beam(u,v,top-2,u+1,v,top+2,timber,0,BlockTree);
         if(!color)continue;
@@ -146,9 +153,9 @@ void Plan::ashlands(int x,int y,int r,int count,bool embers) {
     for(int t=0;t<count;++t) {
         int u=x+int(grain(t,31,i)%(2*r+1))-r,v=y+int(grain(t,77,i)%(2*r+1))-r;
         if(max(abs(u),abs(v))>95 || sq(u-x)+sq(v-y)>r*r ||
-           court(u,v)||alley(i,u,v)||protectedPad(u,v))continue;
+           court(u,v)||alley(i,u,v)||cameraPad(i,u,v))continue;
         int z=level(u,v);
-        if(t%4==0 && embers) {
+        if(t%4==0 && embers && (i!=20||!ceremony(u,v))) {
             unsigned cut=grain(u,v,i+91);
             int h=i==20?1+int(cut%4):2;
             post(u,v,z,z+h-1,cut%3?iron:slate);
@@ -222,67 +229,26 @@ void Plan::tapers(int x,int y,int z,int n,bool cool) {
 
 // The cliff line deliberately loses height at each lookout. Keep both
 // hands of a lift approach free, including the projecting side rails.
-void Plan::margin() {
-    const bool winter=i==9 || i==10 || i==21 || i==22 || i==23;
-    const bool citadel=i==2 || i==5 || i==9 || i==10 || i==13 || i==14 || i==15 || i==24 || i==27;
-    for(int s:{-1,1}) {
-        for(int t:{-72,-42,24,62}) {
-            int x=s*(85+int(grain(t,s,i)%10)),y=t+int(grain(t,14,i)%7);
-            if(citadel && t!=24) {
-                spire(x,y,6+int(grain(t,s)%4),30+int(grain(x,y)%23),i==24?-18:0);
-                if(i!=24)beam(x,y,19,x-s*18,y-10,27,p.wall,1);
-            } else if(i==3 || i==21) {
-                hall(x-s*5,y,7,10,9,t<0,winter);
-            } else if(i!=19 && i!=29)rock(x,y,8,14+int(grain(x,y)%21),s*5,winter);
-        }
-        if(i==19 || i==20 || i==29)continue;
-        if(citadel)spire(s*44,89,8,36,i==24?-20:0);
-        else if(i==6 || i==4 || i==16 || i==21)foliage(s*39,80,22,winter?0xc4d6e8:0x628056);
-        else rock(s*43,87,10,29,4*s,winter);
-    }
-}
 void Plan::fixtures() {
-    // Keep the camera boom behind the flame outside all planting, and
-    // place the physical stories on the far side of the interaction.
-    for(int s:{-1,1}) {
-        int u=s*12;
-        for(int a=-5;a<=5;++a)for(int b=-5;b<=5;++b) {
-            int q=a*a+b*b;
-            if(q>25)continue;
-            RGB stone=q>16?p.wall:glaze(p.ground,s<0?p.rock:p.edge);
-            dot(u+a,56+b,-1,stone,BlockRoad);
-        }
-        int d=s*29;
-        if(i==0 || i==17 || i==21 || i==29)grave(d,49,6,s);
-        else if(i==6 || i==8 || i==12 || i==25)brazierCup(d,49,level(d,49));
-        else if(i==1 || i==5 || i==13 || i==15 || i==23 || i==27)tapers(d,49,0,7);
-        else lamp(d,49,4,i==9 || i==10 || i==22 || i==28);
+    if(hasBoss(i)) {
+        const auto q=bossFire(i);
+        for(int a=-2;a<=2;++a)for(int b=-2;b<=2;++b)
+            if(a*a+b*b<=5)dot(q.x+a,q.y+b,-1,glaze(p.ground,p.rock),BlockRoad);
     }
-    // Chisel the discovery route into the actual paving of the court.
-    const auto hearth=bossFire(i);
-    if(hasBoss(i))for(int a=-2;a<=2;++a)for(int b=-2;b<=2;++b)
-        if(a*a+b*b<=5)dot(hearth.x+a,hearth.y+b,-1,glaze(p.ground,p.rock),BlockRoad);
-    for(int s:{-1,1}) {
-        const int x=s*60,y=-s*32;
-        if(i==20 || i==29) {
-            grave(x+s*6,y-4,4,-s);
-            continue;
-        }
-        if(s>0) {
-            box(x+6,y-1,0,1,2,1,timber);
-            dot(x+6,y-1,1,brass);
-            post(x+6,y,1,4,iron);
-            light(x+6,y,5);
-        } else {
-            grave(x-6,y-4,5);
-            tapers(x-6,y-3,0,3);
+    if(i==6)for(int n=0;n<3;++n) {
+        auto q=brazier(n);
+        int x=q.x,y=q.y,z=level(x,y);
+        disk(x,y-8,z-2,6,4,p.wall);
+        disk(x,y-8,z+2,5,1,brass);
+        disk(x,y-8,z+3,4,2,iron,2);
+        for(int t:{-1,1}) {
+            pillar(x+7*t,y-8,z,19,1);
+            beam(x+7*t,y-8,z+20,x,y-8,z+29,p.wall,1);
         }
     }
-    for(int n=0;n<Roads;++n) {
-        if(!warp(n)||links[n].a!=i)continue;
+    if(i==2||i==5||i==11||i==13||i==15||i==20||i==23||i==25) {
         auto b=portal(i);
-        for(int a=-4;a<=4;++a)for(int v=-4;v<=4;++v)
-            if(a*a+v*v<=16)dot(b.x+a,b.y+v,-1,glaze(p.edge,p.wall,abs(a)==abs(v)?1:3),BlockRoad);
+        bias=level(b.x,b.y);
         if(i==2) {
             standard(b.x+5,b.y,17,-1);
             pillar(b.x-5,b.y,0,6,1);
@@ -311,6 +277,7 @@ void Plan::fixtures() {
                 lamp(b.x+6*k,b.y,3);
             }
         }
+        bias=0;
     }
 }
 
@@ -318,7 +285,8 @@ void Plan::fixtures() {
 // Leave a three-block passage to the collectible on its near side.
 void Plan::relics() {
     auto b=shard(i);
-    int x=b.x,y=b.y,z=level(x,y);
+    bias=level(b.x,b.y);
+    int x=b.x,y=b.y,z=0;
     switch(i) {
     case 1:
         for(int d:{-6,6}) {
@@ -349,7 +317,7 @@ void Plan::relics() {
         break;
     case 4:
         for(int k:{-1,1}) {
-            foliage(x+k*7,y+6,14,0x985736);
+            foliage(x+k*(k<0?16:23),y+9+k*4,k<0?13:20,k<0?0x76472e:0x985736);
             post(x+k*4,y-5,z,z+7,timber);
             beam(x+k*4,y-5,z+5,x,y-5,z+7,oak);
         }
@@ -411,11 +379,13 @@ void Plan::relics() {
         break;
     default:break;
     }
+    bias=0;
 }
 void Plan::camps() {
     for(int n=0;n<outposts(i);++n) {
         const auto b=outpost(i,n);
-        const int x=b.x,y=b.y,z=level(x,y);
+        bias=level(b.x,b.y);
+        const int x=b.x,y=b.y,z=0;
         for(int a=-4;a<=4;++a)for(int v=-4;v<=4;++v)
             if(a*a+v*v<=16)dot(x+a,y+v,z-1,glaze(p.ground,p.wall,(a*a+v*v>10)?3:1),BlockRoad);
         switch(i) {
@@ -432,7 +402,7 @@ void Plan::camps() {
             break;
         case 4:
             if(!n) {
-                tower(x-8,y-3,10,17,false);
+                tower(x-18,y+1,9,19,false);
                 arch(x,y-7,0,9,9,false,true);
             } else {
                 foliage(x+6,y-7,19,0x9c5c34);
@@ -510,5 +480,6 @@ void Plan::camps() {
             break;
         default:break;
         }
+        bias=0;
     }
 }

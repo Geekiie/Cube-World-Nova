@@ -184,34 +184,59 @@ const char *actorName(int t) {
     const int k=kind(t);
     return k<0?"":castList[k].name;
 }
+void speakerRig(Spawn &s) {
+    using art::Friend;
+    const Friend f=art::traveler(s.questZone[2]);
+    s.equipment.head=Item{};
+    s.equipment.neck=Item{};
+    auto &a=s.appearance;
+    // Model units match a native player joint. Keep the hand free of the
+    // silhouette when a guest turns toward another player to speak.
+    a.handsPosition={f==Friend::Knight?9.f:f==Friend::Smith?8.2f:7.7f,.7f,0.f};
+    a.feetPosition={3.f,1.f,-10.5f};
+    if(f==Friend::Keeper) {
+        // Both hands come forward to offer the flame. A small gap keeps
+        // their separate silhouettes clear of the folds and chest clasp.
+        a.handsPosition={8.4f,1.8f,0.f};
+        a.feetPosition={3.f,1.65f,-10.5f};
+    }
+    a.chestPosition={0,0,-5.f};
+    a.headPosition={0,.5f,5.f};
+    a.handsScale=f==Friend::Smith?1.08f:1.f;
+    a.chestScale=f==Friend::Smith?1.08f:f==Friend::Painter?.92f:1.f;
+    a.headScale=f==Friend::Knight?.94f:f==Friend::Smith?.93f:1.f;
+    a.feetScale=.98f;
+    a.weaponScale=.95f;
+}
 void populate(World &w,Zone &zone) {
     if(!active(w))return;
-    for(int i=0;i<Count;++i) {
-        const auto &site=sites[i];
-        if(site.x()/256!=zone.m_position[0] || site.y()/256!=zone.m_position[1])continue;
-        station::Floor floor(zone,i);
-        // Allocate defeated posts as well. Zone save indices must survive a
-        // changed encounter state, and resting can reactivate any ordinary post.
-        for(int n=0;n<=LastActorSlot;++n) {
-            const int k=cast[i][n];
-            if(k<0)continue;
-            const auto &spec=castList[k];
-            auto s=std::make_unique<Spawn>();
-            s->setName(spec.name);
-            s->level=site.level+(n==Boss?1:0);
-            s->rarity=n==Boss?((i==20 || i==23 || i>=25)?ItemRarityPurple:ItemRarityBlue):
-                spec.scale>=1.5f?ItemRarityGreen:ItemRarityWhite;
-            s->questZone={site.x(),site.y(),tag(i,n)};
-            s->creatureId=0x5647000000000000LL|tag(i,n);
-            s->spawnRadius=n==Boss || n>LastRegularSlot?142.f:94.f;
-            rig(*s,k,spec);
-            const auto post=floor.choose(n,*s,spec.style==Role::Archer || spec.style==Role::Mage);
-            s->position={Fixed(site.x()+post.x)+.5f,Fixed(site.y()+post.y)+.5f,Fixed(post.z)};
-            s->rotation=static_cast<float>(post.yaw);
-            s->m_behavior=combatBehavior();
-            zone.m_spawns.push_back(s.release());
-        }
-        break;
+    const int i=district(zone.m_position[0],zone.m_position[1]);
+    if(unsigned(i)>=Count)return;
+    const auto &site=sites[i];
+    int first=0;
+    while(first<=LastActorSlot && (cast[i][first]<0 || !station::belongs(zone,i,first)))++first;
+    if(first>LastActorSlot)return;
+    station::Floor floor(zone,i);
+    // Allocate defeated posts as well. Zone save indices must survive a
+    // changed encounter state, and resting can reactivate any ordinary post.
+    for(int n=first;n<=LastActorSlot;++n) {
+        const int k=cast[i][n];
+        if(k<0 || !station::belongs(zone,i,n))continue;
+        const auto &spec=castList[k];
+        auto s=std::make_unique<Spawn>();
+        s->setName(spec.name);
+        s->level=site.level+(n==Boss?1:0);
+        s->rarity=n==Boss?((i==20 || i==23 || i>=25)?ItemRarityPurple:ItemRarityBlue):
+            spec.scale>=1.5f?ItemRarityGreen:ItemRarityWhite;
+        s->questZone={site.x(),site.y(),tag(i,n)};
+        s->creatureId=0x5647000000000000LL|tag(i,n);
+        s->spawnRadius=n==Boss || n>LastRegularSlot?142.f:94.f;
+        rig(*s,k,spec);
+        const auto post=floor.choose(n,*s,spec.style==Role::Archer || spec.style==Role::Mage);
+        s->position={Fixed(site.x()+post.x)+.5f,Fixed(site.y()+post.y)+.5f,Fixed(post.z)};
+        s->rotation=static_cast<float>(post.yaw);
+        s->m_behavior=combatBehavior();
+        zone.m_spawns.push_back(s.release());
     }
 }
 } }

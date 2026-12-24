@@ -15,13 +15,41 @@ inline void corruption(Clay &g) {
     }
     g.stroke(-3,0,1,-8,-1,8,shadow,3);
     g.stroke(-8,-1,8,-6,1,15,coal,3);
-    g.bevel(-5,5,16,5,7,3,shadow);
-    g.bevel(-5,7,11,4,5,1,coal);
-    g.block(-8,5,13,-2,11,13,blood);
+    // A swept jaw hinged at the blight's neck. Leave a real air gap
+    // between the two rows of teeth even when viewed straight on.
+    g.bevel(-5,4,16,5,5,3,shadow,2);
+    g.bevel(-5,9,16,4,4,2,coal,2);
+    g.bevel(-5,3,12,4,3,3,0x421d33);
+    g.bevel(-5,8,9,4,5,1,coal);
+    g.bevel(-5,8,10,3,4,1,0x852032);
+    g.block(-7,6,12,-3,7,13,0x541932);
+    g.stroke(-4,7,11,-6,13,10,blood);
+    g.stroke(-4,8,11,-5,12,11,0xd94741);
     for(int s:{-1,1}) {
-        g.stroke(-5+s*4,4,16,-5+s*4,9,16,ember);
-        for(int y=6;y<=11;y+=2)g.put(-5+s*3,y,12,bone);
+        int cheek=-5+s*4;
+        g.stroke(cheek,3,13,cheek,6,9,coal,1);
+        g.stroke(cheek,6,9,cheek-s,12,9,0x765065);
+        g.stroke(cheek,6,17,cheek,10,16,shadow,1);
+        g.stroke(cheek+s,7,17,cheek+s,10,16,ember);
+        g.block(cheek-s,11,16,cheek,11,17,0xff511f);
+        g.put(cheek,12,17,pearl);
+        g.stroke(cheek+s,8,19,cheek-s,12,18,0x98637a);
+        g.stroke(cheek-s,9,18,-5+s,13,17,0x593951);
+        g.put(-5+s,13,16,shadow);
+        for(int y=7;y<=11;y+=2) {
+            int x=cheek-(y>9?s:0);
+            g.block(x,y,13,x,y,15,bone);
+            g.put(x,y,10,pearl);g.put(x,y,11,bone);
+        }
         barb(g,-5+s*3,2,18,-5+s*7,-3,21,coal,0x996976);
+    }
+    for(int x=-8;x<=-2;++x) {
+        const int y=std::abs(x+5)==3?12:13;
+        g.block(x,y-2,14,x,y,15,coal);
+        g.block(x,y-1,14,x,y,14,0xb79a86);
+        g.block(x,y-1,9,x,y,9,0x9d6164);
+        if(x&1)g.block(x,y,13,x,y,x==-7?12:13,pearl);
+        else g.block(x,y,10,x,y,x==-4?11:10,bone);
     }
     g.stroke(3,0,1,9,2,6,shadow,2);
     g.stroke(9,2,6,13,5,9,0x977c72,2);
@@ -181,14 +209,38 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
                 const int y=6-j*4, x=6+(j==1 || j==2);
                 // Exposed overlapping ribs continue round the flank. Keep
                 // their outer edge at least one cell beyond the barrel.
-                const Ink ridge=consumed?bone:prince?ember:abyss?0x78649c:edge;
-                b.stroke(s*5,y,3,s*x,y-1,0,metal,1);
-                b.stroke(s*x,y-1,0,s*(x-1),y,-3,metal,1);
-                b.stroke(s*(x+1),y-2,1,s*x,y,-3,ridge);
-                b.stroke(s*x,y,-3,s*3,y+1,-5,ridge);
-                if(abyss)barb(b,s*(x+1),y-2,1,s*(x+3),y-4,4,metal,phase>1?violet:edge);
-                if(abyss || prince)
+                if(abyss || prince) {
+                    // The collar guards the shoulder. Later ribs wrap under
+                    // the belly and diminish toward the root of the tail.
+                    const int rear=y-(j==0?3:j==1?2:1);
+                    const int tip=j==0?-4:j==1?-5:j==2?-3:-2;
+                    const int e=x+(j==0);
+                    const Ink rim=abyss?(phase>1?violet:0x9d8ebb):j%2?0xd67543:ember;
+                    b.stroke(5*s,y+1,3,e*s,rear,1,metal,1);
+                    b.stroke(e*s,rear,1,e*s,rear,0,cloth,1);
+                    b.stroke((e+1)*s,rear,1,(e+1)*s,rear+1,-1,rim);
+                    b.stroke(e*s,rear+1,-1,(e-1)*s,y,tip,metal);
+                    b.stroke((e+1)*s,rear+1,-1,e*s,y,tip,shade(rim,74));
+                    b.stroke(e*s,y,tip,(4-j/2)*s,y+1,tip,metal);
+                    b.put(e*s,y,tip,abyss?edge:ember);
+                    if(abyss) {
+                        const int h=j==1?7:j==3?3:5;
+                        barb(b,(e+1)*s,rear,2,(e+3)*s,rear-2,h,metal,rim);
+                        b.stroke((e+1)*s,rear,3,(e+2)*s,rear-2,h,edge);
+                        b.put((e+1)*s,rear-1,2,phase>1?pearl:rim);
+                    } else {
+                        b.stroke(6*s,y+1,-1,6*s,y,-2,ember);
+                        b.put(6*s,y+1,0,0xffc268);
+                        if(j==0 || j==2)b.stroke(6*s,y,-2,5*s,y+1,-4,blood);
+                    }
                     barb(b,s*4,y,3,s*(6+j%2),y-3,6+j%3,metal,abyss?edge:flare);
+                } else {
+                    const Ink ridge=consumed?bone:edge;
+                    b.stroke(s*5,y,3,s*x,y-1,0,metal,1);
+                    b.stroke(s*x,y-1,0,s*(x-1),y,-3,metal,1);
+                    b.stroke(s*(x+1),y-2,1,s*x,y,-3,ridge);
+                    b.stroke(s*x,y,-3,s*3,y+1,-5,ridge);
+                }
             }
             if(consumed) {
                 for(int j=0;j<3;++j)g.stroke(s*(1+j),5,-3,s*(2+j),5,-8+j,edge);
@@ -229,6 +281,19 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
         const bool rat=f==Form::Rat,horror=f==Form::Beast || f==Form::Accursed;
         snout(g,jaw,horror?5:rat?2:3,p,bone);
         for(int s:{-1,1}) {
+            if(soft) {
+                int x=s*(rat?3:4);
+                g.block(x,5,1,x,6,3,shadow);g.put(x,6,1,fire);g.put(x,6,3,pearl);
+                g.stroke(x,5,4,x+s,2,4,metal);
+                g.stroke(x,5,-1,x+s*2,2,-2,edge);
+                g.put(2*s,8,1,shade(metal,69));
+                if(!rat) {
+                    g.stroke(5*s,0,4,6*s,-2,8,0xaa7468);
+                    g.stroke(5*s,-2,7,6*s,-3,9,shade(cloth,71));
+                    b.stroke(s*3,5,3,s*2,6,0,edge);
+                    b.stroke(s*2,6,0,0,6,-3,metal);
+                }
+            }
             if(rat) {
                 g.bevel(6*s,-2,5,2,2,3,metal);
                 g.block(6*s,0,4,7*s,0,6,0xbe796f);
@@ -561,13 +626,28 @@ inline void tail(Clay &g,int k,Pigment p) {
     const auto [cloth,metal,edge,fire]=p;
     const Form f=castList[k].form;
     const bool bush=f==Form::Wolf || f==Form::Aldrich;
+    const bool spine=f==Form::Wyvern || f==Form::Prince || f==Form::Oceiros;
+    int lastX=0,lastZ=0;
     for(int y=0;y<23;++y) {
         int z=f==Form::Lizard?(y*y/52)-1:y<12?-y/5:(y-12)/3-2;
         int w=f==Form::Rat?0:bush?(y<18?2:1):y<6?2:y<15?1:0;
         int x=y<8?0:y<18?(y-8)/2:4-(y-18);
+        if(spine && y>0 && !w) {
+            // A single diagonal contact becomes a hole on the silhouette
+            // during a tail swing. Connect each thin section face to face.
+            g.block(lastX,11-y,lastZ,x,11-y,lastZ,cloth);
+            g.block(x,11-y,lastZ,x,11-y,z,cloth);
+        }
+        lastX=x;lastZ=z;
         g.block(x-w,11-y,z-w,x+w,11-y,z+w,y%4==0?metal:cloth);
         if(f==Form::Lizard && y%4==0)crystal(g,x,11-y,z+w,3,ice);
-        else if(y%4==1)g.stroke(x,11-y,z+w,x,9-y,z+w+2,edge);
+        else if(y%4==1 && spine && y<21) {
+            const int top=z+w;
+            g.block(x,11-y,top,x,10-y,top+1,metal);
+            g.put(x,10-y,top+2,edge);
+            g.put(x,9-y,top+2,edge);
+            if(y<10)g.put(x,9-y,top+1,metal);
+        } else if(y%4==1 && !spine)g.stroke(x,11-y,z+w,x,9-y,z+w+2,edge);
         if(bush)g.block(x-w,11-y,z-w-1,x+w,11-y,z-w,f==Form::Wolf?edge:metal);
         if(f==Form::Prince && y%3==2)g.put(x,11-y,z+w+1,fire);
     }

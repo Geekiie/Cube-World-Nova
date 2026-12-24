@@ -1,6 +1,6 @@
 #include <thread>
 #include "cube/SurfaceShrines.h"
-#include "cube/VigilLand.h"
+#include "cube/VigilRuntime.h"
 #include "cube/SmithStock.h"
 #include "cube/CavernWorksites.h"
 #include "cube/HouseDoors.h"
@@ -4766,8 +4766,10 @@ Region *World::generateRegion(int x, int y)
             r.radius=1.f;
         }
         for (const auto &site : vigil::sites) {
-            const int zx=site.x()/256, zy=site.y()/256;
-            if (zx/64==x && zy/64==y) region->m_cells[(zx%64)*64+zy%64].level=site.level;
+            for(int u=-1;u<=1;++u)for(int v=-1;v<=1;++v) {
+                const int zx=site.x()/256+u,zy=site.y()/256+v;
+                if (zx/64==x && zy/64==y) region->m_cells[(zx%64)*64+zy%64].level=site.level;
+            }
         }
 #ifndef CUBE_SERVER
         constexpr int side=country_view::regionSide;
@@ -7096,7 +7098,7 @@ void World::generateZone(int x, int y)
         // Restore only after all object slots and spawn ids have their deterministic order.
         if (!m_client && !m_name.empty()) {
             std::stringstream key;
-            key << "zone" << x << "_" << y;
+            key << "nova/ash/terrain3/" << x << "_" << y;
             BytesIO changes;
             if (m_database.read(key.str(),changes))
                 Serializer(&changes).loadZone(this,zone);
@@ -10360,8 +10362,7 @@ void World::prepareArrival()
     m_obstructedLegacyRoad=-1;
     m_arrivalPosition = plasma::Vector<3,Fixed>(m_spawnPoint);
     if (vigil::active(*this)) {
-        const auto &start=vigil::sites[0];
-        m_arrivalPosition={Fixed(start.x()-8)+.5f,Fixed(start.y()+56)+.5f,Fixed(start.z)};
+        m_arrivalPosition=vigil::grave();
         return;
     }
     if (m_name.empty()) return;
