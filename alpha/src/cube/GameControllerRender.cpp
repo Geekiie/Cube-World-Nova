@@ -1,6 +1,7 @@
 #include "cube/SessionClock.h"
 #include "cube/VigilRuntime.h"
 #include "cube/VigilInventory.h"
+#include "cube/VigilReach.h"
 #include "cube/VigilPresence.h"
 #include "cube/VigilLand.h"
 #include "plasma/SmoothMeshShape.h"
@@ -1274,7 +1275,8 @@ void GameController::render()
         sky::at(m_world.m_generationSeed,m_world.m_day,nextTime)) : sky::Sky{};
     const float minuteFraction=float(((m_world.m_time%60000)+60000)%60000)/60000.f;
     const bool sealedVault=m_world.m_vigil && m_player && vigil::vault(vigil::where(m_player->m_entityData.position));
-    const int ashLand=m_world.m_vigil&&m_player&&!m_mapOpen&&!m_drawPlayerOnly?vigil::where(m_player->m_entityData.position):-1;
+    // The local chart is a translucent overlay over the same sky.
+    const int ashLand=m_world.m_vigil&&m_player&&!m_drawPlayerOnly?vigil::where(m_player->m_entityData.position):-1;
     const bool authoredWeather=vigil::valid(ashLand);
     if(authoredWeather) {
         daylight=ashLand==9||ashLand==10||ashLand==17?.12f:ashLand==1||sealedVault?.31f:
@@ -1888,7 +1890,7 @@ void GameController::render()
     // region view below 0.35, close-up from 2). The only guard left is the cave-chart leak: the
     // cave chart's scale stops at m_mapZoom*4 = 1.25..10 px, so while it is open the zoom is held
     // to 0.3125..2.5, and the wheel can no longer run the shared zoom off where nothing shows it.
-    if(m_world.m_livingGeography && m_mapOpen && caveMap) {
+    if((m_world.m_livingGeography || m_world.m_vigil) && m_mapOpen && caveMap) {
         m_mapZoom=(std::clamp)(m_mapZoom,.3125f,2.5f);
         m_targetMapZoom=(std::clamp)(m_targetMapZoom,.3125f,2.5f);
     }
@@ -1991,9 +1993,11 @@ void GameController::render()
         {sun + plasma::Vector<3, float>(1.0f, 1.0f, 0.0f) * 40.0f, sunColor, plasma::Vector<2, float>(1.0f, 1.0f)},
         {sun + plasma::Vector<3, float>(-1.0f, 1.0f, 0.0f) * 40.0f, sunColor, plasma::Vector<2, float>(0.0f, 1.0f)},
     };
-    const int ashSky=m_world.m_vigil&&!m_mapOpen&&!m_drawPlayerOnly?vigil::where(viewer):-1;
+    const int ashSky=m_world.m_vigil&&!m_drawPlayerOnly?vigil::where(viewer):-1;
     const bool dyingSun=ashSky==14||ashSky==15||ashSky==16||ashSky==20||ashSky==24||ashSky==25;
     const bool fixedSky=vigil::valid(ashSky);
+    const bool lastLight=dyingSun&&m_world.m_vigil&&m_world.m_vigil->localScene==5;
+    const plasma::Vector<3,float> vigilDisc(lastLight?15.f:18.f,-92.f,lastLight?21.f:36.f);
     if (!skyHidden && !fixedSky && cloudBank<.88f) m_device->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, sunQuad, sizeof(SunVertex));
     // 2.2.9: the ordinary moon, opposite the sun (up from dusk to dawn), in Alpha's stepped-corner
     // disc like the red moon's: a faint halo, the pale face, and the night's shadow disc slid across
@@ -2037,8 +2041,7 @@ void GameController::render()
         const bool eclipse=dyingSun||(!moonValley&&omenSky.kind==omen::Eclipse);
         const bool blood=!m_world.m_vigil && skyState.weather==sky::Weather::RedMoon;
         float t=fixedSky?1.f:blood?skyState.intensity:omenSky.strength;
-        const bool lastLight=dyingSun&&m_world.m_vigil&&m_world.m_vigil->localScene==5;
-        auto center=fixedSky?skyView*plasma::Vector<3,float>(lastLight?15.f:18.f,-92.f,lastLight?21.f:36.f):eclipse?sun:skyView*(-100.f*lightDirection);
+        auto center=fixedSky?skyView*vigilDisc:eclipse?sun:skyView*(-100.f*lightDirection);
         // Four stepped corners keep the moon readable in Alpha's angular sky.
         // The dark circular center crosses the sun as the eclipse gathers.
         center[0]+=eclipse?(1.f-t)*16.f:0.f;
@@ -2150,27 +2153,52 @@ void GameController::render()
                 glow(-170,229,23,42,{.24f,.29f,.35f});
                 glow(-76,205,18,30,{.22f,.28f,.36f});
                 glow(-186,100,46,24,{.32f,.27f,.23f});
-                glow(69,193,9,19,{.21f,.42f,.77f});
+                glow(-188,289,16,21,{.16f,.27f,.36f});
+                glow(-112,314,9,22,{.21f,.42f,.77f});
             }
             if(i==1) {
                 glow(-4,56,9,29,{.35f,.42f,.55f});
                 glow(5,49,5,13,{.23f,.21f,.20f});
                 glow(-4,21,5,24,{.39f,.33f,.28f});
+                glow(-4,19,19,25,{.51f,.39f,.28f});
+                glow(-17,30,13,12,{.66f,.42f*flicker,.24f});
                 glow(-38,22,18,17,{.37f,.31f,.27f});
-                glow(0,-67,3,17,{1.f,.43f*flicker,.12f});
-                glow(20,-14,4,12,{.88f,.52f*flicker,.26f});
+                glow(-2,-69,13,17,{.84f,.49f*flicker,.19f});
+                glow(-36,-94,16,18,{.51f,.38f*flicker,.22f});
+                glow(-45,-122,21,17,{.55f,.39f*flicker,.26f});
+                glow(-41,-105,29,35,{.24f,.29f,.36f});
+                glow(0,-77,12,13,{1.f,.36f*flicker,.09f});
+                glow(20,-13,8,12,{.88f,.52f*flicker,.26f});
+                glow(-4,17,6,12,{.64f,.40f*flicker,.23f});
+                glow(-4,3,8,11,{.62f,.38f*flicker,.19f});
+                glow(-4,88,13,19,{.57f,.36f*flicker,.22f});
                 for(int d:{-1,1}) {
-                    for(int y:{-30,-5,26,49})glow(16*d,y,3,12,{.85f,.45f*flicker,.18f});
+                    for(int y:{-30,-5,26,49}) {
+                        int height=vigil::ground(s.x()+16*d,s.y()+y)-s.z;
+                        glow(16*d,y,height+3,12,{.73f,.42f*flicker,.18f});
+                    }
                     glow(8*d,76,4,16,{.65f,.49f,.32f});
                 }
-                for(int n=0;n<4;++n)if(m_world.m_vigil->record.quests&vigil::bit(28+n)) {
+                for(int n=0;n<4;++n) {
                     auto seat=vigil::throne(n);
-                    glow(seat.x,seat.y-3,4,11,{1.f,.44f*flicker,.13f});
+                    const bool returned=(m_world.m_vigil->record.quests&vigil::bit(28+n))!=0;
+                    const int gx=n==2?seat.x+5:seat.x;
+                    const int gy=n==2?seat.y:seat.y-3;
+                    if(returned)glow(gx,gy,vigil::throneRise(n)+6,11,{1.f,.44f*flicker,.13f});
+                    else glow(gx,gy,vigil::throneRise(n)+4,11,{.52f,.37f*flicker,.20f});
                 }
             }
             // Light entering through the cell grille, the patches of open
             // canopy on the Road, and the small lamps in occupied alcoves.
-            if(i==2)glow(-146,106,1,14,{.73f,.46f*flicker,.25f});
+            if(i==2) {
+                glow(-146,106,1,14,{.73f,.46f*flicker,.25f});
+                glow(-272,162,21,16,{.58f,.36f*flicker,.19f});
+                glow(-262,165,21,19,{.65f,.42f*flicker,.21f});
+                glow(-250,153,20,18,{.46f,.30f*flicker,.16f});
+                glow(-236,152,24,24,{.24f,.31f,.37f});
+                for(int side:{-1,1})glow(11*side,-76,8,18,{.94f,.53f*flicker,.21f});
+                glow(0,-39,18,40,{.34f,.47f,.65f});
+            }
             if(i==3)glow(260,-118,-9,18,{.48f,.43f,.38f});
             if(i==4) {
                 glow(-286,-155,10,33,{.39f,.42f,.39f});
@@ -2182,9 +2210,28 @@ void GameController::render()
             if(i==6) {
                 glow(-285,260,8,24,{.17f,.24f,.29f});
                 glow(-72,171,6,28,{.21f,.28f,.34f});
+                glow(95,-124,16,19,{.39f,.33f,.21f});
+                glow(21,-105,4,19,{.43f,.31f*flicker,.18f});
+            }
+            // Reflected light from the two iron brackets, nearest
+            // return and far jamb. Account for the rise of each stair.
+            if(i==6||i==7||i==8)for(int road:{6,7,8}) {
+                const auto &link=vigil::links[road];
+                const int other=link.a==i?link.b:link.b==i?link.a:-1;
+                if(other<0)continue;
+                int dx=vigil::sites[other].col-s.col,dy=vigil::sites[other].row-s.row;
+                for(int d:{344,366,380}) {
+                    int k=vigil::seam(road)+(d==366?-6:6);
+                    int x=dx?dx*d:k, y=dy?dy*d:k;
+                    int height=vigil::ground(s.x()+x,s.y()+y)-s.z;
+                    glow(x,y,height+5,18,{.53f,.32f*flicker,.18f});
+                }
             }
             if(i==7) {
                 glow(-85,136,5,14,{.60f,.42f*flicker,.26f});
+                glow(132,157,-9,15,{.46f,.30f*flicker,.17f});
+                glow(-147,-78,18,16,{.53f,.33f*flicker,.17f});
+                glow(-136,44,2,15,{.47f,.28f*flicker,.12f});
                 for(int side:{-1,1})glow(17*side,-50,2,21,{.28f,.18f*flicker,.08f});
             }
             // The buried halls have little sky. Bounce the lake's magma
@@ -2195,13 +2242,18 @@ void GameController::render()
                 glow(229,-253,15,24,{.39f,.20f,.11f});
                 glow(227,-232,11,26,{.55f,.27f*flicker,.13f});
                 glow(-170,37,11,18,{.65f,.35f*flicker,.18f});
+                glow(151,-269,22,18,{.59f,.32f*flicker,.18f});
+                glow(168,-284,24,17,{.38f,.32f,.28f});
+                glow(-106,172,19,16,{.57f,.34f*flicker,.17f});
             }
             if(i==9)glow(-144,74,27,14,{.52f,.41f*flicker,.24f});
+            if(i==9)glow(84,161,-13,15,{.46f,.36f*flicker,.25f});
             if(i==11) {
                 glow(-311,215,8,26,{.26f,.34f,.42f});
                 glow(-288,227,15,23,{.17f,.25f,.34f});
                 glow(-271,236,16,18,{.21f,.27f,.34f});
             }
+            #include "VigilLandLateLights.inl"
             if(i==28)glow(-284,161,17,25,{.13f,.17f,.29f});
             if(i==12)glow(90,177,7,16,{.67f,.45f*flicker,.23f});
             if(i==13)glow(-3,-2,4,15,{.56f,.39f*flicker,.26f});
@@ -2874,6 +2926,10 @@ void GameController::render()
             for (std::vector<Zone::Object>::iterator object = zone->m_objects.begin(); object != zone->m_objects.end();
                  object++) {
                 if(m_world.m_vigil&&vigil::absent(*m_world.m_vigil,object->unused38))continue;
+                if(m_world.m_vigil&&vigil::fixture(object->unused38)) {
+                    const int k=vigil::slot(object->unused38);
+                    if(!vigil::represented(vigil::area(object->unused38),k))continue;
+                }
                 if(m_world.m_livingGeography && surface_shrines::roadStatue(*object)) {
                     constexpr float offsets[][2]={{0,-.84f},{.84f,0},{0,.84f},{-.84f,0}};
                     auto &step=offsets[object->rotation&3];
@@ -3341,6 +3397,33 @@ void GameController::render()
                     const float clear=std::sqrt(dx*dx+dy*dy+dz*dz);
                     if(clear<9.f)continue;
                     shown*=std::clamp((clear-9.f)/21.f,0.f,1.f);
+                    // Clouds are drawn after the sky. Let a bank thin as its
+                    // outer edge crosses the corona or its falling ember.
+                    // Use the world bearing so turning the camera cannot
+                    // bring a cloud bank in and out of existence.
+                    if(dyingSun) {
+                        const float span=std::sqrt(vigilDisc[0]*vigilDisc[0]+92.f*92.f);
+                        const float ux=vigilDisc[0]/span,uy=92.f/span;
+                        const float along=ux*gap[0]-uy*gap[1];
+                        const float cross=std::abs(uy*gap[0]+ux*gap[1]);
+                        const float reach=.5f*scale*footprint;
+                        const float halfDepth=reach*(ux*wide+uy*deep);
+                        const float halfSide=reach*(uy*wide+ux*deep);
+                        if(along+halfDepth>0.f) {
+                            const float slope=vigilDisc[2]/span;
+                            const float rim=(ashSky==20?14.f:11.f)/span;
+                            const float tail=rim+15.f/span;
+                            const float sideGap=cross-halfSide-rim*(along+halfDepth);
+                            const float lower=(slope-tail)*(along-(slope>tail?halfDepth:-halfDepth));
+                            const float upper=(slope+rim)*(along+halfDepth);
+                            const float lowGap=lower-gap[2]-scale*float(cloud->sizeZ());
+                            const float highGap=gap[2]-upper;
+                            const float edge=(std::max)(sideGap,(std::max)(lowGap,highGap));
+                            if(edge<=0.f)continue;
+                            const float k=std::clamp(edge/48.f,0.f,1.f);
+                            shown*=k*k*(3.f-2.f*k);
+                        }
+                    }
                 }
                 if(menuVista) {
                     // 2.2.222f: the title camera hangs about as high as the cloud base. No cloud
@@ -3368,6 +3451,10 @@ void GameController::render()
     }
 
     NOVA_SPAN_END(Clouds);
+    // The distant, fully fogged land must leave the drawn sky intact.
+    // Set this after the clouds and restore the solid material before UI.
+    const float backdrop[4]={m_world.m_vigil && !underwater && !skyHidden && !m_drawPlayerOnly ? 1.f : 0.f,0,0,0};
+    m_device->SetPixelShaderConstantF(14,backdrop,1);
     // The chunks, nearest first, each with the point lights that reach it.
     m_shader->apply();
     m_shader->setLight(frontLight, backLight, lightDirection, terrainAmbient);
@@ -3711,6 +3798,7 @@ void GameController::render()
                 }
 
                 window_frames::draw(*this,*zone,entityFadeStart,entityFadeEnd,view,m_projectionMatrix,tint);   // patch 732
+                #include "VigilFurnishingsDraw.inl"
                 for(auto &desk:zone->m_guildDisplays) {
                     const float extent=desk.unused38==wollay::BrokenAxleDisplay?5.f:3.f;
                     if(!isSphereVisible(desk.position,extent,entityFadeEnd))continue;
@@ -3729,6 +3817,10 @@ void GameController::render()
                      object != zone->m_objects.end(); object++) {
                     index++;
                     if(m_world.m_vigil&&vigil::absent(*m_world.m_vigil,object->unused38))continue;
+                    if(m_world.m_vigil&&vigil::fixture(object->unused38)) {
+                        const int k=vigil::slot(object->unused38);
+                        if(!vigil::represented(vigil::area(object->unused38),k))continue;
+                    }
                     if (object->type < 0 || object->type >= (int)m_staticEntitySprites.size())
                         continue;
                     float extent = object->size[0];
@@ -3911,6 +4003,9 @@ void GameController::render()
             animation.m_hasSpriteUpdate = false;
             continue;
         }
+        const float vigilOpacity=m_world.m_vigil && m_player && creature!=m_player && !m_drawPlayerOnly &&
+                                 m_gameScreen->isVisible()
+            ?vigil::head::foreground(m_cameraPosition,*m_player,*creature):1.f;
         if(!m_drawPlayerOnly)animation.m_bodyVoxels.parts.clear();
         animation.m_hasSpriteUpdate = false;
 
@@ -4630,6 +4725,7 @@ void GameController::render()
             const float within = std::clamp((creatureRange - std::sqrt(it->distanceSquared)) / 30.f, 0.f, 1.f);
             creature->m_drawFade = (std::min)(arrived, within);
         }
+        if(vigilOpacity<1.f)creature->m_drawFade=(std::min)(creature->m_drawFade,vigilOpacity);
         // A creature in stealth is drawn with the translucent ones later.
         if (creature->m_stealth > 0.0f || creature->m_drawFade < .995f) {
             if (creature->m_drawFade > .02f)
@@ -5542,6 +5638,7 @@ void GameController::render()
     // The projectiles: a sprite by type, turned along the flight, and the effects of the types that
     // have some.
     NOVA_SPAN(ProjectileDraw);
+    #include "VigilFlightDraw.inl"
     for (std::list<BulletPacket>::iterator projectile = m_world.m_projectiles.begin();
          projectile != m_world.m_projectiles.end(); ++projectile) {
         if (!isSphereVisible(projectile->position, projectile->sizeInBlocks, plantFadeEnd))
@@ -6261,6 +6358,10 @@ void GameController::render()
     shadows::off(m_device);   // 2.2.16: the bloom, the interface and its models cast nothing
     rope_sway::off(m_device); // 2.2.17b: and nothing of theirs sways
     if(skyCut) m_shader->setSkyCut(nullptr);   // 2.2.12: the interface, minimap and models draw whole
+    if(backdrop[0]>0.f) {
+        const float opaque[4]={};
+        m_device->SetPixelShaderConstantF(14,opaque,1);
+    }
     NOVA_SPAN_END(DeferredDraw);
     // 2.2.9: the bloom, light shafts and grade over the finished world, before the minimap, ring
     // menu and interface (NovaBloom.inl). Not over the white character-creation backdrop.
@@ -6310,7 +6411,7 @@ void GameController::render()
     m_minimapNode->destroyChildren();
     m_device->Clear(0, 0, D3DCLEAR_ZBUFFER, 0xffffffff, 1.0f, 0);
     if (m_gameScreen->isVisible() && m_engine->root()->isVisible()) {
-        if(caveMap)wollay::paintMap(*this,m_mapOpen);
+        if(caveMap && (!m_world.m_vigil || m_world.m_vigil->localScene!=5))wollay::paintMap(*this,m_mapOpen);
         // Draw both charts behind the HUD. The full cave chart also stays behind its compass.
         int width = m_windowWidth;
         int height = m_windowHeight;
@@ -6322,15 +6423,7 @@ void GameController::render()
         // size and reach from the shared zoom on one smooth curve (WorldMap::miniView); the
         // underground chart uses the same size (WollayMapDisplay.cpp). Other worlds keep Alpha's
         // three steps.
-        if(!caveMap && m_world.m_vigil) {
-            if(m_world.m_vigil->localScene!=5) {
-                const float reach=std::clamp(122.f/std::sqrt((std::max)(.12f,m_mapZoom)),65.f,158.f);
-                const float extent=WorldMap::miniView(m_mapZoom).extent;
-                m_worldMap.render(m_player->m_entityData.position,width-240,height-170,width,height,
-                    plasma::Vector<3,float>(-120.f,0.f,-m_cameraRotation[2]),8.f*extent/reach,
-                    m_frameMilliseconds,1,false,reach);
-            }
-        } else if (!caveMap && m_world.m_livingGeography) {
+        if (!caveMap && m_world.m_livingGeography) {
             const WorldMap::MiniView mini = WorldMap::miniView(m_mapZoom); // patch 722: follows the big map's zoom again
             m_worldMap.render(m_player->m_entityData.position, width - 240, height - 170, width, height,
                               plasma::Vector<3, float>(-120.0f, 0.0f, -m_cameraRotation[2]), mini.zoom,
@@ -6749,6 +6842,8 @@ void GameController::renderPlant(const Plant &plant, float distanceSquared, floa
         else
             color[3] = plant.daylight / 255.0f * tint[3];
         if (NOVA_ON(PlantTint)) { NOVA_SCOPE(PlantTint); color=region_light::plantColor(plant,color); }
+        if(m_world.m_vigil && (plant.type>=PlantCaveGrowth || plant.type==PlantStone || plant.type==PlantStone2))
+            for(int c=0;c<3;++c)color[c]*=plant.color[c];
         m_shader->setMaterialColor(color);
         const bool glass=plant.type==PlantLantern02 && m_world.m_livingGeography &&
             (plant.flags&(1<<PlantFlagEmissive)) && burningPlantLamp(m_world,plant);
@@ -6790,6 +6885,52 @@ void GameController::renderStaticEntity(const Zone::ObjectState &entity, float d
                                         float fadeStart, const plasma::Matrix<float> &view,
                                         const plasma::Matrix<float> &projection, const plasma::Vector<4, float> &tint)
 {
+    if(m_world.m_vigil && entity.type==StaticObjectGate && vigil::fixture(entity.unused38) && m_cubeSprite) {
+        // The receiver is closed above the lintel. Draw only the portion
+        // below it, including split cross braces as they enter the slot.
+        const float high=entity.size[2],span=entity.size[0];
+        float a=openness(entity,.001f);
+        const float shift=(high+1.f)*a*a*(3.f-2.f*a);
+        if(shift>=high)return;
+        const float length=high-shift;
+        const bool doubleLeaf=vigil::slot(entity.unused38)==vigil::BasinDoor;
+        plasma::Matrix<float> frame;
+        frame.identity();
+        frame.translate(float(m_drawOriginX+entity.position[0]),float(m_drawOriginY+entity.position[1]),float(entity.position[2])+shift);
+        frame.rotateZ(90.f*entity.rotation);
+        using C=plasma::Vector<4,float>;
+        const C steel(.28f,.3f,.36f,1.f),black(.14f,.155f,.2f,1.f),brass(.65f,.435f,.22f,1.f);
+        auto bar=[&](float x,float y,float z,float w,float d,float h,const C &color) {
+            h=(std::min)(h,length-z);
+            if(h<=.001f)return;
+            auto model=frame;
+            model.translate(x-w*.5f,y-d*.5f,z);
+            model.scale(w,d,h);
+            m_shader->setMatrices(model,view,projection);
+            m_shader->setMaterialColor(color*tint);
+            m_cubeSprite->draw();
+        };
+        m_shader->setAlpha(distanceSquared<=fadeStart*fadeStart?1.f:
+            std::clamp((fadeEnd-std::sqrt(distanceSquared))/(std::max)(.01f,fadeEnd-fadeStart),0.f,1.f));
+        const int columns=doubleLeaf?18:13;
+        const float pitch=span/columns;
+        for(int n=0;n<columns;++n) {
+            float x=(n+.5f-columns*.5f)*pitch;
+            bool rim=n==0||n==columns-1||(doubleLeaf&&(n==8||n==9));
+            if(doubleLeaf)bar(x,0.f,0.f,pitch,.53f,high,n%2?C(.22f,.15f,.135f,1.f):C(.3f,.21f,.17f,1.f));
+            bar(x,0.f,.47f,rim?.49f:.29f,rim?.73f:.6f,high-.47f,rim?black:steel);
+            bar(x,0.f,.21f,.20f,.34f,.26f,steel);
+            bar(x,0.f,0.f,.09f,.15f,.21f,black);
+            if(distanceSquared<85.f*85.f) {
+                bar(x,0.f,1.27f,.445f,.74f,.42f,n%3==0?brass:black);
+                bar(x,0.f,high*.54f,.43f,.76f,.33f,brass);
+            }
+        }
+        for(float z:{.84f,high*.5f,high*.77f,high-.66f})bar(0.f,0.f,z,span,.69f,.39f,black);
+        m_shader->setMaterialColor({1.f,1.f,1.f,1.f});
+        m_shader->setAlpha(1.f);
+        return;
+    }
     if(entity.unused38==wollay::ParkedBarrow) {
         return; // patch 725: the parked handcart is gone (WollayWard.cpp furnish); one in an older zone is not drawn
         const auto &peg=m_world.getBlock(int(entity.position[0]),int(entity.position[1]),int(entity.position[2])-1,nullptr);

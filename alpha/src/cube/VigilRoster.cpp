@@ -234,7 +234,7 @@ void populate(World &w,Zone &zone) {
         rig(*s,k,spec);
         const auto post=floor.choose(n,*s,spec.style==Role::Archer || spec.style==Role::Mage);
         s->position={Fixed(site.x()+post.x)+.5f,Fixed(site.y()+post.y)+.5f,Fixed(post.z)};
-        s->rotation=static_cast<float>(post.yaw);
+        s->rotation=k==0?0.f:k==2?180.f:static_cast<float>(post.yaw);
         s->m_behavior=combatBehavior();
         zone.m_spawns.push_back(s.release());
     }

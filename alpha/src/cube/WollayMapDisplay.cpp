@@ -7,6 +7,7 @@
 #include "cube/widgets/ChatWidget.h"
 #include "plasma/Node.h"
 #include "cube/TownDepths.h"
+#include "cube/VigilLand.h"
 #include "plasma/Engine.h"
 #include "plasma/FontEngine.h"
 #include "plasma/ScalableFont.h"
@@ -18,6 +19,7 @@
 #include <cmath>
 #include <climits>
 #include <limits>
+#include <iterator>
 #include <set>
 #include <tuple>
 #include <unordered_map>
@@ -144,11 +146,21 @@ double standingFeet(const Creature &c) {
     return double(c.m_entityData.position[2])-c.m_entityData.appearance.size[2]*.5;
 }
 }
+// Render-thread observations of the last completed chart, including the
+// result of height culling. No second exploration pass in diagnostics.
+namespace { int chartKind=0; size_t chartKnown=0,chartPainted=0; }
+void chartObservation(int &kind,size_t &known,size_t &painted) {
+    kind=chartKind;known=chartKnown;painted=chartPainted;
+}
 bool updateMap(GameController &g)
 {
+    chartKind=0;chartKnown=chartPainted=0;
     const bool pencilPressed=controls::takeMapPencil();
+    // An arch or a hole in a roof is part of the same walk. Keep this
+    // chart even for the frame in which the next district is streaming.
+    const bool campaign=bool(g.m_world.m_vigil);
     if(!g.m_player || !g.m_player->m_playerData || !g.m_world.m_localPlayer ||
-       (g.m_world.getName().empty() && !g.m_connected)) return false;
+       (g.m_world.getName().empty() && !g.m_connected)) return campaign;
     const auto &p=g.m_player->m_entityData.position;
     int x=(int)p[0],y=(int)p[1],z=int(std::floor(p[2].raw/65536.));
     const auto key=worldKey(g);
@@ -163,9 +175,11 @@ bool updateMap(GameController &g)
             if(grave!=actor.m_playerData->atlas.end())revisitGrave(grave->second,double(p[0]),double(p[1]),double(p[2]));
         }
     }
-    if(!underRoof(g.m_world,x,y,z)) {trail.available=false;trail.sampled=0;return false;}
+    if(!campaign && !underRoof(g.m_world,x,y,z)) {trail.available=false;trail.sampled=0;return false;}
     const unsigned sample=GetTickCount();
-    if(!trail.sampled || unsigned(sample-trail.sampled)>=800 || trail.realm!=key || std::abs(x-trail.lastX)>24 || std::abs(y-trail.lastY)>24 || std::abs(z-trail.lastZ)>14) {
+    if(campaign) {
+        trail.available=false;
+    } else if(!trail.sampled || unsigned(sample-trail.sampled)>=800 || trail.realm!=key || std::abs(x-trail.lastX)>24 || std::abs(y-trail.lastY)>24 || std::abs(z-trail.lastZ)>14) {
         trail.sampled=sample;trail.realm=key;trail.lastX=x;trail.lastY=y;trail.lastZ=z;
         trail.available=town_depths::journeyWay(g.m_world,p,trail.way);
     }
@@ -175,6 +189,14 @@ bool updateMap(GameController &g)
     static int pass=0;
     DWORD now=GetTickCount();
     auto &survey=actor.m_playerData->atlas[key];
+    if(campaign && (!trail.sampled || trail.realm!=key || std::abs(x-trail.lastX)>20 ||
+                   std::abs(y-trail.lastY)>20 || std::abs(z-trail.lastZ)>14) && g.m_world.zone(x/256,y/256)) {
+        // Seed the immediate sight circle on arrival. Distant columns
+        // still require the usual four interleaved line-of-sight passes.
+        recordVisible(g.m_world,survey,x,y,z,-1);
+        trail.realm=key;trail.lastX=x;trail.lastY=y;trail.lastZ=z;
+        trail.sampled=sample;
+    }
     Survey::Tile standing;
     // 2.2.223 (no option card): the pencil draws the arrow the way the traveler faces, turns the floor's
     // arrow that way, or rubs it out when it already points there. A full page takes no new arrow.
@@ -188,7 +210,7 @@ bool updateMap(GameController &g)
         pass=(pass+1)&3;
         next=now+90;
     }
-    if(static_cast<LONG>(now-nextSighting)>=0 || nextSighting==0) {
+    if(!campaign && (static_cast<LONG>(now-nextSighting)>=0 || nextSighting==0)) {
         nextSighting=now+1000;
         for(const auto &entry:g.m_world.m_creatures) {
             const Creature *c=entry.second;
@@ -307,6 +329,7 @@ D3DCOLOR dimmed(D3DCOLOR c,float f) {
 }
 struct ChartCache {
     const Survey *survey=nullptr;
+    std::pair<int,std::string> realm;
     unsigned revision=0;
     int x=0,y=0,z=0,radius=0;
     DWORD built=0;
@@ -357,9 +380,11 @@ void chartSigns(GameController &g,float zoom,float tilt,float px,float py,bool l
 }
 void paintMap(GameController &g,bool large)
 {
-    if(!g.m_player || !g.m_player->m_playerData) return;
+    if(!g.m_player || !g.m_player->m_playerData || !g.m_world.m_localPlayer) return;
+    const bool campaign=bool(g.m_world.m_vigil);
     auto &maps=g.m_player->m_playerData->atlas;
-    auto it=maps.find(worldKey(g));
+    const auto realm=worldKey(g);
+    auto it=maps.find(realm);
     if(it==maps.end()) return;
     auto &s=it->second;
     const auto &p=g.m_player->m_entityData.position;
@@ -398,8 +423,9 @@ void paintMap(GameController &g,bool large)
     const int margin=48;
     const DWORD tick=GetTickCount();
     // New tiles are taken in at most four times a second; a move or zoom rebuilds at once.
-    if(cached.survey!=&s || (!cached.growthReady && tick-cached.built>=1000) || (cached.revision!=s.revision && tick-cached.built>=250) || cached.radius<radius+margin/2 ||
-       std::abs(cached.x-pen.x)>margin/2 || std::abs(cached.y-pen.y)>margin/2 || std::abs(cached.z-pen.z)>6) {
+    if(cached.survey!=&s || cached.realm!=realm || (!cached.growthReady && tick-cached.built>=1000) || (cached.revision!=s.revision && tick-cached.built>=250) || cached.radius<radius+margin/2 ||
+       std::abs(cached.x-pen.x)>margin/2 || std::abs(cached.y-pen.y)>margin/2 || std::abs(cached.z-pen.z)>(campaign?2:6)) {
+        cached.realm=realm;
         cached.survey=&s;cached.revision=s.revision;cached.built=tick;cached.x=pen.x;cached.y=pen.y;cached.z=pen.z;
         cached.radius=radius+margin;cached.tiles.clear();
         const int reach=cached.radius;
@@ -408,10 +434,23 @@ void paintMap(GameController &g,bool large)
             auto [x,y,z]=t->first;
             if(x>pen.x+reach) break;
             if(abs(y-pen.y)>reach || abs(z-pen.z)>46) continue;
+            if(campaign) {
+                // A bridge and its underpass can both be known. Keep
+                // the floor closest to the traveler in each column.
+                if(z>pen.z+28) continue;
+                if(!ground.tiles.empty()) {
+                    auto prev=std::prev(ground.tiles.end());
+                    auto [ax,ay,az]=prev->first;
+                    if(ax==x && ay==y) {
+                        if(abs(az+2-pen.z)<=abs(z+2-pen.z))continue;
+                        ground.tiles.erase(prev);
+                    }
+                }
+            }
             ground.tiles.emplace_hint(ground.tiles.end(),t->first,t->second);
         }
         std::vector<ChartBough> foliage;
-        cached.growthReady=town_depths::chartCanopies(g.m_world,p,s,pen.x,pen.y,reach,ground,foliage);
+        cached.growthReady=campaign || town_depths::chartCanopies(g.m_world,p,s,pen.x,pen.y,reach,ground,foliage);
         for(const auto &[point,code]:ground.tiles) {
             const auto [x,y,z]=point;
             cached.tiles.push_back({x,y,z,code,{0,0,0,0}});
@@ -448,6 +487,7 @@ void paintMap(GameController &g,bool large)
         order.push_back({depth,&t});
     }
     std::sort(order.begin(),order.end(),[](const auto &a,const auto &b){return a.first>b.first;});
+    chartKind=large?2:1;chartKnown=s.tiles.size();chartPainted=order.size();
     // Side shades by the face's direction (+x, +y, -x, -y), lit from the south-west as the
     // surface map's models read.
     const float sideShade[4]={.70f,.58f,.80f,.88f};
@@ -570,6 +610,13 @@ void paintMap(GameController &g,bool large)
         const float cream[]={1,.93f,.74f,1},black[]={0,0,0,.9f},clear[]={0,0,0,0};
         auto *fonts=g.m_engine->getFontEngine();
         std::wstring title=L"Underground map";
+        if(campaign) {
+            const int site=vigil::district(int(p[0])/256,int(p[1])/256);
+            if(unsigned(site)<vigil::Count) {
+                const std::string name=vigil::sites[site].name;
+                title.assign(name.begin(),name.end());
+            } else title=L"Map";
+        }
         if(trail.available) {
             const auto &way=trail.way;
             title=way.cleared?(way.last?L"Open vault":L"Open vault and stair"):

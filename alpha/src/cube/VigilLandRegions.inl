@@ -5,6 +5,68 @@ void Plan::horizons() {
     else if(i<=8)frontiers();
     else if(i<=16)ruins();
     else mountains();
+    if(i==1) {
+        // Beyond the smith, the bell tower is seen from below between
+        // the collapsed support bays of its winding stair. Keep the
+        // stair itself, the ash and both shoulders clear.
+        monument(-52,-169,11,68+clamp(5-level(-52,-169),0,64),2);
+        monument(-22,-196,7,51+clamp(2-level(-22,-196),0,52),3);
+        for(int n=0;n<6;++n) {
+            const int y=-90-n*8;
+            const int axis=-39-n*3/4;
+            for(int s:{-1,1}) {
+                const int x=axis+8*s,h=10+n;
+                const int base=min(level(x,y),h-8);
+                int high=h+((n+int(s>0))%3==1?4:12+int(grain(n,s)%6));
+                box(x,y,base,1,2,h+1-base,p.rock);
+                post(x,y,h,high,p.wall);
+                post(x+s,y,h,high-2,p.rock);
+                box(x,y,high,1,1,1,p.edge);
+                if(n!=5) {
+                    int x2=-39-(n+1)*3/4+8*s;
+                    beam(x,y,h,x2,y-8,h+1,p.wall,1);
+                    beam(x,y,h-5,x2,y-8,h+1,p.rock);
+                    beam(x,y,h+2,x2,y-8,h+3,glaze(p.edge,p.wall));
+                }
+                if(n==1||n==4) {
+                    post(x-s,y,h+1,h+3,iron);
+                    dot(x-s,y,h+4,brass);
+                    light(x-s,y,h+5);
+                }
+            }
+        }
+        for(int n=0;n<9;++n) {
+            const int x=-91+12*n,y=-148-abs(n-5)*2;
+            int top=12+int(grain(x,y)%16);
+            if(n==4||n==6)continue;
+            pillar(x,y,min(level(x,y),-2),top+2,n%2+1);
+            if(n!=3&&n<7)beam(x,y,top-4,x+6,y,top+2,p.rock,1);
+        }
+    }
+    if(i==2) {
+        // Four uneven torch bays along the turn under the kennel.
+        for(int n=0;n<4;++n) {
+            const int s=n%2?1:-1;
+            const int x=-274+11*n,y=165-4*n+6*s;
+            post(x,y,min(12,level(x,y)),28,p.wall);
+            post(x,y-s,16,20,iron);
+            dot(x,y-s,21,brass);
+            light(x,y-s,22);
+            beam(x,y,24,x,y-3*s,28,glaze(p.edge,p.rock));
+        }
+    }
+    if(i==10) {
+        // Second tier of the city beyond the high promenade.
+        for(int j=0;j<4;++j) {
+            const int px=132+19*j,py=276+j*14;
+            monument(px,py,7+j%3,34+(j%2)*17+clamp(2-level(px,py),0,48),j==1?3:j%2);
+            if(j>0)beam(px-19,py-14,24,px,py,24,p.wall,1);
+        }
+        for(int n=0;n<6;++n) {
+            int x=28-21*n,y=259+n*5;
+            monument(x,y,6+n%2,26+n%3*8+clamp(6-level(x,y),0,48),n%3);
+        }
+    }
 }
 void Plan::frontiers() {
     switch(i) {

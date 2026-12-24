@@ -2,6 +2,10 @@
 // Opted-in, pre-listener checks in a disposable server installation.
 // Keep the failing place and actor id in the isolated survey report.
 #include "cube/VigilRuntime.h"
+#include "cube/VigilForge.h"
+#include "cube/VigilPresence.h"
+#include "cube/PartyDowned.h"
+#include "cube/VigilInventory.h"
 #include "cube/TravelerIdentity.h"
 #include "cube/VigilMail.h"
 #include "cube/VigilLand.h"
@@ -118,13 +122,51 @@ inline void arrivals(World &w,const std::vector<Zone *> &all,int i,const Walk &d
     const auto &site=sites[i];
     const plasma::Vector<3,float> body(.92f,.92f,2.2f);
     std::vector<Zone::Object *> doors;
+    // The shared world may arrive before the visitor's first receipt.
+    // Keep roads and personal loot eligible so a locked route or an old
+    // claim cannot mask a brief pickup glint or an action-only prompt.
+    State loading;
+    loading.personalReady=false;
+    loading.record.gates=bit(Roads)-1;
+    loading.record.bosses=bit(Count)-1;
     for(auto *z:all)for(auto &o:z->m_objects) {
         const int k=slot(o.unused38);
-        if(!fixture(o.unused38)||k<Gate||k>=Gate+Roads||!o.active)continue;
+        if(!fixture(o.unused38))continue;
+        const bool gate=o.type==StaticObjectGate;
+        const bool fixed=k==Ritual&&(i==7||i==19||i==27);
+        const bool kindled=k==Flame||k==Trail||k==Trail2||k==Trophy;
+        const bool item=k==Shard||k==Find||k==Coffer||(k>=Cache&&k<=CacheEnd);
+        // Every action-only volume must be absent from both rendering
+        // passes, even when the player owns all keys and can activate it.
+        log.check(represented(i,k)==(gate||fixed||kindled||item)&&
+                  scenery(i,k)==(gate||fixed)&&
+                  pickupModel(i,k)==(item&&!(k==Find&&(i==16||i==25)))&&
+                  (represented(i,k)||groundItem(i,k)==Relic::Total),
+                  i,"scene agrees with interaction",k);
+        if(pickup(k)||!represented(i,k)) {
+            loading.record.story=Mimic|Basin|Contraption;
+            if(k==Wheel)loading.record.story|=Path;
+            if(k>=Passage&&k<Passage+Roads)
+                loading.record.story|=Kindled|Banner|Doll|ArchiveKey|Meditation|Crown|Scrap|Stairs|Envoy|Bridge|Egg|Return;
+            log.check(absent(loading,o.unused38),i,"silent before personal inventory",k);
+        }
+        if(!gate||!o.active)continue;
         Point at=o.position;at[2]+=Fixed(1.15f);
-        log.check(w.isBlocked(at,body,true),i,"closed object collision",k-Gate);
+        const int road=k==BasinDoor?BasinDoor:k-Gate;
+        log.check(w.isBlocked(at,body,true),i,"closed object collision",road);
         o.active=0;doors.push_back(&o);
-        log.check(!w.isBlocked(at,body,true),i,"released object collision",k-Gate);
+        log.check(!w.isBlocked(at,body,true),i,"released object collision",road);
+    }
+    if(i==1) {
+        // The throne and the corridor share a column. A walk on the
+        // topmost layer cannot detect a closed rear stair beneath it.
+        for(int y=37;y>=-5;--y) {
+            const auto floor=site.z+std::clamp((19-y)/3,0,4);
+            Point at{Fixed(site.x()-4)+.5f,Fixed(site.y()+y)+.5f,Fixed(floor)+1.15f};
+            const bool ok=!w.isBlocked(at,body,true)&&w.isOnGround(at,body);
+            if(!ok)log.out<<"STAIR y="<<y<<" expected="<<floor<<std::endl;
+            log.check(ok,i,"lower shrine stair",37-y);
+        }
     }
     std::vector<unsigned char> clear(Cells,0);
     for(int n=0;n<Cells;++n)if(dry.z[n]>0) {
@@ -166,7 +208,7 @@ inline void arrivals(World &w,const std::vector<Zone *> &all,int i,const Walk &d
     for(auto *z:all)for(const auto &o:z->m_objects) {
         if(!fixture(o.unused38))continue;
         int k=slot(o.unused38);
-        if(k>=Gate && k<Gate+Roads)continue;
+        if(o.type==StaticObjectGate)continue;
         if(i==3 && k==Trophy && !broken)continue;
         const int x=int(o.position[0])-site.x(),y=int(o.position[1])-site.y();
         int at=-1;
@@ -366,6 +408,51 @@ inline void shoulders(World &w,Log &log) {
 }
 
 inline void terrain(World &w,Log &log) {
+    {
+        State shadow;
+        for(int n=0;n<4;++n) {
+            const int t=tag(1,n==3?Throne4:Throne+n);
+            constexpr int bearers[]={6,10,12,15};
+            log.check(absent(shadow,t),1,"unearned cinders hidden",n);
+            shadow.record.bosses|=bit(bearers[n]);
+            log.check(!absent(shadow,t)&&!represented(1,slot(t)),1,"earned cinders prompt only",n);
+            shadow.record.quests|=bit(28+n);
+            log.check(absent(shadow,t),1,"used cinders hidden",n);
+        }
+        for(int j:{2,25}) {
+            const int t=tag(links[j].a,Passage+j);
+            log.check(absent(shadow,t),area(t),"cliff has no early prompt",j);
+            shadow.record.story|=j==2?Banner:Envoy;
+            log.check(absent(shadow,t),area(t),"cliff still requires victory",j);
+            shadow.record.bosses|=bit(links[j].a);
+            log.check(!absent(shadow,t)&&!represented(area(t),slot(t)),area(t),"cliff prompt only",j);
+        }
+        for(int j=0;j<Roads;++j)if(elevator(j)) {
+            for(int i:{links[j].a,links[j].b}) {
+                shadow.record.gates&=~bit(j);
+                const auto t=tag(i,Lift+j);
+                log.check(absent(shadow,t),i,"locked lift silent",j);
+                shadow.record.gates|=bit(j);
+                log.check(!absent(shadow,t)&&!represented(i,Lift+j),i,"operational lift prompt",j);
+            }
+        }
+        for(const auto entry:std::array<std::pair<int,unsigned>,4>{{
+            {11,Path},{21,Contraption},{13,Basin},{27,bit(27)}
+        }}) {
+            const int i=entry.first;
+            const auto t=tag(i,i==11||i==21?Wheel:Ritual);
+            log.check(absent(shadow,t),i,"locked action silent");
+            if(i==27)shadow.record.bosses|=entry.second;
+            else shadow.record.story|=entry.second;
+            log.check(!absent(shadow,t),i,"unlocked action offered");
+        }
+        log.check(!absent(shadow,tag(0,Ritual))&&!represented(0,Ritual),0,"sword only on actor");
+        shadow.record.story|=Drawn;
+        log.check(absent(shadow,tag(0,Ritual)),0,"sword no longer offered");
+        log.check(absent(shadow,tag(11,Shard)),11,"hidden while guarded");
+        shadow.record.story|=Mimic;
+        log.check(!absent(shadow,tag(11,Shard)),11,"eligible when free");
+    }
     std::set<long long> identities;
     int ends[Roads]={};
     for(int i=0;i<Count;++i) {
@@ -385,6 +472,15 @@ inline void terrain(World &w,Log &log) {
                       i,"deferred floor change does not load absent zone");
         const auto all=loadSite(w,i);
         Zone *zone=all[4];
+        int tufts=0,largest=0;
+        for(auto *plot:all)if(plot) {
+            int count=0;
+            for(const auto &plant:plot->m_plants)if(plant.type>=PlantCaveGrowth ||
+                plant.type==PlantStone || plant.type==PlantStone2)++count;
+            tufts+=count;largest=(std::max)(largest,count);
+        }
+        log.out<<"VERGE site="<<i<<" sprigs="<<tufts<<" peak="<<largest<<"\n";
+        log.check(tufts>0&&largest<4096,i,"bounded path cover");
         auto ms=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-before).count();
         log.check(zone!=nullptr,i,"generated");
         if(!zone)continue;
@@ -494,6 +590,10 @@ inline void terrain(World &w,Log &log) {
                       i,"distinct interaction point",slot(o.unused38));
             const int x=int(o.position[0])-s.x(), y=int(o.position[1])-s.y();
             log.out<<"PLACE "<<i<<" "<<slot(o.unused38)<<" "<<x<<" "<<y<<" "<<int(o.position[2])<<" "<<seq++<<"\n";
+            const int k=slot(o.unused38);
+            if(o.type==StaticObjectLever)log.check(scenery(i,k)==(k==Ritual&&(i==7||i==19||i==27))&&
+                (scenery(i,k)||groundItem(i,k)==Relic::Total),i,"no surrogate interaction mesh",k);
+            if(pickup(k))log.check(pickId(*w.m_vigil,i,k)<goods::Total,i,"native pickup preview",k);
             log.check(slot(o.unused38)!=Stone && slot(o.unused38)!=Passage+1 && slot(o.unused38)!=Passage+19,i,"no guide tablets");
             if(i==3 && slot(o.unused38)==Trophy)continue; // exercised in the lower court above
             log.check(fixture(o.unused38) && dry.path(x,y,int(o.position[2])),i,"fixture dry path",slot(o.unused38));

@@ -53,6 +53,8 @@ void recordVisible(World &w,Survey &survey,int x,int y,int z,int pass)
     // charts at walking pace for about the same cost per call as the old 16-block sweep.
     // Columns already charted in the new colours skip the sight line.
     const int reach=pass<0?16:32;
+    const bool campaign=bool(w.m_vigil);
+    const int eye=campaign ? (w.getBlock(x,y,z+1,nullptr).isSolid()?z:z+1) : z+2;
     for(int px=(x&~1)-reach;px<=(x&~1)+reach;px+=2) {
         for(int py=(y&~1)-reach;py<=(y&~1)+reach;py+=2) {
             if(pass>=0 && (((px>>1)+2*(py>>1))&3)!=pass) continue;
@@ -67,8 +69,13 @@ void recordVisible(World &w,Survey &survey,int x,int y,int z,int pass)
                 // 2.2.226: the code first (a few block reads); the sight line only for a tile that would
                 // change, so a tile charted in the old palette is charted again when it is seen.
                 const unsigned char code=floorCode(w,px,py,h,block);
-                if (known!=survey.tiles.end() && known->second==code) break;
-                if (!visible(w,x,y,z+2,dx,dy,h-z-1)) continue;
+                if (known!=survey.tiles.end() && known->second==code) {
+                    // A known walkway overhead must not prevent drawing
+                    // the first sight of the lower aisle underneath it.
+                    if(campaign && h>=eye)continue;
+                    break;
+                }
+                if (!visible(w,x,y,eye,dx,dy,h+1-eye)) continue;
                 if (known==survey.tiles.end() || known->second!=code) {
                     survey.tiles[{px,py,h}]=code;
                     ++survey.revision;

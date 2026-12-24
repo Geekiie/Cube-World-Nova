@@ -18,6 +18,7 @@
 #include "cube/PartyDowned.h"
 #include "cube/SmokeCover.h"
 #include "cube/VigilCombat.h"
+#include "cube/VigilDelivery.h"
 #include "cube/BuffPacket.h"
 #include "cube/BulletPacket.h"
 #include "cube/DefaultBlocks.h"
@@ -250,6 +251,10 @@ void Server::takeBullets(std::list<BulletPacket> &bullets)
 void Server::takeHits(std::list<HitPacket> &hits)
 {
     m_world->enterRegions();
+    // A dead or streamed-out foe can leave the local-host request path
+    // between receipt and the next simulation step.
+    if(m_world->m_vigil)for(auto &h:m_hits)
+        if(h.supportRayLight>=128 && !vigil::contact(*m_world,h))vigil::affinity::takeHand(h);
     hits.insert(hits.end(), m_hits.cbegin(), m_hits.cend());
     m_hits.clear();
     m_world->leaveRegions();
@@ -488,6 +493,7 @@ void Server::start()
             receiveThread = StartThread([world, &connections, slot, creatureId, &hits, &buffs, &projectiles, &running,
                                          this]() {
                 bool disconnected = false;
+                vigil::affinity::CastTrace casts;
                 while (running && connections[slot] && !disconnected) {
                     int packetId = 0;
                     if (receiveAll(connections[slot]->socket, (char *)&packetId, sizeof(packetId), 0) == SOCKET_ERROR)
@@ -598,8 +604,14 @@ void Server::start()
                             (hit.attackerId==creatureId || hit.attackerId==owner->m_petId ||
                              hit.attackerId==owner->m_companionId) && std::isfinite(hit.damage));
                         if (authorized && !(from && to && from->m_entityData.hostilityType==HostilityPlayer &&
-                              to->m_entityData.hostilityType==HostilityPlayer && hit.attackerId!=creatureId))
+                              to->m_entityData.hostilityType==HostilityPlayer && hit.attackerId!=creatureId)) {
+                            if(world->m_vigil) {
+                                if(from==owner && vigil::contact(*world,hit))
+                                    casts.receive(hit,*owner,session_clock::milliseconds());
+                                else vigil::affinity::takeHand(hit);
+                            }
                             hits.push_back(hit);
+                        }
                         world->leaveRegions();
                         break;
                     }
@@ -634,6 +646,8 @@ void Server::start()
                         if(world->m_vigil && projectile.ownerId!=creatureId) {
                             world->leaveRegions();break;
                         }
+                        if(world->m_vigil && projectile.projectileType==ProjectileMagic)
+                            if(auto *p=world->creatureByID(creatureId))casts.launch(*p,session_clock::milliseconds());
                         if(projectile.projectileType==ProjectileBoomerang) {
                             auto *owner=world->creatureByID(creatureId);
                             const bool legacy=projectile.unused30==0;

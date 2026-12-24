@@ -1,3 +1,4 @@
+#include "cube/VigilGoods.h"
 #include "cube/Fieldcraft.h"
 #include "cube/Mycology.h"
 #include "cube/LootLedger.h"
@@ -326,6 +327,7 @@ int Item::maxSpiritCount() const
 
 int Item::price() const
 {
+    if(auto k=vigil::goods::identify(*this);k!=vigil::goods::None)return vigil::goods::book[k].price;
     if (category==ItemCategoryMaterial && id>=MaterialArtifactSeal && id<=MaterialRestoredArtifact) {
         const int appraisal[]={6,8,10,28};
         return appraisal[id-MaterialArtifactSeal];

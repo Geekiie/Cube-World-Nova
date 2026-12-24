@@ -14,6 +14,7 @@ static Sprite *objectModel(IDirect3DDevice9 *device,Relic id) {
     if(auto it=cache.find(id);it!=cache.end())return it->second.get();
     constexpr unsigned brass=0xb47635,gilt=0xffcd6a,ivory=0xffefc1,steel=0x8793ae,coal=0x302331,
         wood=0x713b20,linen=0xd0b792,silver=0xcbdef5,gore=0x831d26,fire=0xf6571a;
+    #include "VigilFurnishings.inl"
     Clay m(23,17,25);
     auto band=[&](int z,int radius,unsigned ink,int inner=0) {
         for(int a=-radius;a<=radius;++a)for(int b=-radius;b<=radius;++b) {
@@ -25,6 +26,7 @@ static Sprite *objectModel(IDirect3DDevice9 *device,Relic id) {
         for(int dx=-size;dx<=size;++dx)for(int dy=-size;dy<=size;++dy)for(int dz=-size;dz<=size;++dz)
             if(dx*dx+dy*dy+dz*dz<=size*(size+1))m.put(x+dx,y+dy,z+dz,color);
     };
+    #include "VigilGoodsArt.inl"
     switch(id) {
     #include "VigilHearth.inl"
     case Relic::Estus:case Relic::EmptyFlask:case Relic::Ashen: {
@@ -170,11 +172,12 @@ static Sprite *objectModel(IDirect3DDevice9 *device,Relic id) {
     auto &piece=cache[id];piece=m.bake(device);
     return piece.get();
 }
+Sprite *supplySprite(IDirect3DDevice9 *device,int n){return objectModel(device,objectId(n));}
 Sprite *model(GameController &g,Relic id) {return objectModel(g.m_device,id);}
 Sprite *heldEmber(Sprite *source) {
     return drawingCampaign&&endingMs>0&&source?objectModel(source->m_device,Relic::Wisp):nullptr;
 }
-Sprite *heldEstus(Sprite *ordinary) {
-    return drawingCampaign&&ordinary?objectModel(ordinary->m_device,Relic::Estus):ordinary;
+Sprite *heldEstus(Sprite *ordinary,bool ashen) {
+    return drawingCampaign&&ordinary?objectModel(ordinary->m_device,ashen?Relic::Ashen:Relic::Estus):ordinary;
 }
 }

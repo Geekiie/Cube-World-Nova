@@ -151,12 +151,33 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
             rightHandOffset+=V(2.f,-1.f,-1.8f)*down;
             leftHandOffset+=V(7.f*down,4.f*lift,3.f*down);
             bodyOffset[2]-=3.7f*down;leftFootSwing+=51.f*down;
-            if(!waking){bodyRotation[1]+=24.f*lift;jawGape+=31.f*lift;}
+            if(waking) {
+                // Leave breathing room over the central plate for the hilt.
+                // The leading foot braces while the other knee is down.
+                const float planted=1.f-ease((t-.24f)*1.72f);
+                bodyRotation[0]+=14.f*down;headRotation[0]+=17.f*down;
+                bodyOffset[2]+=1.75f*down;bodyOffset[1]-=.90f*planted;
+                rightHandOffset+=V(3.2f,4.f,1.8f)*planted;
+                leftHandOffset+=V(-6.6f,2.3f,-3.7f)*planted;
+                rightHandRotation[1]+=40.f*planted;
+                rightHandRotation[0]-=23.f*planted;
+                rightFootSwing-=18.f*planted;leftFootLift+=2.f*planted;
+                bodyRotation[1]+=6.f*planted;
+            } else {bodyRotation[1]+=24.f*lift;jawGape+=31.f*lift;}
             break;
         case 2:
             leftHandOffset+=V(3.4f,2.f,-1.f)*lift;rightHandOffset[2]+=1.2f*lift;
             rightHandRotation[0]-=37.f*lift;headRotation[0]+=9.f*lift;
-            headOffset[2]+=.8f*lift;break;
+            headOffset[2]+=.8f*lift;
+            if(waking) {
+                const float step=std::sin(t*pi*5.f)*arch;
+                rightHandOffset+=V(.4f,3.7f*step,2.6f*std::abs(step));
+                leftHandOffset+=V(-.4f,-3.7f*step,2.6f*std::abs(step));
+                leftFootSwing+=31.f*step;rightFootSwing-=31.f*step;
+                headOffset[1]+=2.1f*arch;bodyRotation[1]+=6.f*step;
+                bodyOffset[2]-=1.7f*arch;headRotation[0]-=14.f*arch;
+            }
+            break;
         case 3:
             bodyRotation[2]+=27.f*lift;rightHandOffset+=V(4.f,2.f,6.f)*lift;
             leftHandOffset+=V(-4.f,3.f,5.f)*lift;bodyOffset[2]-=2.1f*down;break;

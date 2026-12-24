@@ -71,17 +71,9 @@ void panelOpen(GameController &g) {
 }
 bool panelKey(GameController &g,unsigned char key) {
     auto &s=*g.m_world.m_vigil;
-    if(s.panel==State::Closed) {
-        if(key=='V'&&bagVisible(g)){s.fromFire=false;switchPage(s);return true;}
-        return false;
-    }
+    if(s.panel==State::Closed)return false;
     if(arriving(s)&&key!=VK_ESCAPE&&key!=VK_BACK)return true;
-    if(key==VK_ESCAPE||key==VK_BACK||key=='V') {
-        if(s.fromFire&&s.panel==State::KeyItems)switchPage(s);
-        else if(key=='V'&&s.fromFire)switchPage(s);
-        else leavePanel(g);
-        return true;
-    }
+    if(key==VK_ESCAPE||key==VK_BACK){leavePanel(g);return true;}
     if(key==VK_RETURN){depart(g);return true;}
     const Destinations d(s);
     int total=s.panel==State::KeyItems?KeyRing(s).size:d.count;
@@ -114,7 +106,6 @@ bool panelClick(GameController &g,bool left) {
     const auto pt=g.m_engine->getPointer();
     for(auto hit:s.buttons) {
         if(pt[0]<hit.x||pt[0]>=hit.x+hit.w||pt[1]<hit.y||pt[1]>=hit.y+hit.h)continue;
-        if(hit.action==Objects) {switchPage(s);return true;}
         if(s.panel==State::Closed)return false;
         if(hit.action==Leave)return panelKey(g,VK_ESCAPE);
         if(hit.action==Up||hit.action==Down)return panelKey(g,hit.action==Up?VK_PRIOR:VK_NEXT);
@@ -172,10 +163,7 @@ void panelDraw(GameController &g) {
         g.m_device->SetRenderState(D3DRS_ZENABLE,FALSE);
     };
     if(s.panel==State::Closed) {
-        if(bagVisible(g)) {
-            btn(sw*.5f-84*k,sh-48*k,168,32,Objects);skin::flush(true,true);
-            text(L"Key items   [V]",sw*.5f,sh-28*k,156,11,gold,1);
-        } else if(s.flash>0&&!s.localScene&&!s.showingReply) {
+        if(s.flash>0&&!s.localScene&&!s.showingReply&&!bagVisible(g)) {
             // Keep the pickup and its name together, clear of the reticle.
             // Use the very same host-confirmed item and count as the bag.
             const auto ring=KeyRing(s);
@@ -211,7 +199,6 @@ void panelDraw(GameController &g) {
     if(s.top+rows<total)btn(X(67),Y(363),47,31,Down);
     skin::quad(X(330),Y(46),268*k,303*k,skin::pal::wellTop,skin::pal::wellLow);
     if(!items) {
-        btn(X(132),Y(363),148,31,Objects);
         if(total>0)btn(X(292),Y(363),164,31,Confirm,true);
     }
     btn(X(468),Y(363),130,31,Leave);
@@ -249,7 +236,6 @@ void panelDraw(GameController &g) {
         text(item.model==Relic::Estus?L"Charges  "+flask:L"Held  "+std::to_wstring(item.count),X(464),Y(327),242,11,gold,1);
         preview(item.model,X(464),Y(157),125);
     } else {
-        text(L"Key items   V",X(206),Y(383),136,10,ink,1);
         if(total>0)text(L"Travel   Enter",X(374),Y(383),152,11,ink,1);
         const int to=total?places.list[s.row]:s.offeredFire;
         text(fireName(to%Count),X(464),Y(79),246,12,gold,1);

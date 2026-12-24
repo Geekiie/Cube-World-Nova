@@ -1,4 +1,5 @@
 // Within namespace cube, next to the native cube editor.
+#include "BenchTemper.inl"
 namespace {
 // Sample actual painted voxels. Quantize only for ranking common colors. Alternate
 // the dominant color and a lighter facet, with the finish breaking ties.

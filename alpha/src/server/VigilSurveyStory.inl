@@ -28,12 +28,21 @@ inline void story(World &w,Log &log,bool right,bool reload) {
         }
     };
     generate(w,0);
+    if(reload) {
+        // This visitor left one genuine, unacknowledged award on disk. Hold
+        // the rejoining socket in its loading phase across several heartbeats.
+        a->m_awaitingField=true;
+        step(4500);
+        log.check(a!=w.m_localPlayer&&out.pickedUpItems.empty(),20,"pending parcel withheld before field readiness");
+        a->m_awaitingField=false;
+    }
     step(800);
     Stamp undelivered;
     auto act=[&](Creature *p,int i,int k,int answer,Notice expected) {
         // Generate the subject's owning sector, not a synthetic center address.
         Pad pos{0,0};
-        if(k>=FirstNPC&&k<=Tertiary)pos=npc(i,k-FirstNPC);
+        if(k>=FirstNPC&&k<=FirstNPC+6)pos=npc(i,k-FirstNPC);
+        if(k>=Cache&&k<=CacheEnd){const auto &c=goods::caches[i][k-Cache];pos={c.x,c.y};}
         if(k==Flame)pos=campPad(i);
         if(k==Shard)pos=shard(i);
         if(k==Find)pos=relic(i);
@@ -48,9 +57,9 @@ inline void story(World &w,Log &log,bool right,bool reload) {
         if(!zone){log.check(false,i,"zone for request",k);return;}
         Interaction q;
         q.homeRevision=Request+answer;
-        q.type=k>=FirstNPC&&k<=Tertiary ? InteractionTalk:InteractionUseObject;
+        q.type=k>=FirstNPC&&k<=FirstNPC+6 ? InteractionTalk:InteractionUseObject;
         q.position={zone->m_position[0],zone->m_position[1],-1};
-        if(k>=FirstNPC&&k<=Tertiary) {
+        if(k>=FirstNPC&&k<=FirstNPC+6) {
             for(int n=0;n<int(zone->m_spawns.size());++n) {
                 auto *s=zone->m_spawns[n];
                 if(s->questZone[2]!=tag(i,k))continue;
@@ -91,7 +100,7 @@ inline void story(World &w,Log &log,bool right,bool reload) {
             const auto stamp=ticket(gift->item);
             log.check(stamp.valid() && gift->creatureId==p->m_id,i,"gift receipt",k);
             if(stamp.valid()) {
-                log.check(gift->item.category!=ItemCategoryQuestItem,i,"world keys never enter native inventory");
+                log.check(gift->item.category!=ItemCategoryQuestItem,i,"world keys never enter tradable deliveries");
                 if(!reload && p==a && i==20 && k==Coffer && !undelivered.valid()) {
                     // Acknowledge only the other half of the last delivery.
                     undelivered=stamp;continue;
@@ -107,7 +116,7 @@ inline void story(World &w,Log &log,bool right,bool reload) {
         auto message=out.scarPassages.rbegin();
         for(auto n=out.scarPassages.size();n>count;--n,++message) {
             const int code=message->reply-Receipt;
-            if(message->player!=p->m_id||code==Sync||code==Pack||code==Carriage)continue;
+            if(message->player!=p->m_id||code==Sync||code==Pack||code==Carriage||code==Stores)continue;
             result=code;break;
         }
         log.check(result==expected,i,"reply for subject",k);
@@ -122,7 +131,10 @@ inline void story(World &w,Log &log,bool right,bool reload) {
         log.check((r.story&End)==(right?Release:Inherit)&&has(r.story,Flames|Contraption|Mimic|Pigment|Doll|Sword|Winch|Envoy|Crown|Egg|Return),20,"ending and campaign keys");
         log.check(has(r.quests,0xf0000000u|PromiseKept|(right?Stay|Tell|Nameless:Saved|Quiet|Vengeance|Name)),1,"linked visitor choices");
         const auto &book=v.party[a->m_id].book;
-        log.check(book.checkpoint==20&&book.shards==Shards&&!book.loose()&&book.capacity()==15&&book.charges==15,20,"visitor flask");
+        log.check(book.checkpoint==20&&book.shards==Shards&&!book.loose()&&book.capacity()==15&&book.charges==14&&book.bag.blue==1,20,"visitor flask");
+        log.check(r.gifts==(1u<<(goods::Yuria-goods::Farron+1))-1,1,"every coal and trade inheritance");
+        for(int i=0;i<Count;++i)for(int j=0;j<14&&goods::caches[i][j].amount;++j)
+            log.check((book.bag.claimed[i]&bit(j))!=0,i,"individual collectible survives",j);
         log.check(book.chests==all&&book.honors==besieged,20,"one claim per reward");
         log.check((book.memories&bit(27))&&(r.quests&(Pardon|Refuse))==(right?Refuse:Pardon),
                   27,"Shira gift and Patches decision persist separately");
@@ -167,7 +179,7 @@ inline void story(World &w,Log &log,bool right,bool reload) {
         auto *older=player(135,42);
         Passport old;old.checkpoint=2;old.shards=bit(1);old.charges=1;
         const auto oldKey=traveler::key("nova/ash/2/visitors/",older->m_legacySeal.data());
-        log.check(w.m_database.write(oldKey,reinterpret_cast<const char *>(&old),sizeof(old)),2,"legacy visitor fixture");
+        log.check(w.m_database.write(oldKey,reinterpret_cast<const char *>(&old),40),2,"legacy visitor fixture");
         party.push_back(older);
         step(200);
         const auto here=arrival(2);
@@ -188,6 +200,7 @@ inline void story(World &w,Log &log,bool right,bool reload) {
         const auto &restored=v.party[older->m_id].book;
         log.check(where(at)==2&&restored.loose()==2&&restored.chests==bit(1)&&restored.charges==3,
             2,"death refill preserves other session claims");
+        #include "VigilSupplySurvey.inl"
         return;
     }
     auto road=[&](int j) {
@@ -213,6 +226,12 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     };
     auto explore=[&](int i) {
         log.check(accessible(r,i),i,"unlocked before arrival");
+        for(int j=0;j<14&&goods::caches[i][j].amount;++j) {
+            const auto &c=goods::caches[i][j];
+            int before=v.party[a->m_id].book.bag.quantity[c.item];
+            act(a,i,Cache+j,0,Found);
+            log.check(v.party[a->m_id].book.bag.quantity[c.item]==before+c.amount,i,"physical supply added",j);
+        }
         act(a,i,Flame,0,Rested);
         for(int k=0;k<outposts(i);++k) {
             act(a,i,Trail+k,0,Rested);
@@ -230,22 +249,81 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     auto settle=[&](int i) {
         if(hasBoss(i)) {
             const int t=tag(i,Boss);
+            if(i==2) {
+                log.check(!awakened(r,2),2,"empty nave before crossing");
+                const auto &wall=sites[2];
+                auto &body=a->m_entityData;
+                const auto home=arrival(2);
+                const auto book=v.party.at(a->m_id).book;
+                for(int y:{vordtDoor().y,portal(2).y}) {
+                    v.party.erase(a->m_id);
+                    body.position={Fixed(wall.x())+.5f,Fixed(wall.y()+y)+.5f,Fixed(wall.z+1)};
+                    step(100);
+                    const auto &saved=v.party.at(a->m_id).book;
+                    log.check(body.position[0].raw==home[0].raw && body.position[1].raw==home[1].raw &&
+                              !awakened(r,2) && saved.checkpoint==book.checkpoint && saved.charges==book.charges &&
+                              saved.shards==book.shards,2,"closed ledge reconnect returns to saved fire",y);
+                }
+                v.party.erase(a->m_id);
+                body.position={Fixed(wall.x()),Fixed(wall.y()-66),Fixed(wall.z+1)};
+                step(100);
+                log.check(int(body.position[1])==wall.y()-66&&!awakened(r,2),2,"legal approach reconnect stays put");
+                a->m_entityData.position={Fixed(sites[2].x()),Fixed(sites[2].y()-74),Fixed(sites[2].z+1)};
+                step(100);
+            }
             log.check(awakened(r,i),i,"ritual performed");
             engage(w,i,1,out);
+            if(i==0||i==28) {
+                const Point arena{Fixed(sites[i].x()),Fixed(sites[i].y()-44),Fixed(sites[i].z+1)};
+                a->m_entityData.position=b->m_entityData.position=arena;
+                b->m_downState=downed::Out;b->m_entityData.hp=0;
+                step(80);
+                log.check(v.party.at(b->m_id).spectator==i&&v.fallen.count(b->m_legacySeal),i,"expired player watches survivor");
+                const auto id=b->m_id;
+                v.party.erase(id);b->m_entityData.hp=1;step(100);
+                log.check(b->m_entityData.hp==0&&v.party.at(id).spectator==i,i,"spectator exclusion survives reconnect");
+                engage(w,i,0,out);step(80);
+                log.check(v.party.at(id).spectator==-1&&!v.fallen.count(b->m_legacySeal),i,"wipe releases spectator");
+                b->m_downState=downed::None;b->m_entityData.hp=20;step(180);
+                engage(w,i,1,out);
+            }
             if(i==0||i==28)act(b,0,Flame,0,Busy);
             engage(w,i,2,out);
             log.check(phase(v.phases,i)==2,i,"phase projection");
             kill(w,t,out);kill(w,t,out);
             log.check(defeated(w,i)&&!phase(v.phases,i),i,"persistent victory");
+            if(i==2)log.check(!(r.embers&bit(31))&&awakened(r,i),i,"arrival cleared on victory");
             act(a,i,Trophy,0,Rested);
+            if(i==2) {
+                // Wait longer than a door update and its full leaf travel.
+                // Walk the central line into the spot where the cliff action
+                // is offered with no passage or unlock command in between.
+                step(1850);
+                const auto &site=sites[2];
+                const plasma::Vector<3,float> size(.92f,.92f,2.2f);
+                v.party.erase(a->m_id);
+                auto &atLedge=a->m_entityData.position;
+                atLedge={Fixed(site.x())+.5f,Fixed(site.y()+portal(2).y)+.5f,Fixed(site.z+1)};
+                step(100);
+                log.check(int(atLedge[1])==site.y()+portal(2).y && defeated(w,2),2,"open ledge reconnect stays put");
+                const int nearY=vordtDoor().y+6;
+                int last=site.z;
+                for(int y=nearY;y>=portal(2).y;--y) {
+                    const int height=ground(site.x(),site.y()+y);
+                    Point at{Fixed(site.x())+.5f,Fixed(site.y()+y)+.5f,Fixed(height)+1.15f};
+                    log.check(std::abs(last-height)<=1&&!w.isBlocked(at,size,true)&&w.isOnGround(at,size),
+                              i,"clear after Vordt",nearY-y);
+                    last=height;
+                }
+            }
         }
         auto old=out.pickedUpItems.size();
         act(a,i,Coffer,0,hasBoss(i)?Remember:Granted);
         act(a,i,Coffer,0,Empty);
-        log.check(out.pickedUpItems.size()==old+(hasBoss(i)?2:1),i,"native claim exactly once");
+        log.check(out.pickedUpItems.size()==old+(hasBoss(i)?(i==0||i==15?2:1):0),i,"native claim exactly once");
         if(i==0||i==2||i==3||i==11||i==14||i==16||i==17||i==25)
             act(a,i,Find,0,Found);
-        else act(a,i,Find,0,Granted);
+        else act(a,i,Find,0,Found);
     };
     auto visit=[&](int i){explore(i);settle(i);};
     auto talk=[&](int i,int k=FirstNPC){act(a,i,k,int(right),Spoken);};
@@ -266,12 +344,15 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     a->m_entityData.hp=1;
     Interaction sip;sip.type=InteractionUseObject;sip.position={int(a->m_entityData.position[0])/256,int(a->m_entityData.position[1])/256,0};sip.homeRevision=Drink;
     interact(w,*a,sip,out,changed);interact(w,*a,sip,out,changed);
-    log.check(v.party[a->m_id].book.charges==3,0,"one debit under repeated input");
+    log.check(v.party[a->m_id].book.charges==2,0,"one debit under repeated input");
     a->m_entityData.hp=0;step(200);a->m_entityData.hp=10;step(700);
-    log.check(v.party[a->m_id].book.charges==4&&where(a->m_entityData.position)==0,0,"death refill");
+    log.check(v.party[a->m_id].book.charges==3&&where(a->m_entityData.position)==0,0,"death refill");
     road(0);log.check(!lit(r,2),1,"High Wall hidden before embedding");visit(1);
     log.check(lit(r,2)&&travel(r,1,2),1,"High Wall open on embed");
     act(a,1,Andre,0,Smith);act(b,1,Shard,0,Found);
+    act(a,1,Andre,103,Prepared);
+    log.check(v.party[a->m_id].book.charges==1&&v.party[a->m_id].book.bag.blue==3,1,"allot blue");
+    act(a,1,Andre,101,Prepared);
     road(1);visit(2);talk(2);act(a,2,Passage+2,0,Locked);
     road(12);talk(13);act(a,13,Ritual,0,Missing);road(2);
     visit(3);talk(3);talk(1,Secondary);talk(1,Secondary);road(3);
@@ -317,6 +398,11 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     talk(27);
     act(a,27,Ritual,0,Invoked);road(28);visit(29);talk(23);
     visit(20);
+    for(int n=goods::Farron;n<=goods::Yuria;++n) {
+        act(a,1,n<goods::Captain?Andre:FirstNPC+4,200+n,Handed);
+        log.check((r.gifts&goods::giftBit(n))&&!v.party[a->m_id].book.bag.quantity[n],1,"gift receipt",n);
+    }
+    act(a,20,Flame,0,Rested);
     if(right)talk(20);else act(a,20,Ritual,0,Invoked);
     log.check(v.scene[20]==5&&v.director[20]>0,20,"ending begins");
     act(a,20,Trophy,1,Busy);

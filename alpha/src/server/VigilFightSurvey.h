@@ -3,6 +3,14 @@
 // VigilSurvey.h. Drive the real host loop with two in-memory visitors. The
 // separate loopback survey covers transport. The second visitor is a veteran.
 #include "cube/VigilCombatPlan.h"
+#include "cube/VigilAffinities.h"
+#include "cube/VigilAttention.h"
+#include "cube/VigilReach.h"
+#include "cube/VigilDelivery.h"
+#include "cube/VigilReceive.h"
+#include "cube/VigilForge.h"
+#include "cube/VigilSip.h"
+#include "cube/Venom.h"
 #include "cube/VigilRoster.h"
 #include "cube/VigilRuntime.h"
 #include "cube/VigilLand.h"
@@ -15,6 +23,8 @@
 #include "cube/SkillTreeFx.h"
 #include "cube/SkillIds.h"
 #include "cube/CombatCombos.h"
+#include "cube/MageSchools.h"
+#include "cube/SpellCraft.h"
 #include "cube/CombatMoves.h"
 #include "cube/StarterKit.h"
 #include "cube/SmokeCover.h"
@@ -87,6 +97,11 @@ struct Survey {
     void expect(bool good,const char *what) {
         log<<(good?"PASS":"FAIL")<<" site="<<s<<" kind="<<k<<" "<<what<<std::endl;
         errors+=!good;
+    }
+    static bool restrained(const Creature::EntityData &e) {
+        return kind(e.questZone[2])==0 && e.hp>0.f && !e.speechExpression &&
+               e.xp==fight::Rise && Pose(e.buildingModel)==Pose::Waken &&
+               !e.interactionState && !e.manaCubeCount && e.currentAbility==AbilityNone;
     }
     Creature *get(long long id) {return w.creatureByID(id);}
     Creature *enemy() {return get(subject);}
@@ -192,10 +207,14 @@ struct Survey {
             fight::Sample status;
             if(fight::sample(*c,status)) {
                 const auto &e=c->m_entityData;
-                visit.gestures&=e.xp==status.move &&
-                    e.manaCubeCount==fight::spanWord({status.wind,status.rest}) &&
-                    (Pose(e.buildingModel)==fight::motion[status.move].pose ||
-                     (status.move==fight::Wait && Pose(e.buildingModel)==Pose::Dormant));
+                if(k==0 && !awakened(w.m_vigil->record,0) && !slain(w,e.questZone[2]))
+                    visit.gestures&=restrained(e) && status.move==fight::Wait &&
+                                    !status.wind && !status.rest;
+                else
+                    visit.gestures&=e.xp==status.move &&
+                        e.manaCubeCount==fight::spanWord({status.wind,status.rest}) &&
+                        (Pose(e.buildingModel)==fight::motion[status.move].pose ||
+                         (status.move==fight::Wait && Pose(e.buildingModel)==Pose::Dormant));
                 visit.focused[0]|=status.focus==A;
                 visit.focused[1]|=status.focus==B;
             }
@@ -365,6 +384,291 @@ struct Survey {
         }
         leave(spectator);
     }
+    void flaskChecks() {
+        Creature traveler(1307);
+        auto &e=traveler.m_entityData;
+        e.level=1;e.classType=ClassWarrior;e.hostilityType=HostilityPlayer;
+        e.hp=traveler.maxHP()*.08f;e.mp=.10f;
+        e.currentAbility=AbilityDrink;e.rollTime=0;e.stunTime=0;
+        auto &item=e.actionItem;
+        item.category=ItemCategoryConsumable;item.id=ConsumableLifePotion;item.modifier=0x56474631u;
+        int left=415;
+        const auto before=e.hp;
+        bool once=!sip(traveler,414,left,goods::Estus,0) && before==e.hp &&
+            sip(traveler,1,left,goods::Estus,0) && !sip(traveler,420,left,goods::Estus,0) &&
+            std::abs(e.hp/traveler.maxHP()-.54f)<.001f;
+        const auto red=e.hp;
+        item.id=ConsumableManaPotion;item.modifier=0x56474632u;left=415;
+        once&=sip(traveler,420,left,goods::Ashen,3) && std::abs(e.mp-.89f)<.001f && e.hp==red;
+        e.mp=.10f;left=415;e.stunTime=1;
+        const bool blocked=!sip(traveler,120,left,goods::Ashen,0) && left==0;
+        e.stunTime=0;
+        const bool stopped=!sip(traveler,420,left,goods::Ashen,0) && e.mp==.10f;
+        item.modifier=0;left=415;
+        expect(once && blocked && stopped && !sip(traveler,420,left,goods::Ashen,0) && !left &&
+               e.hp==red && e.mp==.10f,"one committed sip, red and blue, stun cancels, ordinary excluded");
+    }
+    void attentionAndAffinities() {
+        using fight::Attention;
+        using fight::Priority;
+        using affinity::Type;
+        Attention tracker;
+        Attention::Option travelers[]={{tracker.find(A),1.f},{tracker.find(B),6.f},{tracker.find(1303),4.f}};
+        const auto first=tracker.pick(travelers,3,0);
+        bool steady=first==A && tracker.selected==Priority::Nearest;
+        for(int i=0;i<24;++i) {
+            tracker.advance(100);tracker.hurt(i%2?B:1303,1.f,true);
+            steady&=tracker.pick(travelers,3,0)==first;
+        }
+        tracker.hurt(B,25.f,false);tracker.hurt(1303,2.f,true);
+        tracker.advance(1700);
+        const bool last=tracker.pick(travelers,3,0)==1303 && tracker.selected==Priority::Recent;
+        tracker.advance(4000);
+        const bool high=tracker.pick(travelers,3,0)==B && tracker.selected==Priority::Damage;
+        const auto replacement=tracker.pick(travelers,1,0);
+        tracker.forget(B);
+        const auto *renewed=tracker.find(B);
+        const bool fresh=renewed && !renewed->damage && !renewed->recent && !renewed->served;
+        expect(steady && last && high && replacement==A && fresh,
+               "nearest, stable hold through 24 hits, recent, cumulative, unavailable, rejoin");
+        int bodies=0,elements=0,immune=0;
+        bool wellFormed=true;
+        for(int id=0;id<fight::castSize;++id) {
+            const auto &data=affinity::profiles[id];
+            if(!data.defined)continue;
+            ++bodies;
+            for(int stage=1;stage<=3;++stage) {
+                for(int i=0;i<int(Type::Bleed);++i) {
+                    const auto t=Type(i);
+                    const auto x=affinity::multiplier(id,stage,t);
+                    wellFormed&=std::isfinite(x) && x>=0 && x<=2.6f &&
+                        (x==0.f)==(affinity::reduction(id,stage,t)>=100.f);
+                    ++elements;
+                }
+                const auto &body=affinity::profile(id,stage);
+                for(auto t:{Type::Bleed,Type::Frost,Type::Poison,Type::Toxic})immune+=!body.onset(t);
+            }
+        }
+        auto ratio=[](int body,int stage,Type type){return affinity::multiplier(body,stage,type);};
+        expect(wellFormed && bodies==186 && ratio(2,1,Type::Dark)>ratio(2,1,Type::Slash) &&
+               ratio(12,1,Type::Fire)==0.f && ratio(3,2,Type::Fire)>1.f &&
+               ratio(29,2,Type::Dark)<ratio(29,1,Type::Dark) &&
+               ratio(19,1,Type::Lightning)==ratio(170,1,Type::Lightning),
+               "all body profiles, absolute immunity, phased and rider defenses");
+        log<<"AFFINITIES bodies="<<bodies<<" elements="<<elements<<" immune="<<immune
+           <<" commitment="<<steady<<" recent="<<last<<" cumulative="<<high<<" rejoin="<<fresh<<std::endl;
+    }
+    void arrivalTest() {
+        auto &v=*w.m_vigil;
+        if(!enemy())return;
+        const auto &wall=sites[2];
+        expect(!awakened(v.record,2) && concealed(*enemy()) && !phase(v.phases,2) &&
+               !wound(w,*enemy(),get(A),1000.f),"Vordt sealed before the door");
+        stand(A,Point(wall.x(),wall.y()-74,wall.z)+Point(.5f,.5f,0));
+        frames(160);
+        if(!enemy()){expect(false,"Vordt entry actor retained");return;}
+        const auto &e=enemy()->m_entityData;
+        const float y=float(e.position[1]-Fixed(wall.y()));
+        expect(awakened(v.record,2) && !concealed(*enemy()) && phase(v.phases,2)==1 &&
+               Pose(e.buildingModel)==Pose::Waken && y>=-33.f && y< -24.f &&
+               e.position[1]>get(A)->m_entityData.position[1],"Vordt crosses behind entrant");
+    }
+    void wyvernTest() {
+        if(!enemy())return;
+        const auto &body=*enemy();
+        const head::Reach reach(body);
+        const Point aim=reach.snout;
+        const float before=body.m_entityData.hp;
+        const bool isolated=!head::torso(body,aim,.15f) && head::contact(w,body,aim,.15f) &&
+            !head::contact(w,body,aim+Point(0,0,20),.15f);
+        BulletPacket projectile;
+        projectile.ownerId=A;projectile.position=aim;projectile.projectileType=ProjectileMagic;
+        projectile.velocity={0.f,0.f,-4.f};projectile.sizeInBlocks=.15f;
+        projectile.visualSize=1.f;projectile.damage=before*.09f;
+        projectile.element=ElementElectric;projectile.powered=0;
+        w.m_projectiles.push_back(projectile);
+        tick();
+        const float loss=enemy()?before-enemy()->m_entityData.hp:0.f;
+        expect(isolated && loss>0 && enemy()->m_fightingPlayers.count(A),
+               "magic strikes the exposed High Wall snout outside the rotated torso");
+        if(!enemy())return;
+        // A separate pair of unpowered wand bolts from the actual walkable
+        // ledge to the west. Use the same origin, width and native velocity
+        // as a tap. The first passes above the snout, the next meets it.
+        auto &mage=get(A)->m_entityData;
+        const auto job=mage.classType;
+        const auto gear=mage.equipment;
+        mage.classType=ClassMage;
+        mage.equipment.weaponRight.id=WeaponWand;
+        mage.equipment.weaponRight.material=ItemMaterialWood;
+        const bool ledge=approach(enemy()->m_entityData.position,A,12.f,9);
+        fight::Sample sample;
+        for(int n=0;n<280 && enemy();++n) {
+            if(fight::sample(*enemy(),sample) && sample.move==fight::Flame &&
+               sample.elapsed>=120 && sample.elapsed<sample.wind/2)break;
+            tick();
+        }
+        if(!enemy()) {expect(false,"living High Wall target");return;}
+        const bool live=sample.move==fight::Flame && Pose(enemy()->m_entityData.buildingModel)==Pose::Breath;
+        const Point origin=mage.position;
+        const auto center=head::Reach(*enemy()).snout;
+        const float range=Vec(center-origin).length();
+        const bool sight=head::visible(w,*enemy(),origin,68.f) && !head::visible(w,*enemy(),origin,1.f);
+        auto launch=[&](const Point &at) {
+            BulletPacket shot;
+            shot.ownerId=A;shot.position=origin;shot.projectileType=ProjectileMagic;
+            shot.velocity=Vec(at-origin).normalized()*50.f;
+            shot.sizeInBlocks=.5f;shot.visualSize=.5f;shot.knockback=0.f;
+            shot.damage=before*.055f;shot.element=ElementElectric;
+            w.m_projectiles.push_back(shot);
+        };
+        const float starting=enemy()->m_entityData.hp;
+        head::ShotTrace high{A,subject},jaw{A,subject};
+        head::watch=&high;
+        launch(center+Point(0,0,5.5f));
+        const float crossing=std::hypot(float(center[0]-origin[0]),float(center[1]-origin[1]));
+        float flown=0.f;
+        for(int i=0;i<14 && flown<=crossing && !high.ms && !high.blockedMs;++i) {
+            tick();
+            for(const auto &b:w.m_projectiles)if(b.ownerId==A && b.projectileType==ProjectileMagic)
+                flown=std::hypot(float(b.position[0]-origin[0]),float(b.position[1]-origin[1]));
+        }
+        head::watch=nullptr;
+        w.m_projectiles.remove_if([](const BulletPacket &b){return b.ownerId==A;});
+        const float remaining=enemy()?enemy()->m_entityData.hp:0.f;
+        const float miss=starting-remaining;
+        auto measured=[](const head::ShotTrace &t) {
+            return t.samples>1 && t.firstStride>0.f && std::abs(t.firstStride-t.firstSweep)<.001f &&
+                   t.firstSweep<=t.firstBack+.0001f && t.firstSweep<t.legacyRange;
+        };
+        const bool clear=ledge && live && sight && crossing>3.f && flown>crossing && !high.ms &&
+                         !high.blockedMs && measured(high) && miss==0.f;
+        expect(clear,"wand bolt clears the High Wall jaw without a hit");
+        if(!enemy())return;
+        head::watch=&jaw;
+        launch(head::Reach(*enemy()).snout);
+        for(int i=0;i<14 && !jaw.ms && enemy();++i)tick();
+        head::watch=nullptr;
+        const float landed=enemy()?remaining-enemy()->m_entityData.hp:0.f;
+        const float traveled=jaw.ms?Vec(jaw.impact-origin).length():0.f;
+        const bool contact=live && ledge && sight && jaw.skull && !jaw.body && jaw.ms>=80 &&
+            traveled>2.f && landed>0.f && enemy() && enemy()->m_fightingPlayers.count(A);
+        expect(contact,"wand bolt from the ledge strikes the breathing head outside the torso");
+        log<<"WYVERN kind=47 separate="<<isolated<<" loss="<<loss<<" range="<<range
+           <<" crossing="<<crossing<<" high="<<flown<<" miss="<<miss<<" flight_ms="<<jaw.ms
+           <<" travel="<<traveled<<" jaw="<<jaw.skull<<" torso="<<jaw.body
+           <<" approach="<<landed<<" live="<<live<<" ledge="<<ledge<<" clear="<<clear<<std::endl;
+        // A downward control must still stop at solid ground. A stationary
+        // spell must neither advance nor run a backward test.
+        auto flying=[&]() {
+            return std::any_of(w.m_projectiles.begin(),w.m_projectiles.end(),[](const BulletPacket &b) {
+                return b.ownerId==A && b.projectileType==ProjectileMagic;
+            });
+        };
+        auto retire=[&]() {
+            w.m_projectiles.remove_if([](const BulletPacket &b){return b.ownerId==A && b.projectileType==ProjectileMagic;});
+        };
+        head::ShotTrace earth{A,subject},still{A,subject};
+        head::watch=&earth;
+        launch(origin+Point(0,0,-4));
+        tick();head::watch=nullptr;
+        const bool stopped=earth.solid && earth.blockedMs==dt && !earth.ms && !flying();
+        retire();
+        head::watch=&still;
+        launch(origin+Point(0,0,4));
+        w.m_projectiles.back().velocity=Vec(0.f,0.f,0.f);
+        tick();head::watch=nullptr;
+        bool hover=false;
+        for(const auto &b:w.m_projectiles)if(b.ownerId==A && b.projectileType==ProjectileMagic)
+            hover=!still.samples && !still.ms && !still.blockedMs && b.currentTime==dt &&
+                  Vec(b.position-origin).squaredLength()==0.f;
+        retire();
+        expect(stopped && hover && measured(jaw),"solid ground stops wand flight while a stationary spell stays put");
+        log<<"SWEEP kind=47 samples="<<high.samples<<" stride="<<high.firstStride<<" sweep="<<high.firstSweep
+           <<" clearance="<<high.firstBack<<" legacy="<<high.legacyRange<<" legacy_clear="<<high.legacyBack
+           <<" blocked="<<high.blockedMs<<" floor="<<stopped<<" floor_ms="<<earth.blockedMs
+           <<" stationary="<<hover<<" aimed="<<measured(jaw)<<std::endl;
+
+        // Exercise Nova's actual wand beat, school multiplier and flight
+        // shape as well as the untagged Alpha bolt above. Acquire the live
+        // muzzle again before each cast. Never move or pin the target.
+        auto school=[&](int spec,int beat,float speed,const char *label) {
+            if(!enemy())return false;
+            auto &hero=*get(A);
+            const auto comboBefore=hero.m_combo;
+            const auto ability=mage.currentAbility;
+            const auto age=mage.timeSinceAbility;
+            const auto previous=mage.specialization;
+            mage.specialization=spec;
+            const int element=cube::mage::elementOf(mage);
+            combo::startStep(hero,combo::tempoBeat(combo::Wand,element,combo::DirNone,beat,false));
+            const auto start=mage.position;
+            const auto muzzle=head::Reach(*enemy()).snout;
+            BulletPacket bolt,spread[2];
+            bolt.ownerId=A;bolt.home=mage.spawnSlot;bolt.position=start;
+            bolt.projectileType=ProjectileMagic;bolt.element=element;
+            bolt.velocity=Vec(muzzle-start).normalized()*50.f;
+            bolt.sizeInBlocks=.5f;bolt.visualSize=.5f;bolt.knockback=0.f;
+            bolt.damage=before*.045f*combo::shotFactor(hero);
+            const int extra=spellcraft::shapeCast(hero,bolt,spread);
+            hero.m_combo=comboBefore;
+            mage.currentAbility=ability;mage.timeSinceAbility=age;
+            const float hp=enemy()->m_entityData.hp;
+            head::ShotTrace traced{A,subject};
+            head::watch=&traced;
+            w.m_projectiles.push_back(bolt);
+            for(int n=0;n<8 && !traced.ms && !traced.blockedMs && enemy();++n)tick();
+            head::watch=nullptr;retire();
+            mage.specialization=previous;
+            const float amount=enemy()?hp-enemy()->m_entityData.hp:0.f;
+            const float distance=traced.ms?Vec(traced.impact-start).length():0.f;
+            const bool passed=!extra && spellcraft::kindOf(bolt)==combo::SpellBolt &&
+                std::abs(bolt.velocity.length()-speed)<.01f && measured(traced) &&
+                !traced.blockedMs && traced.skull && !traced.body && distance>2.f && amount>0.f;
+            log<<label<<" kind=47 speed="<<bolt.velocity.length()<<" radius="<<bolt.sizeInBlocks
+               <<" travel="<<distance<<" ms="<<traced.ms<<" jaw="<<traced.skull<<" torso="<<traced.body
+               <<" loss="<<amount<<" step="<<traced.firstSweep<<" result="<<passed<<std::endl;
+            return passed;
+        };
+        const bool electric=school(SpecializationElectric,0,112.5f,"ELECTRIC_BOLT");
+        const bool fire=school(SpecializationFire,1,90.f,"FIRE_BOLT");
+        expect(electric && fire,"native fire and electric wand beats reach the moving jaw");
+        mage.classType=job;mage.equipment=gear;
+    }
+    void statusTest() {
+        using affinity::Type;
+        auto &actor=*enemy();
+        auto &hero=*get(A);
+        const auto &data=affinity::profile(k,1);
+        const auto id=actor.m_id;
+        const auto hp=actor.m_entityData.hp;
+        auto &map=w.m_vigil->ailments;
+        affinity::Channel ch;
+        ch.status=Type::Poison;ch.buildup=1000;
+        affinity::landed(w,actor,&hero,ch);
+        const bool immunity=!data.poison && !map.count(id);
+        ch.status=Type::Frost;
+        affinity::landed(w,actor,&hero,ch);
+        ServerUpdates out;
+        std::set<Zone *> changed;
+        affinity::update(w,dt,out,changed);
+        // Vordt is immune to both. A living traveler can be afflicted,
+        // cleansed, exposed again and allowed to recover naturally.
+        const bool cold=!data.frost && !map.count(id) && actor.m_entityData.hp==hp;
+        affinity::afflicted(w,hero,Type::Poison,1000.f);
+        affinity::update(w,dt,out,changed);
+        const auto count=out.hits.size();
+        affinity::cleanse(w,hero,Type::Poison);
+        affinity::update(w,1200,out,changed);
+        const bool cured=count>0 && out.hits.size()==count && !map.count(A);
+        affinity::afflicted(w,hero,Type::Bleed,1000.f);
+        affinity::update(w,dt,out,changed);
+        const bool burst=map.count(A) && out.hits.size()==count+1;
+        affinity::update(w,1200,out,changed);
+        expect(immunity && cold && cured && burst && !map.count(A) && out.hits.size()==count+1,
+               "Vordt immune, traveler poison tick and cure, bleed burst expires");
+        affinity::cleanse(w,hero,Type::Count);
+    }
     void lateArrival(Zone &z) {
         if(!enemy())return;
         const float initial=enemy()->maxHP();
@@ -375,6 +679,7 @@ struct Survey {
         expect(std::abs(enemy()->m_entityData.hp-initial)<.001f,"entrance resists burst");
         frames(2490);
         if(!enemy())return;
+        if(k==2)statusTest();
         tick(A,initial*.031f);
         join(B);stand(B,camp(s));
         for(int i=0;i<int(z.m_objects.size());++i) {
@@ -423,6 +728,8 @@ struct Survey {
         stand(A,camp(s));
         tick(A,initial);
         expect(enemy() && enemy()->m_entityData.hp==hp,"no firing from the fire");
+        if(!enemy())return;
+        if(k==2)arrivalTest();
         if(!enemy())return;
         nearby(*enemy(),A);nearby(*enemy(),B);
         frames(2480);
@@ -583,8 +890,23 @@ struct Survey {
         log<<"ENCOUNTER "<<actorName(tagForVisit)<<" site="<<s<<" kind="<<k<<" slot="<<slot(tagForVisit)<<std::endl;
         join(A);stand(A,post.position+Point(0,4,0));
         expect(approach(post.position+Point(0,0,post.appearance.size[2]*.5f+.1f),A,
-                        post.appearance.size[0]*.5f+2.35f),"safe player approach");
+                        k==47?19.f:post.appearance.size[0]*.5f+2.35f,k==47?9:0),"safe player approach");
+        if(k==0)w.m_vigil->record.story&=~Drawn;
+        if(k==2)vordtArrival(w.m_vigil->record,false);
         post.spawnRadius=radius;frames(140);
+        if(k==0) {
+            expect(enemy() && !concealed(*enemy()) && !phase(w.m_vigil->phases,0) &&
+                   Pose(enemy()->m_entityData.buildingModel)==Pose::Waken &&
+                   enemy()->m_entityData.interactionState==0 &&
+                   !wound(w,*enemy(),get(A),100.f),"Iudex physical and inert before the withdrawal");
+            expect(enemy() && restrained(enemy()->m_entityData) && visit.first.snapshots>0 &&
+                   visit.first.good && restrained(visit.first.guest) && visit.gestures,
+                   "restrained Iudex has a mirrored kneeling pose and no active attack clock");
+            w.m_vigil->record.story|=Drawn;
+            frames(140);
+        }
+        if(k==2)arrivalTest();
+        if(k==47)wyvernTest();
         auto *c=enemy();
         if(!c) {
             expect(false,"spawned from zone");
@@ -881,6 +1203,116 @@ struct Survey {
         }
         post.spawnRadius=0;leave(A);leave(B);w.resetCreatures();w.m_projectiles.clear();
     }
+    // Controlled deliveries at the independent specialist post. Leave both
+    // the smoke/aid test and the traveler's persistent forge order untouched.
+    void deliveries(Creature &caster,Creature &hero) {
+        using affinity::Type;
+        auto &session=w.m_vigil->party[hero.m_id];
+        auto &bag=session.book.bag;
+        const auto savedBag=bag;
+        const int red=session.boost[goods::RedPellet],blue=session.boost[goods::BluePellet];
+        const int embered=session.ember;
+        auto &e=hero.m_entityData;
+        const auto gear=e.equipment;
+        const auto job=e.classType;
+        const auto ability=e.currentAbility;
+        auto &a=caster.m_entityData;
+        const int prior=a.xp;
+        session.ember=0;
+        session.boost[goods::BluePellet]=2000;session.boost[goods::RedPellet]=0;
+        a.xp=fight::Wait;
+        float blueHit=100.f,redHit=100.f,ordinary=100.f,inner=100.f;
+        {
+            const affinity::Origin bolt(&caster,&hero,fight::Hex);
+            affinity::incoming(w,hero,caster,blueHit);
+            a.xp=fight::Slash;
+            session.boost[goods::BluePellet]=0;session.boost[goods::RedPellet]=2000;
+            {
+                const affinity::Origin burn(&caster,&hero,fight::Flame);
+                affinity::incoming(w,hero,caster,redHit);
+            }
+            // After the nesting, Blue still protects from the first bolt.
+            session.boost[goods::BluePellet]=2000;session.boost[goods::RedPellet]=0;
+            affinity::incoming(w,hero,caster,inner);
+        }
+        affinity::incoming(w,hero,caster,ordinary);
+        const bool wards=std::abs(blueHit-78.f)<.001f && std::abs(redHit-78.f)<.001f &&
+            std::abs(inner-78.f)<.001f && std::abs(ordinary-100.f)<.001f;
+        expect(wards,"late magic and burning floor retain their wards across new gestures");
+        a.xp=prior;session.ember=embered;
+        session.boost[goods::RedPellet]=red;session.boost[goods::BluePellet]=blue;
+
+        auto &right=e.equipment.weaponRight,&left=e.equipment.weaponLeft;
+        const auto order=[&](Item &item,int index,int gem,int id) {
+            item=Item();item.category=ItemCategoryWeapon;item.id=static_cast<unsigned char>(id);
+            item.level=5;item.material=ItemMaterialIron;item.modifier=0x3456+index;
+            auto &work=bag.work[index];
+            work=smith::identity(item);work.gem=static_cast<unsigned char>(gem);
+            work.rank=1;work.count=4;
+            for(int j=0;j<4;++j)work.xyz[j][2]=static_cast<signed char>(j+1);
+            smith::apply(item,work);
+        };
+        Readback entity;
+        e.currentAbility=AbilityRightDaggerPierce;
+        order(right,0,goods::Crystal,WeaponDagger);
+        entity.observe(w,hero,true);
+        order(left,1,goods::Lightning,WeaponDagger);
+        e.currentAbility=AbilityLeftDaggerPierce;
+        entity.observe(w,hero,false);
+        const bool mirrored=entity.good && !(entity.guest.equipment!=e.equipment) &&
+            right.spiritCount==4 && left.spiritCount==4 &&
+            entity.guest.currentAbility==AbilityLeftDaggerPierce;
+        const auto resolve=[&](int skill) {
+            float raw=100.f;
+            const affinity::Origin use(&hero,&caster,-1,skill);
+            return affinity::outgoing(w,caster,&hero,raw);
+        };
+        const auto main=resolve(AbilityRightDaggerPierce);
+        const auto off=resolve(AbilityLeftDaggerPierce);
+        float raw=100.f;
+        const auto replicated=affinity::outgoing(w,caster,&hero,raw);
+        left=Item();
+        const auto single=resolve(AbilityLeftSlash);
+        order(left,1,goods::Lightning,WeaponShield);
+        e.currentAbility=AbilityShieldAttack;
+        const bool shield=affinity::native(hero)==Type::Strike &&
+            resolve(AbilityShieldAttack).element==Type::Lightning && resolve(AbilityBlockJab).element==Type::Magic;
+        const bool hands=main.element==Type::Magic && off.element==Type::Lightning &&
+            main.share==.65f && off.share==.60f && replicated.element==off.element &&
+            single.element==main.element && shield;
+        expect(mirrored && hands,"right and offhand forge orders survive the native gear delta");
+
+        // Exercise the same receiver used for signed owner requests. A
+        // later animation may not rewrite a live bolt or retain its tag.
+        e.classType=ClassMage;
+        order(right,0,goods::Crystal,WeaponBracelet);
+        order(left,1,goods::Lightning,WeaponBracelet);
+        e.currentAbility=AbilityFirebolt;
+        affinity::CastTrace receiver;
+        receiver.launch(hero,500);
+        BulletPacket spell;
+        spell.projectileType=ProjectileMagic;affinity::markLeft(spell);
+        e.currentAbility=AbilityBraceletFirebolt;
+        HitPacket request;request.damage=40.f;request.attackerId=hero.m_id;request.targetId=caster.m_id;
+        const int mark=affinity::hand(hero,&spell,AbilityNone);
+        request.supportRayLight=affinity::handFlag(mark);
+        receiver.receive(request,hero,1250);
+        const int held=affinity::takeHand(request);
+        const bool pending=!request.supportRayLight && held==AbilityFirebolt &&
+            resolve(held).element==Type::Lightning;
+        request.supportRayLight=affinity::handFlag(mark);
+        receiver.receive(request,hero,5501);
+        const int stale=affinity::takeHand(request);
+        const bool expired=!request.supportRayLight && stale==AbilityBraceletFirebolt &&
+            resolve(stale).element==Type::Magic;
+        request.supportRayLight=1;receiver.receive(request,hero,1250);
+        const bool lamp=affinity::takeHand(request)==AbilityNone && request.supportRayLight==1;
+        expect(pending && expired && lamp,"paired magic keeps its cast hand and clears request metadata");
+        log<<"DELIVERY kind="<<k<<" spell="<<blueHit<<" floor="<<redHit<<" nested="<<inner
+           <<" normal="<<ordinary<<" hands="<<hands<<" mirror="<<mirrored<<" shield="<<shield
+           <<" pending="<<pending<<" expired="<<expired<<" lamp="<<lamp<<std::endl;
+        bag=savedBag;e.classType=job;e.currentAbility=ability;e.equipment=gear;
+    }
     // One post remains alive through a smoke veil, genuine aid, a guest
     // disconnect and slot reuse, then a pet attack and the finishing blow.
     void specialists(Spawn &post,float radius) {
@@ -895,6 +1327,7 @@ struct Survey {
             nearby(c,A);join(B);nearby(c,B);
             rogue.m_entityData.classType=ClassRogue;
             rogue.m_entityData.equipment.weaponRight=rogue.m_entityData.equipment.weaponLeft=starter::piece(starter::BoneKnife);
+            deliveries(c,rogue);
             Creature::Buff veil;
             veil.type=smoke_cover::Veil;veil.sourceId=A;veil.timeRemaining=800;
             rogue.setBuff(veil);
@@ -1250,11 +1683,11 @@ struct Survey {
             log<<"SUPPLY site=15 coffer="<<claimed<<" count="<<gear.pickedUpItems.size()
                <<" weapon="<<int(archiveWeapon.id)<<" armor="<<int(archiveArmor.category)
                <<" level="<<archiveWeapon.level<<","<<archiveArmor.level
-               <<" flasks="<<b.charges<<std::endl;
+               <<" flasks="<<b.charges<<" chunks="<<int(b.bag.quantity[goods::Chunk])<<std::endl;
             expect(claimed && gear.pickedUpItems.size()==2 && archiveWeapon.level==38 &&
                    archiveArmor.level==38 && archiveWeapon.rarity==ItemRarityPurple &&
                    archiveArmor.rarity==ItemRarityBlue && b.charges==4 && b.upgrades==1 &&
-                   (b.honors&bit(15)) && (b.chests&bit(15)),
+                   (b.honors&bit(15)) && (b.chests&bit(15)) && b.bag.quantity[goods::Chunk]==2,
                    "one actual Archives coffer pays an upgraded visitor blue armor and a purple weapon");
         }
         leave(A);w.resetCreatures();w.m_projectiles.clear();
@@ -1270,6 +1703,7 @@ struct Survey {
         const auto original=v.record;
         const auto priorPhases=v.phases;
         v.record.bosses&=~bit(s);
+        if(s==2)vordtArrival(v.record,true); // Door crossing is checked separately, above.
         v.phases&=~(std::uint64_t(3)<<(2*s));
         v.grace[s]=v.director[s]=v.scene[s]=0;
         tagForVisit=post.questZone[2];subject=post.creatureId;k=kind(tagForVisit);
@@ -1322,13 +1756,21 @@ struct Survey {
                     gear.weaponLeft=archiveWeapon;
                     dress(gear.weaponRight,ItemCategoryWeapon,WeaponSword,ItemRarityBlue);
                 } else gear.weaponRight=archiveWeapon;
+                Item *piece=nullptr;
                 switch(archiveArmor.category) {
-                case ItemCategoryHands:gear.hands=archiveArmor;break;
-                case ItemCategoryShoulder:gear.shoulder=archiveArmor;break;
-                case ItemCategoryFeet:gear.feet=archiveArmor;break;
-                case ItemCategoryChest:gear.chest=archiveArmor;break;
-                default:expect(false,"usable coffer armor slot");break;
+                case ItemCategoryHands:piece=&gear.hands;break;
+                case ItemCategoryShoulder:piece=&gear.shoulder;break;
+                case ItemCategoryFeet:piece=&gear.feet;break;
+                case ItemCategoryChest:piece=&gear.chest;break;
+                case ItemCategoryNeck:piece=&gear.neck;break;
+                case ItemCategoryRing:piece=&gear.ringLeft;break;
                 }
+                if(piece)*piece=archiveArmor;
+                const auto &weapon=archiveWeapon.id==WeaponShield?gear.weaponLeft:gear.weaponRight;
+                const bool matched=piece && !(*piece!=archiveArmor) && !(weapon!=archiveWeapon);
+                expect(matched,"both earned items in their exact equipment slots");
+                log<<"EQUIPPED kind="<<k<<" weapon="<<int(weapon.id)
+                   <<" armor="<<(piece?int(piece->category):-1)<<" exact="<<matched<<std::endl;
             }
         }
         e.hp=hero.maxHP();
@@ -1338,7 +1780,7 @@ struct Survey {
         hero.m_fallStartHeight=float(e.position[2]);
         w.setLocalPlayer(&hero);
         constexpr int frame=20;
-        int lastDrink=-4000,drinks=0;
+        int lastDrink=-4000,drinks=0,sipTime=0,delivered=0;
         const int reserve=earned?archiveFlasks:deliberate?3:0;
         int charges=reserve,lastHit=0,maxGap=0,rimMs=0,reachMs=0,readyMs=0,lockedMs=0;
         int rimRolls=0,prayers=0,interrupts=0;
@@ -1515,6 +1957,7 @@ struct Survey {
                             if(accepted) {
                                 Item flask;flask.category=ItemCategoryConsumable;flask.id=ConsumableLifePotion;
                                 flask.level=short(earned?startLevel:1+4*((startLevel-1)/4));
+                                if(earned){flask.modifier=0x56474631u;sipTime=415;}
                                 e.actionItem=flask;e.currentAbility=AbilityDrink;e.timeSinceAbility=0;
                                 ++drinks;--charges;
                             }
@@ -1582,6 +2025,12 @@ struct Survey {
             const auto parryAt=hero.m_moves.parriedAt;
             w.enterRegions();w.update(frame,&out,nullptr);w.leaveRegions();
             ms+=frame;duelMs+=frame;
+            if(earned) {
+                delivered+=sip(hero,frame,sipTime,goods::Estus,v.party[A].book.bag.strength);
+                if(e.currentAbility==AbilityDrink && e.timeSinceAbility>=e.actionItem.cooldown()) {
+                    e.currentAbility=AbilityNone;e.actionItem=Item{};
+                }
+            }
             if(maneuver) {
                 if(hero.m_moves.parriedAt!=parryAt)++caught;
                 minimum=(std::min)(minimum,hero.m_stamina);
@@ -1602,18 +2051,33 @@ struct Survey {
                     maxGap=(std::max)(maxGap,ms-lastHit);lastHit=ms;
                     ++hits;loss+=h.damage;reported+=h.damage;
                 }
-                if(h.targetId==A && h.attackerId==subject) {
+                if(h.targetId==A && (h.attackerId==subject || (h.attackerId==0 && venom::tick(h)))) {
                     if(firstTaken<0)firstTaken=ms;
                     ++taken;received+=h.damage;reportedIn+=h.damage;peak=(std::max)(peak,h.damage/initial);
                 }
             }
             const float actual=hpStart-(std::max)(0.f,e.hp);
             if(actual<0.f || (drinks && ms-lastDrink<3500 && actual<reportedIn))healing+=reportedIn-actual;
-            else if(reportedIn>0.f)precise&=std::abs(actual-reportedIn)<.01f;
+            else if(reportedIn>0.f) {
+                const bool matched=std::abs(actual-reportedIn)<.01f;
+                precise&=matched;
+                if(!matched) {
+                    log<<"DAMAGE_MISMATCH site="<<s<<" ms="<<ms<<" target="<<A
+                       <<" before="<<hpStart<<" after="<<e.hp<<" lost="<<actual
+                       <<" reported="<<reportedIn;
+                    for(const auto &h:out.hits)if(h.targetId==A)
+                        log<<" hit="<<h.attackerId<<","<<int(h.hitType)<<","<<venom::tick(h)<<","<<h.damage;
+                    log<<std::endl;
+                }
+            }
             if(c) {
                 const float after=enemy()?(std::max)(0.f,enemy()->m_entityData.hp):0.f;
                 if(reported>0) {
-                    precise&=std::abs(hp-after-reported)<.01f;
+                    const bool matched=std::abs(hp-after-reported)<.01f;
+                    precise&=matched;
+                    if(!matched)log<<"DAMAGE_MISMATCH site="<<s<<" ms="<<ms<<" target="<<subject
+                                   <<" before="<<hp<<" after="<<after<<" lost="<<hp-after
+                                   <<" reported="<<reported<<std::endl;
                     fight::Sample next;
                     if(prayer && enemy() && fight::sample(*enemy(),next) && next.move==fight::Stagger)++interrupts;
                 }
@@ -1668,7 +2132,8 @@ struct Survey {
            <<" claim="<<(earned?int(archiveWeapon.id):-1)<<","<<(earned?int(archiveArmor.category):-1)<<std::endl;
         if(earned) {
             const auto &book=v.party[A].book;
-            expect(reserve==4 && book.upgrades==1 && int(book.charges)==charges && charges+drinks==reserve,
+            log<<"SWALLOW drinks="<<drinks<<" restored="<<delivered<<" interrupted="<<drinks-delivered<<std::endl;
+            expect(delivered<=drinks && reserve==4 && book.upgrades==1 && int(book.charges)==charges && charges+drinks==reserve,
                    "reinforced balance persists through actual combat");
         }
         if(!s)expect(!resets,"opening duel retains wounds");
@@ -1684,6 +2149,105 @@ struct Survey {
         post.spawnRadius=0;leave(A);w.resetCreatures();w.m_projectiles.clear();
         v.record=original;v.phases=priorPhases;
         v.grace[s]=v.director[s]=v.scene[s]=0;
+    }
+    // Controlled doses, separate from the real Demon Prince duel. A remote
+    // player's current HP is an unchanged host snapshot until that owner
+    // consumes its packets. Exercise the same health reducer as the client.
+    void statusReceipts() {
+        using affinity::Type;
+        const int previous=k;
+        k=25;
+        struct Case {const char *name;bool poison;float fraction;int accepted;};
+        static constexpr Case cases[]={
+            {"expiry",false,1.f,11}, {"lethal",false,0.f,1},
+            {"stack",true,.010f,2}, {"early",true,.003f,1},
+            {"rejoin",false,1.f,1}
+        };
+        for(bool remote:{false,true})for(const auto &trial:cases) {
+            const auto id=remote?B:A;
+            join(A);
+            if(remote)join(B);
+            auto &hero=*get(id);
+            if(!hero.m_playerData)hero.m_playerData=new Creature::PlayerData;
+            auto &e=hero.m_entityData;
+            const float full=hero.maxHP(),first=full*.015f;
+            // Recreate the 6.58 HP discrepancy independently of AI and RNG.
+            const float start=trial.fraction>0.f?full*trial.fraction:first-6.58f;
+            e.hp=start;
+            const float hostHP=get(A)->m_entityData.hp;
+            const bool expires=trial.accepted==11,lethal=trial.fraction<1.f;
+            const int expected=remote && trial.poison?2:trial.accepted;
+            w.setLocalPlayer(get(A));
+            if(trial.poison)affinity::afflicted(w,hero,Type::Poison,1000.f);
+            affinity::afflicted(w,hero,Type::Toxic,1000.f);
+            std::set<Zone *> changed;
+            int packets=0,accepted=0,echoes=0;
+            float reported=0.f;
+            bool exact=start>0.f && w.m_vigil->ailments.count(id)==1;
+            for(int elapsed=0;elapsed<(expires?12200:dt);elapsed+=dt) {
+                ServerUpdates out,reply;
+                const float before=e.hp;
+                affinity::update(w,dt,out,changed);
+                const int due=elapsed%1000==0 && elapsed<11000?(expires?1:expected):0;
+                exact&=int(out.hits.size())==due;
+                if(remote) {
+                    exact&=before==e.hp && get(A)->m_entityData.hp==hostHP;
+                    w.m_client=true;w.setLocalPlayer(&hero);
+                }
+                float loss=0.f;
+                for(auto h:out.hits) {
+                    const float raw=trial.poison && packets==0?full*.006f:first;
+                    const float spent=(std::min)(raw,(std::max)(0.f,before-loss));
+                    ++packets;
+                    exact&=h.hitType==HitTypeDamage && venom::tick(h) && !h.attackerId &&
+                           h.targetId==id && get(h.targetId)==&hero;
+                    if(remote) {
+                        exact&=std::abs(h.damage-raw)<.01f;
+                        receiveHealth(w,hero,h,reply);
+                    }
+                    exact&=std::abs(h.damage-spent)<.01f;
+                    if(h.damage>0.f)++accepted;
+                    loss+=h.damage;
+                }
+                if(remote){w.setLocalPlayer(get(A));w.m_client=false;}
+                echoes+=int(reply.hits.size());
+                exact&=std::abs(before-e.hp-loss)<.01f;
+                reported+=loss;
+            }
+            const float lost=start-e.hp;
+            exact&=packets==expected && accepted==trial.accepted && echoes==0 &&
+                   std::abs(lost-reported)<.01f && (lethal?e.hp==0.f:e.hp>0.f);
+            if(expires)exact&=!w.m_vigil->ailments.count(id);
+            if(lethal) {
+                // A remote death is visible to the host on its next update.
+                if(!remote)exact&=!w.m_vigil->ailments.count(id);
+                ServerUpdates dead;
+                affinity::update(w,dt,dead,changed);
+                exact&=dead.hits.empty() && !w.m_vigil->ailments.count(id);
+                e.hp=full;
+            }
+            if(!lethal && !expires) {
+                exact&=w.m_vigil->ailments.count(id)==1;
+                w.setLocalPlayer(nullptr);
+                leave(id);
+                join(id);
+                w.setLocalPlayer(get(A));
+            }
+            const float restored=get(id)->m_entityData.hp;
+            ServerUpdates later;
+            affinity::update(w,1200,later,changed);
+            exact&=later.hits.empty() && !w.m_vigil->ailments.count(id) &&
+                   get(id)->m_entityData.hp==restored && (!remote || get(A)->m_entityData.hp==hostHP);
+            log<<"PULSES site="<<s<<" kind="<<k<<" remote="<<remote<<" case="<<trial.name
+               <<" toxic="<<first<<" start="<<start<<" packets="<<packets<<" accepted="<<accepted
+               <<" lost="<<lost<<" reported="<<reported<<" echoes="<<echoes
+               <<" stale="<<later.hits.size()<<" exact="<<exact<<std::endl;
+            expect(exact,"source-zero pulses match the health owner and end with the dose");
+            w.setLocalPlayer(nullptr);
+            if(remote)leave(B);
+            leave(A);
+        }
+        k=previous;
     }
     void dangerousFloor() {
         if(s!=6 && s!=8 && s!=12 && s!=22 && s!=25)return;
@@ -1717,6 +2281,18 @@ struct Survey {
     // real network route are exercised separately in the combined pass.
     void motionClocks() {
         using namespace fight;
+        auto wing=[](int x,int y,int z){return x==1 && y==2 && z==2;};
+        auto ray=[&](Vec eye,Vec end){return head::occupied(eye,end,5,5,5,wing);};
+        const bool geometry=ray({1.5f,-3.f,2.5f},{1.5f,12.f,2.5f}) &&
+            ray({1.5f,2.5f,2.5f},{1.5f,-2.f,2.5f}) && ray({0.f,1.f,1.f},{4.f,5.f,5.f}) &&
+            !ray({1.5f,-3.f,2.5f},{1.5f,1.5f,2.5f}) &&
+            !ray({3.f,-3.f,2.5f},{3.f,12.f,2.5f}) &&
+            !ray({1.5f,2.5f,2.5f},{1.5f,2.5f,2.5f});
+        bool visible=head::opacity(0)==1.f;
+        for(unsigned mask=1;mask<32;++mask)
+            visible&=head::opacity(mask)>=.25f && head::opacity(mask)<1.f;
+        expect(geometry && visible,"foreground voxels, wing gaps and solid enemies past the traveler");
+        log<<"FOREGROUND rays=6 masks=32 geometry="<<geometry<<" visible="<<visible<<std::endl;
         int paths=0,hits=0,airborne=0;
         const bool edge=edgeSweep(paths,hits,airborne);
         log<<"EDGE paths="<<paths<<" contacts="<<hits<<" airborne="<<airborne<<" valid="<<edge<<std::endl;
@@ -1824,6 +2400,8 @@ struct Survey {
            w.m_vigil->record.bosses || w.m_vigil->record.gates)return 8;
         const auto began=Clock::now();
         motionClocks();
+        attentionAndAffinities();
+        flaskChecks();
         // Set passage flags in this disposable encounter fixture. The separate
         // story survey requires actual choices and interactions on each route.
         w.m_vigil->record.story=~(Contraption|Mimic|Bridge|End);
@@ -1920,6 +2498,7 @@ struct Survey {
                 }
             }
             dangerousFloor();
+            if(i==25)statusReceipts();
             if(i==1 || i==15) {
                 auto *goods=ownerOf(tag(i,i==1?Shard:Coffer));
                 if(goods)provisions(*goods);

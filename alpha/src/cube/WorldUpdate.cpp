@@ -66,6 +66,9 @@
 #include "cube/VigilRuntime.h"
 #include "cube/VigilCombat.h"
 #include "cube/VigilCombatPlan.h"
+#include "cube/VigilReach.h"
+#include "cube/VigilDelivery.h"
+#include "cube/VigilSip.h"
 #include "cube/VigilRoster.h"
 #include "DepthRun.h"
 #include "cube/WollayScar.h"
@@ -1536,8 +1539,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (!incoming->hits.empty()) {
             if (m_client)
                 outgoing->hits.clear();
-            for (std::list<HitPacket>::iterator hit = incoming->hits.begin(); hit != incoming->hits.end(); hit++)
-                applyHit(*hit, outgoing, &changedZones);
+            for (std::list<HitPacket>::iterator hit = incoming->hits.begin(); hit != incoming->hits.end(); hit++) {
+                if(!m_client && m_vigil && hit->supportRayLight>=128) {
+                    const int ability=vigil::affinity::takeHand(*hit);
+                    const vigil::affinity::Origin incomingHand(creatureByID(hit->attackerId),
+                        creatureByID(hit->targetId),-1,ability);
+                    applyHit(*hit,outgoing,&changedZones);
+                } else applyHit(*hit, outgoing, &changedZones);
+            }
         }
         std::list<BuffPacket> &buffs = incoming->buffs;
         if (!buffs.empty()) {
@@ -1549,6 +1558,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                    vigil::marked(recipient->m_entityData.questZone[2])) {
                     auto *source=creatureByID(buff->sourceId);
                     if(!source || buff->buff.sourceId!=buff->sourceId ||
+                       !vigil::affinity::acceptsVenom(*recipient,source) ||
                        vigil::wound(*this,*recipient,source,1.f)<=0.f)continue;
                 }
                 recipient->setBuff(buff->buff);
@@ -2360,6 +2370,12 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     const int district=vigil::area(wideTag);
                     const bool idle=!vigil::awakened(m_vigil->record,district);
                     const bool hidden=vigil::subordinate(wideTag) || (idle && district!=0);
+                    if(district==0 && idle && !hidden) {
+                        auto &body=creature->m_entityData;
+                        body.speechExpression=0;body.interactionState=0;
+                        body.xp=vigil::fight::Rise;body.rotation[2]=0.f;
+                        body.attackRotation={0.f,1.f,0.f};
+                    }
                     if(hidden || idle)creature->m_entityData.buildingModel=static_cast<unsigned char>(
                         hidden?vigil::Pose::Dormant:vigil::Pose::Waken);
                 }
@@ -2455,6 +2471,11 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             if (creature->m_combatLayerMs <= 0) {
                 creature->m_combatLayerMs = 230 + int(unsigned(creature->m_id) % 97u);
                 creature->m_combatAboveTravelers = fightAboveTravelers(*creature, players);
+                if(creature->m_combatAboveTravelers && vigil::head::wyvern(*this,*creature))
+                    for(auto *p:players)if(p && p->m_entityData.hp>0.f &&
+                       vigil::head::visible(*this,*creature,p->sightPosition())) {
+                        creature->m_combatAboveTravelers=false;break;
+                    }
             }
             if (creature->m_combatAboveTravelers) continue;
         } else {
@@ -2559,6 +2580,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             Interaction &interaction = *it2;
             // Handle a prepaid purse drop before dialogue/action locks can
             // discard it. Placement always comes from the host, never the packet.
+            if(interaction.type==InteractionDrop &&
+               (vigil::goods::personal(interaction.item)||vigil::goods::worked(interaction.item)))continue;
             if(interaction.type==InteractionDrop && (interaction.item.category==ItemCategoryCoin ||
                interaction.item.category==ItemCategoryPlatinumCoin || interaction.homeRevision==coin_drop::Payment)) {
                 Item coins;
@@ -5171,11 +5194,15 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 spell.velocity[2]+=4.8f;
             }
             if(spell.element==ElementElectric) spell.visualSize*=.59f;
+            const bool leftBracelet=m_vigil && vigil::affinity::leftCast(ability) &&
+                                    vigil::affinity::bracelets(*creature);
             for (int i = 0; i < spreadCount; ++i) {
                 m_projectiles.push_back(spread[i]);
+                if(leftBracelet)vigil::affinity::markLeft(m_projectiles.back());
                 outgoing->projectiles.push_back(spread[i]);
             }
             m_projectiles.push_back(spell);
+            if(leftBracelet)vigil::affinity::markLeft(m_projectiles.back());
             if (charge > 0.0f) {
                 mana -= charge;
                 if (0.0f > mana)
@@ -5286,7 +5313,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 // Patch 748 (Venom.h): a tick is a hit of its own, so no armour, resistance, block or roll
                 // stands between the poison and the health it eats (it went through attackCreature as its
                 // source's magical blow, and a tick that small always came to nothing). The Antidote ends it.
-                if (venom::immune(*creature)) {
+                if (venom::immune(*creature) ||
+                    (m_vigil && !vigil::affinity::acceptsVenom(*creature,creatureByID(buff.sourceId)))) {
                     buff.timeRemaining = 0;
                     expired.push_back(it2);
                     break;
@@ -5422,7 +5450,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         }
         // Drinking or eating heals and regenerates in 200 ms steps over the item's cooldown (half as much
         // for computer creatures).
-        if (((!m_client && creature->m_entityData.hostilityType != HostilityPlayer) || creature == m_localPlayer) &&
+        const auto &drinkItem=creature->m_entityData.actionItem;
+        const bool flaskAction=m_vigil && creature->m_entityData.currentAbility==AbilityDrink &&
+            (vigil::flask(drinkItem,false) || vigil::flask(drinkItem,true));
+        if (!flaskAction && ((!m_client && creature->m_entityData.hostilityType != HostilityPlayer) || creature == m_localPlayer) &&
             (creature->m_entityData.currentAbility == AbilityDrink ||
              creature->m_entityData.currentAbility == AbilityEat)) {
             Item &item = creature->m_entityData.actionItem;
@@ -7550,7 +7581,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     target->m_id == attacker->m_petId)
                     continue;
                 plasma::Vector<3, float> off(target->m_entityData.position - projectile.position);
-                if (off.squaredLength() > 16.0f)
+                if (off.squaredLength() > 16.0f && !vigil::head::contact(*this,*target,projectile.position,4.f))
                     continue;
                 plasma::Vector<3, float> zapPush = off;
                 zapPush[2] = 0.0f;
@@ -7580,9 +7611,19 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     continue;
                 plasma::Vector<3, Fixed> &position = target->m_entityData.position;
                 // Half-open boxes; long and posed bodies by their drawn extent (BodyReach.h).
-                if (!inRange(projectile.position, position, true, 200.0f) ||
-                    !body_reach::touches(*target, projectile.position, projectile.sizeInBlocks))
+                const bool highWall=vigil::head::wyvern(*this,*target);
+                const bool torso=highWall?vigil::head::torso(*target,projectile.position,projectile.sizeInBlocks):
+                    body_reach::touches(*target,projectile.position,projectile.sizeInBlocks);
+                if (!(torso && inRange(projectile.position,position,true,200.f)) &&
+                    !(highWall && vigil::head::contact(*this,*target,projectile.position,projectile.sizeInBlocks)))
                     continue;
+#ifdef CUBE_SERVER
+                if(auto *t=vigil::head::watch; t && highWall && projectile.projectileType==ProjectileMagic &&
+                   t->source==projectile.ownerId && t->target==target->m_id) {
+                    t->impact=projectile.position;t->ms=projectile.currentTime;t->body=torso;
+                    t->skull=vigil::head::contact(*this,*target,projectile.position,projectile.sizeInBlocks);
+                }
+#endif
                 // A rolling target dodges.
                 if (target->m_entityData.rollTime != 0) {
                     if (attacker)
@@ -7680,6 +7721,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                             isHostile(attacker, target) && (float)rand() / float(RAND_MAX) < spellcraft::arcChance(projectile) &&
                             spellcraft::arcOn(*this, projectile, *target, attacker, spark, 0.5f)) {
                             m_projectiles.push_back(spark);
+                            if(m_vigil && vigil::affinity::fromLeft(projectile))vigil::affinity::markLeft(m_projectiles.back());
                             outgoing->projectiles.push_back(spark);
                         }
                     }
@@ -7689,6 +7731,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     if (attacker && attacker == m_localPlayer && isHostile(attacker, target) &&
                         spellcraft::chainOn(*this, projectile, *target, attacker, arc)) {
                         m_projectiles.push_back(arc);
+                        if(m_vigil && vigil::affinity::fromLeft(projectile))vigil::affinity::markLeft(m_projectiles.back());
                         outgoing->projectiles.push_back(arc);
                     }
                     if (projectile.slowedTime > target->m_entityData.slowedTime)
@@ -7738,7 +7781,15 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     }
                 }
             }
+#ifdef CUBE_SERVER
+            auto *trace=vigil::head::watch;
+            if(trace && (finished || trace->source!=projectile.ownerId || projectile.projectileType!=ProjectileMagic))
+                trace=nullptr;
+#endif
             if (!returning && (getBlock(x, y, z, 0).isSolid() || window_panes::pane(getBlock(x, y, z, 0)))) {
+#ifdef CUBE_SERVER
+                if(trace)trace->solid=getBlock(x,y,z,nullptr).isSolid();
+#endif
                 if(!finished && !m_client && projectile.projectileType==ProjectileArrow) {
                     const auto prior=position-plasma::Vector<3,Fixed>(stride);
                     const float dist=stride.length();
@@ -7748,9 +7799,22 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 position -= plasma::Vector<3, Fixed>(stride);
                 blocked = true;
             } else if(!returning && projectile.velocity.squaredLength()>.000001f) {
-                float travel = projectile.velocity.length() * seconds;
+                // The ray ends at the start of this substep. A full frame's
+                // reverse ray on a rising bolt can reach dirt behind the wand.
+                const float frameDistance=projectile.velocity.length()*seconds;
+                const bool flying=m_vigil && projectile.projectileType==ProjectileMagic && !fuse &&
+                                  !waiting && stride.squaredLength()>0.f;
+                const float travel=flying?stride.length():frameDistance;
                 const auto reverse=-projectile.velocity.normalized();
                 const float back=rayLength(position,reverse,travel,false,true);
+#ifdef CUBE_SERVER
+                if(trace && ++trace->samples==1) {
+                    trace->firstStride=plasma::Vector<3,float>(plasma::Vector<3,Fixed>(stride)).length();
+                    trace->firstSweep=travel;trace->firstBack=back;
+                    trace->legacyRange=frameDistance;
+                    trace->legacyBack=rayLength(position,reverse,frameDistance,false,true);
+                }
+#endif
                 if (travel > back) {
                     if(!finished && !m_client && projectile.projectileType==ProjectileArrow) {
                         const auto last=position+plasma::Vector<3,Fixed>(reverse*(back+.035f));
@@ -7763,6 +7827,9 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     position -= plasma::Vector<3, Fixed>(stride);
                 }
             }
+#ifdef CUBE_SERVER
+            if(trace && blocked)trace->blockedMs=projectile.currentTime;
+#endif
             // Patch 754: the traveler's own shot stopping against a cracked wall is a blow on it (CrackedWalls.h).
             if (blocked && !finished && attacker && attacker == m_localPlayer)
                 cracked_walls::shot(*this, *attacker, position, stride, projectile.powered != 0,
@@ -7837,13 +7904,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     plasma::Vector<3, float> &size = target->m_entityData.appearance.size;
                     plasma::Vector<3, Fixed> &position = target->m_entityData.position;
                     // Half-open boxes.
-                    if (!(projectile.position[0] + burstReach >= position[0] - size[0] * 0.5f) ||
+                    if ((!(projectile.position[0] + burstReach >= position[0] - size[0] * 0.5f) ||
                         !(projectile.position[1] + burstReach >= position[1] - size[1] * 0.5f) ||
                         !(projectile.position[2] + burstReach >= position[2] - size[2] * 0.5f) ||
                         !(projectile.position[0] - burstReach < position[0] + size[0] * 0.5f) ||
                         !(projectile.position[1] - burstReach < position[1] + size[1] * 0.5f) ||
                         !(projectile.position[2] - burstReach < position[2] + size[2] * 0.5f) ||
-                        !inRange(projectile.position, position, true, 200.0f))
+                        !inRange(projectile.position, position, true, 200.0f)) &&
+                        !vigil::head::contact(*this,*target,projectile.position,burstReach))
                         continue;
                     if (target->m_entityData.rollTime != 0 && attacker) {
                         attacker->m_dodgingCreatures.insert(target->m_id);

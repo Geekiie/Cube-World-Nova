@@ -85,10 +85,24 @@ int height(int i,const Ways &ways,int x,int y) {
     if(hasBoss(i)&&court(x,y))return z;
     if(i==18 && y<=-44 && y>=-52 && x>=35 && x<=49)return z+8;
     if(i==1&&abs(x+41)<=4&&y>=18&&y<=49)return z+clamp(49-y,0,13);
+    if(i==1&&abs(x+4)<=6&&y>=6&&y<=33)return z+14;
+    if(i==1&&abs(x+4)<=5&&y>=-6&&y<=5)return z+4;
+    if(i==1&&abs(x+4)<=5&&y>=34&&y<=38)return z;
     if(i==15&&abs(x-42)<=9&&y>=9&&y<=47)return z+clamp(47-y,0,16);
     if(i==25&&gallery(i,x,y)>=0)return z+gallery(i,x,y);
     const Trace v=chart(i).read(x,y);
     if(v.edge<=0)return v.h;
+#include "VigilLandLateHeight.inl"
+    if(i==0&&x>=-197&&x<=-62&&y>=272&&y<360) {
+        // The lizard has a real hollow, with a lip above the clear
+        // wading floor and a curtain of eroded crags on the far side.
+        int wall=int(std::sqrt(float(sq(x+112)+sq(y-314))))-16;
+        if(v.edge<10)wall=min(wall,int(v.edge));
+        int bed=v.edge<10?int(v.h)-v.edge:z+4;
+        int out=clamp(359-y,0,16);
+        int bank=bed+min(33,max(0,wall)*(wall>6?3:2))+fold(x,y,11,69)/14;
+        if(v.edge<10||wall<=19)return (bank*out+relief(i,x,y)*(16-out))/16;
+    }
     if(i==0&&x>=-229&&x<=-163&&y>=243&&y<=329) {
         // Cup the silt between two low banks, then fall toward the
         // ravine. The cliff lookout opens much later on the west side.
@@ -100,6 +114,20 @@ int height(int i,const Ways &ways,int x,int y) {
             if(v.edge<7)lip=min(lip,int(v.h)+min(3,int(v.edge)));
             return (lip*(441-k*k)+relief(i,x,y)*k*k)/441;
         }
+    }
+    if(i==2) {
+        // The banner looks over a void to the valley. The other side
+        // of this chamber is a steep rise through inhabited battlements.
+        if(y<=-86&&x>=-85&&x<=73&&y>=-237) {
+            const int d=abs(x)+max(0,-y-111);
+            int h=max(5,z-86+fold(x,y,27,72)/5);
+            if(d<15&&y>=-118)return z-min(5,max(0,d-10));
+            if(d<26&&y>=-124)return z-12-max(0,d-15)*3;
+            return h;
+        }
+        if(y>=-86&&y<=-5&&a<=38)return z;
+        if(v.edge<8&&v.kind==Wall)return v.h-v.edge-min(53,int(v.edge)*7);
+        if(v.edge<8&&v.kind==Roof)return v.h-v.edge-3*v.edge;
     }
     if(i==10&&x>=-31&&x<=35&&y>=138&&y<=226) {
         // Between the grand staircases the retaining wall descends in
@@ -132,7 +160,11 @@ int height(int i,const Ways &ways,int x,int y) {
         if(!t)return z;
         if(t<26)return (z*(26-t)+relief(i,x,y)*t)/26;
     }
-    if(i==1&&x>=-64&&x<=73&&y>=-94&&y<=81)return z;
+    if(i==1&&x>=-64&&x<=73&&y>=-94&&y<=81) {
+        int h=z+shrineGrade(x,y);
+        if(v.edge<8&&abs(x+4)>6)h=clamp(h,int(v.h)-2*v.edge,int(v.h));
+        return h;
+    }
     if(i==28&&b<=84&&a<=47&&y< -12)return z;
     if(v.edge<11) {
         if(v.kind==Crypt)return v.h-v.edge+clamp(3*int(v.edge),0,15);

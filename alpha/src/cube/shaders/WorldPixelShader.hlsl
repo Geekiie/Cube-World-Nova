@@ -14,6 +14,10 @@
 // edge fade, w the cube's scale (1 / its farthest distance).
 float4 shadowParams : register(c10);
 float4 shadowQuality : register(c11);
+// The short, authored horizon can fall in front of the cloud layer. Fade
+// through to the sky already painted there instead of replacing it with
+// the gradient mixed into the opaque surface. c12 and c13 are shadow axes.
+float4 backdrop : register(c14);
 sampler2D sunShadow : register(s4);
 samplerCUBE pointShadow : register(s5);
 
@@ -93,8 +97,9 @@ float4 main(PixelInput input) : COLOR0
     float3 horizon = 0.2 * skyColor1.rgb + 0.8 * fogColor.rgb;
     sky = lerp(horizon, sky, horizonAmount);
     float3 color = lerp(base, fogColor.rgb, fogAmount * 0.75);
-    color = lerp(color, sky, skyAmount);
+    float through = skyAmount * backdrop.x;
+    color = lerp(color, sky, skyAmount - through);
     if (shininess > 0)
         color *= shimmer;
-    return float4(color, alpha);
+    return float4(color, alpha * (1 - through));
 }

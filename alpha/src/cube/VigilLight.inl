@@ -1,6 +1,6 @@
 // Inside the world pass, ahead of Nova's existing temporal light smoothing.
 // Horizon, zenith and bounce keep the silhouettes readable even beneath the vaults.
-if(m_world.m_vigil&&!m_mapOpen&&!m_drawPlayerOnly&&!underwater) {
+if(m_world.m_vigil&&!m_drawPlayerOnly&&!underwater) {
     const int district=vigil::where(viewer);
     const auto &v=*m_world.m_vigil;
     struct Wash {unsigned horizon,zenith,key,ground;};

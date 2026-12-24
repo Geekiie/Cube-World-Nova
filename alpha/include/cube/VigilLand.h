@@ -37,7 +37,7 @@ constexpr Pad campPad(int i) {
 }
 constexpr Pad coffer(int i) {
     constexpr Pad chest[Count]={
-        {135,219},{-42,-124},{-275,139},{146,14},{-219,117},
+        {-90,300},{-42,-124},{-275,139},{146,14},{-219,117},
         {197,-91},{179,144},{-167,53},{193,144},{-213,14},
         {162,-59},{126,-112},{-97,-206},{218,126},{-241,83},
         {207,15},{57,-218},{145,211},{239,5},{-180,114},
@@ -57,7 +57,7 @@ constexpr Pad relic(int i) {
 }
 constexpr Pad npc(int i,int k) {
     if(i==1) {
-        constexpr Pad hall[]={{5,49},{0,-68},{68,15},{-66,-22},{21,-16},{-4,22},{68,15}};
+        constexpr Pad hall[]={{5,49},{0,-68},{68,15},{-66,-22},{21,-16},{-17,28},{68,15}};
         return unsigned(k)<7?hall[k]:hall[0];
     }
     switch(i) {
@@ -126,9 +126,14 @@ constexpr Pad brazier(int n) {
     return n==0?Pad{-199,144}:n==1?Pad{126,149}:Pad{-172,-89};
 }
 constexpr Pad throne(int n) {
-    constexpr Pad seats[]={{-30,34},{-17,28},{9,28},{22,34}};
+    constexpr Pad seats[]={{-30,34},{9,28},{22,34},{-4,22}};
     return seats[n];
 }
+constexpr int throneRise(int n) {
+    constexpr int step[]={7,10,8,14};
+    return step[n];
+}
+constexpr Pad vordtDoor() {return {0,-84};}
 constexpr Pad bossFire(int i) {
     constexpr Pad hearths[]={
         {0,-47},{0,-46},{-5,-57},{6,-52},{-9,-43},
@@ -143,7 +148,7 @@ constexpr Pad bossFire(int i) {
 }
 constexpr Pad portal(int i) {
     switch(i) {
-    case 2:return {19,-87};
+    case 2:return {0,-111};
     case 5:return {-108,141};
     case 11:return {77,-153};
     case 13:return {-77,-174};

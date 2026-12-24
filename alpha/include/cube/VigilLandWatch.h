@@ -6,7 +6,7 @@ struct Post {int x,y,yaw,z=0;};
 constexpr Post marks[30][21]={
  // Water hollow, lower pool, grave steps, bow on ledge, lizard recess.
  {{-211,281,0},{-175,237,0},{-140,210,-90},{-84,204,90},{-100,154,-90},{-144,161,90},
-  {-91,69,90},{-25,80,90},{69,193,90},{17,-132,0},{58,-161,0}},
+  {-91,69,90},{-25,80,90},{-112,314,90},{17,-132,0},{58,-161,0}},
  {{-142,122,0}},
  // High Wall. Ramparts, kennel stair, cell patrol, rooftop mutation,
  // winged court, chapel knights and the drake above the return.

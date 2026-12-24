@@ -176,20 +176,7 @@ void Plan::campDetails() {
         for(int t=-21;t<20;t+=4)grave(x+8+t/7,y+t,5+t%3,t%2);
         for(int a=0;a<4;++a)ridge(x+27+a*6,y+9+a*5,12,17+a*6,a);
     }
-    if(i==1) {
-        for(int n=0;n<4;++n) {
-            auto q=throne(n);
-            if(contains(q.x,q.y))box(q.x,q.y,-1,3,1,1,glaze(p.wall,p.edge));
-        }
-        return;
-    }
-    // Each hearth sits in material from its immediate surroundings.
-    for(int a=-5;a<=5;++a)for(int b=-4;b<=4;++b) {
-        int d=sq(a)+sq(b);
-        if(d<7||d>16+int(grain(a,b,i)%6))continue;
-        int z=level(x+a,y+b);
-        dot(x+a,y+b,z-1,d>15?p.wall:glaze(p.rock,p.ground),BlockRock);
-    }
+    if(i==1)return;
     if(i==4)oakTree(x-21,y+9,19,0x8e703e);
     if(i==6)oakTree(x-20,y-18,29);
     if(i==16)oakTree(x+6,y-23,17,0x52725c);
@@ -220,6 +207,8 @@ void Plan::lanterns() {
         int pitch=roof?18:high?33:23;
         for(int n=0;n<=len;++n) {
             int x=a.x+dx*n/len,y=a.y+dy*n/len;
+            if(i==1&&abs(x)<80&&y<105)continue;
+            if(i==2)continue; // contiguous curtain, not individual stroke railings
             if(!contains(x,y,stroke.r+11)||max(abs(x),abs(y))>=337 || court(x,y))continue;
             bool check=n%pitch==pitch/2;
             if(!check&&!high&&!timbered)continue;
@@ -266,7 +255,8 @@ void Plan::lanterns() {
                         box(u,v,min(floor-16,z-24),1,1,z-min(floor-16,z-24)+1,p.rock);
                     if(check && (i==9||i==11||i==27||i==14||i==12)) {
                         post(u,v,z,z+6,iron);
-                        box(u,v,z+6,1,1,2,brass);
+                        if(i==9)post(u,v,z+6,z+7,glaze(iron,brass));
+                        else box(u,v,z+6,1,1,2,brass);
                         dot(u,v,z+8,candle);light(u,v,z+8,i==9);
                     }
                 } else if(open&&check) {

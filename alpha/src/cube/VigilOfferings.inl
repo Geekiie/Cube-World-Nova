@@ -2,6 +2,9 @@
 // by the same host record as the interaction, point light and sound.
 if(m_world.m_vigil && m_cubeSprite && vigil::fixture(object->unused38)) {
     const int t=object->unused38,i=vigil::area(t),k=vigil::slot(t);
+    // Prompt-only trigger volumes never fall back to a stock lever,
+    // altar, cloned inventory model or shortcut marker.
+    if(!vigil::represented(i,k))continue;
     if(vigil::hearth(k)) {
         const auto &record=m_world.m_vigil->record;
         const bool bare=i==1&&k==vigil::Flame&&!(record.story&vigil::Kindled);
@@ -80,8 +83,8 @@ if(m_world.m_vigil && m_cubeSprite && vigil::fixture(object->unused38)) {
         continue;
     }
     // Loot glints independently of the stock chest or campfire models.
-    const bool find=k==vigil::Find||k==vigil::Shard;
-    const auto item=vigil::groundItem(i,k);
+    const bool find=vigil::pickup(k);
+    const auto item=find?vigil::objectId(vigil::pickId(*m_world.m_vigil,i,k)):vigil::groundItem(i,k);
     const bool special=item!=vigil::Relic::Total;
     if(special) {
         if(distanceSquared<(find?94.f:112.f)*(find?94.f:112.f)) {
@@ -91,11 +94,9 @@ if(m_world.m_vigil && m_cubeSprite && vigil::fixture(object->unused38)) {
             const float lift=find?.28f+.09f*std::sin(time*2.5f):.04f;
             base.translate(float(at[0]+m_drawOriginX),float(at[1]+m_drawOriginY),float(at[2])+lift);
             const auto id=item;
-            const float height=find?1.28f:id==vigil::Relic::Bell?4.2f:id==vigil::Relic::Egg?3.3f:
-                id==vigil::Relic::Coil?2.35f:id==vigil::Relic::Standard||id==vigil::Relic::Envoy?3.7f:2.3f;
-            if(auto *mesh=vigil::model(*this,id)) {
+            const float height=find?1.28f:id==vigil::Relic::Bell?4.2f:id==vigil::Relic::Egg?3.3f:2.3f;
+            if(auto *mesh=find&&!vigil::pickupModel(i,k)?nullptr:vigil::model(*this,id)) {
                 auto matrix=base;matrix.rotateZ(find?time*32.f:23.f);
-                if(id==vigil::Relic::Coil)matrix.rotateY(-12.f);
                 float scale=height/float(mesh->sizeZ());
                 matrix.scale(scale,scale,scale);
                 matrix.translate(-.5f*mesh->sizeX(),-.5f*mesh->sizeY(),id==vigil::Relic::Ash?-3.5f:0.f);

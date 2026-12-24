@@ -19,7 +19,8 @@ void Plan::verges() {
             if(!contains(a,b,c.r+28)||max(abs(a),abs(b))>338)continue;
             if(hasBoss(i)&&sq(a)+sq(b+48)<sq(37))continue;
             if(i==1&&abs(a)<76&&b<104)continue;
-            if(i==0&&sq(a+220)+sq(b-285)<sq(22))continue;
+            if(i==0&&(sq(a+220)+sq(b-285)<sq(22)||sq(a+112)+sq(b-314)<sq(25)))continue;
+            if(i==2&&abs(a)<=36&&b<=-5&&b>=-120)continue;
             if(i==3&&sq(a+46)+sq(b-163)<sq(14))continue;
             if(i==9&&abs(a+51)<17&&b>=161&&b<=265)continue;
             const int floorZ=level(a,b);
@@ -32,6 +33,10 @@ void Plan::verges() {
                 if(protectedWalk(x,y)||scars(i,x,y))continue;
                 int z=level(x,y),h=int(g/11%6);
                 if(tunnel) {
+                    // A small turning space before the narrow grate or
+                    // the descending chamber should stay clear at eye level.
+                    if(i==11&&(sq(x-100)+sq(y-39)<144||sq(x-237)+sq(y+139)<144))continue;
+                    if(i==28&&w<8)continue;
                     // Recessed ossuary shelves and entrance pilasters.
                     if(g%3==0)continue;
                     if(abs(z-floorZ)>5)continue;
@@ -57,6 +62,14 @@ void Plan::verges() {
                     if(h<3)continue;
                     int tx=a+3*u/2,ty=b+3*v/2,ground=level(tx,ty);
                     if(c.kind==Root) {
+                        if(i==22||i==25) {
+                            // Bands of bark interleave down the span.
+                            int px=tx+u/2,py=ty+v/2;
+                            const RGB bark=glaze(twig,0x946046,g%3);
+                            beam(x,y,floorZ-4,tx,ty,floorZ-3+h,bark,1,BlockTree);
+                            beam(tx,ty,floorZ-3+h,px,py,floorZ-5+h,bark,0,BlockTree);
+                            beam(px,py,floorZ-5+h,px+u/2,py+v/2,min(ground,floorZ-8),twig,0,BlockTree);
+                        }
                         beam(a,b,floorZ-3,tx,ty,floorZ-4+h,twig,1,BlockTree);
                         beam(tx,ty,floorZ-4+h,tx+u,ty+v,min(floorZ-7,ground),timber,1,BlockTree);
                         if(snow)post(tx,ty,floorZ+h-3,floorZ+h-3,0xd7e3ef,BlockSnow);
@@ -112,9 +125,31 @@ void Plan::verges() {
                         } else {
                             int stems=int(grain(tx,ty)%(i==26||i==4?3:4));
                             RGB shade=glaze(leaf,stems%2?0xaf9c64:0x314037);
+                            if(i==3) {
+                                // Both grave paths crest here. Keep the inner turn
+                                // trampled and the outer brush below a duellist's eyes.
+                                const int bend=sq(tx+191)+sq(ty+103);
+                                if(bend<sq(10))continue;
+                                if(bend<sq(19))stems=1;
+                            }
+                            if(i==12||i==16||i==25) {
+                                // Short, splayed tufts varying with the
+                                // depth of the marsh instead of tall posts.
+                                const unsigned tuft=grain(tx/3,ty/3,43);
+                                if(tuft%5==0)continue;
+                                dot(tx,ty,q,glaze(shade,leaf,tuft%4),BlockLeaves);
+                                if(stems==3&&tuft%3==2)
+                                    dot(tx,ty,q+1,glaze(shade,0x987e55),BlockLeaves);
+                                continue;
+                            }
+                            if(i==26) {
+                                if(stems==1||k%3==0)
+                                    dot(tx,ty,q,k%4?0xece3c9:0x9583ae,BlockLeaves);
+                                else dot(tx,ty,q,shade,BlockLeaves);
+                                continue;
+                            }
                             post(tx,ty,q,q+stems/2,shade,BlockLeaves);
-                            if(i==26&&stems==1)dot(tx,ty,q+1,k%4?0xecdcb9:0xe7bfaa,BlockLeaves);
-                            else if(mire&&stems==3)dot(tx,ty,q+2,0x9f9252,BlockLeaves);
+                            if(mire&&stems==3)dot(tx,ty,q+2,0x9f9252,BlockLeaves);
                             if(i==17&&k%3==0)dot(tx,ty,q,0x8d8b90,BlockRock);
                             if(i==4&&k%3==1)dot(tx,ty,q,k%2?0xad7437:0x885037,BlockLeaves);
                         }
@@ -128,10 +163,9 @@ void Plan::verges() {
                 } else if(c.kind==Ash||c.kind==Cloud||i==29) {
                     if(c.kind==Cloud)continue;
                     if(g%7==2&&i!=29)rock(x,y,3+h%3,2+h/2,-s);
-                    if(i==20&&g%2&&!ceremony(x,y)) {
-                        beam(x,y,z,x+s,y,z+4,glaze(iron,ash));
-                        beam(x+s-1,y,z+4,x+s+1,y,z+4,brass);
-                        post(x+s,y,z+5,z+6,timber);
+                    if(i==20&&!ceremony(x,y)) {
+                        if(g%11==1||g%11==4)kilnBlade(*this,x,y,g%13==4);
+                        else if(g%4==1)dot(x,y,z-1,g%9?0x77493d:0xb05845,BlockRock);
                     }
                     if(i==24&&g%4==1)beam(x,y,z,x+5*s,y-3,z+h+3,p.wall,1);
                 } else if(g%4!=0) {

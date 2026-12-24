@@ -276,7 +276,9 @@ struct Plan {
                           plasma::Vector<3,float>(.98f,.55f,.22f);
         zone.m_plants.push_back(lamp);
     }
+    void brace(int x,int y,int bottom,int top,int radius);
     void pillar(int x,int y,int z,int h,int r) {
+        if(i>=11)brace(x,y,z,z+h-1,r);
         for(int k=0;k<h;++k) {
             bool band=k==1 || k==h-3 || k==h-1;
             const int w=r+(k<2 || k>=h-3);
@@ -315,15 +317,25 @@ struct Plan {
     void hall(int x,int y,int w,int l,int h,bool damaged,bool ice=false);
     int level(int x,int y) const{return height(i,ways,x,y)-site.z-bias;}
     void roads();
+    void receivers();
+    void shrineFurniture();
+    void support();
     void fixtures();
     void horizons();
     void frontiers();
+    void earlyDistricts();
+    void earlyDetails();
     void ruins();
     void mountains();
     void lanterns();
     void verges();
     void handwork();
+    void lateMasonry();
+    void lateDetails();
     bool protectedWalk(int x,int y) const {
+        if(i==5&&x>=-104&&x<=-90&&y>=309&&y<=321)return true;
+        if(i==1&&x>=16&&x<=25&&y>=-18&&y<=-2)return true;
+        if(i==1&&x>=21&&x<=28&&y>=21&&y<=33)return true;
         if(map.read(x,y).aisle||max(abs(x),abs(y))>=342)return true;
         if(hasBoss(i)&&sq(x)+sq(y+48)<=sq(i==3?39:33))return true;
         if((i==3&&(outlet(x,y)||stairwell(x,y)))||deck(i,x,y)||span(i,x,y))return true;
@@ -333,7 +345,10 @@ struct Plan {
     }
     void ashBasin();
     void hearth();
+    void sanctuary();
     void dragonWall();
+    void curtain();
+    void vordtHall();
     void ley(int x,int y,int s=1);
     void campDetails();
     void monument(int x,int y,int r,int h,int style=0);
@@ -402,9 +417,13 @@ namespace {
 
 #include "VigilLandVistas.inl"
 #include "VigilLandPilgrimage.inl"
+#include "VigilLandSanctuary.inl"
+#include "VigilLandWall.inl"
 #include "VigilLandRegions.inl"
+#include "VigilLandEarly.inl"
 #include "VigilLandBanks.inl"
 #include "VigilLandDetails.inl"
+#include "VigilLandLate.inl"
 Block Plan::floor(int x,int y,int z) const {
     const int a=abs(x),b=abs(y),f=max(a,b),k=y+48;
     const int grainy=int(grain((x+128)/4,(y+128)/3,i)%13)-6;
@@ -457,7 +476,13 @@ Block Plan::floor(int x,int y,int z) const {
             return flag(glaze(i?0x212336:0x37536d,chip%7?p.rock:p.edge));
         }
         case 1:return flag(abs(q-13*13)<17 || abs(q-23*23)<24?p.edge:stone);
-        case 2:return flag(glaze(stone,chip%6==0?0xaebdcd:p.rock));
+        case 2: {
+            const RGB ice=glaze(stone,chip%6?0x555d6d:0x9bacc0,2);
+            if(a==15||a==17||(abs(y+48)%14==0&&a>=15))return flag(glaze(ice,p.edge));
+            if((q<sq(8)&&abs(x+k)%4==0)||(y< -62&&chip%5==0))
+                return flag(glaze(ice,0xb0c3d2));
+            return flag(ice);
+        }
         case 3:return settlementFlag(x,y);
         case 4:return flag(chip%7?stone:glaze(stone,0xa45325,2));
         case 13:
@@ -547,10 +572,10 @@ Block Plan::floor(int x,int y,int z) const {
                 // A completely wet terrain pass saturates blue in Nova.
                 int ripple=(2*y+x/4+fold(x,y,11,i)/6+2048)%19;
                 RGB pool=i==0?0x6589a2:i==4?0x536c68:i==9?0x536d8a:i==16?0x4e827e:
-                    i==8?0x594750:i==17?0x33394b:0x313b5a;
+                    i==8?0x425960:i==17?0x33394b:0x313b5a;
                 if(tr.edge>=-int(chip%4))return rubble(glaze(pool,p.ground,3));
-                if(ripple<2&&chip%4!=0)return rubble(glaze(pool,i==0?0xcde6e8:p.edge,2));
-                if(i==0&&ripple==4&&chip%13==0)return tint(pool,0,BlockWet);
+                if(ripple<2&&chip%4!=0)return rubble(glaze(pool,i==0?0xcde6e8:i==8?0x899e9b:p.edge,2));
+                if(i==0&&ripple==4&&chip%13==0)return tint(glaze(pool,0x889f9f),fine,BlockBuilding);
                 if(ripple<6||chip%6==0)pool=glaze(pool,i==0?0x93b3ba:p.rock);
                 return rubble(pool);
             }
@@ -586,6 +611,8 @@ void Plan::draw() {
     // Every far landmark is clipped in site space, so spires, canopies
     // and cell vaults continue across zone edges with no duplicate lamps.
     horizons();
+    if(i>=3&&i<=10)earlyDistricts();
+    if(i>=11)lateMasonry();
     lanterns();
     roads();
     camps();
@@ -597,7 +624,14 @@ void Plan::draw() {
     fitting=true;
     verges();
     handwork();
+    if(i>=3&&i<=10)earlyDetails();
+    if(i>=11)lateDetails();
     if(Shards&bit(i))relics();
+    // These fit their own smaller clearance envelopes. Do not let a
+    // street cut remove the rails from a gate, chair or anvil.
+    const auto finish=runs.size();
+    receivers();
+    if(i==1&&middle)shrineFurniture();
 
     struct Limits {int floor,base,top;short open,roof;};
     std::vector<Limits> limits(65536);
@@ -687,11 +721,17 @@ void Plan::draw() {
         const Road &r=ways.at(x,y);
         int side=sideOf(r,x,y);
         bool passage=d>=345&&walk(site.z,r,d-256,side);
-        if(!ring && !passage && t.edge>0)continue;
+        const bool terrace=i==5&&x>=-104&&x<=-90&&y>=309&&y<=321;
+        const bool counter=i==1&&((x>=16&&x<=25&&y>=-18&&y<=-2)||
+            (x>=21&&x<=28&&y>=21&&y<=33)||(abs(x+4)<=5&&y>=34&&y<=38));
+        if(!ring&&!passage&&!terrace&&!counter&&(t.edge>0||(t.room&&!t.aisle)))continue;
         // Preserve camera headroom at the inside corners of galleries.
         const bool landing=cameraPad(i,x,y);
         const bool shaft=passage&&lift(r)&&side<=4;
         int clearance=ring?25:shaft?39:landing?15:passage?9:t.edge< -3?12:10;
+        if(passage&&side<=4&&abs(d-360)<=3&&door(r.number)&&links[r.number].a==i)
+            clearance=lift(r)?46:26;
+        if(i==2&&abs(y-vordtDoor().y)<=2&&abs(x)<=6)clearance=46;
         auto &f=zone.m_fields[cell(x,y)];
         const int start=f.m_groundZ+1;
         int limit=min(f.m_baseZ+f.m_size,start+clearance);
@@ -716,7 +756,7 @@ void Plan::draw() {
     }
     // A detail placed in several adjacent columns cannot protrude
     // sideways into a protected actor, prompt, camera, flight or step.
-    for(std::size_t j=masonry;j<runs.size();++j) {
+    for(std::size_t j=masonry;j<finish;++j) {
         auto r=runs[j];
         if(protectedWalk(r.x,r.y)) {
             if(max(abs(int(r.x)),abs(int(r.y)))>=342)continue;
@@ -727,6 +767,7 @@ void Plan::draw() {
         }
         install(r);
     }
+    for(std::size_t j=finish;j<runs.size();++j)install(runs[j]);
     // Cut the old river channel last, including any diagonal struts
     // along the side of the span. The northern district and its shore
     // both remain reachable independently via the pilgrim's kitchen.
@@ -739,9 +780,26 @@ void Plan::draw() {
         for(int b=lo;b<top;++b)f.m_blocks[b]=Block();
         f.m_blocks[lo-1]=tint((y+x/3)%7?0x536d8a:0x889bb6,int(grain(x,y)%9)-4,BlockRock);
     }
+    if(i==1&&middle) {
+        // The low procession runs under the tallest seat. The chart
+        // still names its upper floor for the ceremony and map.
+        for(int y=6;y<=33;++y)for(int x=-9;x<=1;++x) {
+            if(!shrinePass(x,y))continue;
+            auto &field=zone.m_fields[cell(x,y)];
+            const int datum=site.z-field.m_baseZ;
+            const int low=clamp((19-y)/3,0,4);
+            const int crown=12-abs(x+4)/2;
+            for(int t=low;t<crown;++t)field.m_blocks[datum+t]=Block();
+            field.m_blocks[datum+low-1]=tint(y%4?p.wall:p.rock,0,BlockBuilding);
+            field.m_blocks[datum+crown]=tint((y%6==2)?p.edge:p.rock,0,BlockBuilding);
+        }
+    }
     if(i==3&&middle)undercourt();
+    support();
+    #include "VigilLandCover.inl"
     affix();
 }
+#include "VigilLandSupport.inl"
 } // namespace
 
 unsigned greatwoodRevision() {return vaultRevision.load(std::memory_order_acquire);}

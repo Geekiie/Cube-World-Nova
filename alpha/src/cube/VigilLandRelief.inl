@@ -149,6 +149,31 @@ void Plan::dais(int x,int y,int z,int r,int h,bool high) {
     box(x,y,z+r,r-2,1,1,p.banner);
     tapers(x,y+r+1,z,2*r+1);
 }
+// A warped blade, partly swallowed by the ash. On the roadside most
+// survivors are broken tangs. Intact guards lie across the lean of the
+// blade, with an occasional missing quillon or sliver of bright metal.
+void kilnBlade(Plan &q,int x,int y,bool intact=false) {
+    const unsigned g=grain(x,y,311);
+    if(!q.contains(x,y,3)||q.protectedWalk(x,y)||cameraPad(20,x,y)||ceremony(x,y))return;
+    const int z=q.level(x,y),tilt=int((g/3)%3)-1;
+    const int dx=g&1?tilt:0,dy=g&1?0:tilt,h=intact?2+int(g%3):int(g%3);
+    int u=x+dx,v=y+dy;
+    if(q.protectedWalk(u,v)||cameraPad(20,u,v)||ceremony(u,v))return;
+    RGB black=glaze(iron,0x625658,g%4);
+    RGB guard=g%11==2?0x87644c:glaze(iron,0x5d4b48,(g/5)%4);
+    q.post(x,y,z-1,z+h/2,black);
+    q.post(u,v,z+h/2,z+h,black);
+    if(!intact&&g%5==0)return;
+    q.dot(u,v,z+h,guard);
+    for(int s:{-1,1}) {
+        if(!intact&&g%7<3&&s<0)continue;
+        const int a=u+(g&1?0:s),b=v+(g&1?s:0);
+        if(!q.protectedWalk(a,b)&&!cameraPad(20,a,b)&&!ceremony(a,b))
+            q.dot(a,b,z+h,guard);
+    }
+    q.dot(u,v,z+h+1,glaze(timber,0x3a2c2d,3));
+    if(intact&&g%3==0)q.dot(u,v,z+h+2,iron);
+}
 void Plan::ashlands(int x,int y,int r,int count,bool embers) {
     for(int t=0;t<count;++t) {
         int u=x+int(grain(t,31,i)%(2*r+1))-r,v=y+int(grain(t,77,i)%(2*r+1))-r;
@@ -157,10 +182,15 @@ void Plan::ashlands(int x,int y,int r,int count,bool embers) {
         int z=level(u,v);
         if(t%4==0 && embers && (i!=20||!ceremony(u,v))) {
             unsigned cut=grain(u,v,i+91);
-            int h=i==20?1+int(cut%4):2;
+            if(i==20) {
+                if(cut%3==1)kilnBlade(*this,u,v,cut%13==0);
+                else dot(u,v,z-1,cut%4?0x674d47:0xb65340,BlockRock);
+                continue;
+            }
+            int h=2;
             post(u,v,z,z+h-1,cut%3?iron:slate);
             int tilt=(cut%4==1)-(cut%4==2);
-            RGB grip=i==20?glaze(iron,brass,cut%7?1:3):brass;
+            RGB grip=brass;
             if(cut%5)beam(u-1,v,z+h-tilt,u+1,v,z+h+tilt,grip);
             else beam(u,v-1,z+h,u,v+1,z+h,grip);
             dot(u,v,z+h+1,timber);
@@ -230,11 +260,6 @@ void Plan::tapers(int x,int y,int z,int n,bool cool) {
 // The cliff line deliberately loses height at each lookout. Keep both
 // hands of a lift approach free, including the projecting side rails.
 void Plan::fixtures() {
-    if(hasBoss(i)) {
-        const auto q=bossFire(i);
-        for(int a=-2;a<=2;++a)for(int b=-2;b<=2;++b)
-            if(a*a+b*b<=5)dot(q.x+a,q.y+b,-1,glaze(p.ground,p.rock),BlockRoad);
-    }
     if(i==6)for(int n=0;n<3;++n) {
         auto q=brazier(n);
         int x=q.x,y=q.y,z=level(x,y);
@@ -245,39 +270,6 @@ void Plan::fixtures() {
             pillar(x+7*t,y-8,z,19,1);
             beam(x+7*t,y-8,z+20,x,y-8,z+29,p.wall,1);
         }
-    }
-    if(i==2||i==5||i==11||i==13||i==15||i==20||i==23||i==25) {
-        auto b=portal(i);
-        bias=level(b.x,b.y);
-        if(i==2) {
-            standard(b.x+5,b.y,17,-1);
-            pillar(b.x-5,b.y,0,6,1);
-        } else if(i==5) {
-            box(b.x,b.y-6,1,5,0,10,brass);
-            for(int k=-4;k<=4;++k) {
-                post(b.x+k,b.y-5,2,9,0x8fa8c4);
-                post(b.x+k,b.y-5,2,5+int(grain(k,i)%4),0xdceaff);
-                dot(b.x+k,b.y-5,2,p.rock);
-            }
-            tapers(b.x,b.y-4,0,5);
-        } else if(i==11) {
-            for(int k:{-1,1}) {
-                niche(b.x+8*k,b.y-4,0,9,false);
-                post(b.x+8*k,b.y-4,10,15,p.edge);
-            }
-        } else if(i==15 || i==13) {
-            for(int k:{-1,1}) {
-                box(b.x+6*k,b.y,0,1,1,28,iron);
-                post(b.x+5*k,b.y,3,29,brass);
-            }
-            beam(b.x-7,b.y,28,b.x+7,b.y,28,timber,1);
-        } else if(i!=1) {
-            for(int k:{-1,1}) {
-                grave(b.x+6*k,b.y,5,k);
-                lamp(b.x+6*k,b.y,3);
-            }
-        }
-        bias=0;
     }
 }
 
@@ -357,8 +349,6 @@ void Plan::relics() {
         for(int d:{-7,7})box(x,y+d,0,9,0,12,p.wall);
         box(x+9,y,0,0,6,12,p.wall);
         cages(x+5,y-3,0,1,false);
-        post(x+4,y,0,1,timber);
-        for(int k=1;k<=4;++k)dot(x+5,y+k,0,k%2?iron:brass);
         break;
     case 15:
         for(int d:{-1,1}) {
@@ -366,7 +356,6 @@ void Plan::relics() {
             beam(x+d*10,y+10,z,x+d*10,y-16,z,slate,1);
         }
         box(x,y-16,z,10,1,3,p.wall);
-        standard(x+8,y-16,z+14,-1);
         break;
     case 16:
         for(int sign:{-1,1}) {
@@ -386,8 +375,6 @@ void Plan::camps() {
         const auto b=outpost(i,n);
         bias=level(b.x,b.y);
         const int x=b.x,y=b.y,z=0;
-        for(int a=-4;a<=4;++a)for(int v=-4;v<=4;++v)
-            if(a*a+v*v<=16)dot(x+a,y+v,z-1,glaze(p.ground,p.wall,(a*a+v*v>10)?3:1),BlockRoad);
         switch(i) {
         case 2:tower(x,y,13,24,true);break;
         case 3:

@@ -1,6 +1,11 @@
 // Host choreography for the campaign. No AI timer or mutable cast is shared
 // between worlds. Spawn::clone gives each living foe its own Fight below.
 #include "cube/VigilCombatPlan.h"
+#include "cube/VigilAttention.h"
+#include "cube/VigilAffinities.h"
+#include "cube/VigilDelivery.h"
+#include "cube/VigilReach.h"
+#include "cube/Venom.h"
 #include "cube/VigilLand.h"
 #include "cube/VigilRoster.h"
 #include "cube/VigilRuntime.h"
@@ -394,6 +399,8 @@ struct Fight final : Behavior {
     int patrol=0,patrolDir=1,markIndex=0;
     Move move=Wait;
     long long focus=0,previous=0;
+    Attention attention;
+    bool enticed=false;
     Point launch{0,0,0},aim{0,0,0},destination{0,0,0},start{0,0,0};
     Vec dir{0,1,0};
     Footprint field;
@@ -402,8 +409,9 @@ struct Fight final : Behavior {
     Behavior *clone() override {return new Fight;}
     bool Update(Creature *,World *,int,ServerUpdates *) override;
     Creature *choose(World &,Creature &,bool &occupied);
+    bool scent(World &,Creature &,int);
     void idle(World &,Creature &,ServerUpdates &,int,bool);
-    void seek(World &,Creature &,const Body &,int,bool);
+    void seek(World &,Creature &,const Point &,const Point &,float,int,bool);
     void shape(World &,Creature &,Creature &,Move);
     void begin(World &,Creature &,Creature &,ServerUpdates &,Move);
     void proceed(World &,Creature &,Creature &,ServerUpdates &,int);
@@ -426,6 +434,8 @@ Creature *Fight::choose(World &w,Creature &c,bool &occupied) {
     const bool ranged=type==Role::Archer || type==Role::Mage || id==135 || id==99 || id==100;
     Creature *best=nullptr;
     float high=-1.e8f;
+    std::array<Attention::Option,Attention::capacity> eligible{};
+    unsigned candidates=0;
     for(const auto key:w.m_fieldTravelers) {
         Creature *p=w.creatureByID(key);
         if(!p || p->m_awaitingField)continue;
@@ -440,7 +450,7 @@ Creature *Fight::choose(World &w,Creature &c,bool &occupied) {
         if(district(int(v.position[0])/256,int(v.position[1])/256)!=site)continue;
         const float gap=distance(e.position,v.position);
         if(boss || member) {
-            if(!inCourt(w,site,v,phase?33.f:28.5f))continue;
+            if(!inCourt(w,site,v,phase || site==2?33.f:28.5f))continue;
         } else {
             // A lookout can guard the entrance without shooting through the
             // reveal. Guests approaching from the street still have to evade it.
@@ -448,7 +458,13 @@ Creature *Fight::choose(World &w,Creature &c,bool &occupied) {
             const bool hit=c.m_aggro.count(p->m_id)!=0;
             const float notice=hit?40.f:phase?29.f:ambush(id)?7.6f:ranged?26.f:17.f;
             if(gap>notice || distance(e.origin,v.position)>43.f || std::abs(float(v.position[2]-e.position[2]))>13.f)continue;
-            if(!phase && v.binaryToggles.sneaking && !hit && gap>notice*.58f)continue;
+            if(!phase && !hit) {
+                // Preserve Nova camouflage and the branch disguise on
+                // approach. Neither drops a live engagement or a taunt.
+                const float hidden=std::clamp(p->m_stealth,0.f,1.f);
+                const float detect=(std::min)(v.binaryToggles.sneaking?.58f:1.f,1.f-.9f*hidden);
+                if(gap>notice*detect && !cube::foe::taunting(*p))continue;
+            }
         }
         occupied=true; // smoke cannot reset the fight or restore a boss
         if(smoke_cover::hidden(*p) || !w.isHostile(&c,p))continue;
@@ -458,15 +474,24 @@ Creature *Fight::choose(World &w,Creature &c,bool &occupied) {
         if(!phase && (boss || !c.m_aggro.count(p->m_id)) &&
            !w.inRange(e.position,v.position,true,45.f))continue;
         if(focus==p->m_id && move!=Wait)return p;
+        if(boss || member) {
+            if(candidates<eligible.size())
+                if(auto *r=attention.find(p->m_id))
+                    eligible[candidates++]={r,gap,cube::foe::taunting(*p)};
+            continue;
+        }
         const auto found=c.m_aggro.find(p->m_id);
         float score=30.f-gap;
         if(found!=c.m_aggro.end())score+=(std::min)(10.f,16.f*found->second/(std::max)(1.f,e.hp));
         if(cube::foe::taunting(*p))score+=18.f;
-        if(p->m_id==previous && (boss || member))score-=16.f;
-        if(member && ((slot(e.questZone[2])+p->m_id)&1))score+=7.f;
+        // Ordinary patrols still respond to nearby support and native threat.
         if(cube::foe::reviving(*p,w.getClock()))score+=3.f;
         if(p->m_id==focus)score+=2.f;
         if(score>high){high=score;best=p;}
+    }
+    if(boss || member) {
+        auto key=attention.pick(eligible.data(),candidates,unsigned(id));
+        return key?w.creatureByID(key):nullptr;
     }
     return best;
 }
@@ -494,9 +519,11 @@ void Fight::idle(World &w,Creature &c,ServerUpdates &out,int ms,bool occupied) {
         // preserved only on ordinary posts.
         const float share=e.hp/(std::max)(1.f,c.maxHP());
         c.m_fightingPlayers.clear();e.extraAttackers=0;wipe=0;
+        attention={};w.m_vigil->ailments.erase(c.m_id);
         c.m_buffs.remove_if([](const auto &b){return b.type==BuffPoisoned;});
         e.hp=share*c.maxHP();
         if(boss) {
+            if(site==2)vordtArrival(w.m_vigil->record,false);
             engage(w,site,0,out);
             if(site==3)e.origin[2]=Fixed(sites[3].z);
             e.hp=c.maxHP();
@@ -504,6 +531,7 @@ void Fight::idle(World &w,Creature &c,ServerUpdates &out,int ms,bool occupied) {
             e.position=home(e);e.velocity={0.f,0.f,0.f};e.retreat=e.velocity;
         }
         clear(c);phase=0;e.speechExpression=0;pool=0;cursor=0;previous=focus=0;anger=0;
+        if(boss && site==2)gesture(e,Pose::Dormant);
         c.clearPath();search=0;
     }
     c.m_opponentId=0;c.m_aggro.clear();
@@ -529,23 +557,62 @@ void Fight::idle(World &w,Creature &c,ServerUpdates &out,int ms,bool occupied) {
     else if(!still && patrol>1800)patrol=1350;
 }
 
-void Fight::seek(World &w,Creature &c,const Body &v,int ms,bool visible) {
+bool Fight::scent(World &w,Creature &c,int ms) {
+    // The skull redirects susceptible ordinary enemies between attacks.
+    if(boss || member || move!=Wait || w.m_vigil->lures.empty())return false;
+    switch(id) {
+    case 32:case 33:case 34:case 37:case 38:case 39:case 40:case 41:case 42:
+    case 50:case 51:case 52:case 53:case 54:case 55:case 56:case 57:
+    case 65:case 79:case 80:case 106:case 107:case 115:case 159:break;
+    default:return false;
+    }
     auto &e=c.m_entityData;
-    Vec face(v.position-e.position);
+    const Point *lure=nullptr;
+    float closest=16.f;
+    for(const auto &item:w.m_vigil->lures) {
+        const auto &p=item.second;
+        const float d=distance(e.position,p);
+        if(d>closest || distance(e.origin,p)>41.f ||
+           (vigil::phase(w.m_vigil->phases,site) && distance(p,Point(sites[site].x(),sites[site].y()-48,sites[site].z))<33.f) ||
+           !w.inRange(e.position,p+Point(0,0,.45f),true,17.f))continue;
+        closest=d;lure=&p;
+    }
+    if(!lure)return false;
+    if(!enticed)c.clearPath();
+    enticed=true;wipe=0;c.m_opponentId=0;
+    if(closest>1.8f) {
+        if(e.xp!=Wait)clear(c);
+        seek(w,c,*lure+Point(0,0,.5f),*lure,.3f,ms,true);
+    } else {
+        // An empty swipe at the distraction never hits a traveler.
+        c.clearPath();e.acceleration=Vec(0,0,0);
+        e.binaryToggles.faceAim=true;e.attackRotation=Vec(*lure-e.position);
+        const auto m=id==34 || id==107?Bite:Slash;
+        const auto span=duration(e.questZone[2],1,m,0,false);
+        const int t=(w.getClock()+id*37)%(span.wind+span.rest);
+        e.xp=m;clock(e,span);
+        gesture(e,motion[m].pose,t<span.wind?t*160/span.wind:160+95*(t-span.wind)/span.rest);
+    }
+    return true;
+}
+
+void Fight::seek(World &w,Creature &c,const Point &center,const Point &ground,float width,int ms,bool visible) {
+    auto &e=c.m_entityData;
+    Vec face(center-e.position);
     e.binaryToggles.faceAim=true;e.attackRotation=face;
     const float pace=id==7?31.f:id==3 || id==12?42.f:
         id==139 || id==34 || id==171?86.f:phase>1?77.f:63.f;
     e.acceleration=unit(face)*(flat(face)>7.f?pace:pace*.75f);
     if(visible && !(e.flags&(1<<CreatureFlagMovementBlocked)) &&
-       w.canWalkStraight(&c,e.position,v.position,1.6f)) {
+       w.canWalkStraight(&c,e.position,center,1.6f)) {
         c.clearPath();search=0;return;
     }
     // Leave waypoint following and stepping to the native movement update.
     if(!c.m_path.empty())return;
     if((search-=ms)<=0) {
         c.clearPath();
-        c.m_pathStart=feet(e);c.m_pathGoal=feet(v);
-        c.m_pathRadius=e.appearance.size[0]+v.appearance.size[0];
+        c.m_pathStart=feet(e);c.m_pathGoal=ground;
+        c.m_pathRadius=e.appearance.size[0]+width;
         w.beginPathSearch(&c);search=880;
     }
     for(int i=0;i<4 && !c.m_pathNodes.empty() && c.m_path.empty() && c.m_pathStart!=c.m_pathGoal;++i) {
@@ -689,6 +756,13 @@ void Fight::shape(World &w,Creature &c,Creature &target,Move m) {
 void Fight::begin(World &w,Creature &c,Creature &target,ServerUpdates &out,Move m) {
     auto &e=c.m_entityData;
     clear(c);c.clearPath();search=0;
+    if(id==2 && m==Rise) {
+        // The gate is at the far end. The ice knight materializes behind
+        // the entrant, starting on the hidden side of the dark aperture.
+        e.position=home(e)+Point(0,21,0);
+        e.rotation[2]=180.f;
+        e.velocity=e.retreat=Vec(0,0,0);
+    }
     shape(w,c,target,m);
     move=m;e.xp=m;focus=target.m_id;
     e.binaryToggles.faceAim=true;e.attackRotation=Vec(aim-e.position);
@@ -864,6 +938,7 @@ void Fight::residual(World &w,Creature &c,ServerUpdates &out,int ms) {
         if(!player(p) || distance(feet(p->m_entityData),stain)>r ||
            std::abs(float(feet(p->m_entityData)[2]-stain[2]))>1.2f)continue;
         if(!ash && elixir::active(*p,elixir::Antidote))continue;
+        const affinity::Origin poolHit(&c,p,ash?fight::Flame:fight::Fog);
         hit(w,c,*p,out,Vec(0,0,0),ash?.32f*elixir::groundWard(*p):.28f,boss,true,0);
     }
 }
@@ -1057,7 +1132,7 @@ void Fight::signature(World &w,Creature &c,Creature &victim,int prior,ServerUpda
                 if(hp<lowest){lowest=hp;patient=f;}
             }
         }
-        if(!patient || patient->m_entityData.hp<=0.f ||
+        if(!patient || patient->m_entityData.hp<=0.f || !affinity::allowHealing(w,*patient) ||
            Pose(patient->m_entityData.buildingModel)==Pose::Transform)return;
         auto &p=patient->m_entityData;
         const float full=patient->maxHP();
@@ -1125,6 +1200,29 @@ void Fight::proceed(World &w,Creature &c,Creature &target,ServerUpdates &out,int
         signature(w,c,target,prior,out);
         gesture(e,motion[move].pose,255*elapsed/wind);
         if(move==Rise || move==Molt) {
+            if(move==Rise && id==2) {
+                const float t=std::clamp(float(elapsed)/wind,0.f,1.f);
+                const float walk=std::clamp((t-.09f)/.86f,0.f,1.f);
+                const float ease=walk*walk*(3.f-2.f*walk);
+                e.position=home(e)+Point(0,21.f*(1.f-ease),0);
+                e.attackRotation=Vec(0,-1,0);e.rotation[2]=180.f;
+                e.acceleration=e.velocity=e.retreat=Vec(0,0,0);
+                if(t<.85f && prior/90!=elapsed/90) {
+                    // A vertical spiral fixed in the court. Networked motes
+                    // peel away from the rim while the knight pushes through.
+                    const auto center=e.origin+Point(0,15,3.5f);
+                    for(int n=0;n<5;++n) {
+                        const float angle=Tau*(t+n*.2f);
+                        const float radius=4.95f*(1.f-(std::max)(0.f,t-.53f)*2.55f);
+                        const auto p=center+Point(radius*std::cos(angle),-.2f,radius*std::sin(angle));
+                        mote(out,p,n%2?Vec(.32f,.44f,.68f):Vec(.1f,.11f,.22f),.2f,3,.88f,.65f);
+                    }
+                }
+                if(passed(wind*3/5)) {
+                    sound(out,e.position,SoundSlamGround,.61f,.82f);
+                    tell::spray(&out,material,feet(e),5.5f,2.4f,0.f,720,.75f,.9f,1.f);
+                }
+            }
             // Distinct opening silhouettes share the animation clock. The
             // material travels from the floor to the face before it bursts.
             if(prior/235!=elapsed/235) {
@@ -1245,6 +1343,7 @@ bool Fight::company(World &w,Creature &c,int ms,ServerUpdates &out) {
         if(Pose(e.buildingModel)!=Pose::Dormant) {
             clear(c);c.clearPath();c.m_aggro.clear();c.m_fightingPlayers.clear();
             c.m_buffs.clear();e.extraAttackers=0;pool=0;focus=previous=0;
+            attention={};w.m_vigil->ailments.erase(c.m_id);
         }
         e.position=home(e);e.acceleration=e.velocity=e.retreat=Vec(0,0,0);
         c.m_opponentId=0;e.speechExpression=0;gesture(e,Pose::Dormant);
@@ -1327,8 +1426,23 @@ bool Fight::Update(Creature *actor,World *world,int dt,ServerUpdates *updates) {
         clear(c);c.clearPath();c.m_opponentId=0;c.m_aggro.clear();
         e.speechExpression=0;phase=0;e.position=home(e);e.velocity=e.retreat=Vec(0,0,0);
         e.xp=!gone && boss && site==0?Rise:Wait;
+        if(!gone && boss && site==0) {
+            // Face the ritual on +Y even if a traveler brushed past the body.
+            e.rotation[2]=0.f;e.attackRotation=Vec(0,1,0);
+        }
         gesture(e,!gone && boss && site==0?Pose::Waken:Pose::Dormant);
         return true;
+    }
+    if(id==48) {
+        // An Undead Hunter Charm closes the Mimic back into a chest.
+        // Wounds end its sleep. Otherwise it wakes on the host timer.
+        const auto &map=w.m_vigil->ailments;
+        const auto it=map.find(c.m_id);
+        if(it!=map.end() && it->second.effects[int(affinity::Type::Sleep)-int(affinity::Type::Bleed)].active) {
+            clear(c);c.clearPath();phase=0;cursor=0;pool=0;focus=0;
+            e.speechExpression=0;e.velocity=e.retreat=Vec(0,0,0);c.m_opponentId=0;
+            return true;
+        }
     }
     if(id==3 && move==Molt) {
         // The host ticks the court before AI. Use that same countdown even
@@ -1347,6 +1461,9 @@ bool Fight::Update(Creature *actor,World *world,int dt,ServerUpdates *updates) {
     if(Pose(e.buildingModel)==Pose::Dormant)clear(c);
     evade=(std::max)(0,evade-ms);
     if(pool>0)residual(w,c,out,ms);
+    if(boss || member)attention.advance(ms);
+    if(scent(w,c,ms))return true;
+    if(enticed){enticed=false;clear(c);c.clearPath();}
     bool occupied=false;
     Creature *enemy=choose(w,c,occupied);
     if(!enemy) {
@@ -1372,6 +1489,9 @@ bool Fight::Update(Creature *actor,World *world,int dt,ServerUpdates *updates) {
         ++phase;cursor=0;e.speechExpression=static_cast<unsigned char>(phase);
         begin(w,c,*enemy,out,Molt);
         return true;
+    }
+    if(move==Brace && w.m_vigil->dispel.count(c.m_id)) {
+        e.blockPower=0.f;e.mp=.25f;
     }
     if(move==Brace && e.mp>.001f && (e.blockPower<=0.f || e.actionLockTime>0)) {
         const bool broken=e.blockPower<=0.f;
@@ -1408,6 +1528,7 @@ bool Fight::Update(Creature *actor,World *world,int dt,ServerUpdates *updates) {
         return true;
     }
     Move wanted=instruction(id,phase,cursor);
+    if(wanted==Brace && w.m_vigil->dispel.count(c.m_id))wanted=Slash;
     const float half=e.appearance.size[0]*.5f;
     if(!visible || gap>motion[wanted].range+half) {
         // Break a kiting loop with the fighter's own distance closer. Preserve
@@ -1434,7 +1555,7 @@ bool Fight::Update(Creature *actor,World *world,int dt,ServerUpdates *updates) {
             }
             return true;
         }
-        seek(w,c,v,ms,visible);
+        seek(w,c,v.position,feet(v),v.appearance.size[0],ms,visible);
         return true;
     }
     stuck=0;++cursor;
@@ -1484,6 +1605,8 @@ bool sample(const Creature &c,Sample &out) {
 #endif
 } // namespace fight
 
+#include "VigilAffinity.inl"
+
 Behavior *combatBehavior() {return new fight::Fight;}
 
 bool concealed(const Creature &c) {
@@ -1500,7 +1623,11 @@ bool apart(World &w,const Creature &a,const Creature &b) {
         const auto &r=recipient.m_entityData;
         if(r.hostilityType!=HostilityPet && r.hostilityType!=HostilityPlayer)return false;
         if(s==3 && courtFalling(*w.m_vigil))return true;
-        if(boss(t))return !awakened(w.m_vigil->record,s) || defeated(w,s) || !fight::inCourt(w,s,r,33.f);
+        if(boss(t)) {
+            const bool opened=awakened(w.m_vigil->record,s) ||
+                (w.m_client && s==2 && phase(w.m_vigil->viewPhases,s)>0);
+            return !opened || defeated(w,s) || !fight::inCourt(w,s,r,33.f);
+        }
         const auto live=w.m_client?w.m_vigil->viewPhases:w.m_vigil->phases;
         return phase(live,s) && fight::inCourt(w,s,r,31.f);
     };
@@ -1536,6 +1663,9 @@ bool contact(World &w,const HitPacket &hit) {
     if(!c)return false;
     if(marked(c->m_entityData.questZone[2]))return true;
     if(w.m_client || c!=w.m_localPlayer || hit.hitType!=HitTypeDamage)return false;
+    // An environmental status has no attacker. Let applyHit commit its
+    // actual loss before publishing, just as for a direct campaign blow.
+    if(!hit.attackerId && venom::tick(hit))return true;
     const auto *source=w.creatureByID(hit.attackerId);
     return source && foe(source->m_entityData.questZone[2]);
 }
@@ -1571,6 +1701,8 @@ void departed(World &w,long long id) {
         // Saved passports and unacknowledged deliveries are seal-based.
         // Neither an in-flight cage nor a collapse anchor follows a slot.
         w.m_vigil->falling.erase(id);
+        w.m_vigil->lures.erase(id);
+        w.m_vigil->ailments.erase(id);
         w.m_vigil->party.erase(id);
     }
     // Slot numbers can immediately be assigned to a different traveler.
@@ -1580,12 +1712,18 @@ void departed(World &w,long long id) {
         return who && (who==id || (p && (who==p->m_companionId || who==p->m_petId)));
     };
     w.m_projectiles.remove_if([&](const auto &b){return owned(b.ownerId);});
+    if(w.m_vigil)for(auto &entry:w.m_vigil->ailments)
+        for(auto &a:entry.second.effects)if(owned(a.source))a={};
     for(const auto &row:w.m_creatures) {
         auto *c=row.second;
         if(!c || !foe(c->m_entityData.questZone[2]))continue;
         c->m_fightingPlayers.erase(id);
         c->m_aggro.erase(id);
         if(c->m_opponentId==id)c->m_opponentId=0;
+        if(auto *ai=dynamic_cast<fight::Fight *>(c->m_behavior)) {
+            ai->attention.forget(id);
+            if(ai->focus==id)ai->focus=0;
+        }
         c->m_buffs.remove_if([&](const auto &b){return b.type==BuffPoisoned && owned(b.sourceId);});
     }
 }
@@ -1593,7 +1731,10 @@ void counter(World &w,Creature &target,Creature &attacker,const HitPacket &h,Ser
     const auto &e=target.m_entityData;
     if(w.m_client || !principal(e.questZone[2]) || !(e.hp>0.f) || !(h.damage>0.f))return;
     auto *state=dynamic_cast<fight::Fight *>(target.m_behavior);
-    if(!state || !state->phase || state->move==fight::Stagger)return;
+    if(!state || !state->phase)return;
+    if(auto *owner=contributor(w,target,&attacker))
+        state->attention.hurt(owner->m_id,h.damage,!venom::tick(h));
+    if(state->move==fight::Stagger || venom::tick(h))return;
     const auto &a=attacker.m_entityData;
     const int s=state->site;
     const auto front=fight::unit(e.attackRotation);
@@ -1709,6 +1850,9 @@ void fall(World &w,Creature &enemy,ServerUpdates &out) {
     const auto &e=enemy.m_entityData;
     const int t=e.questZone[2];
     if(!active(w) || !foe(t))return;
+    w.m_vigil->ailments.erase(enemy.m_id);
+    w.m_vigil->silence.erase(enemy.m_id);
+    w.m_vigil->dispel.erase(enemy.m_id);
     const int s=area(t);
     const auto ink=fight::tint(s);
     const auto floor=fight::feet(e);
@@ -1730,6 +1874,7 @@ void fall(World &w,Creature &enemy,ServerUpdates &out) {
 }
 void hazards(World &w,const std::list<Creature *> &players,int ms,ServerUpdates &out,std::set<Zone *> &zones) {
     if(!active(w) || w.m_client || ms<=0)return;
+    affinity::update(w,ms,out,zones);
     // Each plate ticks from first contact. A newcomer always gets the same
     // warning, even when a remote party member triggered a different vent.
     constexpr int Exposure=-48324;
@@ -1770,7 +1915,10 @@ void hazards(World &w,const std::list<Creature *> &players,int ms,ServerUpdates 
         const float scale=lava?.12f*elixir::groundWard(*p):frost?(cold?.033f:.068f):s==12?.074f:.052f;
         HitPacket burn;
         burn.attackerId=0;burn.targetId=p->m_id;burn.position=foot;
-        burn.damage=p->maxHP()*scale;
+        const auto type=lava?affinity::Type::Fire:frost?affinity::Type::Frost:
+                        s==12?affinity::Type::Toxic:affinity::Type::Poison;
+        burn.damage=p->maxHP()*scale*affinity::defense(w,*p,type);
+        if(!lava)affinity::afflicted(w,*p,type,frost?30.f:20.f);
         if(frost && !cold)tell::afflict(w,*p,tell::StatusSlow,950,&out);
         w.applyHit(burn,&out,&zones);
     }

@@ -16,6 +16,7 @@
 #include "../BenchWork.h"
 #include "../Inlay.h"
 #include "cube/SmithTempers.h"
+#include "cube/VigilForge.h"
 #include "cube/Gamepad.h" // 2.2.224
 #include "cube/DefaultBlocks.h"
 #include "cube/GameController.h"
@@ -134,6 +135,17 @@ void VoxelWidget::open(int benchTag)
     clearPiece();
     m_notice.clear();
     m_turning = false;
+    if(m_game->m_world.m_vigil) {
+        m_availableCustomizations.clear();m_fits.clear();m_cells.clear();
+        m_selectedUpgradeItem=Item{};m_view=m_tray=m_apply={};
+        m_zoom=1.f;m_rotation={-90.f,0.f,90.f};
+        if(benchTag!=bench::Tag || !m_game->m_player)return;
+        auto &gear=m_game->m_player->m_entityData.equipment;
+        for(auto *piece:{&gear.weaponRight,&gear.weaponLeft}) {
+            if(!bench::refusal(*piece,piece->category==ItemCategoryWeapon &&
+               m_game->m_world.m_spriteManager.itemSprite(piece)) && offer(-1,-1,piece))break;
+        }
+    }
 }
 
 void VoxelWidget::clearPiece()
@@ -176,7 +188,11 @@ bool VoxelWidget::offer(int tab, int index, Item *equipped)
         item = &tabs[tab][index].item;
     }
     const wchar_t *why = 0;
-    if(m_tab==TabCubes) {
+    if(m_game->m_world.m_vigil) {
+        if(m_benchTag!=bench::Tag)return false;
+        why=bench::refusal(*item,item->category==ItemCategoryWeapon &&
+                           m_game->m_world.m_spriteManager.itemSprite(item));
+    } else if(m_tab==TabCubes) {
         if(!smithy::workable(*item))why=L"Choose a weapon, armour, jewellery or lamp.";
         else if(item->category==ItemCategoryWeapon)why=bench::refusal(*item,m_game->m_world.m_spriteManager.itemSprite(item)!=nullptr);
     } else if (m_tab == TabAdapt)
@@ -188,6 +204,7 @@ bool VoxelWidget::offer(int tab, int index, Item *equipped)
         m_game->playSound(SoundHumanVoice01, m_game->m_player->m_entityData.position, 1.0f, 1.0f);
         return false;
     }
+    if(m_game->m_world.m_vigil)m_noticeUntil=0;
     if (resolve() != item) {
         clearPiece();
         if(!m_piece.take(*player,tab,index,equipped))return false;
@@ -368,6 +385,7 @@ bool VoxelWidget::takeOff()
 // picked up.
 void VoxelWidget::placeUpgrade(int, int)
 {
+    if(m_game->m_world.m_vigil)return; // campaign edits are drafts, never loose cubes
     Item *item = resolve();
     if (!item || !m_pointerOnVoxel) return;
     Sprite *sprite = m_game->m_world.m_spriteManager.itemSprite(item);
@@ -423,6 +441,11 @@ bool VoxelWidget::press()
     const plasma::Vector<2, float> p = getPointerOffset();
     const bool overPanel = p[0] >= 0.f && p[1] >= 0.f && p[0] < viewWidth() && p[1] < getViewHeight();
     Item *item = resolve();
+    if(m_game->m_world.m_vigil) {
+        if(overPanel && m_benchTag==bench::Tag && !m_game->m_player->m_inventory.m_cursor.item.category)
+            pressTemper(p);
+        return overPanel;
+    }
     if (overPanel) {
         for (int t = 0; t < 2; ++t) {
             if (!m_tabs[t].in(p) || t == m_tab) continue;
@@ -514,6 +537,9 @@ bool VoxelWidget::turnTray(int direction)
 }
 bool VoxelWidget::wheel(int delta)
 {
+    if(m_game->m_world.m_vigil && delta && m_tray.in(getPointerOffset())) {
+        chooseTemper(m_recipe+(delta>0?-1:1));return true;
+    }
     if(delta && m_tray.in(getPointerOffset()) && turnTray(delta>0?-1:1))return true;
     if (m_tab == TabAdapt || !m_view.in(getPointerOffset()) || delta == 0) return false;
     m_zoom *= delta > 0 ? 1.12f : 1.f / 1.12f;
@@ -524,6 +550,14 @@ bool VoxelWidget::wheel(int delta)
 bool VoxelWidget::key(unsigned char key)
 {
     if (m_tab == TabAdapt) return false;
+    if(m_game->m_world.m_vigil) {
+        switch(key) {
+        case VK_PRIOR: chooseTemper(m_recipe-1);return true;
+        case VK_NEXT: chooseTemper(m_recipe+1);return true;
+        case VK_BACK: undoTemper();return true;
+        case VK_RETURN: applyTemper();return true;
+        }
+    }
     if(m_laying && key==VK_BACK) {if(m_laying && m_draft.spiritCount>m_order.original.spiritCount)--m_draft.spiritCount;return true;}
     switch (key) {
     case VK_PRIOR: return turnTray(-1);
@@ -540,6 +574,7 @@ bool VoxelWidget::key(unsigned char key)
 
 void VoxelWidget::cancelUpgrade()
 {
+    if(m_game->m_world.m_vigil && m_laying)chooseTemper(m_recipe);
     m_selectedUpgradeIndex = -1;
     m_holdingPlacedUpgrade = false;
 }
@@ -844,6 +879,11 @@ void VoxelWidget::draw()
     const plasma::Vector<2, float> origin = getContentPosition();
     const plasma::Vector<2, float> pointer = getPointerOffset();
     resolve();
+    if(m_game->m_world.m_vigil) {
+        drawTemper(k,origin,pointer);
+        skin::flush(false);
+        return;
+    }
     if (m_tab == TabAdapt && !bench::adapts(m_benchTag)) m_tab = TabCubes;
 
     // The header's tabs (a market town's bench): Cubes and Adapt.

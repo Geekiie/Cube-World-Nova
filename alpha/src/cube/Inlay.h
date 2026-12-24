@@ -4,7 +4,7 @@ namespace cube::inlay {
 // Iron is non-elemental. Its otherwise unused spirit level stores a tagged
 // RGB swatch without adding fields to items, characters or network packets.
 inline bool set(int material,int level) {
-    return material==ItemMaterialIron && (unsigned(level)>>24)==0x49;
+    return material==ItemMaterialIron && ((unsigned(level)>>24)==0x49||(unsigned(level)>>24)==0x4a);
 }
 inline int shade(int kind,int r,int g,int b,int index) {
     // The swatch is an exact sample, including very dark leather and pale metal.

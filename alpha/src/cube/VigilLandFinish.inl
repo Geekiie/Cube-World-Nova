@@ -53,46 +53,8 @@ void Plan::dress() {
             else if(fleck%13==0)dot(x,y,-1,i==0?0x898265:0x4d4b51,BlockRock);
         }
         break;
-    case 1:
-        // Each seat has a crown or plume on the back, visible from the
-        // hearth even when the traveler is shorter than the candles.
-        for(int n=0;n<5;++n) {
-            const int x=-30+n*13,y=14+abs(n-2)*6;
-            const int h=n==2?23:n==0?10:13+n%3;
-            const int z=level(x,y)+h;
-            for(int a=-2;a<=2;++a) {
-                post(x+a,y,z-3,z+1-abs(a),glaze(iron,brass,n%3+1));
-                if((n==0&&a!=0) || (n==1&&a%2) || (n==2&&abs(a)<=1) ||
-                   (n==3&&abs(a)==2) || n==4)
-                    post(x+a,y,z+2-abs(a),z+3-abs(a)+int(a==0),brass);
-            }
-            dot(x,y+1,z-1,n==2?ruby:candle);
-        }
-        beam(-47,39,9,-47,39,30,timber,1);
-        post(-35,39,0,30,timber);
-        beam(-47,39,29,-35,39,29,timber,1);
-        light(-44,25,18);
-        light(-38,34,17);
-        break;
-    case 2:
-        // The banner is raised on a balcony looking past the gatehouse.
-        // Hold the vaulted opening over a chipped parapet, not the road.
-        arch(19,-82,0,6,13);
-        for(int s:{-1,1}) {
-            int x=19+s*5;
-            pillar(x,-86,0,8,1);
-            standard(x,-85,11,s);
-            light(x,-84,6);
-            beam(x,-80,0,x,-89,0,p.edge);
-        }
-        for(int x=14;x<=24;++x) {
-            post(x,-89,min(0,level(x,-89)),x%5?0:1,p.wall);
-            dot(x,-89,x%5?1:2,p.edge);
-        }
-        for(int s:{-1,1}) {
-            niche(s*18,-80,0,11,true);
-            for(int y=-70;y<=-23;y+=13)lamp(s*33,y,5);
-        }
+    case 1:case 2:
+        // The inner shrine and gatehouse have their own complete details.
         break;
     case 3:
         for(int s:{-1,1}) {
@@ -237,11 +199,7 @@ void Plan::dress() {
         for(int s:{-1,1}) {
             for(int j=0;j<10;++j) {
                 int u=s*(13+j*3),v=-78+j+int(grain(j,s)%5)-2;
-                int ht=2+int(grain(s,j)%6);
-                int lean=s*(j%3);
-                beam(u,v,0,u+lean,v-2,ht,iron);
-                beam(u+lean-1,v-2,ht,u+lean+1,v-2,ht,glaze(iron,brass,j%4?1:2));
-                dot(u+lean,v-2,ht+1,timber);
+                if(j%3)kilnBlade(*this,u,v,true);
             }
         }
         break;

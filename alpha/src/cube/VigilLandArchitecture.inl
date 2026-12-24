@@ -241,20 +241,32 @@ void Plan::galleryHall(int w,int len,int h,int bays,int opening,bool ruin) {
         rib(0,v,0,w,h,ruin && n%3==0);
         if(n>0 && n<bays && n%2==1) {
             int top=h+w/2;
-            post(0,v,24,top,iron);
-            disk(0,v,24,4,1,brass,1);
+            // Preserve the actual wheel above the combat clear height.
+            post(0,v,28,top,iron);
+            disk(0,v,28,4,1,brass,1);
+            beam(-4,v,28,4,v,28,iron);
+            beam(0,v-4,28,0,v+4,28,iron);
             for(int side:{-1,1}) {
-                post(side*4,v,24,26,wax);
-                dot(side*4,v,27,candle);
-                light(side*4,v,28);
+                post(side*4,v,28,30,wax);
+                dot(side*4,v,31,candle);
+                light(side*4,v,32);
             }
         }
     }
-    for(int u=-w;u<=w;++u)for(int v=rear;v<=front;++v) {
-        if(abs(u)<3 || abs(u)>w-5 || (v+130)%14<3)continue;
-        if(ruin && grain(u/7,v/7)%5==0)continue;
-        int k=abs(u),b=h+(w*w-k*k)/(2*w);
-        dot(u,v,b+2,(v+130)%14==4?p.edge:p.rock);
+    // Continuous barrel courses connect to the clerestory at both
+    // sides. A damaged bay opens back to an actual reveal and jambs.
+    for(int u=-w-6;u<=w+6;++u)for(int v=rear;v<=front;++v) {
+        int k=abs(u),b=h+(w*w-min(k*k,w*w))/(2*w);
+        int broken=abs(u-w/2)+abs(v-front+13);
+        if(ruin&&broken<17&&u>3&&v>rear+len)continue;
+        int course=(v-rear)*bays;
+        int across=course%(len*2);
+        bool spring=across<=bays||across>=len*2-bays;
+        bool lightwell=k>=w-8&&k<=w-5&&!spring&&abs(across-len)<len/3;
+        if(lightwell)continue;
+        post(u,v,b+2,b+4,spring?glaze(p.wall,p.edge):p.rock);
+        if(k==w-9||k==w-4||k<2||spring)post(u,v,b,b+1,p.wall);
+        if(ruin&&broken==17)post(u,v,b,b+6,glaze(p.rock,p.wall));
     }
     facade(0,rear,0,w+5,h+13,ways.at(0,-1).id>=0);
     for(int sign:{-1,1}) {
@@ -287,6 +299,7 @@ void Plan::bridge(int x,int y,int z,int span,int w,bool rope) {
     }
 }
 void Plan::roads() {
+    const RGB basalt=glaze(p.rock,iron);
     // No succession of frontier gates. A road follows its destination:
     // riverbank, pass, staircase, gallery, or the few real doors.
     for(const auto &r:ways.d) {
@@ -294,13 +307,22 @@ void Plan::roads() {
         auto x=[&](int f,int s){return r.dx?(f+256)*r.dx:seam(r.number)+s;};
         auto y=[&](int f,int s){return r.dy?(f+256)*r.dy:seam(r.number)+s;};
         if(!contains(x(107,0),y(107,0),48))continue;
-        bool door=links[r.number].a==i&&
-            (r.number==0||r.number==6||r.number==8||r.number==13||r.number==14||
-             r.number==22||r.number==27||r.number==28);
+        bool locked=links[r.number].a==i&&door(r.number);
         bool steep=bent(r,site.z);
-        if(door) {
-            int high=r.number==8?25:r.number==13||r.number==28?23:r.number==22?13:17;
-            arch(x(104,0),y(104,0),0,10,high,r.dy==0);
+        // A warm pool at the inner lip and a single iron bracket at
+        // the far end. Both sit outside the traversable shoulder.
+        if(i==0||i==6||i==7||i==8)for(int s:{-1,1}) {
+            int f=s<0?82:87;
+            int a=x(f,11*s),b=y(f,11*s),z=level(x(f,0),y(f,0));
+            post(a,b,min(level(a,b),z-2),z+10,p.wall);
+            post(a,b,z+3,z+4,glaze(p.wall,p.edge));
+            int u=x(f,10*s),v=y(f,10*s);
+            post(u,v,z+2,z+5,iron);
+            dot(u,v,z+6,brass);
+            light(u,v,z+7);
+        }
+        if(locked) {
+            int high=lift(r)?44:r.number==8?29:r.number==13||r.number==28?27:r.number==22?20:24;
             for(int s:{-1,1}) {
                 for(int j=9;j<=27;++j) {
                     int px=x(104,s*j),py=y(104,s*j);
@@ -328,10 +350,47 @@ void Plan::roads() {
                 int course=r.number;
                 for(int f=91;f<=128;++f) {
                     int u=x(f,s*9),v=y(f,s*9),z=stair(site.z,r,f,7)-site.z;
-                    if(course==0||course==4||course==5||course==16||course==18||course==21) {
+                    if(course==4||course==5||course==16||course==18||course==21) {
+                        // The shoulder on the valley side can lie dozens
+                        // of blocks below the tread. Carry the coping on
+                        // the stair itself and follow the actual incline.
+                        const bool snow=course==21,woodland=course==4||course==5;
+                        const RGB brick=course==16?glaze(p.wall,basalt):p.wall;
+                        const RGB edge=snow?0xc9d4df:woodland?glaze(oak,p.ground):p.edge;
+                        const int offset=f+(s>0?2:0);
+                        int a=x(f,s*8),b=y(f,s*8);
+                        post(a,b,min(level(a,b),z-3),z-1,brick);
+                        dot(a,b,z,offset%7?edge:brick);
+                        int h=offset%9<2?z:z+1;
+                        post(u,v,min(level(u,v),z-3),h,woodland?timber:brick);
+                        dot(u,v,h+1,snow?edge:offset%5?edge:brick);
+                        if(offset%8==0) {
+                            int px=x(f,s*10),py=y(f,s*10);
+                            int cap=z+(course==18?8:course==16?6:snow?4:5);
+                            for(int k=-1;k<=1;++k) {
+                                int bx=x(f+k,s*10),by=y(f+k,s*10);
+                                post(bx,by,min(level(bx,by),z-8),cap-3,brick);
+                                dot(bx,by,cap-2,edge);
+                            }
+                            post(px,py,cap-1,cap,course==16?basalt:woodland?oak:brick);
+                            dot(px,py,cap+1,edge);
+                            if(course==16&&i==17) {
+                                post(px,py,cap+1,cap+3,brick);
+                                dot(u,v,cap+2,p.edge);
+                                dot(x(f,s*11),y(f,s*11),cap+2,p.edge);
+                            } else if(course==18) {
+                                beam(px,py,cap,x(f,s*13),y(f,s*13),cap+4,brick);
+                                dot(px,py,cap+1,brass);
+                            } else if(snow||woodland||i==16) {
+                                int bx=x(f-3,s*10),by=y(f-3,s*10);
+                                beam(px,py,cap-1,bx,by,z+1,snow?timber:0x465138);
+                                if(snow)dot(bx,by,z+2,edge);
+                                else for(int k=0;k<3;++k)dot(px,py,cap+1+k,k==2?0x706a3e:0x47512d);
+                            }
+                        }
+                    } else if(course==0) {
                         if(f%11==0) {
-                            if(course==0||course==16)grave(u,v,f%5+3,s);
-                            else rock(u,v,3,5+f%7,s*2,course==21);
+                            grave(u,v,f%5+3,s);
                         }
                     } else if(course==26||course==12||course==9||course==13||course==28) {
                         post(u,v,min(level(u,v),z-4),z+1,p.wall);
@@ -339,12 +398,44 @@ void Plan::roads() {
                         if(f%9==0)pillar(u,v,z+2,4,1);
                     } else {
                         int top=course==7||course==6?16:9;
+                        if(course==24) {
+                            int a=x(f,s*8),b=y(f,s*8);
+                            post(a,b,min(level(a,b),z-2),z-1,p.rock);
+                            post(u,v,min(level(u,v),z-5),z,p.wall);
+                            if(f%14==0) {
+                                int px=x(f,s*10),py=y(f,s*10);
+                                post(px,py,min(level(px,py),z-9),z+3,basalt);
+                                box(u,v,z-3,1,1,4,p.rock);
+                                beam(px,py,z+3,x(f-4,s*9),y(f-4,s*9),z+top,timber);
+                            }
+                        }
+                        if(course==15&&f%14==0) {
+                            // The Garden approach crosses a steep bank.
+                            // Carry each arcade pier down to the rock and
+                            // key the inboard cheek into the stair's flank.
+                            // Keep all seven walking shoulders untouched.
+                            for(int k=-2;k<=2;++k)for(int c=8;c<=11;++c) {
+                                if(abs(k)+abs(c-9)>3)continue;
+                                int px=x(f+k,s*c),py=y(f+k,s*c);
+                                int bottom=min(level(px,py),z-8);
+                                if(c==11||abs(k)==2) {
+                                    post(px,py,bottom,z-4,p.rock);
+                                    dot(px,py,z-3,basalt);
+                                } else post(px,py,bottom,z-3,glaze(p.wall,basalt));
+                                post(px,py,z-2,z-1,p.wall);
+                                dot(px,py,z-2,p.edge);
+                            }
+                        }
                         if(f%14==0)pillar(u,v,z,top,1);
                         post(u,v,z+top,z+top+2,course==24?timber:p.wall);
                         if(course==7||course==6) {
                             post(u,v,min(level(u,v),z),z+top,p.rock);
                             for(int c=0;c<=9;++c)post(x(f,s*c),y(f,s*c),z+top,z+top+3,p.rock);
-                            if(f%19==0)light(x(f,s*6),y(f,s*6),z+6);
+                            if(f%19==0) {
+                                int a=x(f,s*8),b=y(f,s*8);
+                                post(a,b,z+3,z+5,iron);
+                                light(a,b,z+6);
+                            }
                         }
                     }
                 }
@@ -421,6 +512,55 @@ void Plan::roads() {
             box(x(98,0),y(98,0),-1,r.dx?3:4,r.dx?4:3,1,oak);
             for(int c=-4;c<=4;++c)for(int k:{95,101})
                 dot(x(k,c),y(k,c),-1,c%2?iron:brass);
+        }
+    }
+}
+
+// The gate slides inside a hollow head rather than through the crest.
+// A broad lower arch on the lift exit clears the diagonal cage sweep.
+void Plan::receivers() {
+    for(const auto &r:ways.d) {
+        if(r.id<0||!door(r.number)||links[r.number].a!=i)continue;
+        auto x=[&](int j,int s){return r.dx?(360+j)*r.dx:seam(r.number)+s;};
+        auto y=[&](int j,int s){return r.dy?(360+j)*r.dy:seam(r.number)+s;};
+        if(!contains(x(0,0),y(0,0),30))continue;
+        auto rail=[&](int j,int s,int a,int b,RGB hue){post(x(j,s),y(j,s),a,b,hue);};
+        const bool hoist=lift(r);
+        const int head=hoist?22:12,hood=hoist?48:28;
+        const RGB frame=i==21?timber:i==6?glaze(p.wall,0x535b3d):p.wall;
+        for(int s=-10;s<=10;++s) {
+            int u=abs(s),cornice=hood+3+max(0,6-u)/2;
+            for(int j=-3;j<=3;++j) {
+                if(u>4) {
+                    // The stair returns turn outward immediately beyond
+                    // the gate. The deeper buttress stays on the inside.
+                    const int low=min(0,level(x(j,s),y(j,s)));
+                    if(!hoist||j<=0) {
+                        rail(j,s,low,head+1,u==5?iron:frame);
+                        if(u==5&&abs(j)==1)rail(j,s,0,head+2,brass);
+                        if(u==7||u==10)for(int h:{1,head-2,head})
+                            rail(j,s,h,h+1,h==head?iron:p.edge);
+                    }
+                }
+                if(abs(j)>1||u>4) {
+                    int underside=hoist&&j>0?head+8:head;
+                    rail(j,s,underside,hood+1,u==5||u==9?glaze(p.rock,frame):frame);
+                    rail(j,s,underside,underside+1,u%3?p.edge:iron);
+                }
+                rail(j,s,hood,cornice,glaze(frame,p.rock));
+                rail(j,s,cornice,cornice+1,i==21?0xcbd4df:p.edge);
+            }
+            // Articulated front. Paired rails, chain slots, keystone
+            // and corbel shadow articulate the height of the chase.
+            if(u==7||u==9)rail(-4,s,0,hood+1,frame);
+            if(u==3||u==5) {
+                rail(-3,s,head+2,hood-2,iron);
+                for(int h=head+3;h<hood-2;h+=3)rail(-4,s,h,h+1,brass);
+            }
+            rail(-4,s,head+1,head+1,glaze(brass,iron));
+            if(u<5)rail(-4,s,hood-1-u,hood-u,p.edge);
+            if(u<=1)rail(-4,s,head+2,head+6-u,brass);
+            if(!u)rail(-5,0,head+3,head+4,ruby);
         }
     }
 }

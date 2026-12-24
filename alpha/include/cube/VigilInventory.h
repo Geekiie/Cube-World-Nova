@@ -1,5 +1,7 @@
 #pragma once
 #include "cube/VigilRuntime.h"
+#include "cube/VigilPlacement.h"
+struct IDirect3DDevice9;
 namespace cube {
 class Sprite;
 namespace vigil {
@@ -8,7 +10,8 @@ namespace vigil {
 // rebuilt from the same signed updates as the world and the belt.
 enum class Relic { Estus, Ashen, FlaskShard, Coil, Standard, Doll, Basin, Archives,
     Watchers, Aldrich, Yhorm, Princes, Cell, Prison, Bone, Armour, Eyes, Gesture,
-    Scrap, Key, Envoy, Blood, Total, Goblet, Bell, Egg, Remains, EmptyFlask, Ash, Hearth, Brand, Wisp };
+    Scrap, Key, Envoy, Blood, Total, Goblet, Bell, Egg, Remains, EmptyFlask, Ash, Hearth, Brand, Wisp,
+    Chair, StoneSeat, Anvil, Votives, Crucible };
 struct Possession {Relic model; unsigned count; const wchar_t *name,*lore;};
 struct KeyRing {
     Possession items[int(Relic::Total)]{};
@@ -21,7 +24,7 @@ struct KeyRing {
             if(n)items[size++]={id,n,name,detail};
         };
         add(Relic::Estus,1,L"Estus Flask",L"Warmth from the last bonfire. Drink to restore health.");
-        add(Relic::Ashen,b.ashen,L"Ashen Estus Flask",L"A blue flask found by a fallen knight. Its charge is allotted to Estus.");
+        add(Relic::Ashen,b.ashen,L"Ashen Estus Flask",L"A blue flask found by a fallen knight. Drink to restore mana.");
         add(Relic::FlaskShard,b.loose(),L"Estus Shard",L"A splinter of golden glass. Andre can fit it into an Estus Flask.");
         add(Relic::Coil,(s&Sword)&&!(s&Kindled),L"Coiled Sword",L"A blackened spiral drawn from the judge. Its home is a bed of ash.");
         add(Relic::Standard,!!(s&Banner),L"Small Lothric Banner",L"A weathered cloth given into your keeping by Emma.");
@@ -44,7 +47,9 @@ struct KeyRing {
         add(Relic::Blood,(s&Blood)&&!(s&Pigment),L"Blood of the Dark Soul",L"A deep pigment for the painter of a new world.");
     }
 };
+inline Relic objectId(int id){return Relic(id<int(Relic::Total)?id:100+id);}
 inline Relic groundItem(int i,int k) {
+    if(k>=Cache&&k<=CacheEnd)return objectId(goods::caches[i][k-Cache].item);
     if(k==Shard)return Relic::FlaskShard;
     if(k==Find)switch(i) {
         case 0:return Relic::Ashen;
@@ -55,24 +60,30 @@ inline Relic groundItem(int i,int k) {
         case 16:return Relic::Gesture;
         case 17:return Relic::Eyes;
         case 25:return Relic::Envoy;
-        default:return Relic::Remains;
+        default:return objectId(goods::Soul0+(std::min)(20,i));
     }
-    if(k==Ritual)return i==0?Relic::Coil:i==7?Relic::Goblet:i==13?Relic::Basin:
-        i==19?Relic::Bell:i==20?Relic::Coil:Relic::Egg;
-    if(k==Throne4|| (k>=Throne&&k<=Throne3))return Relic::Ash;
-    if(k==Passage+2)return Relic::Standard;
-    if(k==Passage+25)return Relic::Envoy;
-    if(k==Passage+20)return Relic::Scrap;
-    if(k==Passage+17)return Relic::Gesture;
-    if(k==Passage+23||k==Passage+29)return Relic::Coil;
+    if(k==Coffer)return objectId(i<6?goods::Small:i<12?goods::Large:goods::Chunk);
+    if(k==Ritual&&scenery(i,k))return i==7?Relic::Goblet:i==19?Relic::Bell:Relic::Egg;
     return Relic::Total;
 }
+inline int pickId(const State &v,int i,int k){
+    if(k==Coffer&&goods::memory[i]!=goods::None&&(v.record.bosses&bit(i))&&!(v.carried.honors&bit(i)))
+        return goods::memory[i];
+    int id=int(groundItem(i,k));return id>=100?id-100:id;
+}
 Sprite *model(GameController &,Relic);
+Sprite *supplySprite(IDirect3DDevice9 *,int);
+struct Toss { int item=0,remaining=0; };
+inline thread_local std::map<long long,Toss> throwing;
+void detach(Creature &);
 inline thread_local bool drawingCampaign=false;
 inline thread_local int endingMs=0;
 inline thread_local bool endingRelease=false;
 Sprite *heldEmber(Sprite *);
-Sprite *heldEstus(Sprite *);
+Sprite *heldEstus(Sprite *,bool ashen=false);
+bool useSupply(GameController &,const Item &);
+void syncBag(GameController &);
+bool purchase(GameController &,Creature &,const Item &,int);
 std::wstring fireName(int);
 void panelDraw(GameController &);
 bool panelKey(GameController &,unsigned char);

@@ -72,6 +72,11 @@ private:
     struct Rect { float x = 0, y = 0, w = 0, h = 0; bool in(const plasma::Vector<2, float> &p) const { return p[0] >= x && p[0] < x + w && p[1] >= y && p[1] < y + h; } };
 
     bool pressInfuse(const plasma::Vector<2,float> &);
+    void drawTemper(float, const plasma::Vector<2,float> &, const plasma::Vector<2,float> &);
+    void pressTemper(const plasma::Vector<2,float> &);
+    void chooseTemper(int);
+    void applyTemper();
+    void undoTemper();
     void resetInlay();
     int m_recipe=0, m_budget=0, m_paint[6]{};
     bool m_laying=false, m_paidUp=false;

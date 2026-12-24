@@ -343,7 +343,7 @@ bool WorldMap::seenOnChart(int x,int y){
     return (chartInk(zx,zy,wasVisited(zx,zy))&(1ull<<cell))!=0;
 }
 void WorldMap::surveyHorizon(Creature &traveler,float visible,const country_view::View *country) {
-    if(!m_world->m_livingGeography)return;
+    if(!m_world->m_livingGeography || m_world->m_vigil)return;
     const auto eye=traveler.sightPosition();
     const int x=int(eye[0]),y=int(eye[1]),z=int(eye[2]);
     if(x<0 || y<0 || x>=BlocksPerWorld || y>=BlocksPerWorld)return;

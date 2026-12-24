@@ -259,6 +259,11 @@ struct ChatMenu {
     int picture=-1;
     skin::Color tint{.42f,.27f,.14f,.84f};
     std::wstring cardTitle,cardSub;
+    // This strip refers to one live campaign speaker. Keep the offered
+    // choices and the host state they refer to for the life of this menu.
+    int vigilTag=0,split=0,giftPage=0;
+    unsigned vigilStory=0,vigilQuests=0,vigilBosses=0;
+    std::wstring parting;
 };
 static ChatMenu &chatMenu() {static ChatMenu menu;return menu;}
 static bool innkeeperOf(const Creature &c) {
@@ -758,6 +763,7 @@ bool openChatMenu(GameController &g,Creature &speaker,const std::wstring &situat
 // move the highlight, the pointer highlights and a click picks, Esc says goodbye. 2.2.16: while the
 // speaker's line is still being said above their head, the interact key first finishes it and then turns to
 // its next part.
+#include "VigilConversation.inl"
 bool updateChatMenu(GameController &g,bool interactPressed) {
     auto &menu=chatMenu();
     if(!menu.open)return false;
@@ -770,6 +776,12 @@ bool updateChatMenu(GameController &g,bool interactPressed) {
     if(cook_give::isOpen()) {g.m_crosshair->setText(L"");return true;}
     if(menu.waitCook){closeChatMenu(g);return false;} // 2.2.224: the cook's order screen closed without an order
     Creature *speaker=g.m_world.creatureByID(menu.speaker);
+    if(menu.vigilTag&&(!g.m_world.m_vigil||!g.m_player||!speaker||
+       speaker->m_entityData.questZone[2]!=menu.vigilTag||g.m_world.m_vigil->localScene==5||
+       plasma::Vector<3,float>(speaker->m_entityData.position-g.m_player->m_entityData.position).squaredLength()>64.f)) {
+        closeChatMenu(g);
+        return true;
+    }
     if(!g.m_player || !speaker || speaker->m_entityData.hp<=0 || g.m_player->m_entityData.hp<=0 || g.m_mapOpen ||
        menu.choices.empty() ||
        plasma::Vector<3,float>(speaker->m_entityData.position-g.m_player->m_entityData.position).squaredLength()>100.f) {
@@ -785,6 +797,7 @@ bool updateChatMenu(GameController &g,bool interactPressed) {
         closeChatMenu(g);return true;
     }
     auto sayBye=[&] {
+        if(menu.vigilTag){ash_talk::leave(g,*speaker);return;}
         if(menu.droverOffer){closeChatMenu(g);return;}
         const auto v=wollay::chatVoice(g.m_world,*speaker);
         const wchar_t *bye=wollay::chatFarewell(v,unsigned(GetTickCount64()/1000));
@@ -824,6 +837,7 @@ bool updateChatMenu(GameController &g,bool interactPressed) {
     }
     if(pick<0 || pick>=int(menu.choices.size()) || pick>=n)return true;
     ChatChoice chosen=menu.choices[pick];
+    if(menu.vigilTag){ash_talk::choose(g,*speaker,chosen);return true;}
     if(chosen.ask==AskRoadTale) {
         const auto words=speaker->m_entityData.questZone[1]==menu.roadPlace?
             roadstory::tellTale(g.m_world,g.m_charactersDatabase,g.m_cameraBookmarkKey,*speaker,g.m_world.m_day,menu.tale):std::wstring{};

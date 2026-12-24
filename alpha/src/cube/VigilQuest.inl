@@ -5,7 +5,7 @@ constexpr int lords[]={6,10,12,15};
 bool take(Record &r,int i,Passport &b) {
     const auto story=r.story,quests=r.quests;
     switch(i) {
-    case 0:if(!b.ashen){b.ashen=1;++b.charges;return true;} break;
+    case 0:if(!b.ashen){b.ashen=1;b.bag.allotted=b.bag.blue=1;return true;} break;
     case 2:r.quests|=Cell;break;
     case 3:r.quests|=Loretta;break;
     case 11:r.quests|=OldCell;break;

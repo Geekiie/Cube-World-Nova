@@ -52,70 +52,9 @@ void Plan::shrines() {
         }
         break;
     }
-    case 1: {
-        // The central seat is seen first from the descent.
-        for(int n=0;n<5;++n) {
-            int x=-30+n*13,y=14+abs(n-2)*6;
-            int z=level(x,y);
-            int h=n==2?17:n==0?6:9+n%3;
-            dais(x,y,z,n==2?6:4,h,n==2);
-            arch(x,y-5,z,7,h+12);
-            for(int side:{-1,1}) {
-                int u=x+side*5;
-                tapers(u,y+4,z,5);
-                light(u,y+4,z+3);
-            }
-        }
-        for(int s:{-1,1}) {
-            colonnade(s*36,42,8,5,12,true);
-            colonnade(s*36,42,8,5,27,true);
-            for(int y=20;y<74;y+=12) {
-                pillar(s*36,y,-2,32,2);
-                tapers(s*33,y+2,0,5);
-            }
-            for(int t=0;t<4;++t)niche(s*26,-15-t*15,0,12,t==2);
-            for(int k=0;k<24;++k) {
-                int x=s*(34+k),z=level(x,71);
-                dot(x,71,z,glaze(timber,p.rock));
-            }
-        }
-        // A tower above the point where the roof walk comes back.
-        spire(-71,37,10,41);
-        facade(0,-82,0,29,31,true);
-        for(int y:{-65,-43,-19,6,32,65})rib(0,y,0,33,24);
-        for(int a:{-16,16}) {
-            box(a,39,-2,4,2,2,oak);
-            tapers(a,39,0,6);
-        }
+    case 1:case 2:
+        // The multi-level shrines and high wall continue over zone seams.
         break;
-    }
-    case 2: {
-        // Sun-bleached tower tops over the deep, dark stair to Vordt.
-        tower(-39,22,14,29,false);
-        tower(48,65,12,26,true);
-        colonnade(-42,-25,9,4,17,true);
-        bridge(0,8,16,40,4,false);
-        for(int s:{-1,1}) {
-            spire(s*43,-67,10,46);
-            standard(s*23,4,21,-s);
-            for(int k=0;k<7;++k) {
-                int x=s*15,y=-6-k;
-                disk(x,y,level(x,y),3,2,k%3?0xbb7833:0xe9ac4d,0,BlockLeaves);
-            }
-            for(int j=0;j<8;++j) {
-                int x=s*(28+j*2),y=19+j;
-                beam(x,y,7,x-s*7,y,15+j/2,bone,1);
-            }
-        }
-        galleryHall(34,34,28,5,12,true);
-        arch(0,-13,0,14,16);
-        for(int j=0;j<9;++j) {
-            int a=31+j%3;
-            dot(a,-67+j*5,1,0x8bd2fa);
-            dot(-a,-63+j*4,1,0xaac8f2);
-        }
-        break;
-    }
     case 3: {
         hall(35,31,10,13,13,true);
         hall(-50,66,10,11,10,true);

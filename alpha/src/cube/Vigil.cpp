@@ -1,3 +1,6 @@
+#include "cube/VigilReach.h"
+#include "cube/VigilForge.h"
+#include "cube/VigilPlacement.h"
 #include "cube/VigilMail.h"
 #include <random>
 #include "cube/VigilRoster.h"
@@ -15,6 +18,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <type_traits>
+#include <cstddef>
 
 namespace cube::vigil {
 namespace {
@@ -22,7 +27,21 @@ constexpr char Ledger[]="nova/ash/2";
 template<class T> bool load(World &w,const std::string &key,T &value) {
     BytesIO in; bool present=false;
     if(!w.m_database.readOptional(key,in,present))return false;
-    return !present || (in.size()==sizeof(T)&&in.take(value)&&value.version==2);
+    if(!present)return true;
+    // Preserve the complete v2 prefix. The former fourth health charge
+    // becomes the first mana charge, without refilling a spent flask.
+    if constexpr(std::is_same_v<T,Passport>) {
+        if(in.size()==offsetof(Passport,bag)) {
+            value=Passport{};in.read(&value,in.size());
+            if(value.ashen){value.bag.allotted=1;if(value.charges){--value.charges;value.bag.blue=1;}}
+            return value.version==2;
+        }
+    } else if constexpr(std::is_same_v<T,Record>) {
+        if(in.size()==offsetof(Record,gifts)) {
+            value=Record{};in.read(&value,in.size());return value.version==2;
+        }
+    }
+    return in.size()==sizeof(T)&&in.take(value)&&value.version==2;
 }
 template<class T> bool save(World &w,const std::string &key,const T &v) {
     return w.m_database.write(key,reinterpret_cast<const char *>(&v),sizeof(v));
@@ -96,6 +115,15 @@ Session *session(World &w,Creature &p) {
             const char layout=3;
             w.m_database.write(key,&layout,1);
         }
+        // The former open exit could leave a returning character beyond the
+        // new portcullis. Recover just that entrance position via the normal
+        // checkpoint receipt, even if the old terrain migration already ran.
+        const auto &at=p.m_entityData.position;
+        const auto &wall=sites[2];
+        const int y=int(at[1])-wall.y();
+        if(!(v.record.bosses&bit(2)) && std::abs(int(at[0])-wall.x())<=14 &&
+           y<=vordtDoor().y && y>=portal(2).y-6 && std::abs(int(at[2])-wall.z)<=5)
+            s.relocate=true;
     }
     return &s;
 }
@@ -120,7 +148,7 @@ void fx(ServerUpdates &out,const Point &at,int sound,int count) {
     s.position=plasma::Vector<3,float>(at);out.sounds.push_back(s);
 }
 void send(World &w,Creature &p,ServerUpdates &out,Notice action=Sync,int site=-1,long long actor=0) {
-    const auto &v=*w.m_vigil;
+    auto &v=*w.m_vigil;
     const auto &r=v.record;
     ServerUpdates::ScarPassage e{};
     e.player=p.m_id;e.worldSeed=w.getSeed();e.reply=Receipt+action;
@@ -134,8 +162,38 @@ void send(World &w,Creature &p,ServerUpdates &out,Notice action=Sync,int site=-1
     if(valid(site))e.depth|=(v.scene[site]<<8)|(static_cast<long long>(v.director[site])<<16);
     // Carry secondary fires and personal charges in a separate typed
     // receipt, preserving the wire width and signed travel coordinates.
-    if(action!=Carriage&&action!=Ascend&&it!=v.party.end()) {
-        const auto &b=it->second.book;
+    // Remote clients may still be showing the previous world. Until the
+    // field-ready packet, send public state only and do not advance a mirror.
+    if(action!=Carriage && action!=Ascend && !p.m_awaitingField &&
+       it!=v.party.end() && it->second.loaded && it->second.seal==p.m_legacySeal) {
+        auto &owner=it->second;
+        const auto &b=owner.book;
+        // Enqueuing a delta does not mean the guest applied it. Periodically
+        // repeat just the pages this guest has been sent, even if they are
+        // now empty. This repairs a missed count or debit without granting
+        // another item, replaying an action, or rewriting a save.
+        const bool repeat=action==Sync && &p!=w.m_localPlayer && owner.repeatIn<=0;
+        if(repeat)owner.repeatIn=2100;
+        static_assert(std::is_trivially_copyable_v<Supplies>);
+        const auto *data=reinterpret_cast<const char *>(&b.bag);
+        auto *mirror=reinterpret_cast<char *>(&owner.lastSent);
+        for(int offset=0;offset<int(sizeof(Supplies));offset+=32) {
+            const int count=(std::min)(32,int(sizeof(Supplies))-offset);
+            if(!std::memcmp(data+offset,mirror+offset,count) &&
+               !(offset==0 && (owner.full || owner.offered!=r.gifts)) &&
+               !(repeat && owner.posted.test(offset/32)))continue;
+            owner.posted.set(offset/32);
+            ServerUpdates::ScarPassage page{};
+            page.player=e.player;page.worldSeed=e.worldSeed;page.reply=Receipt+Stores;
+            page.layer=offset;page.move=int(r.gifts);
+            char bytes[32]={};std::memcpy(bytes,data+offset,count);
+            std::memcpy(&page.depth,bytes,8);std::memcpy(&page.deepest,bytes+8,8);
+            std::memcpy(&page.anchor,bytes+16,8);std::memcpy(&page.discoveries,bytes+24,4);
+            std::memcpy(&page.archiveDone,bytes+28,4);
+            out.scarPassages.push_back(page);
+            std::memcpy(mirror+offset,data+offset,count);
+        }
+        owner.full=false;owner.offered=r.gifts;
         ServerUpdates::ScarPassage k{};
         k.player=e.player;k.worldSeed=e.worldSeed;k.reply=Receipt+Pack;
         k.depth=static_cast<long long>((std::uint64_t(r.quests)<<32)|r.embers);
@@ -185,6 +243,18 @@ bool fighting(World &w) {
     return false;
 }
 void doors(World &w,ServerUpdates &out,std::set<Zone *> &changed) {
+    // The gate to the banner ledge opens with Vordt, without a lever.
+    const int gx=sites[2].x()/256,gy=(sites[2].y()-84)/256;
+    if(auto *z=w.zone(gx,gy))for(int k=0;k<int(z->m_objects.size());++k) {
+        auto &o=z->m_objects[k];
+        if(o.unused38!=tag(2,BasinDoor))continue;
+        const bool shut=!defeated(w,2);
+        if(bool(o.active)==shut)break;
+        w.setObjectActive(&o,&out,shut);
+        out.objects.emplace_back(plasma::Vector<3,int>(gx,gy,k),o);
+        changed.insert(z);
+        break;
+    }
     for(int n=0;n<Roads;++n) {
         if(!door(n))continue;
         const auto at=pad(links[n].a,links[n].b);
@@ -224,6 +294,7 @@ bool active(const World &w){return bool(w.m_vigil);}
 void enter(World &w) {
     w.m_vigil=std::make_shared<State>();
     auto &v=*w.m_vigil;
+    v.personalReady=w.m_layoutSource!=LayoutSource::VigilHost && !w.m_client;
     w.m_hasMarketWard=w.m_livingGeography=w.m_compactSettlements=true;
     w.m_marketTerritories=7;w.m_archivalStories=false;
     if(!w.m_client && w.m_layoutSource==LayoutSource::LocalSave) {
@@ -233,6 +304,7 @@ void enter(World &w) {
             // Existing kindled shrines must gain the first destination as well.
             if(r.story&Kindled){unlock(r,1);light(r,2);}
             if(r.story&Crown){unlock(r,19);light(r,20);}
+            vordtArrival(r,false);
             v.record=r;
         }
     }
@@ -282,7 +354,11 @@ Point arrival(int fire) {
 void engage(World &w,int i,int stage,ServerUpdates &out) {
     if(!active(w)||w.m_client||!valid(i)||unsigned(stage)>3||defeated(w,i))return;
     auto &v=*w.m_vigil;
+    if(i==2&&!stage)vordtArrival(v.record,false);
     if(phase(v.phases,i)==stage)return;
+    if(!stage)for(auto it=v.fallen.begin();it!=v.fallen.end();) {
+        if(it->second==i)it=v.fallen.erase(it);else ++it;
+    }
     v.phases=(v.phases&~(std::uint64_t(3)<<(2*i)))|(std::uint64_t(stage)<<(2*i));
     v.director[i]=(stage==1||(i==3&&stage==2))?2300:stage?1450:0;v.scene[i]=stage;
     v.grace[i]=7500;notify(w,out,i);
@@ -293,6 +369,7 @@ void kill(World &w,int t,ServerUpdates &out) {
     if(slot(t)==Boss) {
         v.phases&=~(std::uint64_t(3)<<(2*i));v.record.bosses|=bit(i);
         v.director[i]=(i==20||i==29)?8200:3600;v.scene[i]=4;
+        if(i==2)vordtArrival(v.record,false);
         if(i==0)v.record.story|=Sword;
         if(i==5)v.record.story|=Doll;
         if(i==29)v.record.story|=Blood;
@@ -306,7 +383,12 @@ void kill(World &w,int t,ServerUpdates &out) {
     if(t==tag(8,21))v.record.quests|=Horace;
     v.dirty=true;
     commit(w,v.record);
-    if(slot(t)==Boss)notify(w,out,i);
+    if(slot(t)==Boss) {
+        for(auto it=v.fallen.begin();it!=v.fallen.end();) {
+            if(it->second==i)it=v.fallen.erase(it);else ++it;
+        }
+        notify(w,out,i);
+    }
 }
 
 void fixtures(World &w,Zone &z) {
@@ -318,12 +400,14 @@ void fixtures(World &w,Zone &z) {
         if(int(pos[0])/256!=z.m_position[0]||int(pos[1])/256!=z.m_position[1])return;
         Zone::Object o;o.type=type;o.rotation=rot;o.position=pos;o.size={width,depth,height};
         o.unused38=tag(i,k);o.transitionTime=1000;
+        if(k==BasinDoor)o.active=!defeated(w,2);
         if(k>=Gate&&k<Lift)o.active=!(w.m_vigil->record.gates&bit(k-Gate));
         z.m_objects.push_back(o);
     };
     auto surface=[&](Pad q){
         auto pos=here(q.x,q.y);pos[2]=Fixed(ground(s.x()+q.x,s.y()+q.y));return pos;
     };
+    if(i==2)put(BasinDoor,StaticObjectGate,here(0,-84),13,1,22);
     put(Flame,StaticObjectCampfire,surface(campPad(i)),2.4f,2.4f,.5f);
     put(Coffer,StaticObjectChest,surface(coffer(i)),2.8f,1.8f,1.8f);
     if(hasBoss(i)) {
@@ -333,6 +417,10 @@ void fixtures(World &w,Zone &z) {
     }
     for(int n=0;n<outposts(i);++n)put(Trail+n,StaticObjectCampfire,surface(outpost(i,n)),2.2f,2.2f,.45f);
     if(Shards&bit(i))put(Shard,StaticObjectChest,surface(shard(i)),1.2f,1.f,1.f);
+    for(int j=0;j<14;++j) {
+        const auto &c=goods::caches[i][j];if(!c.amount)break;
+        put(Cache+j,StaticObjectChest,surface({c.x,c.y}),1.15f,1.15f,1.1f);
+    }
     put(Find,StaticObjectChest,surface(relic(i)),1.5f,1.f,1.f);
     if(i==6)for(int n=0;n<3;++n)
         put(Beacon+n,StaticObjectLever,surface(brazier(n)),1.25f,1.25f,2.f);
@@ -342,7 +430,7 @@ void fixtures(World &w,Zone &z) {
             put(k,StaticObjectLever,surface(throne(n++)),1.5f,1.2f,3.5f);
     }
     if(i==0||i==7||i==13||i==19||i==20||i==27)
-        put(Ritual,StaticObjectLever,here(0,i==0?-44:-18),1.4f,1.f,1.7f);
+        put(Ritual,StaticObjectLever,here(0,i==0?-45:-18),1.4f,1.f,1.7f);
     if(i==11||i==15||i==21||i==23)
         put(Wheel,StaticObjectLever,surface(lever(i)),1.3f,1.3f,2);
     for(int n=0;n<Roads;++n) {
@@ -353,7 +441,7 @@ void fixtures(World &w,Zone &z) {
             }
             continue;
         }
-        if(i==a&&door(n))put(Gate+n,StaticObjectGate,pad(i,b),9,.8f,10,sites[i].col!=sites[b].col?1:0);
+        if(i==a&&door(n))put(Gate+n,StaticObjectGate,pad(i,b),9,.8f,n==14||n==27?22:12,sites[i].col!=sites[b].col?1:0);
         if(elevator(n)&&(i==a||i==b)) {
             const int j=i==a?b:a;Point at=pad(i,j,351);
             at[sites[i].col==sites[j].col?0:1]+=Fixed(3);
@@ -369,6 +457,7 @@ void fixtures(World &w,Zone &z) {
         a->questZone={s.x(),s.y(),tag(i,k)};
         a->creatureId=0x5647000000000000LL|tag(i,k);
         a->race=race;a->classType=static_cast<unsigned char>(job);a->rotation=std::atan2(float(Fixed(s.x())-pos[0]),float(pos[1]-Fixed(s.y())))*57.2957795f;
+        if(i==1&&(k==FirstNPC+4||k==FirstNPC+5||k==Andre))a->rotation=k==Andre?30.f:0.f;
         fillAppearance(a->race,a->appearance,nullptr);
         w.equip(a,false);
         if(k==FirstNPC) {
@@ -408,11 +497,12 @@ void fixtures(World &w,Zone &z) {
 }
 
 #include "VigilQuest.inl"
+#include "VigilRemedies.inl"
 
 // Only the host writes ledgers. Resolve every address against the live zone,
 // including the signed traveler and their actual distance from the subject.
 void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::set<Zone *> &changed) {
-    if(!active(w)||w.m_client||p.m_entityData.hp<=0||p.m_entityData.hostilityType!=HostilityPlayer||
+    if(!active(w)||w.m_client||p.m_awaitingField||p.m_entityData.hp<=0||p.m_entityData.hostilityType!=HostilityPlayer||
         (q.homeRevision&0xffff0000)!=Request)return;
     if(q.homeRevision==Acknowledge) {
         if(auto *s=session(w,p))acknowledge(w,*s,q);
@@ -426,7 +516,7 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
     auto *s=session(w,p);
     auto tell=[&](Notice n,long long who=0){send(w,p,out,n,i,who);};
     if(!s){tell(Failed);return;}
-    if(s->transit||s->blocked)return;
+    if(s->transit||s->blocked||s->spectator>=0||v.fallen.count(s->seal))return;
     // A reconnect can leave the old socket alive for a few frames. Use
     // the committed claim row for both sessions, even on the same host tick.
     Passport b;
@@ -435,22 +525,36 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
     Record r=v.record;
     if(downed::holds(p)||where(p.m_entityData.position)!=i)return;
     if((i==20 && v.scene[i]==5) || (i==3 && courtFalling(v))){tell(Busy);return;}
-    if(q.homeRevision==Drink) {
-        auto &body=p.m_entityData;
-        if(q.type!=InteractionUseObject||s->drinking>0||body.stunTime>0||
-           (body.currentAbility==AbilityDrink&&body.timeSinceAbility<body.actionItem.cooldown())||
-           body.currentAbility==AbilityEat)return;
-        if(!b.charges){tell(Dry);return;}
-        if(body.hp>=p.maxHP()){tell(Sated);return;}
-        --b.charges;
+    if(q.type==InteractionUseObject&&q.homeRevision>=Forge&&q.homeRevision<Forge+Recipes) {
+        if(i!=1)return;
+        bool close=false;
+        for(auto &entry:w.m_creatures) {
+            auto *smith=entry.second;
+            if(smith&&smith->m_entityData.questZone[2]==tag(1,Andre)&&
+                distance2(smith->m_entityData.position,p.m_entityData.position)<=64)close=true;
+        }
+        if(!close||!smith::forge(b,r,q)){tell(Rejected);return;}
         if(!commit(w,r,s,&b)){tell(Failed);return;}
-        s->drinking=1250;
-        // Use the native drink animation and the local player's ordinary
-        // healing ticks. No item is taken from or added to the inventory.
-        fx(out,body.position,SoundMagic02,12);tell(Drank);return;
+        fx(out,p.m_entityData.position,SoundLevelUp2,10);tell(Tempered);return;
     }
+    if(q.type==InteractionUseObject&&q.homeRevision>=Order&&q.homeRevision<Order+goods::Total) {
+        const int n=q.homeRevision-Order;
+        const auto &d=goods::book[n];
+        if(i!=1||id[2]>=int(z->m_spawns.size())||!d.price||q.pickupKey!=b.bag.revision)return;
+        auto *a=z->m_spawns[id[2]];
+        auto *c=a?w.creatureByID(a->creatureId):nullptr;
+        if(!c||a->questZone[2]!=tag(1,FirstNPC+4)||distance2(c->m_entityData.position,p.m_entityData.position)>81)return;
+        if(d.after!=goods::None&&!(r.gifts&goods::giftBit(d.after)))return;
+        const int price=int(q.item.modifier);
+        if(price<d.price*7/10||price>d.price||b.bag.quantity[n]>=999)return;
+        if(!b.bag.account)b.bag.account=std::random_device{}()|1u;
+        ++b.bag.revision;b.bag.net-=price;++b.bag.quantity[n];
+        if(!commit(w,r,s,&b)){tell(Failed);return;}
+        tell(Purchased,n);return;
+    }
+    #include "VigilSpend.inl"
     if(q.type==InteractionTalk) {
-        if(id[2]>=int(z->m_spawns.size())||choice>1)return;
+        if(id[2]>=int(z->m_spawns.size()))return;
         auto *a=z->m_spawns[id[2]];if(!a||!speaker(a->questZone[2]))return;
         auto *c=w.creatureByID(a->creatureId);
         if(!c||c->m_entityData.hp<=0||distance2(c->m_entityData.position,p.m_entityData.position)>64)return;
@@ -459,6 +563,27 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         talkhold::begin(*c,p,true);
         const int k=slot(a->questZone[2]);
         s->blocked=350;
+        if(i==1&&choice>=200&&choice<200+goods::Total) {
+            int n=choice-200;
+            const unsigned gift=goods::giftBit(n);
+            if(!gift||(r.gifts&gift)||!b.bag.quantity[n]||
+               k!=(n<goods::Captain?Andre:FirstNPC+4))return;
+            r.gifts|=gift;--b.bag.quantity[n];
+            if(!commit(w,r,s,&b)){tell(Failed);return;}
+            tell(Handed,c->m_id);return;
+        }
+        if(i==1&&k==Andre&&choice>=100&&choice<=115) {
+            const unsigned n=choice-100;
+            if(!b.ashen||n>b.capacity())return;
+            // Allotment cannot manufacture fresh healing mid-expedition.
+            unsigned filled=b.charges+b.bag.blue;
+            b.bag.allotted=static_cast<unsigned char>(n);
+            b.charges=(std::min)(filled,b.maximum());
+            b.bag.blue=static_cast<unsigned char>(filled-b.charges);
+            if(!commit(w,r,s,&b)){tell(Failed);return;}
+            tell(Prepared,c->m_id);return;
+        }
+        if(choice>1||k>Tertiary)return;
         if(i==1&&k==Andre) {
             if(!choice){tell(Smith,c->m_id);return;}
             if(!b.loose()||b.upgrades>=11){tell(Missing,Shard);return;}
@@ -502,7 +627,7 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         if(choice) {
             if(!travel(r,current,choice-1)){tell(Locked,-1);return;}
             b.checkpoint=choice-1;
-            b.charges=b.capacity();
+            b.refill();
             if(!commit(w,r,s,&b)){tell(Failed);return;}
             fx(out,p.m_entityData.position,SoundMagic02,30);
             p.m_entityData.hp=p.maxHP();
@@ -511,7 +636,7 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
             if(choice-1==20&&i==1)crossing(w,out,20,8);
             return;
         }
-        light(r,current);b.checkpoint=current;b.charges=b.capacity();
+        light(r,current);b.checkpoint=current;b.refill();
         for(auto &mask:r.dead)mask&=bit(25)|bit(26);
         if(v.cooldown<=0)++r.rests;
         if(!commit(w,r,s,&b)){tell(Failed);return;}
@@ -520,6 +645,14 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         p.m_entityData.timeSinceAbility=0;
         if(shrine)crossing(w,out,i,6);
         fx(out,o.position,SoundMagic02,20);tell(Rested);return;
+    }
+    if(k>=Cache&&k<=CacheEnd) {
+        const auto &c=goods::caches[i][k-Cache];
+        if(!c.amount||(b.bag.claimed[i]&bit(k-Cache))||(r.gifts&goods::giftBit(c.item)))return;
+        b.bag.claimed[i]|=bit(k-Cache);
+        b.bag.quantity[c.item]+=c.amount;
+        if(!commit(w,r,s,&b)){tell(Failed);return;}
+        fx(out,o.position,SoundLevelUp2,6);tell(Found,k);return;
     }
     if(k==Shard) {
         if(!(Shards&bit(i))||(b.shards&bit(i))){tell(Empty);return;}
@@ -536,16 +669,21 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         }
         if(b.finds&bit(i)){tell(Empty);return;}
         b.finds|=bit(i);
-        if(!award(w,p,out,*s,b,r,i,true,false)){tell(Failed);return;}
-        tell(Granted);return;
+        ++b.bag.quantity[goods::Soul0+(std::min)(20,i)];
+        if(!commit(w,r,s,&b)){tell(Failed);return;}
+        tell(Found,k);return;
     }
     if(k==Coffer) {
         const bool first=!(b.chests&bit(i));
         const bool prize=(r.bosses&bit(i))&&!(b.honors&bit(i));
         if(!first&&!prize){tell(Empty);return;}
-        if(prize)b.honors|=bit(i);
+        if(prize) {
+            b.honors|=bit(i);
+            if(goods::memory[i]!=goods::None)++b.bag.quantity[goods::memory[i]];
+        }
+        if(first)b.bag.quantity[i<6?goods::Small:i<12?goods::Large:goods::Chunk]+=2;
         b.chests|=bit(i);
-        if(!award(w,p,out,*s,b,r,i,first,prize)){tell(Failed);return;}
+        if(prize?!award(w,p,out,*s,b,r,i,i==0||i==15,true):!commit(w,r,s,&b)){tell(Failed);return;}
         tell(prize?Remember:Granted);return;
     }
     if(k>=Passage&&k<Passage+Roads) {
@@ -596,6 +734,15 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
 
 void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,std::set<Zone *> &changed) {
     auto &v=*w.m_vigil;
+    flying(w,ms,out,changed);
+    for(int slot:{Andre,FirstNPC+4,FirstNPC+5})
+        if(auto *person=w.creatureByID(0x5647000000000000LL|tag(1,slot))) {
+            auto &at=person->m_entityData;
+            at.rotation[2]=slot==Andre?30.f:0.f;
+            if(slot!=Andre&&at.hp>0&&at.currentAbility!=AbilitySit) {
+                at.currentAbility=AbilitySit;at.timeSinceAbility=0;
+            }
+        }
     v.cooldown=(std::max)(0,v.cooldown-ms);
     v.beat-=ms;
     const bool refresh=v.beat<=0;
@@ -614,11 +761,51 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
         if(!v.director[i])v.scene[i]=0;
     }
     if(refresh||v.courtApplied||brokenCourt(v))courtTick(w,v,party,ms,out,refresh);
+    // Only a living participant can hold a fight open. A bystander at
+    // the other end of a district does not keep a dead party waiting.
+    auto engagedHere=[&](const Creature &p,int i) {
+        const auto &e=p.m_entityData;
+        if(!valid(i)||where(e.position)!=i||!phase(v.phases,i))return false;
+        const auto &site=sites[i];
+        const float x=float(e.position[0]-Fixed(site.x())),y=float(e.position[1]-Fixed(site.y()-48));
+        const float reach=(i==18||i==29)?108.f:64.f;
+        return x*x+y*y<reach*reach;
+    };
+    long long live[Count]={};
+    for(auto *other:party) {
+        const int i=where(other->m_entityData.position);
+        if(other->m_awaitingField||!engagedHere(*other,i)||other->m_entityData.hp<=0||downed::isDowned(*other)||
+           v.fallen.count(other->m_legacySeal))continue;
+        if(!live[i]||other->m_id<live[i])live[i]=other->m_id;
+    }
     unsigned occupied=0;
     for(auto *p:party) {
         auto &body=p->m_entityData;
+        // Hold private supplies, relocation and pending equipment together.
+        // A joining guest must not consume a delivery while still loading.
+        if(p->m_awaitingField) {
+            if(refresh)send(w,*p,out,Sync,where(body.position));
+            continue;
+        }
         auto *s=session(w,*p);
         if(s) {
+            s->repeatIn=(std::max)(0,s->repeatIn-ms);
+            const int battle=where(body.position);
+            if(body.hp<=0 && downed::state(*p)==downed::Out && engagedHere(*p,battle) && live[battle])
+                v.fallen[s->seal]=battle;
+            const auto excluded=v.fallen.find(s->seal);
+            if(excluded!=v.fallen.end() && phase(v.phases,excluded->second)) {
+                const int fight=excluded->second;
+                body.hp=0;body.velocity=body.acceleration=body.retreat={0,0,0};
+                p->m_downState=downed::Out;
+                s->dead=true;
+                if(refresh||s->spectator!=fight)send(w,*p,out,Observer,fight,live[fight]);
+                s->spectator=fight;
+                continue;
+            } else if(s->spectator>=0) {
+                s->spectator=-1;
+                send(w,*p,out,Observer,battle,0);
+            }
             if(s->relocate&&body.hp>0) {
                 s->relocate=false;
                 const int home=int(s->book.checkpoint);
@@ -627,6 +814,12 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
             }
             s->blocked=(std::max)(0,s->blocked-ms);
             s->drinking=(std::max)(0,s->drinking-ms);
+            for(auto &clock:s->boost)clock=(std::max)(0,clock-ms);
+            if(!s->boost[goods::Skull])v.lures.erase(p->m_id);
+            if(body.hp<=0){
+                s->ember=0;
+                for(auto &clock:s->boost)clock=0;
+            }
             // Zero health can arrive a tick before the host decides whether
             // the ally can still be raised. Cancel a provisional death on
             // that verdict so revival never teleports or refills the belt.
@@ -637,7 +830,7 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
                 // the respawn. Refill the last committed inventory.
                 Passport b;
                 if(load(w,s->key,b)&&b.sane()) {
-                    b.charges=b.capacity();
+                    b.refill();
                     if(!commit(w,v.record,s,&b))continue;
                     s->dead=false;
                     move(w,*p,out,lit(v.record,int(b.checkpoint))?arrival(int(b.checkpoint)):grave(),int(b.checkpoint)%Count,Arrival);
@@ -701,7 +894,17 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
                 }
             }
         }
-        if(valid(i)&&(body.hp>0||downed::holds(*p)))occupied|=bit(i);
+        if(i==2&&s&&!s->transit&&body.hp>0&&!downed::holds(*p)&&accessible(v.record,2)&&
+           !awakened(v.record,2)&&!phase(v.phases,2)) {
+            const auto &wall=sites[2];
+            const int depth=wall.y()-int(body.position[1]);
+            if(std::abs(int(body.position[0])-wall.x())<=8 && depth>=70 && depth<=80 &&
+               std::abs(int(body.position[2])-wall.z)<=5) {
+                vordtArrival(v.record,true);
+                notify(w,out,2);
+            }
+        }
+        if(valid(i)&&live[i])occupied|=bit(i);
         if(refresh)send(w,*p,out,Sync,i);
     }
     for(int i=0;i<Count;++i) {

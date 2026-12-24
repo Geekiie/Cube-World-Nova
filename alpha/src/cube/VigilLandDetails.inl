@@ -63,7 +63,8 @@ void Plan::handwork() {
             }
             for(int t=0;t<15;++t)for(int s:{-1,1}) {
                 int x=-238+4*t+s*(11+t%3),y=317-5*t;
-                if(!contains(x,y,20)||sq(x+220)+sq(y-285)<sq(20))continue;
+                if(!contains(x,y,20)||sq(x+220)+sq(y-285)<sq(20)||
+                    (s>0&&y>=272&&y<=311))continue;
                 int z=level(-238+4*t,y);
                 int high=z+6+t%3*3;
                 for(int j=-3;j<=4;++j) {
@@ -103,66 +104,16 @@ void Plan::handwork() {
         }
         break;
     }
-    case 1: {
-        // The five plinths remain between two traversable aisles. The
-        // thin annular return past the Fire Keeper touches no seat.
-        if(!contains(0,0,104))break;
-        for(int n=0;n<5;++n) {
-            int x=-30+n*13,y=14+abs(n-2)*6;
-            int r=n==2?6:4,h=n==2?17:n==0?6:9+n%3;
-            for(int s:{-1,1}) {
-                int u=x+5*s;
-                box(u,y+1,0,0,1,3,p.wall);
-                post(u,y+2,2,4,brass);
-                dot(u,y+2,5,candle);
-                tapers(u,y+3,0,4);
-                beam(x+s*r,y-2,h+3,x+s*r,y-2,h+r+5,brass);
-            }
-            for(int j=0;j<r;++j)box(x,y,j,r+1-j,r-j,1,j%2?p.wall:glaze(p.wall,p.edge));
-            box(x,y-2,r,r-1,1,h,p.rock);
-            for(int j=1-r;j<r;++j) {
-                int top=r+h+2-abs(j);
-                post(x+j,y-1,r,top,abs(j)==r-1?p.edge:p.wall);
-                dot(x+j,y-1,top+1,brass);
-            }
-            box(x,y,r,r-2,1,1,p.banner);
-            for(int s:{-1,1})box(x+s*(r-1),y+1,r,0,2,3,p.edge);
-        }
-        // Soot-black forge, firebox, brick flue, vise and suspended
-        // tongs. The chest corridor runs behind it, through the west.
-        for(int x=-29;x<=25;++x) {
-            post(x,-84,-1,30,x%5?glaze(p.rock,timber):p.wall);
-            post(x,-95,-3,32,x%7?p.wall:p.rock);
-            for(int y=-95;y<=-81;++y)post(x,y,28,31,p.rock);
-        }
-        for(int s:{-1,1}) {
-            pillar(s*13,-80,0,28,2);
-            beam(s*16,-80,23,0,-80,29,timber,1);
-            beam(9*s,-76,9,16*s,-72,10,iron);
-            for(int j=0;j<5;++j) {
-                int x=s*(9+j),y=-76+j/2;
-                post(x,y,5+j%3,9,iron);
-                dot(x,y,4+j%3,j%2?oak:brass);
-            }
-        }
-        box(-4,-81,-1,7,2,4,p.rock);
-        for(int j=0;j<8;++j)box(-5,-81,9+j,6-j/2,2,1,j%3?slate:iron);
-        box(-5,-81,16,2,2,14,p.rock);
-        for(int x=-9;x<=-2;++x) {
-            post(x,-81,3,6,0x912e1c);
-            post(x,-80,3,4+int(grain(x,i)%4),0xf97d21);
-            dot(x,-79,3,candle);
-        }
-        light(-5,-79,5);
-        box(-7,-76,-1,2,2,4,timber);
-        box(-7,-76,3,3,1,2,iron);beam(-5,-76,4,-2,-76,5,slate);
-        box(27,-13,-1,2,8,4,timber);
-        box(26,-12,3,2,7,1,oak);
-        tapers(26,-14,4,5);
-        box(27,-9,4,1,2,2,slate);dot(26,-9,6,bone);
-        break;
-    }
+    case 1:break; // Seating and smithing are fitted at their actual floor.
     case 2:
+        if(contains(-18,94,20)) {
+            for(int a=-8;a<=8;++a)for(int b=-8;b<=8;++b) {
+                int d=a*a+b*b;
+                int x=-18+a,y=94+b;
+                if(d<72)post(x,y,min(-3,level(x,y)),d>54?4:2,d>54?p.wall:0x465368);
+            }
+            pillar(-18,94,2,11,2);niche(-18,94,11,7,false);
+        }
         for(int s:{-1,1}) {
             int x=-212+13*s;
             box(x,318,min(24,level(x,318)),2,5,43,p.rock);
@@ -238,7 +189,10 @@ void Plan::handwork() {
         roots(-329,-181,26,0x576b39);
         for(int n=0;n<6;++n) {
             fracture(-58+24*n,-87+n%3*4,8,9+n%4*3,n%3-2);
-            if(n%2)remnant(142+4*n,94,n%3?1:-1);
+            if(n%2) {
+                int tx=142+4*n,h=level(tx,94);
+                beam(tx,94,h-1,tx+3,95,h,timber,0,BlockTree);
+            }
         }
         for(int s:{-1,1}) {
             pillar(-186+s*12,-115,8,31,1);
@@ -278,7 +232,6 @@ void Plan::handwork() {
         for(int j=0;j<7;++j) {
             int x=-107+j*31;
             fracture(x,-92+j%3*5,13,19+j%4*5,j%4-2);
-            remnant(-29+j*10,-82,-1);
             if(j%2)roots(-227+j*16,195,21,0x586341);
         }
         for(int j=0;j<15;++j) {
@@ -309,7 +262,6 @@ void Plan::handwork() {
             roots(x,y,13+j*2,0);
             fracture(x+13,y,9,13+j*4,j-3);
             if(j%2==0)fracture(82+j*26,32,11,27+j*2,3);
-            remnant(153+3*j,-92+j*2,1);
         }
         brazier(-181,29,2);brazier(-181,39,3);
         for(int j=0;j<8;++j) {
@@ -532,10 +484,8 @@ void Plan::handwork() {
         for(int j=0;j<72;++j) {
             int x=int(grain(j,66)%135)-67,y=int(grain(j,67)%115)-80;
             if(sq(x)+sq(y+48)<sq(34)||!contains(x,y)||ceremony(x,y)||protectedWalk(x,y))continue;
-            int z=level(x,y),t=j%3-1;
-            beam(x,y,z,x+t,y,z+3+j%3,glaze(ash,iron));
-            beam(x+t-1,y,z+3+j%3,x+t+1,y,z+3+j%3,brass);
-            post(x+t,y,z+4+j%3,z+5+j%3,oak);
+            if(j%3==1)kilnBlade(*this,x,y,j%4==1);
+            else dot(x,y,level(x,y)-1,glaze(ash,0x802e29,j%3+1),BlockRock);
         }
         break;
     case 21:

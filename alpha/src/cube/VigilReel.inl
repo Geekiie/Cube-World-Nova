@@ -17,6 +17,7 @@ constexpr Shot framing[]={
 static_assert(sizeof(framing)/sizeof(*framing)==Count);
 void motes(GameController &g,const State &v,int i,int ms) {
     if(!valid(i)||g.m_mapOpen||!g.m_gameScreen->isVisible()||g.m_particles.size()>1350||ms<=0)return;
+    const auto &site=sites[i];
     const auto now=g.m_world.getClock();
     auto fleck=[&](Point at,unsigned rgb,plasma::Vector<3,float> speed,float size,int life){
         Particle mote{};mote.type=ParticleGlow;mote.lifetime=life;mote.size=size;
@@ -24,9 +25,25 @@ void motes(GameController &g,const State &v,int i,int ms) {
         mote.color={float(rgb>>16)/255.f,float(rgb>>8&255)/255.f,float(rgb&255)/255.f,.66f};
         g.m_particles.push_back(mote);
     };
+    if(i==2 && v.localSite==2 && v.localScene==1 && v.age>0 && now/34!=(now-ms)/34) {
+        // The frost gate opens at the entrance behind the visitor.
+        const float t=std::clamp(1.f-v.age/2300.f,0.f,1.f);
+        const float open=std::sin(3.14159265f*std::pow(t,.66f));
+        const Point arch{Fixed(site.x())+.5f,Fixed(site.y()-33),Fixed(site.z+4)};
+        for(int n=0;n<24;++n) {
+            const float a=n*.26179939f+t*4.3f;
+            const float r=(n%3?1.f:.76f)*open;
+            auto at=arch;at[0]+=Fixed(4.85f*r*std::sin(a));at[2]+=Fixed(4.f*r*std::cos(a));
+            fleck(at,n%3?0xa9dffe:0x507dc8,{.8f*std::cos(a),-3.1f,1.15f-.95f*std::sin(a)},
+                  .15f+.19f*r,235+22*(n%5));
+        }
+        if(g.m_lights.size()<100) {
+            Light cold{};cold.position=arch;cold.radius=5.f+open*12.f;cold.duration=120;
+            cold.color={.22f,.44f,.81f};g.m_lights.push_back(cold);
+        }
+    }
     const bool snow=i==9||i==10||i==21||i==22,coal=i==8||i==20||i==25;
     const bool dust=i==0||i==6||i==7||i==15||i==17||i==24||i==29;
-    const auto &site=sites[i];
     if((coal||snow||dust)&&now/60!=(now-ms)/60) {
         for(int k=0;k<(snow?5:2);++k) {
             unsigned n=(unsigned(now/60)*5+k)*2654435761u;n^=n>>15;n*=2246822519u;

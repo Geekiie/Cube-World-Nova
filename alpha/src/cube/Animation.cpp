@@ -54,6 +54,7 @@
 #include "cube/FoeArts.h"
 #include "cube/VigilRosterArt.h"
 #include "cube/VigilInventory.h"
+#include "cube/VigilSip.h"
 #include "cube/VigilCombatPlan.h"
 #include "cube/VigilCombat.h"
 #endif
@@ -584,8 +585,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     // The animation switch computes the target pose. Case comments describe the pose and the abilities that select it.
     const auto &vigilActor=m_creature->m_entityData;
     const bool vigilFlask=vigil::drawingCampaign && vigilActor.currentAbility==AbilityDrink &&
-        vigilActor.actionItem.category==ItemCategoryConsumable && vigilActor.actionItem.id==ConsumableLifePotion &&
-        vigilActor.actionItem.modifier==0x56474631u;
+        (vigil::flask(vigilActor.actionItem,false) || vigil::flask(vigilActor.actionItem,true));
     bool pairedStrike=false;
     float jawGape = 0.f;   // patch 712: a crocodile's mouth, in degrees (FoeJaw.h)
     const auto &cast=m_creature->m_journey;
@@ -3666,6 +3666,96 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
     }
 
+    // A signed throw is presentation only. Keep the character's actual
+    // ability, aim, collision, cooldown and projectile in their native paths.
+    Sprite *thrownItem=nullptr;
+    float throwSize=0,throwGrip=0;
+    bool throwing=false;
+    if(!lastRite && vigil::drawingCampaign && !vigil::throwing.empty() &&
+       vigilActor.hostilityType==HostilityPlayer && vigilActor.hp>0 &&
+       !downed::isDowned(*m_creature) && vigilActor.stunTime<=0 && !vigilActor.rollTime &&
+       vigilActor.currentAbility!=AbilityDrink && vigilActor.currentAbility!=AbilityEat &&
+       vigilActor.currentAbility!=AbilityOfferPetFood && !vigilActor.binaryToggles.climbing &&
+       !vigilActor.binaryToggles.gliding) {
+        const auto it=vigil::throwing.find(m_creature->m_id);
+        if(it!=vigil::throwing.end() && it->second.remaining>0 && vigil::goods::projectile(it->second.item)) {
+            using Arm=plasma::Vector<3,float>;
+            using Form=vigil::goods::Form;
+            const int n=it->second.item;
+            const auto shape=vigil::goods::book[n].shape;
+            const bool blade=shape==Form::Knife;
+            const bool spear=shape==Form::Spear;
+            const bool drop=n==vigil::goods::RopeBlack || n==vigil::goods::Rope || n==vigil::goods::Stalk;
+            // The host advances the flight after this same windup.
+            const float release=blade?120.f:265.f;
+            const float elapsed=(std::clamp)(500.f-it->second.remaining,0.f,500.f);
+            auto smooth=[&](float a,float b) {
+                const float t=(std::clamp)((elapsed-a)/(b-a),0.f,1.f);
+                return t*t*(3.f-2.f*t);
+            };
+            const float cock=smooth(0.f,.56f*release);
+            const float drive=smooth(.52f*release,.99f*release);
+            const float follow=smooth(.99f*release,release+74.f);
+            const float draw=cock-drive;
+            const float weight=smooth(0.f,blade?34.f:67.f)*(1.f-smooth(release+67.f,blade?362.f:496.f));
+            const float lift=std::sin((std::min)(1.f,elapsed/(release+64.f))*3.14159265f);
+            throwing=weight>.001f;
+            // Use the race's shoulder seats but remove the running arm swing
+            // while the missile is in hand. The legs keep their normal gait.
+            const auto &seat=vigilActor.appearance.handsPosition;
+            const float x=seat[0],z=seat[2]-4.1f;
+            const Arm rightSeat(x,seat[1]+2.1f,z),leftSeat(-x,seat[1]+2.1f,z);
+            rightHandPosition+=(rightSeat-rightHandPosition)*weight;
+            leftHandPosition+=(leftSeat-leftHandPosition)*weight;
+            const float cross=blade?1.f:spear?.54f:drop?-.75f:.83f;
+            Arm right,grip;
+            if(blade) {
+                // Side-arm cut, wrist whipping past the other shoulder.
+                right=Arm(4.f*draw-7.f*drive-3.f*follow,-1.f*draw+10.f*drive-4.f*follow,
+                          5.f+3.5f*lift-3.9f*follow);
+                grip=Arm(26.f*draw-71.f*drive,-48.f*draw-24.f*drive,33.f*draw-32.f*drive);
+            } else if(spear) {
+                // Lift the fragment and drive its point down the ground line.
+                right=Arm(1.f-4.f*drive,-5.f*draw+10.f*drive,3.8f+9.f*draw-5.5f*drive);
+                grip=Arm(-22.f*draw-112.f*drive,18.f*draw,11.f-15.f*drive);
+            } else if(drop) {
+                // The rope bomb or stalk leaves the trailing hand behind the hip.
+                right=Arm(3.f*draw-1.f*drive,3.f*draw-10.f*drive+3.f*follow,
+                          1.8f+2.f*lift-4.5f*drive);
+                grip=Arm(8.f*draw+50.f*drive,14.f,-16.f*drive);
+            } else {
+                // An overhand lob starts behind the ear, the empty hand
+                // counterbalances, and the throwing arm breaks below the eye.
+                right=Arm(1.f*draw-5.f*drive-3.f*follow,-5.f*draw+11.5f*drive-4.f*follow,
+                          4.f+8.f*lift+3.f*draw-5.f*follow);
+                grip=Arm(33.f*draw-47.f*drive-35.f*follow,8.f*draw,-14.f*drive);
+            }
+            const Arm off(1.f-2.f*draw,4.5f*draw-3.f*drive,3.5f*draw+1.7f*lift);
+            const Arm twist((drop?-5.f:11.f)*draw-(spear?28.f:14.f)*drive,
+                            4.f*draw-6.f*drive,cross*(-26.f*draw+21.f*drive));
+            rightHandOffset+=(right-rightHandOffset)*weight;
+            rightHandRotation+=(grip-rightHandRotation)*weight;
+            leftHandOffset+=(off-leftHandOffset)*weight;
+            leftHandRotation+=(Arm(22.f*draw,-16.f,11.f)-leftHandRotation)*weight;
+            bodyRotation+=(twist-bodyRotation)*weight;
+            headRotation+=(Arm(4.f*draw-8.f*drive,0.f,-twist[2]*.57f)-headRotation)*weight;
+            bodyOffset[1]+=1.25f*drive*weight;
+            bodyOffset[2]-=(.55f*draw+(spear?1.8f:.5f)*drive)*weight;
+            blendRate=blade?.056f:.037f;
+            // Keep stowed weapons where Nova seats them. Hide only a
+            // drawn item which would occupy the same palm as the throw.
+            const auto active=vigilActor.currentAbility;
+            if(throwing && ((active!=AbilityNone && active!=AbilitySneak && active!=AbilitySit) ||
+               vigilActor.equipment.weaponRight.id==WeaponBracelet || vigilActor.equipment.weaponRight.id==WeaponFist))
+                m_rightWeaponSprite=nullptr;
+            if(elapsed<release && m_handsSprite) {
+                thrownItem=vigil::supplySprite(m_handsSprite->m_device,n);
+                throwSize=(spear?.88f:blade?.60f:.44f)*handsScale;
+                throwGrip=spear?5.7f:blade?4.9f:0.f;
+            }
+        }
+    }
+
     // --- The blend --- The share of the way from the current pose to the target that milliseconds at
     // blendRate cover; the angles turn the shorter way.
     float poseBlend = 0.0f;
@@ -3741,6 +3831,21 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     creatureMatrix.translate((float)(m_creature->m_drawnPosition[0] + originX),
                              (float)(m_creature->m_drawnPosition[1] + originY),
                              (float)(m_creature->m_drawnPosition[2] - m_creature->m_stepOffset + m_creatureOffset[2]));
+    if(vigilBody && vigilBody->aperture && vigilActor.speechExpression==1 &&
+       vigilActor.buildingModel==int(vigil::Pose::Waken)) {
+        const float t=vigilPhase/255.f;
+        const float open=std::clamp((.89f-t)*2.65f,0.f,1.f);
+        if(open>.01f) {
+            const float size=.223f*open*open*(3.f-2.f*open);
+            const auto &spot=vigil::sites[2];
+            plasma::Matrix<float> veil;
+            veil.identity();
+            veil.translate(float(Fixed(spot.x())+.5f+originX),float(Fixed(spot.y()-33)+.5f+originY),spot.z+3.5f);
+            veil.rotateY(-85.f*t);
+            veil.scale(size,size,size);veil.translate(-26.5f,-3.5f,-26.5f);
+            shader->setMatrices(veil,view,projection);vigilBody->aperture->draw();
+        }
+    }
     if(cast.pose==journey::BladeTornado && cast.poseMs>0 && cast.poseLength==journey::TurnDuration) {
         static const int slot=nova::modelSlot("zzz-nova-motion","14-turning-blade.cub",-1);
         auto *arc=slot>=0?spriteManager->sprite(slot):nullptr;
@@ -3932,12 +4037,22 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             const auto &e=m_creature->m_entityData;
             // The dormant judge holds the first frame of his awakening.
             // Pull the hilt outward before the halberd comes up.
-            if(e.buildingModel==int(vigil::Pose::Waken) && vigilPhase<64.f) {
-                const float t=vigilPhase/64.f;
+            if(e.buildingModel==int(vigil::Pose::Waken) && vigilPhase<103.f) {
+                const auto ease=[](float t) {
+                    t=std::clamp(t,0.f,1.f);
+                    return t*t*(3.f-2.f*t);
+                };
+                // Start in the same socket as the motionless knight. Slide
+                // the entire blade clear before it leaves the chest rig.
+                const float pull=ease((vigilPhase-6.f)/80.f);
                 auto hilt=m_chestMatrix;
-                hilt.translate(12.5f,19.f,14.f);
-                hilt.rotateY(-45.f);hilt.rotateX(-30.f);
-                hilt.translate(-6.5f,-3.5f,-9.f+7.f*t);
+                hilt.translate(14.f,19.5f,14.f);
+                hilt.rotateY(-29.f-8.f*pull);hilt.rotateX(-40.f-6.f*pull);
+                hilt.rotateZ(-30.f); // separate the guard from the grip in the approach view
+                const float size=1.06f*(1.f-ease((vigilPhase-80.f)/23.f));
+                hilt.translate(0.f,0.f,5.4f+13.8f*pull);
+                hilt.scale(size,size,size);
+                hilt.translate(-7.5f,-4.5f,-14.5f);
                 shader->setMatrices(hilt,view,projection);vigilBody->coiled->draw();
             }
         }
@@ -4252,13 +4367,13 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     m_handsMatrix = creatureMatrix;
     m_handsMatrix.translate(0.0f, 0.0f, bob);
     m_handsMatrix.translate(m_bodyOffset[0], m_bodyOffset[1], m_bodyOffset[2]);
-    if (!lastRite && !vigilFlask && !(m_creature->m_entityData.binaryToggles.climbing &&
+    if (!lastRite && !vigilFlask && !throwing && !(m_creature->m_entityData.binaryToggles.climbing &&
           (m_creature->m_entityData.flags & (1 << CreatureFlagAtWall))) &&
         m_animation != AnimationTwoHandedSweep && m_animation != AnimationTwoHandedThrust &&
         m_animation != AnimationTwoHandedSwing)
         m_handsMatrix.rotateX(pairedStrike?(std::clamp)(m_creature->m_entityData.headRotation*.18f,-4.f,4.f):
                               m_creature->m_entityData.headRotation*2.f);
-    if (!lastRite && !vigilFlask && !pairedStrike && m_creature->m_entityData.binaryToggles.sneaking)
+    if (!lastRite && !vigilFlask && !throwing && !pairedStrike && m_creature->m_entityData.binaryToggles.sneaking)
         m_handsMatrix.rotateX(60.0f);
     m_handsMatrix.translate(0.0f, 0.0f, -4.0f);
     m_handsMatrix.rotateY(m_handsTurn[1]);
@@ -4341,6 +4456,19 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             shader->setMaterialColor(color);
         }
     }
+    if(thrownItem && m_handsSprite) {
+        auto hand=m_handsMatrix;
+        hand.translate(rightHandPosition);
+        hand.rotateZ(rightHandAngles[2]);
+        hand.rotateY(rightHandAngles[1]);
+        hand.rotateX(rightHandAngles[0]);
+        if(!throwGrip)hand.translate(0.f,1.6f*handsScale,2.9f*handsScale);
+        hand.scale(throwSize,throwSize,throwSize);
+        hand.translate(-.5f*thrownItem->sizeX(),-.5f*thrownItem->sizeY(),throwGrip-.5f*thrownItem->sizeZ());
+        shader->setMatrices(hand,view,projection);
+        shader->setMaterialColor(color);
+        thrownItem->draw();
+    }
     // --- The item in use --- Drinking or eating: the action item between the hands while its cooldown
     // runs.
     if (!lastRite && (m_creature->m_entityData.currentAbility == AbilityDrink ||
@@ -4348,7 +4476,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         m_creature->m_entityData.timeSinceAbility < m_creature->m_entityData.actionItem.cooldown()) {
         const auto &action=m_creature->m_entityData;
         Sprite *ordinary = spriteManager->itemSprite(&m_creature->m_entityData.actionItem);
-        Sprite *item = vigilFlask?vigil::heldEstus(ordinary):ordinary;
+        Sprite *item = vigilFlask?vigil::heldEstus(ordinary,vigil::flask(vigilActor.actionItem,true)):ordinary;
         if(!item)item=ordinary;
         if (item) {
             plasma::Matrix<float> itemMatrix = m_handsMatrix;

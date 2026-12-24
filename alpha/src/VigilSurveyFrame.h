@@ -2,6 +2,10 @@
 #include "cube/VigilRuntime.h"
 #include "cube/VigilInventory.h"
 #include "cube/VigilRoster.h"
+#include "cube/TownRumors.h"
+#include "cube/widgets/VoxelWidget.h"
+#include "cube/widgets/SpeechWidget.h"
+#include "VigilWalkthrough.h"
 #include <fstream>
 
 // Extra observability solely for a disposable, noninteractive D: renderer.
@@ -62,6 +66,11 @@ inline int assist(GameController &g) {
     case 13:r.gates&=~bit(20);break;
     case 14:r.gates&=~bit(29);break;
     case 15:r.gates|=bit(19);r.story|=Crown;light(r,20);break;
+    case 16:
+        // Leave the actual inventory and flask charges entirely to live input.
+        if(g.m_player->m_entityData.hp<=0)return last;
+        g.m_player->m_entityData.mp=.05f;
+        break;
     default:return last;
     }
     return last=step;
@@ -69,8 +78,7 @@ inline int assist(GameController &g) {
 inline void sample(GameController &g) {
     static unsigned long long last=0;
     const auto now=GetTickCount64();
-    if(now-last<95)return;
-    last=now;
+    static unsigned loadingOffers=0;
     if(g.worldChangePending() || g.m_waitNode->isVisible())return;
     if(!TryEnterCriticalSection(&g.m_world.m_regionLock))return;
     struct Unlock { World &w; ~Unlock(){w.leaveRegions();} };
@@ -78,11 +86,22 @@ inline void sample(GameController &g) {
     {
     Unlock lock{g.m_world};
     if(g.worldChangePending())return;
+    // Observe loading offers before the telemetry write throttle. This
+    // includes guest frames between the first presentation and the first poll.
+    if(const auto *pending=g.m_world.m_vigil.get();pending && !pending->personalReady &&
+       g.m_player && g.m_gameScreen->isVisible()) {
+        const bool preview=g.m_previewNode && g.m_previewNode->isVisible() &&
+            g.m_previewWidget && g.m_previewWidget->m_item==&pending->preview;
+        if(preview || (g.m_crosshair && flat(g.m_crosshair->getText()).find("Pick up")==0))
+            ++loadingOffers;
+    }
+    if(now-last<95)return;
+    last=now;
     const bool form=g.m_worldCreationScreen && g.m_worldCreationScreen->isVisible();
     const int setup=assist(g);
     const auto *v=g.m_world.m_vigil.get();
     std::ostringstream text;
-    text<<"tick\tactive\tentry\tenabled\tprompt\tnpc\tobject\tx\ty\tz\tsize\tyaw\tpitch\tzoom\tclass\tlevel\tright\tleft\titems\tability\tcheckpoint\tscene\tphases\tboom\tspeaker\tline\tfoes\thp\tboss_hp\tassist\tcharges\tcapacity\tmax_hp\tstory\tbosses\tgates\tquests\tfires\trests\tage\tlower\tposts\tmesh\tcamera\tinside\tavatar\tvisible\tpanel\trow\tseated\theld\tbench\tloose\n";
+    text<<"tick\tactive\tentry\tenabled\tprompt\tnpc\tobject\tx\ty\tz\tsize\tyaw\tpitch\tzoom\tclass\tlevel\tright\tleft\titems\tability\tcheckpoint\tscene\tphases\tboom\tspeaker\tline\tfoes\thp\tboss_hp\tassist\tcharges\tcapacity\tmax_hp\tstory\tbosses\tgates\tquests\tfires\trests\tage\tlower\tposts\tmesh\tcamera\tinside\tavatar\tvisible\tpanel\trow\tseated\theld\tbench\tloose\tchartMode\tchartSeen\tchartPainted\troof\tchartZoom\tmapOpen\tgoods\tbag\tbelt\tredLeft\tredMax\tblueLeft\tblueMax\tworkR\tworkL\tpreview\tpreviewWork\tbagOpen\ttab\ttabs\tcells\tdrinks\tpreviewOrd\tpreviewTab\tpreviewSlot\tmp\tquick\tordinary\tring\tringIndex\tcopper\tgifts\toffer\tcooldown\ttrade\tvendor\twares\ttalk\ttalkId\tkit\tmodel\tvoxel\tforgeOpen\tspeechDone\tairborne\tworldPlates\tworldText\tpersonalReady\tloadingOffers\n";
     text<<now<<'\t'<<bool(v)<<'\t'<<(form?flat(g.m_worldSeedNode->getText(L"edit",true)):"")
         <<'\t'<<(form && skin::greyed(1)!=g.m_createWorldButton)<<'\t'
         <<(g.m_crosshair?flat(g.m_crosshair->getText()):"")<<'\t'
@@ -108,7 +127,7 @@ inline void sample(GameController &g) {
         World &w;
         bool locked;
         ~CameraRead() { if(locked)w.leaveZones(); }
-    } read{g.m_world,setup>=2 && g.m_player && g.m_gameScreen->isVisible() &&
+    } read{g.m_world,setup>=1 && g.m_player && g.m_gameScreen->isVisible() &&
             TryEnterCriticalSection(&g.m_world.m_zoneLock)!=0};
     auto clearTo=[&](const plasma::Vector<3,Fixed> &point,float radius) {
         if(!read.locked || !g.isSphereVisible(point,radius,70.f))return false;
@@ -162,7 +181,42 @@ inline void sample(GameController &g) {
         <<'\t'<<g.m_loadedMeshRadius<<'\t'<<eye.str()<<'\t'<<inside<<'\t'<<avatar
         <<'\t'<<visible.str()<<'\t'<<(v?int(v->panel):0)<<'\t'<<(v?v->row:0)<<'\t'<<(v?v->seated:0)
         <<'\t'<<(v?KeyRing(*v).size:0)<<'\t'<<(g.m_voxelPanel&&g.m_voxelPanel->isVisible()?1:0)
-        <<'\t'<<(v?v->carried.loose():0)<<'\n';
+        <<'\t'<<(v?v->carried.loose():0);
+    trailColumns(text,g,v,read.locked);
+    text<<'\t'<<rumors::talkOpen()<<'\t'<<rumors::talkSpeaker()<<'\t';
+    // Observe the native Equipped hit cells and model ray. No item editor,
+    // price bypass or direct modification of the bench draft is exposed.
+    auto *bench=g.m_voxelPanel&&g.m_voxelPanel->isVisible()?g.m_voxelWidget:nullptr;
+    const float scale=skin::state().scale;
+    if(bench&&g.m_inventoryWidget&&g.m_inventoryWidget->m_tabIndex==InventoryTabEquipment) {
+        const auto pos=g.m_inventoryWidget->getContentPosition();
+        text<<int(pos[0]+27*scale)<<','<<int(pos[0]+64*scale)<<','<<int(pos[1]+71*scale);
+    }
+    text<<'\t';
+    if(bench&&bench->m_item) {
+        const auto pos=bench->getContentPosition();
+        text<<int(pos[0]+115*scale)<<','<<int(pos[1]+164*scale)<<','<<scale;
+    }
+    text<<'\t';
+    if(bench&&bench->m_item&&bench->m_pointerOnVoxel) {
+        const auto &p=bench->m_voxelPlacementPosition;
+        text<<p[0]<<','<<p[1]<<','<<p[2];
+    }
+    text<<'\t'<<bool(bench);
+    // A response in the ledger can precede the corresponding on-screen
+    // bubble by multiple frames. Observe the last native page's reveal.
+    auto *utterance=g.m_speechWidgets.empty()?nullptr:g.m_speechWidgets.back();
+    text<<'\t'<<bool(g.m_livingSpeaker&&utterance&&utterance->m_creature&&
+        utterance->m_dialogIndex>=0&&utterance->m_dialogIndex+1==int(utterance->m_dialogs.size())&&
+        utterance->isDialogFinished()&&
+        utterance->m_textUncovered*utterance->m_characterTime>=utterance->getDialogDuration());
+    text<<'\t';
+    if(v)for(const auto &entry:v->airborne)
+        if(entry.second.drawn)text<<entry.second.kind<<',';
+    text<<'\t'<<(g.m_lifeBars?g.m_lifeBars->m_children.size():0)
+        <<'\t'<<(g.m_textFxNode?g.m_textFxNode->m_children.size():0);
+    text<<'\t'<<bool(v && v->personalReady)<<'\t'<<loadingOffers;
+    text<<'\n';
     record=text.str();
     }
     playtest::ui::publish("qa-state.tsv",record);

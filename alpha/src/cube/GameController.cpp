@@ -4,6 +4,7 @@
 #include "cube/VigilLand.h"
 #include "cube/VigilPresence.h"
 #include "cube/VigilCombat.h"
+#include "cube/VigilReceive.h"
 #include "cube/VigilRoster.h"
 #include "cube/VigilMail.h"
 #include "cube/MarketProduceDisplay.h"
@@ -2119,6 +2120,7 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                     // Patch 743: a save opened to play alone is marked while it is open, so the PC's own
                     // NovaServer console does not open the same save beside the game (DedicatedWorld.h).
                     const HANDLE aloneMark = dedicated::claim(m_requestedLayout==LayoutSource::LocalSave ? m_worldName : std::string());
+                    if(m_world.m_vigil&&m_player)vigil::detach(*m_player);
                     m_world.setup(m_seed, m_worldName, m_requestedLayout, m_requestedTownDepths);
                     dedicated::settle(aloneMark);
                     menu_backdrop::live().store(menu_backdrop::active(m_world));
@@ -2249,9 +2251,12 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
     m_player->m_inventory.m_inventoryTabs.resize(InventoryTabCount);
     if (m_player->m_inventory.m_inventoryTabs[InventoryTabEquipment].size() < 50)
         m_player->m_inventory.m_inventoryTabs[InventoryTabEquipment].resize(50);
-    m_player->m_inventory.m_inventoryTabs[InventoryTabGeneral].resize(50);
-    m_player->m_inventory.m_inventoryTabs[InventoryTabMaterials].resize(50);
-    m_player->m_inventory.m_inventoryTabs[InventoryTabPets].resize(50);
+    if (m_player->m_inventory.m_inventoryTabs[InventoryTabGeneral].size()<50)
+        m_player->m_inventory.m_inventoryTabs[InventoryTabGeneral].resize(50);
+    if (m_player->m_inventory.m_inventoryTabs[InventoryTabMaterials].size()<50)
+        m_player->m_inventory.m_inventoryTabs[InventoryTabMaterials].resize(50);
+    if (m_player->m_inventory.m_inventoryTabs[InventoryTabPets].size()<50)
+        m_player->m_inventory.m_inventoryTabs[InventoryTabPets].resize(50);
     if (m_player->m_inventory.m_inventoryTabs[InventoryTabQuest].size() < 50)
         m_player->m_inventory.m_inventoryTabs[InventoryTabQuest].resize(50);
     quest_tab::gather(m_player->m_inventory);
@@ -3649,7 +3654,7 @@ void GameController::connect(const std::string &address)
                 long long id = m_player->m_id;
                 Creature::EntityData entityData(m_player->m_entityData);
                 if (full) {
-                    entityData.binaryToggles.beltGlass=m_player->m_playerData?belt::bottle(m_player->m_inventory,m_player->m_entityData.level,m_player->m_playerData->quickChoice):0;
+                    entityData.binaryToggles.beltGlass=m_player->m_playerData?belt::bottle(m_player->m_inventory,m_player->m_entityData.level,(m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice)):0;
                     m_player->m_entityData.binaryToggles.beltGlass=entityData.binaryToggles.beltGlass;
                 }
                 m_world.leaveRegions();
@@ -4270,9 +4275,12 @@ void GameController::equipNewCharacter()
     // The first tab only grows.
     if (m_player->m_inventory.m_inventoryTabs[InventoryTabEquipment].size() < 50)
         m_player->m_inventory.m_inventoryTabs[InventoryTabEquipment].resize(50);
-    m_player->m_inventory.m_inventoryTabs[InventoryTabGeneral].resize(50);
-    m_player->m_inventory.m_inventoryTabs[InventoryTabMaterials].resize(50);
-    m_player->m_inventory.m_inventoryTabs[InventoryTabPets].resize(50);
+    if (m_player->m_inventory.m_inventoryTabs[InventoryTabGeneral].size()<50)
+        m_player->m_inventory.m_inventoryTabs[InventoryTabGeneral].resize(50);
+    if (m_player->m_inventory.m_inventoryTabs[InventoryTabMaterials].size()<50)
+        m_player->m_inventory.m_inventoryTabs[InventoryTabMaterials].resize(50);
+    if (m_player->m_inventory.m_inventoryTabs[InventoryTabPets].size()<50)
+        m_player->m_inventory.m_inventoryTabs[InventoryTabPets].resize(50);
     if (m_player->m_inventory.m_inventoryTabs[InventoryTabQuest].size() < 50)
         m_player->m_inventory.m_inventoryTabs[InventoryTabQuest].resize(50);
     quest_tab::gather(m_player->m_inventory);
@@ -5100,6 +5108,16 @@ void GameController::handleButtonDown(int button)
         }
         plasma::Vector<2, int> cell = getHoveredSlot();
         if (cell[0] >= 0 && cell[1] >= 0) {
+            auto &used=m_player->m_inventory.m_inventoryTabs[cell[0]][cell[1]];
+            if(vigil::goods::personal(used.item)) {
+                if(m_world.m_vigil&&!m_tradePanel->isVisible()&&!m_voxelPanel->isVisible()&&
+                   used.item.category==ItemCategoryConsumable) {
+                    m_world.m_vigil->beltChoice=used.item;
+                    if(button==plasma::MOUSE_BUTTON_RIGHT)useItem(&used);
+                }
+                return;
+            }
+            if(m_tradePanel->isVisible()&&vigil::goods::worked(used.item))return;
             if (m_adaptionPanel->isVisible()) {
                 m_adaptionWidget->offer(cell[0],cell[1]);
             } else if (m_enchantPanel->isVisible()) {
@@ -5175,6 +5193,7 @@ void GameController::handleButtonDown(int button)
                 if (m_adaptionPanel->isVisible()) {
                     m_adaptionWidget->offer(-1,-1,hovered);
                 } else if (m_tradePanel->isVisible()) {
+                    if(vigil::goods::worked(*hovered))return;
                     const int earned = skill_tree::sellPrice(*m_player, *hovered, hovered->price());
                     if(!Inventory::creditFits(m_player->m_inventory.m_copperBalance,earned)) {
                         playSound(SoundMenuClose2,m_cameraPosition,.25f,.8f);return;
@@ -5219,6 +5238,10 @@ void GameController::handleButtonDown(int button)
                             m_inventoryWidget->updateRows();
                             m_inventoryWidget->updateScrollButton();
                         }
+                    } else if(vigil::goods::personal(*offer)) {
+                        auto *seller=activeMerchant();
+                        if(!seller||!vigil::purchase(*this,*seller,*offer,skill_tree::buyPrice(*m_player,offer->price())))
+                            playSound(SoundMenuClose2,m_cameraPosition,.25f,.8f);
                     } else if (forge_review::open(*this,offer)) {
                         // A smith's forge row: a commission, its collection or an upgrade.
                     } else if (crownshop::order(*this,offer)) {
@@ -5477,7 +5500,7 @@ void GameController::handleKeyDown(unsigned char key)
         case VK_TAB:
             if(!m_ringMenuOpen && m_player && m_player->m_playerData) {
                 const auto slots=collectUsableItems();
-                const auto current=belt::find(m_player->m_inventory,m_player->m_entityData.level,m_player->m_playerData->quickChoice);
+                const auto current=belt::find(m_player->m_inventory,m_player->m_entityData.level,(m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice));
                 const auto at=std::find(slots.begin(),slots.end(),current);
                 m_ringMenuSelection=at==slots.end()?0:int(at-slots.begin());
             }
@@ -7902,6 +7925,9 @@ bool innScreen(World &world,const Creature &npc) {
 #include "FiresideTalk.inl"
 
 }
+void vigil::openTalk(GameController &g,Creature &speaker) {
+    ash_talk::open(g,speaker);
+}
 // Test harness only (PlaytestUi.h "ride"; nothing in play calls it): the nearest carter books their nearest road
 // for the traveler as their own answer would, whether or not the traveler has seen the far town, and the
 // traveler is set down beside the waiting wagon with the fare in their purse. Reports the booked lane.
@@ -9430,7 +9456,7 @@ void GameController::update(int elapsed)
             m_inventoryWidget->m_inventory = &m_player->m_inventory;
             const unsigned clock=unsigned(m_world.getClock());
             if (clock<200 || clock/200!=(clock+unsigned(milliseconds))/200)
-                m_player->m_entityData.binaryToggles.beltGlass=m_player->m_playerData?belt::bottle(m_player->m_inventory,m_player->m_entityData.level,m_player->m_playerData->quickChoice):0;
+                m_player->m_entityData.binaryToggles.beltGlass=m_player->m_playerData?belt::bottle(m_player->m_inventory,m_player->m_entityData.level,(m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice)):0;
         }
         NOVA_SCOPE(WorldUpdate);
         int step = milliseconds;
@@ -9635,6 +9661,13 @@ void GameController::update(int elapsed)
         if (groundItem)
             hoveredItem = &groundItem->item;
     }
+    if(m_world.m_vigil&&!hoveredItem&&!isCursorVisible()&&!m_mapOpen&&!m_ringMenuOpen)
+        if(auto *o=m_world.object(m_hoveredObject);o&&vigil::fixture(o->unused38)&&
+           !vigil::absent(*m_world.m_vigil,o->unused38)&&vigil::pickup(vigil::slot(o->unused38))) {
+            auto &v=*m_world.m_vigil;
+            v.preview=vigil::goods::stack(vigil::pickId(v,vigil::area(o->unused38),vigil::slot(o->unused38)));
+            hoveredItem=&v.preview;
+        }
     // The preview widget retains this pointer while the receipt cache refreshes.
     // Copy the portion instead of pointing into served::held(), rebuilt every 200ms.
     static Item mealPreview;
@@ -10170,6 +10203,12 @@ void GameController::update(int elapsed)
     }
 
     // Items the server says the player picked up (mana cubes are counted below).
+    // A host can already have a pending parcel for this returning visitor.
+    // While the old world is still current never add it as ordinary loot.
+    // Leave it unacknowledged so the host will redeliver after entry.
+    if(m_connected && m_requestedLayout==LayoutSource::VigilHost &&
+       !m_serverUpdates.pickedUpItems.empty() && (!m_world.m_vigil || worldChangePending()))
+        m_serverUpdates.pickedUpItems.remove_if([](const auto &item){return vigil::ticket(item.item).valid();});
     if (!m_serverUpdates.pickedUpItems.empty()) {
         for (std::list<ServerUpdates::ItemPickupPacket>::iterator it = m_serverUpdates.pickedUpItems.begin();
              it != m_serverUpdates.pickedUpItems.end(); it++) {
@@ -10190,7 +10229,7 @@ void GameController::update(int elapsed)
     if(m_world.m_vigil && m_world.m_client && m_player)
         for(const auto &e:updates.scarPassages)
             if(e.player==m_player->m_id && e.worldSeed==m_world.getSeed() &&
-               (e.reply&0xffff0000)==vigil::Receipt && e.reply!=vigil::Receipt+vigil::Pack)
+               (e.reply&0xffff0000)==vigil::Receipt && e.reply!=vigil::Receipt+vigil::Pack && e.reply!=vigil::Receipt+vigil::Stores && e.reply!=vigil::Receipt+vigil::Changed)
                 m_world.m_vigil->record.gates=unsigned(std::uint64_t(e.deepest)>>32);
     // A solo hero and a guest commit a gift at the same point. Discard
     // duplicate transmissions before the normal pickup banner and effects.
@@ -10441,27 +10480,7 @@ void GameController::update(int elapsed)
                     updates.buffs.push_back(packet);
                 }
             }
-        } else if (m_player->m_entityData.hp > 0.0f) {
-            if (it->damage > 0.0f && !smoke_cover::hidden(*m_player)) {
-                float loss = it->damage * 0.25f;
-                m_player->m_stealth -= loss / pow(2.0f, (m_player->m_entityData.level - 1) * 0.25f);
-                if (m_player->m_stealth < 0.0f)
-                    m_player->m_stealth = 0.0f;
-            }
-            if (it->stunTime > 0)
-                m_player->m_entityData.stunTime = std::max(it->stunTime, m_player->m_entityData.stunTime);
-            const float hpBefore = m_player->m_entityData.hp;
-            skill_tree::received(m_world, *m_player, *it, &updates); // 2.2.18: the book's share, Last Stand, shorter stuns
-            m_player->m_entityData.hp -= it->damage;
-            arena::spare(*m_player); // patch 740: the last blow of a bout on the colosseum's sand leaves one point (ArenaGames.h)
-            if (m_player->m_entityData.hp < 0.0f)
-                m_player->m_entityData.hp = 0.0f;
-            if (m_player->m_entityData.hp > m_player->maxHP())
-                m_player->m_entityData.hp = m_player->maxHP();
-            nova::damageApplied(m_world, *m_player, *it, hpBefore);
-            if(m_world.m_vigil && it->hitType==HitTypeDamage && it->damage>0.f)
-                it->damage=(std::max)(0.f,hpBefore-m_player->m_entityData.hp);
-        }
+        } else vigil::receiveHealth(m_world,*m_player,*it,updates);
     }
 
     // Other creatures' projectiles and hits join the world's and the frame's; the received sounds,
@@ -11607,15 +11626,9 @@ void GameController::update(int elapsed)
     std::wstring quickQuantity=L" ";
     // 2.2.222: the belt slot keeps its picture and count while a menu is open (it blanked with the bag,
     // the map or any card); only Q waits for the pointer to hide.
-    if(m_world.m_vigil) {
-        const auto &b=m_world.m_vigil->carried;
-        m_quickItemWidget->m_sprite=vigil::model(*this,b.charges?vigil::Relic::Estus:vigil::Relic::EmptyFlask);
-        quickQuantity=std::to_wstring(b.charges)+L"/"+std::to_wstring(b.capacity());
-        if(quickPressed && !cursorShown && !m_ringMenuOpen && !m_mapOpen)
-            vigil::drink(*this);
-    } else if(m_player->m_playerData) {
+    if(m_player->m_playerData) {
         auto &bag=m_player->m_inventory;
-        auto &choice=m_player->m_playerData->quickChoice;
+        auto &choice=(m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice);
         int count=0;
         auto slot=belt::find(bag,m_player->m_entityData.level,choice,&count);
         // 2.2.222g (the player: "i accidentally press the button twice and waste a potion"): while the
@@ -11639,6 +11652,12 @@ void GameController::update(int elapsed)
             } else m_quickDisplay=choice;
             m_quickItemWidget->m_item=&m_quickDisplay;
             quickQuantity=std::to_wstring(count);
+            const auto id=vigil::goods::identify(m_quickDisplay);
+            if(m_world.m_vigil&&(id==vigil::goods::Estus||id==vigil::goods::Ashen)) {
+                const bool blue=id==vigil::goods::Ashen;
+                const auto &b=m_world.m_vigil->carried;
+                quickQuantity=std::to_wstring(b.left(blue))+L"/"+std::to_wstring(b.maximum(blue));
+            }
         }
     }
     m_abilityButtons.back()->setText(L"count",quickQuantity,true);
@@ -12004,7 +12023,7 @@ void GameController::update(int elapsed)
     const auto corner=wollay::roofLabel(m_windowWidth,m_windowHeight);
     plasma::Vector<2,float> label(float(m_windowWidth-260),90.f);
     float scale=1.f;
-    if(m_world.m_livingGeography && wollay::underRoof(m_world,int(player.position[0]),int(player.position[1]),int(std::floor(double(player.position[2].raw)/65536.)))) {
+    if(m_world.m_vigil || (m_world.m_livingGeography && wollay::underRoof(m_world,int(player.position[0]),int(player.position[1]),int(std::floor(double(player.position[2].raw)/65536.))))) {
         // Fit both native text faces, including long district names, before
         // placing them in the band between the compass and the mapped floor.
         plasma::Vector<2,float> lo{},hi{};
@@ -12626,7 +12645,9 @@ void GameController::update(int elapsed)
         plasma::Vector<3, float> view =
             m_viewMatrix *
             plasma::Vector<3, float>(fx.position + plasma::Vector<3, Fixed>(m_drawOriginX, m_drawOriginY, Fixed(0)));
-        if (view[2] > 0.0f && !fx.text.empty()) {
+        // The expanded dungeon map covers the scene. Keep clocks running so
+        // a hit that expires while reading it cannot reappear on close.
+        if (view[2] > 0.0f && !fx.text.empty() && !(m_world.m_vigil && m_mapOpen)) {
             m_projectionMatrix.transform(view);
             view *= (0.5f * plasma::Vector<3, float>((float)m_engine->viewportWidth(),
                                                      (float)-m_engine->viewportHeight(), 1.0f));
@@ -12788,13 +12809,14 @@ void GameController::update(int elapsed)
     // smoothness option.
     if(m_world.m_vigil)vigil::view(*this,milliseconds);
     blend(m_cameraRotation, m_targetCameraRotation, milliseconds, pow(0.005f, m_options.cameraSmoothness * 0.01f));
-    const float boom=m_cameraDistance+(m_world.m_vigil?m_world.m_vigil->zoomOffset:0.f);
+    const float boom=m_cameraDistance;
     blend(m_targetCameraDistance, boom, milliseconds, 0.004f);
     blend(m_mapZoom, m_targetMapZoom, milliseconds, 0.004f);
 
     // A click outside the interface with a carried stack drops one item of it.
     static bool clickWasDown;
     if (m_inputs[InputMouseLeft] && !clickWasDown && m_player->m_inventory.m_cursor.quantity != 0 &&
+        !vigil::goods::personal(m_player->m_inventory.m_cursor.item)&&!vigil::goods::worked(m_player->m_inventory.m_cursor.item)&&
         m_inventoryNode->isVisible() && !m_tradePanel->isVisible() && !m_engine->getPointerNode()) {
         Interaction drop;
         drop.type = InteractionDrop;
@@ -12850,7 +12872,7 @@ void GameController::update(int elapsed)
     static bool interactWasDown, pickUpWasDown;
     m_crosshair->setText(L"");
     if (m_player->m_entityData.hp <= 0.0f)
-        m_crosshair->setText(controls::prompt("interact", L"Revive"));
+        m_crosshair->setText(vigil::observing(*this)?std::wstring(L"Spectating"):controls::prompt("interact", L"Revive"));
     Creature *partner = m_world.creatureByID(m_interactionCreatureId);
     auto *campObject=m_world.object(m_hoveredObject);
     // The supply table can serve through its cook, or as a food preparation
@@ -13130,8 +13152,11 @@ void GameController::update(int elapsed)
         !m_mapOpen && !m_ringMenuOpen && !supply_view::carrying() && player.hp>0 && wollay::cookorders::readyWith(*this,*partner);
     const bool kitchenMenu=partner && !campInput && !cursorShown && !m_mapOpen && !m_ringMenuOpen &&
         !shopping::takingCover(*partner) && cook_give::canOffer(*this,*partner);
-    const bool vigilUse=m_world.m_vigil && !cursorShown && !downedInput && !m_mapOpen && !m_ringMenuOpen &&
-        vigil::input(*this,partner,campObject,m_inputs[InputKeyR],interactWasDown,milliseconds);
+    // A choice can close the strip during this frame. Consume its key
+    // until next frame so it cannot also open a default trade or analyzer.
+    const bool vigilDialogFrame=m_world.m_vigil && rumors::talkOpen();
+    const bool vigilUse=m_world.m_vigil && !vigilDialogFrame && !cursorShown && !downedInput && !m_mapOpen && !m_ringMenuOpen &&
+        vigil::input(*this,partner,campObject,m_inputs[InputKeyR],interactWasDown,m_inputs[InputKeyE]&&!pickUpWasDown,milliseconds);
     if(vigilPanel) {
         // This campfire already owns the pointer. Never offer the
         // underlying cooking station while seated or inspecting the bag.
@@ -13638,7 +13663,7 @@ void GameController::update(int elapsed)
     // map to teleport, the customization bench its panel with the inventory, a crafting station
     // toggles the crafting panel on its tab; anything else is used through the world (or closes a
     // finished conversation).
-    if (!vigilUse && !mealPickup && !kitchenMenu && !rumors::talkOpen() && !tookWagon && !tookPrism && !tookTackle && !tookLadder && !tookFixture && !nextTurn && !downedInput && !downed::blocksRespawn(*this) && !legacyInput && !legacy::immobilized(*m_player) && !campInput && !campSlime &&
+    if (!vigilUse && !vigilDialogFrame && !mealPickup && !kitchenMenu && !rumors::talkOpen() && !tookWagon && !tookPrism && !tookTackle && !tookLadder && !tookFixture && !nextTurn && !downedInput && !downed::blocksRespawn(*this) && !vigil::observing(*this) && !legacyInput && !legacy::immobilized(*m_player) && !campInput && !campSlime &&
         !(partner && storyActor(partner->m_entityData.questZone[2])) && !m_ringMenuOpen && !cook_pot::isOpen() && m_inputs[InputKeyR] && !interactWasDown) {
         if (m_player->m_entityData.hp <= 0.0f) {
             wollay::markDeath(*this);
@@ -13654,7 +13679,11 @@ void GameController::update(int elapsed)
                  vigil::arrival(m_world.m_vigil->checkpoint) : vigil::grave()) :
                 m_world.respawnPosition(m_player->m_entityData.position);
             if(m_world.m_vigil)m_player->m_entityData.position[2]+=Fixed(.5f*m_player->m_entityData.appearance.size[2]);
-            if(m_world.m_livingGeography) {
+            if(m_world.m_vigil) {
+                auto &body=m_player->m_entityData;
+                m_cameraFocus=body.position;m_player->m_drawnPosition=body.position;
+                body.velocity=body.acceleration=body.retreat={0,0,0};
+            } else if(m_world.m_livingGeography) {
                 auto &body=m_player->m_entityData;
                 // Up beside the statue, turned away from it.
                 plasma::Vector<3, Fixed> statue;
@@ -13841,7 +13870,7 @@ void GameController::update(int elapsed)
         m_hoveredGroundItem = plasma::Vector<3, int>(-1, -1, 0);
         stand_purchase::aimed().valid = false;
     }
-    if (m_inputs[InputKeyE] && !pickUpWasDown && !m_ringMenuOpen && !ware_card::busy() && m_hoveredGroundItem[0] >= 0) {
+    if (m_inputs[InputKeyE] && !pickUpWasDown && !m_ringMenuOpen && !ware_card::busy() && !vigilUse && !vigilDialogFrame && m_hoveredGroundItem[0] >= 0) {
         Zone::ZoneItem *groundItem = m_world.item(m_hoveredGroundItem);
         if (groundItem && groundItem->availableTo(m_player->m_id, player.name)) {
             // A stand's produce is bought where it lies (MarketProduceDisplay.h standPrice), within the same
@@ -13941,11 +13970,15 @@ void GameController::update(int elapsed)
         if (!menuItems.empty()) {
             const auto slot=menuItems[belt::ring(m_ringMenuSelection,int(menuItems.size()))];
             if(beforeSelection!=m_ringMenuSelection && m_player->m_playerData)
-                m_player->m_playerData->quickChoice=m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]].item;
+                (m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice)=m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]].item;
             std::wstringstream text;
             int stocked=0;
             belt::find(m_player->m_inventory,m_player->m_entityData.level,m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]].item,&stocked);
-            text << stocked;
+            const auto kind=vigil::goods::identify(m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]].item);
+            if(m_world.m_vigil&&(kind==vigil::goods::Estus||kind==vigil::goods::Ashen)) {
+                const auto &flasks=m_world.m_vigil->carried;
+                text<<flasks.left(kind==vigil::goods::Ashen)<<L"/"<<flasks.maximum(kind==vigil::goods::Ashen);
+            } else text << stocked;
             m_selector->setText(L"count", text.str(), true);
             text.str(L"");
             text << m_world.createItemName(m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]].item);
@@ -13955,7 +13988,7 @@ void GameController::update(int elapsed)
                 // Patch 752: food and potions are taken at any level (Alpha refused one above the traveler's).
                 {
                     auto &stack=m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]];
-                    if(m_player->m_playerData)m_player->m_playerData->quickChoice=stack.item;
+                    if(m_player->m_playerData)(m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice)=stack.item;
                     useItem(&stack);
                     m_ringMenuOpen = false;
                 }
@@ -14366,7 +14399,8 @@ void GameController::update(int elapsed)
                 continue;
         }
         if(m_world.m_vigil && vigil::absent(*m_world.m_vigil,it->object->unused38))continue;
-        if(m_world.m_vigil && vigil::fixture(it->object->unused38) && it->object->type==StaticObjectGate && !it->object->active)continue;
+        if(m_world.m_vigil && vigil::fixture(it->object->unused38) && it->object->type==StaticObjectGate &&
+           (!it->object->active||vigil::slot(it->object->unused38)==vigil::BasinDoor))continue;
         if(rest_seat::usable(*it->object) && it->object->occupantId &&
            !wollay::isHome(*it->object) && !wollay::roadOffice(it->object->unused38))continue;
         auto half=fixtures::bounds(*it->object).span*.5f;
@@ -14389,17 +14423,21 @@ void GameController::update(int elapsed)
             (v.localSite==v.offeredAt && v.localScene==6));
         const float planar=std::hypot(cursorRay[0],cursorRay[1]);
         float best=4.55f;
-        if(seated || hoverDistance<0)for(const auto &f:fittings) {
+        for(const auto &f:fittings) {
             const auto &object=*f.object;
             const int t=object.unused38;
             if(!vigil::fixture(t) || vigil::absent(v,t) ||
                (object.type==StaticObjectGate && !object.active))continue;
             const bool own=seated && vigil::slot(t)==v.offer && vigil::area(t)==v.offeredAt;
-            if(!own && (hoverDistance>=0 || seated))continue;
+            if(vigil::slot(t)==vigil::BasinDoor)continue;
+            if(!own && seated)continue;
             const plasma::Vector<3,float> gap(object.position-body.position);
             const float range=std::hypot(gap[0],gap[1]);
             if(range>best || std::abs(gap[2])>5.f)continue;
-            if(!own && (planar<.06f ||
+            const bool walkUp=range<=(vigil::pickup(vigil::slot(t))?3.75f:3.2f)&&
+                (object.type==StaticObjectLever||vigil::pickup(vigil::slot(t)));
+            if(!own&&!walkUp&&hoverDistance>=0)continue;
+            if(!own&&!walkUp && (planar<.06f ||
                cursorRay[0]*gap[0]+cursorRay[1]*gap[1]<.90f*range*planar))continue;
             if(!m_world.canTouch(m_player->sightPosition(),object,4.5f))continue;
             best=range;
@@ -14542,7 +14580,7 @@ void GameController::update(int elapsed)
     // The plate itself and the 2.2.5 level colours are unchanged.
     std::vector<unsigned char> plateMode(nearby.size(), 0); // 0 none, 1 name only, 2 name and bar
     std::vector<float> plateFade(nearby.size(), 1.f);
-    {
+    if (!(m_world.m_vigil && m_mapOpen)) {
         static std::map<long long, std::pair<bool, unsigned long long>> plateSight;
         const unsigned long long plateNow = GetTickCount64();
         if (plateSight.size() > 1024) plateSight.clear();
@@ -14666,6 +14704,10 @@ void GameController::update(int elapsed)
             if(rider==169 || rider==170)continue;
             if(vigil::slot(wildlifeTag)==vigil::Boss && !m_showAllLifeBars &&
                boss_hud::fight(*this).shown==it->creature->m_id)continue;
+            // A tall mount can put its name directly against the clock.
+            const float hudScale=skin::state().scale;
+            if(m_infoNode && m_infoNode->isVisible() && view[0]>float(m_windowWidth)-410.f*hudScale)
+                view[1]=std::max(view[1],20.f+66.f*hudScale);
         }
         if(ecology::mimic(ecology::role(wildlifeTag)) && ecology::state(wildlifeTag)!=ecology::Revealed)continue;
         // The bar template by hostility (an enemy's by whether it is peaceful). An unlabelled creature's
@@ -15336,13 +15378,21 @@ void GameController::update(int elapsed)
         m_cameraFocus[2].raw == cameraPivot[2].raw)
         m_cameraFocus = cameraFollow;
     cameraFollowKept = false;
-    if (plasma::Vector<3, float>(m_cameraFocus - m_player->m_entityData.position).squaredLength() > 2500.0f)
-        m_cameraFocus = m_player->m_entityData.position;
+    auto *focusPlayer=m_player;
+    if(vigil::observing(*this)) {
+        const auto &story=*m_world.m_vigil;
+        if(auto *friendBody=m_world.creatureByID(story.watching);
+           friendBody && friendBody->m_entityData.hostilityType==HostilityPlayer &&
+           friendBody->m_entityData.hp>0 && vigil::where(friendBody->m_entityData.position)==story.watchingSite)
+            focusPlayer=friendBody;
+    }
+    if (plasma::Vector<3, float>(m_cameraFocus - focusPlayer->m_entityData.position).squaredLength() > 2500.0f)
+        m_cameraFocus = focusPlayer->m_entityData.position;
     if (!m_startScreen->isVisible() && !m_characterListScreen->isVisible() && !m_connectScreen->isVisible() &&
         !m_worldListScreen->isVisible()) {
         float factor = 0.0f;
         blend(factor, 1.0f, milliseconds, 0.025f);
-        auto target=m_player->m_entityData.position;
+        auto target=focusPlayer->m_entityData.position;
         if(const auto *v=m_world.m_vigil.get();v&&v->camera&&v->localScene==5&&!m_mapOpen) {
             target[0]+=Fixed(v->ceremonyX);
             target[1]+=Fixed(v->ceremonyY);
@@ -15359,13 +15409,6 @@ void GameController::update(int elapsed)
                 height += Fixed(m_player->m_entityData.appearance.size[2] * 0.5f);
                 height += Fixed(ability == AbilityRidePet || ability == AbilitySailBoat ? 1.5f : 0.5f);
             }
-        }
-        // The mounted entrance raises the look-at point with the rider.
-        // The smoothed pivot still goes through the normal terrain sweep.
-        if(m_world.m_vigil && m_world.m_vigil->camera && m_world.m_vigil->localSite==19 &&
-           m_world.m_vigil->localScene==1 && !m_mapOpen) {
-            const float t=std::clamp(m_world.m_vigil->age/2300.f,0.f,1.f);
-            height+=Fixed(4.5f*std::sin(t*3.14159265f));
         }
         // 2.2.16 (the player: "Dashing up too steep of a hill makes the camera big out a bit because of the big
         // steps"): the vertical follow leads with the body's smoothed rate of climb, so a fast climb
@@ -16413,6 +16456,39 @@ void GameController::updateVendor()
         crownshop::display(*this,*seller);
         // Last: the forge rows keep a pointer into the finished shelf.
         smithy::display(*this,*seller);
+        if(m_world.m_vigil&&seller->m_entityData.questZone[2]==vigil::tag(1,vigil::FirstNPC+4)) {
+            const auto &r=m_world.m_vigil->record;
+            auto &stock=m_tradeInventory.m_inventoryTabs[VendorTabStock];
+            stock.clear();
+            auto add=[&](int n) {
+                auto &d=vigil::goods::book[n];
+                if(d.price&&(d.after==vigil::goods::None||(r.gifts&vigil::goods::giftBit(d.after))))
+                    m_tradeInventory.add(vigil::goods::stack(n),VendorTabStock);
+            };
+            for(int n=vigil::goods::BloodMoss;n<vigil::goods::Total;++n)add(n);
+            for(int n=vigil::goods::Small;n<=vigil::goods::Shrink;++n)add(n);
+            // Keep the same gear between openings, at tiers the shrine has unlocked.
+            for(int tier=0;tier<=3;++tier) {
+                constexpr int unlocks[]={0,vigil::goods::Dreamchaser,vigil::goods::Easterner,vigil::goods::DragonChaser};
+                if(tier&&!(r.gifts&vigil::goods::giftBit(unlocks[tier])))continue;
+                for(int n=0;n<8;++n) {
+                    Item x;
+                    x.level=static_cast<short>(1+tier*9);x.rarity=static_cast<unsigned char>(tier);
+                    x.modifier=1539+31*n+179*tier;x.flags=1<<ItemFlagAdapted;
+                    const int role=m_player->m_entityData.classType;
+                    x.material=role==ClassMage?ItemMaterialSilk:role==ClassWarrior?ItemMaterialIron:ItemMaterialLinen;
+                    if(n<4) {
+                        x.category=ItemCategoryWeapon;
+                        constexpr int weapon[][4]={{WeaponSword,WeaponShield,WeaponMace,WeaponGreatsword},
+                            {WeaponBow,WeaponCrossbow,WeaponBoomerang,WeaponBow},{WeaponWand,WeaponStaff,WeaponBracelet,WeaponWand},
+                            {WeaponDagger,WeaponFist,WeaponLongsword,WeaponDagger}};
+                        x.id=static_cast<unsigned char>(weapon[std::clamp(role-1,0,3)][n]);
+                        x.material=role==ClassMage||role==ClassRanger?ItemMaterialWood:ItemMaterialIron;
+                    } else x.category=static_cast<unsigned char>(ItemCategoryChest+n-4);
+                    m_tradeInventory.add(x,VendorTabStock);
+                }
+            }
+        }
         const auto &plot=seller->m_entityData.questZone;
         int resident=glade::kind(plot[2]);
         if(resident==glade::Miri || resident==glade::Sailor){
@@ -16474,6 +16550,10 @@ void GameController::updateWorldList()
 
 void GameController::useItem(ItemStack *stack)
 {
+    if(vigil::goods::personal(stack->item)) {
+        if(m_world.m_vigil&&stack->quantity>0)vigil::useSupply(*this,stack->item);
+        return;
+    }
     if (nova::useItem(this,stack)) return;
     if (stack->item.category == ItemCategoryConsumable && m_player->m_entityData.stunTime <= 0) {
         if (stack->item.id == ConsumableBomb) {
@@ -16534,6 +16614,19 @@ void GameController::writeItemInfo(
     text.str(L"");
     position[1] += scale * 30.0f;
 
+    if(const auto id=vigil::goods::identify(*item);id!=vigil::goods::None) {
+        if(m_world.m_vigil&&(id==vigil::goods::Estus||id==vigil::goods::Ashen)) {
+            const auto &b=m_world.m_vigil->carried;
+            const bool mana=id==vigil::goods::Ashen;
+            if(!mana||b.ashen)text<<b.left(mana)<<L"/"<<b.maximum(mana)<<L"   ";
+        }
+        text<<vigil::goods::book[id].tip;
+        const plasma::Vector<4,float> pale(.86f,.92f,1.f,1.f),ink(0,0,0,1),none(0,0,0,0);
+        for(float shadow:{2.f,0.f})m_engine->getFontEngine()->renderText(L"resource1.dat",text.str(),0.f,2.f,
+            position[0],position[1],scale*9.f,shadow,pale.m_elements,ink.m_elements,none.m_elements,
+            (1<<plasma::TEXT_WRAP),float(width),true);
+        return;
+    }
     // The level of a pet, the level gear asks (patch 752: in the level colours) or another levelled
     // thing has, the count of the rest.
     plasma::Vector<4, float> color(1.0f, 1.0f, 1.0f, 1.0f);

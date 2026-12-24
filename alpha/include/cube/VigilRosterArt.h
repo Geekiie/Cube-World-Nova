@@ -314,7 +314,7 @@ inline void gloves(Clay &g,Clay &boot,int k,Pigment p,int phase,SpriteManager *s
     }
 }
 struct Body {
-    Piece skull,lower,chest,hands,feet,wings,tail,right,left,halo,affliction,choir,bracelet,coiled,growth;
+    Piece skull,lower,chest,hands,feet,wings,tail,right,left,halo,affliction,choir,bracelet,coiled,growth,aperture;
     bool hideRight=false,hideLeft=false;
 };
 using Cache=std::map<IDirect3DDevice9 *,std::map<int,Body>>;
@@ -404,20 +404,60 @@ inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *spri
         Clay serpent(39,29,47);corruption(serpent);model.affliction=serpent.bake(device);
     }
     if(k==0 && phase==1) {
-        Clay iron(13,7,21);
-        iron.block(0,0,-10,0,0,9,coal);
-        for(int i=0;i<13;++i) {
-            int x=std::abs(i%6-3)-1;
-            iron.stroke(x,0,i-10,std::abs((i+1)%6-3)-1,0,i-9,ember);
-            iron.put(x,1,i-10,i%3?gold:pearl);
+        Clay iron(15,9,29);
+        // A dark twisted blade, divided guard and wrapped grip. The lower
+        // point sits inside the breastplate until the extraction begins.
+        iron.block(0,0,-14,0,0,13,coal);
+        // Join both edges of each turn to its predecessor, so the hot
+        // bevel reads continuously even against a dark cuirass in profile.
+        int px=0,py=0;
+        for(int i=1;i<19;++i) {
+            const float a=.68f*i+.4f,r=(std::min)(2.3f,.55f*i);
+            const int x=int(std::round(r*std::cos(a))),y=int(std::round(r*std::sin(a))),z=i-14;
+            iron.stroke(0,0,z,x,y,z,0x962a15);
+            iron.stroke(0,0,z,-x,-y,z,0x352d33);
+            iron.stroke(px,py,z,x,py,z,i>=9?0xff8e32:0xf16123);
+            iron.stroke(x,py,z,x,y,z,i>=9?0xffcd62:0xff9635);
+            if(i>=9 && y)iron.put(x,y-(y>0?1:-1),z,0xff621f);
+            iron.stroke(-px,-py,z,-px,-y,z,0x877471);
+            iron.stroke(-px,-y,z,-x,-y,z,0xb08b77);
+            iron.put(0,0,z,0x693434);
+            px=x;py=y;
         }
         for(int s:{-1,1}) {
-            iron.stroke(s,0,3,s*4,0,4,steel,1);
-            iron.stroke(s*4,0,4,s*5,0,6,gold);
+            iron.stroke(s,0,4,s*5,0,5,0x534653,1);
+            iron.stroke(s*4,0,5,s*6,0,7,0x896144);
+            iron.stroke(s*2,1,4,s*5,1,5,0xd78b4c);
+            iron.stroke(s*2,-1,4,s*5,-1,5,0x9a6944);
+            iron.stroke(s*5,0,5,s*7,0,4,0x5b5366);
+            iron.put(4*s,1,5,0xe3b054);
         }
-        iron.bevel(0,0,9,1,1,1,gold);
+        for(int z=6;z<13;++z) {
+            iron.block(-1,-1,z,1,1,z,z%3?0x532618:0x995638);
+            iron.put(z%2?1:-1,1,z,0xbb895a);
+        }
+        iron.bevel(0,0,13,1,1,1,gold);
         iron.bevel(0,1,4,1,1,1,ember);
         model.coiled=iron.bake(device);
+    }
+    if(k==2 && phase==1) {
+        // An uneven disk of cold fog ringed with soot. Its centre is
+        // opaque so the first glimpse is the hand breaching the veil.
+        Clay veil(53,7,53);
+        for(int z=-26;z<=26;++z)for(int x=-26;x<=26;++x) {
+            const float r=std::sqrt(float(x*x+z*z));
+            const float a=std::atan2(float(z),float(x));
+            const float swirl=r+.87f*std::sin(4*a-.24f*r)+1.14f*std::cos(7*a-.37f*r);
+            const int grain=(x*x*17+z*z*31+x*z*13)%17;
+            if(swirl>24.7f || (swirl>21.f && grain>12))continue;
+            const int depth=swirl<9.f?1:swirl<16.f?0:-1;
+            Ink c=swirl>19.f?0x10111d:swirl>14.f?0x161f31:swirl>9.f?0x25334c:
+                  swirl>4.f?0x435572:0x607b91;
+            if(grain==6 || grain==7)c=swirl>15.f?0x232534:0x4b667f;
+            veil.block(x,depth-1,z,x,depth+1,z,c);
+            if(grain==0 && swirl>10.f && swirl<18.f)veil.put(x,depth-2,z,0x627b92);
+        }
+        model.aperture=veil.bake(device);
     }
     if(k==3 && phase>1) {
         Clay limb(21,15,27);

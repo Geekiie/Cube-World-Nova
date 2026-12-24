@@ -1,3 +1,4 @@
+#include "cube/VigilGoods.h"
 #include "cube/Fieldcraft.h"
 #include "cube/Mycology.h"
 #include "cube/StarterKit.h"
@@ -64,7 +65,7 @@ SpriteManager::SpriteManager(IDirect3DDevice9 *device)
 {}
 
 #ifndef CUBE_SERVER
-namespace vigil {void discardModels(IDirect3DDevice9 *device);}
+namespace vigil {void discardModels(IDirect3DDevice9 *device); Sprite *supplySprite(IDirect3DDevice9 *,int);}
 #endif
 SpriteManager::~SpriteManager()
 {
@@ -191,6 +192,9 @@ Sprite *SpriteManager::spiritSection(const Item &blade,int band) {
 #endif
 Sprite *SpriteManager::itemSprite(const Item *item)
 {
+#ifndef CUBE_SERVER
+    if(item&&vigil::goods::personal(*item))return vigil::supplySprite(m_device,vigil::goods::identify(*item));
+#endif
     if (item && local::itemName(*item)) {
         static const char *const art[] = {nullptr, "alder-broth", "reed-mantle", "striped-bathstone", "reedwake-bowl"};
         const auto kind = item->modifier & 15;

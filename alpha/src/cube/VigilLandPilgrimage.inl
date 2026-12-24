@@ -26,6 +26,7 @@ void Plan::ashBasin() {
         for(int s:{-1,1})for(int t=0;t<21;++t) {
             int u=x+25*s+t*2,v=y-t*4;
             if(s<0)u-=4;
+            if(s>0&&v>=271&&v<=309)continue;
             int height=9+int(grain(t,s)%22);
             ridge(u,v,10+(t%3),height,-s*4);
             if(t%3)grave(u-7*s,v-1,4+t%4,t%3);
@@ -37,7 +38,7 @@ void Plan::ashBasin() {
     // and a break where the path splits between the pool and the climb.
     for(int j=0;j<27;++j) {
         int x=-206+j*12,y=234+int(grain(j,i)%23);
-        if(x> -158&&x< -69)y+=46;
+        if(x> -158&&x< -69)y+=dark?46:20;
         ridge(x,y,15+j%6,21+int(grain(j,7)%24),5-j%11);
         if(j%3==2)oakTree(x+4,y-12,19);
     }
@@ -52,7 +53,58 @@ void Plan::ashBasin() {
             ridge(u,v,9,10+j%4*4,-4);
         }
     }
-    for(int j=0;j<19;++j) {
+    // Angled quartz fins and a half-buried coffin form a cold beacon
+    // at the far end of the right fork. The older, dark return visits
+    // only the splintered seam on the other side of the ridge.
+    if(!dark) {
+        const RGB quartz=0x81b0c5;
+        for(int j=0;j<23;++j) {
+            const double t=(j-11)*.214;
+            int u=-112+int(27*std::cos(t)),v=314+int(24*std::sin(t));
+            if(!contains(u,v,32)||alley(i,u,v))continue;
+            int h=level(u,v);
+            ridge(u,v,8+int(grain(j,3)%4),10+int(grain(j,2)%20),-3);
+            for(int n=0;n<4;++n) {
+                int a=u-4+j%3+n*2,b=v+(v<314?6:-5)+int(grain(j,n)%3);
+                if(alley(i,a,b))continue;
+                int low=min(h,level(a,b)),high=low+4+int(grain(j,n)%10);
+                int shift=(n-2)*2;
+                beam(a,b,low-1,a+shift,b+1,high,glaze(quartz,p.rock,2),1,BlockRock);
+                beam(a-1,b,low,a+shift-1,b+1,high,quartz,0,BlockRock);
+                beam(a+shift,b+1,high,a+shift,b+1,high+2,0xc3ecf2,0,BlockRock);
+            }
+            if(j%7==0)light(u-3,v,h+4,true);
+            // Below the main ridge the crystals break into the wet
+            // grass. Expose their pale cut edges close to eye level.
+            int a=-112+int(20*std::cos(t)),b=314+int(17*std::sin(t));
+            if(!alley(i,a,b)) {
+                int low=level(a,b),tip=low+1+int(grain(j,21)%4);
+                beam(a,b,low-2,a+1,b-1,tip,glaze(quartz,slate),1,BlockRock);
+                beam(a+1,b,low,a+2,b-1,tip,0x99c9dc,0,BlockRock);
+                dot(a+2,b-1,tip+1,0xd0eaea,BlockRock);
+            }
+        }
+        for(int s:{-1,1}) {
+            for(int j=0;j<9;++j) {
+                int x=-196+7*j,y=290+max(0,(x+175)*4/5)+s*(14+int(grain(j,s)%5));
+                if(!contains(x,y,23)||alley(i,x,y))continue;
+                ridge(x,y,8,6+int(grain(x,y)%13),-s*3);
+                int a=x+2,b=y-6*s;
+                if(j%2&&!alley(i,a,b))grave(a,b,4+j%5,s);
+            }
+        }
+        int z=level(-195,281);
+        beam(-195,281,z,-192,280,z+9,p.wall,1);
+        beam(-197,281,z+5,-190,281,z+6,glaze(p.edge,ash));
+        beam(-192,281,z+2,-191,281,z+5,quartz);
+        // The opening points at the routed turn. A few submerged
+        // chips catch light in the silt at the mouth.
+        for(int j=0;j<21;++j) {
+            int x=-204+3*j,y=289+max(0,(x+175)*4/5)+int(grain(j,8)%9)-4;
+            if(alley(i,x,y))dot(x,y,level(x,y)-1,j%4?0x6791a3:0xaad5e1,BlockRock);
+        }
+    }
+    if(dark)for(int j=0;j<19;++j) {
         int x=31+j*9,y=163+int(grain(j,6)%16);
         ridge(x,y,17,21+int(grain(j,7)%21),-7);
         int z=level(x,y+10);
@@ -172,83 +224,7 @@ void Plan::hearth() {
     }
     arch(1,120,25,15,24);
     facade(1,103,24,44,38,true);
-    if(!contains(0,18,160))return;
-    // An octagonal, staggered shell. Four high windows and a broken
-    // skylight leave the center of the pit in soft, indirect light.
-    for(int b=-84;b<=111;++b)for(int a=-65;a<=65;++a) {
-        int dx=abs(a+4),dy=abs(b-32);
-        int d=max(dx,dy)+min(dx,dy)*2/5;
-        if(b< -26) {
-            if(dx<29&&b>-82) {
-                int top=26+(28-dx)/3;
-                post(a,b,top,top+1,p.rock);
-                if(dx==28)post(a,b,-5,top,p.wall);
-            }
-            continue;
-        }
-        if(d>62)continue;
-        int z=68-d/3;
-        if(d>=55) {
-            bool gate=dx<=13||dy<=7;
-            int low=min(0,level(a,b));
-            if(!gate)post(a,b,low,z-2,d%4?p.wall:p.rock);
-            else post(a,b,34,z-2,p.wall);
-            if(d==57&&(a+2*b)%14==0)post(a,b,z,z+7,p.edge);
-        }
-        bool slit=(abs(dx-dy)<=1)&&d>28&&d<=46;
-        if(d<9||slit)continue;
-        post(a,b,z-2,z,d%10<=1?p.wall:p.rock);
-        if(a==-4||b==32||dx==dy)post(a,b,z-5,z,p.edge);
-    }
-    for(int n=0;n<12;++n) {
-        double a=n*.5235987756;
-        int u=-4+int(49*std::sin(a)),v=32+int(49*std::cos(a));
-        int k=-4+int(12*std::sin(a)),l=32+int(12*std::cos(a));
-        pillar(u,v,0,50,2);
-        beam(u,v,48,k,l,62,glaze(p.edge,p.rock),1);
-        if(n%3)screen(u,v,21,4,19,(n/3)%2==1,0x736b5b);
-        if(n%2==0)tapers(u,v,1,5);
-    }
-    for(int r:{9,14,21,23})disk(-4,56,-1,r,1,glaze(p.wall,bone),1,BlockRoad);
-    // Wrapped smith's arcade and Handmaid alcove. Three overhead cross
-    // frames hold a displaced bellows, ironwork and soot-darkened tools.
-    for(int s:{-1,1}) {
-        for(int j=0;j<4;++j) {
-            int v=-31-j*14;
-            arch(16*s,v,0,7,14,true);
-            tapers(18*s,v,0,j+3);
-            if(j%2)light(13*s,v,5);
-        }
-        box(s*12,-69,0,2,3,4,glaze(slate,iron));
-        beam(10*s,-67,4,13*s,-67,10,timber);
-        post(10*s,-68,-2,9,iron);
-        post(8*s,-67,2,10,brass);
-        if(s>0) {
-            box(27,-13,0,2,9,4,timber);
-            box(25,-11,4,1,3,1,oak);tapers(26,-15,4,9);
-        }
-    }
-    box(-7,-76,0,2,2,3,timber);
-    box(-7,-76,3,3,1,2,iron);
-    beam(-5,-76,4,-2,-76,5,slate);
-    for(int j=0;j<6;++j)beam(-14+4*j,-81,0,-10+4*j,-81,8+j%3,iron);
-    for(int j=0;j<3;++j)rib(0,-44-j*14,0,18,16);
-    light(-6,-75,5);
-    for(int b=-54;b<=32;++b) {
-        post(79,b,5,24,p.wall);post(80,b,24,26,p.edge);
-        if(b%12==0)arch(78,b,0,6,14,true);
-    }
-    for(int n=0;n<5;++n) {
-        int x=-30+n*13,y=14+abs(n-2)*6;
-        arch(x,y-10,7,7,n==2?31:22);
-        for(int d:{-1,1}) {
-            post(x+6*d,y-2,1,25,p.rock);
-            post(x+6*d,y-2,25,32,p.wall);
-            dot(x+6*d,y-2,33,brass);
-            tapers(x+5*d,y+3,0,7);
-        }
-    }
-    for(int y=12;y<52;y+=9)beam(-53,y,27,-33,y,27,oak,1);
+    if(contains(0,18,145))sanctuary();
 }
 
 // A drake settled over a parapet. The living one is a separate creature
@@ -295,7 +271,8 @@ void Plan::dragonWall() {
     }
     for(int n=0;n<5;++n) {
         int u=212+n*17;
-        monument(u,151-n*55,13+n%2*3,78+n*11,n%2?1:2);
+        constexpr int crowns[]{75,99,62,111,83};
+        monument(u,151-n*55,12+n%2*4,crowns[n],n==2?0:(n%2?1:2));
         if(n) {
             bias=level(u,151-n*55);
             colonnade(u-8,178-n*55,9,3,37,true,n==3);
@@ -308,10 +285,11 @@ void Plan::dragonWall() {
     monument(15,168,13,69,1);monument(130,118,15,72);
     monument(148,70,21,84,2);
     monument(106,-43,16,52,1);monument(201,-11,23,78,1);
-    chapel(-12,-187,51,59,77);
+    curtain();
+    vordtHall();
     for(int s:{-1,1}) {
-        monument(s*56,-124,16,96,1);
-        monument(s*55,-228,17,104,1);
+        monument(s*56,-124,s<0?14:17,s<0?61:96,s<0?0:1);
+        monument(s*55,-228,s<0?17:15,s<0?104:74,s<0?1:2);
         for(int k=0;k<5;++k)ridge(188*s,24-k*44,18,49+k*8,-s*8);
     }
     fence(-227,307,-125,284,4,true);
@@ -343,15 +321,9 @@ void Plan::dragonWall() {
         post(x,y,min(level(x,y),22),26,glaze(p.wall,p.rock));
         if(y==127&&x%9< -4)post(x,y,27,30,p.wall);
     }
-    ley(-101,116,1);
+    ley(-128,114,-1);
     // Fountain court, swept golden leaves, two ruined wings and a deep
     // route to the cell across from the first living drake.
-    for(int a=-8;a<=8;++a)for(int b=-8;b<=8;++b) {
-        int d=a*a+b*b;
-        int x=-18+a,y=94+b;
-        if(d<72)post(x,y,min(-3,level(x,y)),d>54?4:2,d>54?p.wall:0x465368);
-    }
-    pillar(-18,94,2,11,2);niche(-18,94,11,7,false);
     for(int n=0;n<190;++n) {
         int x=-84+int(grain(n,79)%154),y=27+int(grain(n,89)%99);
         if(alley(i,x,y))continue;

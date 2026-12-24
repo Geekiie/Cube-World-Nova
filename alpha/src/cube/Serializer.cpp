@@ -1,3 +1,5 @@
+#include "cube/VigilGoods.h"
+#include "cube/VigilRuntime.h"
 #include "cube/WollayScar.h"
 #include "cube/CavernWorksites.h"
 // Serializer reads and writes saved zones, region missions, monsters and client characters in a versioned format.
@@ -444,6 +446,18 @@ void Serializer::loadZone(World *world, Zone *zone)
         // can reorder the generated objects. Preserve Alpha's mismatch handling.
         m_stream->skip(storedObjects * sizeof(zone->m_objects[0].active));
     }
+    // Saved object flags are positional. An old slot may now hold a
+    // different door. Resolve locks from the world ledger before the first
+    // zone snapshot goes out to a joining player.
+    if(world && world->m_vigil && !world->m_client) {
+        for(auto &o:zone->m_objects) {
+            if(!vigil::fixture(o.unused38))continue;
+            const int k=vigil::slot(o.unused38);
+            if(k==vigil::BasinDoor)o.active=!vigil::defeated(*world,2);
+            else if(k>=vigil::Gate && k<vigil::Gate+vigil::Roads)
+                o.active=!(world->m_vigil->record.gates&vigil::bit(k-vigil::Gate));
+        }
+    }
     const int beforeMarket=m_stream->m_offset;
     if(wollay::loadMarketStock(*m_stream,zone->m_market)) {
         zone->m_modified=true;
@@ -489,8 +503,12 @@ void Serializer::saveCreature(Creature *creature)
     m_stream->write(&creature->m_entityData.equipment.feet, sizeof(creature->m_entityData.equipment.feet));
     m_stream->write(&creature->m_entityData.equipment.hands, sizeof(creature->m_entityData.equipment.hands));
     m_stream->write(&creature->m_entityData.equipment.shoulder, sizeof(creature->m_entityData.equipment.shoulder));
-    m_stream->write(&creature->m_entityData.equipment.weaponLeft, sizeof(creature->m_entityData.equipment.weaponLeft));
-    m_stream->write(&creature->m_entityData.equipment.weaponRight,
+    auto baseLeft=creature->m_entityData.equipment.weaponLeft;
+    vigil::goods::unwork(baseLeft);
+    m_stream->write(&baseLeft, sizeof(creature->m_entityData.equipment.weaponLeft));
+    auto baseRight=creature->m_entityData.equipment.weaponRight;
+    vigil::goods::unwork(baseRight);
+    m_stream->write(&baseRight,
                     sizeof(creature->m_entityData.equipment.weaponRight));
     m_stream->write(&creature->m_entityData.equipment.ringLeft, sizeof(creature->m_entityData.equipment.ringLeft));
     m_stream->write(&creature->m_entityData.equipment.ringRight, sizeof(creature->m_entityData.equipment.ringRight));
@@ -516,6 +534,16 @@ void Serializer::saveCreature(Creature *creature)
             if(slots)snapshot=*slots;
             auto free=std::find_if(snapshot.begin(),snapshot.end(),[](const ItemStack &s){return s.quantity==0;});
             if(free==snapshot.end())snapshot.push_back(bag.m_cursor);else *free=bag.m_cursor;
+            slots=&snapshot;
+        }
+        if(slots&&std::any_of(slots->begin(),slots->end(),[](const ItemStack &slot){
+            return vigil::goods::personal(slot.item)||vigil::goods::worked(slot.item);
+        })) {
+            if(slots!=&snapshot)snapshot=*slots;
+            for(auto &slot:snapshot) {
+                if(vigil::goods::personal(slot.item))slot=ItemStack{};
+                else vigil::goods::unwork(slot.item);
+            }
             slots=&snapshot;
         }
         const int count=slots?int(slots->size()):0;

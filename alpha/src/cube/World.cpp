@@ -1,3 +1,4 @@
+#include "cube/VigilGoods.h"
 #include "cube/StaticFit.h"   // patch 729
 #include "cube/WindowPane.h"  // patch 732
 #include "cube/SurfaceShrines.h"
@@ -31,6 +32,8 @@
 #include "cube/TownDepths.h"
 #include "cube/VigilRuntime.h"
 #include "cube/VigilCombat.h"
+#include "cube/VigilReach.h"
+#include "cube/VigilDelivery.h"
 #include "cube/VigilRoster.h"
 #include <memory>
 #include "cube/WildPlaces.h"
@@ -940,7 +943,8 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
     // Patch 748: a poison's tick (Venom.h) is already in the blood: no ceiling or spin turns it.
     const bool sting = venom::tick(hit);
     if (hit.damage >= 0.f && attacker && attacker != target && !sting && (dungeonKin(*this, attacker, target) ||
-        ceilingBetween(attacker->m_entityData.position, target->m_entityData.position))) return;
+        (ceilingBetween(attacker->m_entityData.position, target->m_entityData.position) &&
+         !vigil::head::visible(*this,*target,attacker->sightPosition())))) return;
     // One hunter singles out one fish. A native sweeping attack must not count
     // every nearby shoal member as another bite or assign it fresh aggro.
     const int prey=angling::schoolKind(target->m_entityData.questZone[2]);
@@ -980,6 +984,11 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
         }
         return;
     }
+    if(m_vigil && !m_client && attacker && hit.damage>0.f && hit.hitType==HitTypeDamage &&
+       vigil::foe(attacker->m_entityData.questZone[2]) && !sting) {
+        vigil::affinity::incoming(*this,*target,*attacker,hit.damage);
+        if(!(hit.damage>0.f))return;
+    }
     // 2.2.15: a blow on someone holding a revive sets that revive back (PartyDowned.h).
     if (!m_client && hit.damage > 0.0f && hit.hitType == HitTypeDamage)
         downed::struck(*this, *target, hit.damage);
@@ -996,7 +1005,10 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
     hit.damage=(float)nova::fire(nova::Hit,hit.damage,{this,target},{{"attacker",hit.attackerId},{"critical",hit.critical},{"hit_type",(int)hit.hitType}});
     const bool vigilStrike=m_vigil && !m_client && hit.damage>0.f && hit.hitType==HitTypeDamage &&
         vigil::marked(target->m_entityData.questZone[2]);
+    Creature *vigilBody=target;
+    vigil::affinity::Channel channel;
     if(vigilStrike) {
+        if(!sting)channel=vigil::affinity::outgoing(*this,*target,attacker,hit.damage);
         hit.damage=vigil::wound(*this,*target,attacker,hit.damage,hit.powered==1);
         if(hit.damage<=0.f)return;
         if(vigil::subordinate(target->m_entityData.questZone[2])) {
@@ -1170,7 +1182,10 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
                 accepted.damage=hpBefore-(std::max)(0.f,target->m_entityData.hp);
                 if(accepted.damage>0.f) {
                     updates->hits.push_back(accepted);
-                    if(vigilStrike && attacker)vigil::counter(*this,*target,*attacker,accepted,*updates);
+                    if(vigilStrike && attacker) {
+                        vigil::affinity::landed(*this,*vigilBody,attacker,channel);
+                        vigil::counter(*this,*target,*attacker,accepted,*updates);
+                    }
                 }
             }
             if(attacker && hit.damage>0 && hit.hitType==HitTypeDamage) {
@@ -1559,7 +1574,8 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
     if(!m_client && attacker && attacker->m_hunt.quarry && attacker->m_hunt.windup>=0 && ability!=ecology::HuntBite)
         return false;
     if (damage >= 0.f && attacker && attacker != target &&
-        (dungeonKin(*this, attacker, target) || ceilingBetween(attacker->m_entityData.position, target->m_entityData.position)))
+        (dungeonKin(*this, attacker, target) || (ceilingBetween(attacker->m_entityData.position, target->m_entityData.position) &&
+         (!projectile || !vigil::head::visible(*this,*target,attacker->sightPosition())))))
         return false;
     // 2.2.15: a downed body (hp 0) can still be struck on the host: it bleeds faster (PartyDowned.h).
     if (target->m_entityData.hp <= 0.0f)
@@ -1589,9 +1605,30 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
         // numbers come back through applyHit only after the host resolves it.
         // Observers also advance a teammate's visible arrows. Never add a
         // predicted number for those arrows alongside the host receipt.
-        if(!remotePlayer && ((m_client && attacker==m_localPlayer) || !vigil::contact(*this,hit)))
+        if(!remotePlayer && ((m_client && attacker==m_localPlayer) || !vigil::contact(*this,hit))) {
             updates->hits.push_back(hit);
-        if(!m_client)applyHit(hit,updates,changedZones);
+            if(m_vigil && m_client && attacker && attacker==m_localPlayer && !hit.supportRayLight &&
+               projectile && projectile->projectileType==ProjectileMagic && vigil::contact(*this,hit) &&
+               vigil::affinity::bracelets(*attacker))
+                updates->hits.back().supportRayLight=
+                    vigil::affinity::handFlag(vigil::affinity::hand(*attacker,projectile,ability));
+        }
+        if(!m_client) {
+            // A distant spell can arrive after its owner's recovery and
+            // even during a new attack. Fight::loose uses just these two
+            // projectile families. The flight determines the contact.
+            if(m_vigil && attacker && projectile && vigil::foe(attacker->m_entityData.questZone[2]) &&
+               (projectile->projectileType==ProjectileMagic || projectile->projectileType==ProjectileArrow)) {
+                const vigil::affinity::Origin shot(attacker,target,
+                    projectile->projectileType==ProjectileMagic?vigil::fight::Hex:vigil::fight::Arrow);
+                applyHit(hit,updates,changedZones);
+            } else if(m_vigil && attacker && attacker->m_entityData.hostilityType==HostilityPlayer &&
+                      vigil::foe(target->m_entityData.questZone[2]) && (ability>AbilityNone || projectile)) {
+                const vigil::affinity::Origin swing(attacker,target,-1,
+                    vigil::affinity::hand(*attacker,projectile,ability));
+                applyHit(hit,updates,changedZones);
+            } else applyHit(hit,updates,changedZones);
+        }
         static const char *path=std::getenv("NOVA_QA_FIELD_HITS");
         if(!path || !*path || !attacker || attacker->m_entityData.hostilityType!=HostilityEnemy ||
            target->m_entityData.hostilityType!=HostilityPlayer)return;
@@ -2319,6 +2356,18 @@ std::wstring World::speciesName(int id)
 
 std::wstring World::createItemName(const Item &item)
 {
+    if(auto k=vigil::goods::identify(item);k!=vigil::goods::None)return vigil::goods::book[k].name;
+    if(m_vigil&&vigil::goods::worked(item)) {
+        const auto finish=vigil::goods::finish(item);
+        Item base=item;vigil::goods::unwork(base);
+        auto name=createItemName(base);
+        if(finish.rank)name+=L" +"+std::to_wstring(finish.rank);
+        if(finish.gem) {
+            const std::wstring type=vigil::goods::book[finish.gem].name;
+            name=type.substr(0,type.find(L' '))+L" "+name;
+        }
+        return name;
+    }
     if (item.category == ItemCategoryNone) return {};
     // 2.2.223: a cooking pot's dish is named by what went into it (CookingPot.h); raw game by its kind.
     if (cooking::isDish(item)) { const auto dish = cooking::name(item); return dish.empty() ? L"Dubious Food" : dish; }
@@ -3012,6 +3061,23 @@ void World::dropLoot(Creature *creature, std::set<Zone *> *changedZones)
         }
     }
 
+    if(m_vigil&&vigil::foe(creature->m_entityData.questZone[2])) {
+        // A single mutually exclusive roll. No elite tint, independent
+        // equipment rolls or coin sprays on a scripted actor.
+        const int t=creature->m_entityData.questZone[2];
+        if(m_client||vigil::subordinate(t)||vigil::boss(t))return;
+        int roll=rand()%100;
+        const int bonus=vigil::discovery(*this,owner);
+        Item award;
+        if(roll<3+bonus/3&&owner) {
+            award=randomWeapon(vigil::sites[vigil::area(t)].level,ItemRarityGreen,owner->m_entityData.classType);
+        } else if(roll<24+bonus) {
+            award.category=ItemCategoryCoin;
+            award.level=static_cast<short>(14+vigil::sites[vigil::area(t)].level*6);
+        } else return;
+        dropReservedItem(award,creature->m_entityData.position,0.f,.9f,changedZones,nullptr);
+        return;
+    }
     if (!m_client && creature->m_entityData.questZone[2]==0x56414c45) {
         Item lantern;
         if (nova::makeDefinedItem("lantern-vale:lantern",lantern))

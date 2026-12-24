@@ -1,3 +1,4 @@
+#include "cube/VigilSip.h"
 #include "cube/GameController.h"
 #include "cube/CustomizationBench.h"
 #include "cube/ItemIds.h"
@@ -17,6 +18,8 @@
 #include "plasma/Node.h"
 #include <algorithm>
 #include <cmath>
+#include "cube/VigilForge.h"
+#include "VigilBag.inl"
 namespace cube::vigil {
 // Returning true announces a newly saved award. On retransmission send the
 // receipt again, but never credit or display the same item twice.
@@ -102,9 +105,9 @@ bool drink(GameController &g) {
     if(!wollay::signHomeAction(g,use))return false;
     p.m_interactions.push_back(use);return true;
 }
-bool input(GameController &g,Creature *npc,Zone::Object *o,bool down,bool was,int ms) {
+bool input(GameController &g,Creature *npc,Zone::Object *o,bool down,bool was,bool pick,int ms) {
     auto &v=*g.m_world.m_vigil;auto &p=*g.m_player;
-    if(v.localScene==5&&p.m_entityData.hp>0) {
+    if(!v.personalReady || (v.localScene==5&&p.m_entityData.hp>0)) {
         v.offer=-1;v.pressing=false;g.m_crosshair->setText(L"");return true;
     }
     const auto subject=g.m_hoveredObject;
@@ -112,12 +115,18 @@ bool input(GameController &g,Creature *npc,Zone::Object *o,bool down,bool was,in
     if(p.m_entityData.hp<=0||(!person&&(!o||!fixture(o->unused38)))) {
         v.offer=-1;v.pressing=false;return false;
     }
-    const int t=person?npc->m_entityData.questZone[2]:o->unused38;
+    if(person) {
+        v.offer=-1;v.pressing=false;
+        g.m_crosshair->setText(controls::interactionPrompt("interact",L"Talk"));
+        if(down&&!was)openTalk(g,*npc);
+        return true;
+    }
+    const int t=o->unused38;
     const int i=area(t),k=slot(t);
     const long long who=person?npc->m_id:p.m_id;
     const auto id=person?npc->m_entityData.spawnSlot:subject;
     if(i!=v.offeredAt||v.offer!=k){v.offer=-1;v.pressing=false;}
-    if(k==Trophy&&!(v.record.bosses&bit(i))){g.m_crosshair->setText(L"");return true;}
+    if(k==BasinDoor || (k==Trophy&&!(v.record.bosses&bit(i)))){g.m_crosshair->setText(L"");return true;}
     if(v.offer>=0&&!question(i,k,v.record))v.offer=-1;
     const wchar_t *action=person?L"Talk":i==1&&k==Flame&&!(v.record.story&Kindled)?L"Embed sword":
         hearth(k)&&!lit(v.record,fireId(i,k))?L"Light":verb(t);
@@ -128,6 +137,11 @@ bool input(GameController &g,Creature *npc,Zone::Object *o,bool down,bool was,in
         use.position=id;use.homeRevision=Request+arg;
         if(wollay::signHomeAction(g,use))p.m_interactions.push_back(use);
     };
+    if(!person&&pickup(k)) {
+        g.m_crosshair->setText(controls::interactionPrompt("pickup",L"Pick up"));
+        if(pick)send(0);
+        return true;
+    }
     if(v.offer>=0) {
         if(down&&!was){v.pressing=true;v.holding=0;}
         if(down&&v.pressing&&(v.holding+=ms)>=560) {
@@ -149,10 +163,50 @@ bool input(GameController &g,Creature *npc,Zone::Object *o,bool down,bool was,in
     return true;
 }
 
+bool observing(GameController &g) {
+    if(!g.m_world.m_vigil||!g.m_player||g.m_player->m_entityData.hp>0||downed::holds(*g.m_player))return false;
+    const auto &v=*g.m_world.m_vigil;
+    if(valid(v.watchingSite))return phase(v.viewPhases,v.watchingSite)!=0;
+    // The expiry signal can arrive before the first spectator receipt.
+    const auto &at=g.m_player->m_entityData.position;
+    const int i=where(at);
+    if(!phase(v.viewPhases,i))return false;
+    const float x=float(at[0]-Fixed(sites[i].x())),y=float(at[1]-Fixed(sites[i].y()-48));
+    const float reach=(i==18||i==29)?108.f:64.f;
+    return x*x+y*y<reach*reach;
+}
 void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
     auto &v=*g.m_world.m_vigil;
     auto &r=v.record;
     auto &p=*g.m_player;auto &b=p.m_entityData;
+    if(e.reply==Receipt+Changed) {
+        if(goods::projectile(e.layer))throwing[e.anchor]={e.layer,500};
+        else if(e.layer<=-int(goods::Skull)&&e.layer>=-int(goods::Hunter)&&e.discoveries) {
+            if(e.depth<=0) {
+                v.airborne.erase(e.discoveries);
+            } else if(e.depth<=2000) {
+                auto &cast=v.airborne[e.discoveries];
+                cast.kind=-e.layer;cast.at=e.position;cast.age=0;cast.life=int(e.depth);
+                cast.velocity={float(e.move)/1024.f,float(e.archiveDone)/1024.f,float(e.deepest)/1024.f};
+            }
+        }
+        return;
+    }
+    if(e.reply==Receipt+Stores) {
+        if(e.layer<0||e.layer>=int(sizeof(Supplies))||e.layer%32)return;
+        char bytes[32];
+        std::memcpy(bytes,&e.depth,8);std::memcpy(bytes+8,&e.deepest,8);
+        std::memcpy(bytes+16,&e.anchor,8);std::memcpy(bytes+24,&e.discoveries,4);
+        std::memcpy(bytes+28,&e.archiveDone,4);
+        char *at=reinterpret_cast<char *>(&v.carried.bag)+e.layer;
+        const int size=(std::min)(32,int(sizeof(Supplies))-e.layer);
+        // An identical repair page must not disturb the cursor or rebuild
+        // the inventory in the middle of trading, sorting or using the belt.
+        if(g.m_world.m_client && r.gifts==unsigned(e.move) && !std::memcmp(at,bytes,size))return;
+        std::memcpy(at,bytes,size);
+        if(g.m_world.m_client)r.gifts=unsigned(e.move);
+        v.inventoryDirty=true;return;
+    }
     if(e.reply==Receipt+Pack) {
         if(g.m_world.m_client) {
             r.quests=unsigned(std::uint64_t(e.depth)>>32);r.embers=unsigned(e.depth);
@@ -162,6 +216,9 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
         book.shards=e.discoveries;book.chests=unsigned(e.move);book.honors=unsigned(e.layer);
         book.charges=e.archiveDone&255;book.upgrades=(e.archiveDone>>8)&255;
         book.ashen=(e.archiveDone>>16)&1;book.finds=unsigned(e.anchor);
+        // Pack follows the addressed supply pages on the same ordered
+        // connection. The ownership bits can now decide which prompts exist.
+        v.personalReady=true;
         return;
     }
     const int i=e.layer;
@@ -169,7 +226,23 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
         r.fires=e.discoveries;r.bosses=unsigned(e.deepest);
         r.gates=unsigned(std::uint64_t(e.deepest)>>32);r.story=unsigned(e.archiveDone);
     }
+    const unsigned stamp=r.story^(r.quests*37u)^(r.bosses*137u)^(v.carried.shards*463u)^
+        (v.carried.upgrades<<21)^(v.carried.ashen<<14);
+    if(v.inventoryDirty||v.inventoryStamp!=stamp) {
+        v.inventoryStamp=stamp;
+        syncBag(g);
+    }
     v.viewPhases=unsigned(e.move)|(std::uint64_t(e.depth)&0x0fffffff00000000ULL);
+    if(e.reply==Receipt+Observer) {
+        v.watchingSite=phase(v.viewPhases,i)?i:-1;
+        v.watching=e.anchor;
+        if(v.watchingSite>=0) {
+            b.hp=0;p.m_downState=downed::Out;
+            v.offer=-1;v.panel=State::Closed;v.fromFire=false;
+        }
+    } else if(valid(v.watchingSite)&&!phase(v.viewPhases,v.watchingSite)) {
+        v.watchingSite=-1;v.watching=0;
+    }
     if(g.m_world.m_client) {
         v.lowerCourt=(std::uint64_t(e.depth)&LowerCourtFlag)!=0;
         if(v.courtApplied!=brokenCourt(v))v.courtPoll=0;
@@ -194,7 +267,7 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
     }
     switch(e.reply-Receipt) {
     case Rested:
-        p.stopActions();b.currentAbility=AbilitySit;b.timeSinceAbility=0;b.hp=p.maxHP();
+        p.stopActions();b.currentAbility=AbilitySit;b.timeSinceAbility=0;b.hp=p.maxHP();b.mp=1.f;
         v.offeredFire=v.checkpoint;v.offer=-1;
         panelOpen(g);
         break;
@@ -207,19 +280,42 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
         if(e.reply!=Receipt+Ascend)g.m_cameraFocus=e.position;
         if(e.reply==Receipt+Sealed)say(L"The road is sealed.");
         if(e.reply==Receipt+Travelled) {
-            if(e.anchor==1)b.hp=p.maxHP();
+            if(e.anchor==1){b.hp=p.maxHP();b.mp=1.f;}
             g.clearNearbySpeech();
         }
         break;
     case Drank:
         if(b.hp<=0)return;
         b.actionItem=Item{};b.actionItem.category=ItemCategoryConsumable;
-        b.actionItem.id=ConsumableLifePotion;b.actionItem.level=short(b.level);
-        b.actionItem.modifier=0x56474631u;
+        v.sip=415;v.sipId=int(e.anchor);
+        b.actionItem.id=e.anchor==goods::Ashen?ConsumableManaPotion:ConsumableLifePotion;
+        b.actionItem.level=short(b.level);
+        b.actionItem.modifier=e.anchor==goods::Ashen?0x56474632u:0x56474631u;
         b.currentAbility=AbilityDrink;b.timeSinceAbility=0;b.rollTime=0;
         break;
     case Dry:say(L"The flask is empty.");break;
-    case Sated:say(L"Already at full health.");break;
+    case Sated:say(e.anchor==goods::Ashen?L"Already at full mana.":L"Already at full health.");break;
+    case Used:{
+        const int n=int(e.anchor);if(unsigned(n)>=goods::Total||b.hp<=0)break;
+        switch(n) {
+        case goods::Ember:case goods::Divine:b.hp=p.maxHP();break;
+        case goods::Hidden:b.mp=1.f;break;
+        case goods::Repair:b.blockPower=1.f;p.m_stamina=1.f;break;
+        case goods::Brew:b.hp=(std::min)(p.maxHP(),b.hp+p.maxHP()*.35f);break;
+        case goods::Shiv:b.mp=(std::max)(0.f,b.mp-.09f);break;
+        case goods::Branch:v.effects[n]=120000;break;
+        case goods::Bud:case goods::Blossom:
+            v.effects[goods::Bud]=v.effects[goods::Blossom]=0;v.effects[n]=60000;break;
+        }
+        if(goods::projectile(n)) {
+            throwing[p.m_id]={n,500};
+        }
+        if(n>=goods::Soul0)ui_feel::runes(L"+"+std::to_wstring(goods::book[n].copper)+L" copper");
+        break;
+    }
+    case Tempered:ui_feel::runes(L"Weapon tempered");break;
+    case Purchased:ui_feel::runes(goods::book[std::clamp(int(e.anchor),0,int(goods::Total)-1)].name);break;
+    case Rejected:say(L"Cannot use that now.");break;
     case Smith:
         g.clearNearbySpeech();
         g.m_voxelWidget->open(bench::Tag);
@@ -227,15 +323,12 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
         g.m_voxelWidget->cancelUpgrade();
         g.m_voxelPanel->setVisible(true);g.m_inventoryNode->setVisible(true);
         break;
+    case Handed:g.speakNearby(e.anchor,L"Leave it with me. You can see what it unlocks now.",true);break;
+    case Prepared:g.speakNearby(e.anchor,L"Estus "+std::to_wstring(v.carried.maximum())+
+        L"   Ashen "+std::to_wstring(v.carried.maximum(true)),true);break;
     case Reinforced:g.speakNearby(e.anchor,L"Take good care of it. Estus now holds "+std::to_wstring(v.carried.capacity())+L" charges.",true);break;
     case Spoken:
-        if(g.speakNearby(e.anchor,response(i,slot(int(e.anchor)),r),true)&&
-            v.offer<0&&!v.localScene&&!v.conversationMs) {
-            // Briefly let the listener see past their own shoulder. The
-            // ordinary follow camera still handles walls and low ceilings.
-            v.conversationMs=4100;v.shiftYaw=v.shiftPitch=0;
-            v.turnYaw=g.m_targetCameraRotation[2];v.turnPitch=g.m_targetCameraRotation[0];
-        }
+        g.speakNearby(e.anchor,response(i,slot(int(e.anchor)),r),true);
         break;
     case Busy:say(L"Someone is still fighting or in transit.");break;
     case Empty:say(L"Already taken.");break;
@@ -243,7 +336,9 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
         // The native pickup stream already names and shows each award.
         break;
     case Found:
-        v.flash=2600;v.details=int(groundItem(i,int(e.anchor)));
+        v.details=pickId(v,i,int(e.anchor));
+        if(v.details<int(Relic::Total))v.flash=2600;
+        else if(v.details<goods::Total)ui_feel::runes(goods::book[v.details].name);
         break;
     case Failed:say(L"Could not save. Nothing was spent.");break;
     case Locked:say(locked(e.anchor));break;
@@ -273,7 +368,32 @@ void view(GameController &g,int ms) {
     if(!g.m_player)return;
     auto &p=*g.m_player;
     auto &action=p.m_entityData;
-    if(action.currentAbility==AbilityDrink&&action.actionItem.modifier==0x56474631u&&
+    const bool drinking=action.currentAbility==AbilityDrink&&
+       (action.actionItem.modifier==0x56474631u||action.actionItem.modifier==0x56474632u);
+    for(auto it=throwing.begin();it!=throwing.end();) {
+        if((it->second.remaining-=ms)<=0)it=throwing.erase(it);else ++it;
+    }
+    for(auto it=v.airborne.begin();it!=v.airborne.end();) {
+        auto &cast=it->second;
+        cast.age+=ms;
+        if(cast.age>=cast.life||cast.age>230)it=v.airborne.erase(it);
+        else ++it;
+    }
+    sip(p,ms,v.sip,v.sipId,v.carried.bag.strength);
+    if(action.hp>0) {
+        for(auto &d:v.effects)d=(std::max)(0,d-ms);
+        if(v.effects[goods::Bud]||v.effects[goods::Blossom])
+            p.m_stamina=(std::min)(1.f,p.m_stamina+ms*(v.effects[goods::Bud]?.00017f:.00011f));
+        if(action.currentAbility||action.stunTime>0)v.effects[goods::Branch]=0;
+        if(v.effects[goods::Branch])p.m_stealth=1.f;
+        int n=smith::find(v.carried.bag,smith::identity(action.equipment.weaponRight));
+        if(n>=0) {
+            int gem=v.carried.bag.work[n].gem;
+            if(gem==goods::Simple)action.mp=(std::min)(1.f,action.mp+ms*.000013f);
+            if(gem==goods::Blessed)action.hp=(std::min)(p.maxHP(),action.hp+ms*p.maxHP()*.000003f);
+        }
+    } else {v.sip=0;for(auto &d:v.effects)d=0;}
+    if(drinking&&
        action.timeSinceAbility>=action.actionItem.cooldown()) {
         action.currentAbility=AbilityNone;
         action.actionItem=Item{};
@@ -291,7 +411,6 @@ void view(GameController &g,int ms) {
     int before=v.age;
     v.age=(std::max)(0,v.age-ms);
     const bool ending=v.localScene==5;
-    const bool reveal=v.localScene==1,fall=v.localScene==4;
     if(ending && v.localSite==i) {
         const bool left=(v.record.story&Release)!=0;
         // The last embers scatter across the Kiln. Derive every
@@ -352,85 +471,17 @@ void view(GameController &g,int ms) {
         }
         if(before>=4800&&v.age<4800)ui_feel::runes(left?L"The End of Fire":L"To Link the First Flame");
     }
-    if(v.conversationMs>0) {
-        auto &yaw=g.m_targetCameraRotation[2];
-        auto &pitch=g.m_targetCameraRotation[0];
-        const float dyaw=std::remainder(yaw-v.turnYaw-v.shiftYaw,360.f);
-        const float dpitch=pitch-v.turnPitch-v.shiftPitch;
-        const auto *speaker=g.m_world.creatureByID(g.m_livingSpeaker);
-        const bool cancel=std::abs(dyaw)>.35f||std::abs(dpitch)>.35f||v.localScene||g.m_mapOpen||
-            v.panel!=State::Closed||p.m_entityData.hp<=0;
-        if(cancel) {
-            // Manual camera motion always wins. On a new scene drop
-            // the shoulder adjustment before that director captures its origin.
-            if(v.localScene) {yaw-=v.shiftYaw;pitch-=v.shiftPitch;}
-            v.conversationMs=0;
-        } else {
-            const auto &pos=p.m_entityData.position;
-            if(!speaker||speaker==&p||plasma::Vector<3,float>(speaker->m_entityData.position-pos).squaredLength()>49.f)
-                v.conversationMs=(std::min)(v.conversationMs,430);
-            v.conversationMs=(std::max)(0,v.conversationMs-ms);
-            const float a=std::clamp((std::min)(v.conversationMs,4100-v.conversationMs)/430.f,0.f,1.f);
-            const float weight=a*a*(3.f-2.f*a);
-            v.shiftYaw=33.f*weight;
-            v.shiftPitch=std::clamp(106.f-v.turnPitch,-8.f,14.f)*weight;
-            yaw=v.turnYaw+v.shiftYaw;pitch=v.turnPitch+v.shiftPitch;
-        }
-    }
-    // Back off smoothly for exceptionally tall bodies with the ordinary
-    // collision boom. A deliberate scroll always overrides automatic framing.
-    const bool giant=(i==3||i==7||i==8||i==12||i==18||i==19||i==25||i==28) && phase(v.viewPhases,i) && p.m_entityData.hp>0;
-    if(!giant || g.m_mapOpen)v.giant=-1;
-    else if(v.giant<0) {v.giant=i;v.zoomAnchor=g.m_cameraDistance;}
-    else if(!v.camera && std::abs(g.m_cameraDistance-v.zoomAnchor)>.05f)v.giant=Count;
-    float extra=0;
-    if(giant && v.giant==i) {
-        const auto *enemy=g.m_world.creatureByID(0x5647000000000000LL|tag(i,Boss));
-        if(enemy) {
-            const float gap=plasma::Vector<3,float>(enemy->m_entityData.position-p.m_entityData.position).length();
-            const float target=i==28||i==18||(i==19&&phase(v.viewPhases,19)==1)?22.f:i==7||i==12?19.f:16.f;
-            extra=std::clamp(target-v.zoomAnchor,0.f,12.f)*std::clamp((42.f-gap)/16.f,0.f,1.f);
-        }
-    }
-    v.zoomOffset+=(extra-v.zoomOffset)*(1.f-std::exp(-float(ms)/200.f));
-    bool watch=v.localSite==i&&valid(i)&&v.age>0&&p.m_entityData.hp>0&&!g.m_mapOpen&&g.m_gameScreen->isVisible();
-    const bool passage=v.localScene>=6&&v.localScene<=12;
-    const bool descent=watch && i==3 && v.localScene==2;
-    if(watch&&!ending&&!passage) {
-        const auto &s=sites[i];
-        const float x=float(p.m_entityData.position[0]-Fixed(s.x())),y=float(p.m_entityData.position[1]-Fixed(s.y()-48));
-        watch=x*x+y*y<38*38 && (reveal||fall||descent);
-    }
-    if(watch) {
+    // In-world reveals, footsteps, falls, dialogue and victories leave
+    // the player's orbit, tilt and zoom untouched. Only the explicitly
+    // chosen final rite has a camera track.
+    if(v.localScene==8&&v.age<500&&action.currentAbility==AbilitySit)p.stopActions();
+    if(ending && v.localSite==i && v.age>0 && action.hp>0 && !g.m_mapOpen && g.m_gameScreen->isVisible()) {
         if(!v.camera) {
             v.oldPitch=g.m_targetCameraRotation[0];v.oldYaw=g.m_targetCameraRotation[2];
             v.oldDistance=g.m_cameraDistance;v.camera=true;
         }
-        const float length=passage?(v.localScene==8?5600.f:3200.f):ending?37600.f:(reveal||descent)?2300.f:(i==20||i==29)?8200.f:3600.f;
-        const float t=std::clamp(1.f-v.age/length,0.f,1.f);
-        const float ease=.5f-.5f*std::cos(t*3.14159265f);
-        const float arc=std::sin(t*3.14159265f);
-        const auto &shot=framing[i];
-        if(passage) {
-            struct Sweep {float angle,rise,boom;};
-            static constexpr Sweep arrival[]={
-                {-22,12,-2},{28,24,9},{-12,-19,7},{36,-17,5},{-33,8,4},{26,-16,8},{-28,18,5}};
-            const auto track=arrival[v.localScene-6];
-            const float north=std::remainder(-v.oldYaw,360.f);
-            g.m_targetCameraRotation[2]=v.oldYaw+(.5f*north+track.angle*(1.f-2.f*ease))*arc;
-            g.m_targetCameraRotation[0]=v.oldPitch+track.rise*arc;
-            g.m_cameraDistance=v.oldDistance+track.boom*arc;
-            if(v.localScene==8&&v.age<500&&p.m_entityData.currentAbility==AbilitySit)p.stopActions();
-        } else if(descent) {
-            // Tip into the shaft as the plate lets go. The two short jolts
-            // use the impact and landing times of the host's fall.
-            const float strike=std::exp(-std::abs(v.age-1300.f)/85.f);
-            const float land=std::exp(-std::abs(v.age-300.f)/75.f);
-            g.m_targetCameraRotation[0]=v.oldPitch+arc*(6.f+16.f*ease)
-                +(strike+land)*std::sin(v.age*.068f)*3.f;
-            g.m_targetCameraRotation[2]=v.oldYaw+arc*(8.f-16.f*ease);
-            g.m_cameraDistance=v.oldDistance-arc*2.5f;
-        } else if(ending) {
+        const float t=std::clamp(1.f-v.age/37600.f,0.f,1.f);
+        {
             // The last gesture plays just above the knees. Sweep around
             // the actual offering instead of pointing at the distant throne.
             const bool keeper=(v.record.story&Release)!=0;
@@ -465,24 +516,6 @@ void view(GameController &g,int ms) {
             const float boom=v.oldDistance+(distanceShot-v.oldDistance)*enter+
                             (14.f-distanceShot)*depart;
             g.m_cameraDistance=boom+(v.oldDistance-boom)*restore;
-        } else {
-            const auto *actor=g.m_world.creatureByID(0x5647000000000000LL|tag(i,Boss));
-            const auto &site=sites[i];
-            const Point focus=actor?actor->m_entityData.position:Point(Fixed(site.x()),Fixed(site.y()-48),Fixed(site.z));
-            const auto gap=focus-p.m_entityData.position;
-            const float bearing=std::atan2(float(gap[0]),-float(gap[1]))*57.2957795f;
-            const float aim=std::remainder(bearing-v.oldYaw,360.f);
-            if(reveal&&t>.60f&&std::abs(aim)>12.f) {
-                // Keep a boss that woke behind us in view on the first
-                // actionable frame. Do not swing back to an empty doorway.
-                v.oldYaw+=aim*std::clamp(ms/130.f,0.f,1.f);
-            }
-            const bool mounted=i==19&&reveal;
-            const float sweep=mounted?(24.f-14.f*ease)*arc:
-                shot.pan*(fall?-.8f:1.f)*std::sin(t*6.2831853f)*arc;
-            g.m_targetCameraRotation[2]=v.oldYaw+std::remainder(bearing-v.oldYaw,360.f)*arc+sweep;
-            g.m_targetCameraRotation[0]=v.oldPitch+(mounted?6.f:reveal?shot.tilt:9.f-shot.tilt*.25f)*arc;
-            g.m_cameraDistance=v.oldDistance+(fall?5.f:shot.pull)*arc;
         }
         g.m_cameraDistance=std::clamp(g.m_cameraDistance,4.f,22.f);
     } else if(v.camera) {

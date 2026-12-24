@@ -1,5 +1,6 @@
 #pragma once
 #include "cube/Vigil.h"
+#include "cube/VigilGoods.h"
 
 namespace cube::vigil {
 constexpr unsigned bit(int n) {return unsigned(n)<32 ? 1u<<n : 0;}
@@ -37,23 +38,50 @@ constexpr bool validFire(int n) {
 struct Record {
     unsigned version=2, fires=0, gates=0, bosses=0, story=0, rests=0;
     unsigned dead[Count]={}, embers=0, paths[2]={}, quests=0;
+    unsigned gifts=0;
+};
+struct Work {
+    unsigned lo=0,hi=0;
+    unsigned char rank=0,gem=0,tier=0,count=0;
+    signed char xyz[22][3]={};
+    unsigned short order=0;
+};
+struct Supplies {
+    unsigned short quantity[goods::Total]={},claimed[Count]={};
+    unsigned char blue=0,allotted=0;
+    unsigned bones=0,strength=0;
+    unsigned account=0,revision=0,action=0;
+    long long net=0;
+    Work work[32]={};
 };
 struct Passport {
     unsigned version=2,checkpoint=0,chests=0,honors=0,memories=0;
     unsigned shards=0,upgrades=0,charges=3,ashen=0,finds=0;
+    Supplies bag;
     constexpr unsigned capacity() const {return 3+ashen+upgrades;}
+    constexpr unsigned maximum(bool mp=false) const {return mp?bag.allotted:capacity()-bag.allotted;}
+    constexpr unsigned left(bool mp=false) const {return mp?bag.blue:charges;}
+    constexpr void refill(){charges=maximum();bag.blue=bag.allotted;}
     constexpr unsigned loose() const {
         unsigned n=0;for(unsigned q=shards;q;q&=q-1)++n;
         return n>=upgrades?n-upgrades:0;
     }
     constexpr bool sane() const {
         return validFire(int(checkpoint)) && ashen<=1 && !(shards&~Shards) &&
-            upgrades<=11 && charges<=capacity();
+            upgrades<=11 && bag.allotted<=capacity() && (ashen||!bag.allotted) &&
+            bag.blue<=bag.allotted && charges<=maximum() && bag.strength<=10;
     }
 };
+// The two upper bits of the legacy trophy mask cannot name a district.
+// This bit lasts only for the current attempt. A cold start always closes it.
+static_assert(Count<=31);
+constexpr void vordtArrival(Record &r,bool active) {
+    if(active)r.embers|=bit(31);else r.embers&=~bit(31);
+}
 constexpr bool awakened(const Record &r,int i) {
     switch(i) {
     case 0:return r.story&Drawn;
+    case 2:return (r.embers&bit(31))||(r.bosses&bit(2));
     case 6:return has(r.story,Flames);
     case 7:return r.story&Chalice;
     case 13:return r.story&Vows;
