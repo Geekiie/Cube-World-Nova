@@ -1,21 +1,21 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-24 16:43:20",
-"commit": "eea678341595c527d5097c4aa46d06c3a338261b",
-"fingerprint": "13e8dda805ec89502952115db33b73a5bd2720612bb08138ad43936103d9b58c",
+"built": "2026-12-24 18:52:02",
+"commit": "88d6b167d441841f18b63e8108767c0525965fba",
+"fingerprint": "16a0a47fba8bb46c31b3a102e33dfa2ffb82f5cc190b54db4bc2914d21922128",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
-"05a9bdc1a417716c6c585987eabdc08a476bf7f0b843126a09f46450e9079f7e"
+"549e4e1a6f9a4d961deb4473609bd92959a200b9dd4931fae47cd9552de470e4"
 ],
 "NovaServer.exe": [
 "nova/prebuilt/files/NovaServer.exe",
-"5e4d16c5d8475e41cbd4807d4c06df912f5acb8f998182661e9dc430dc62f51c"
+"298a44b77b2e2465ccd706d92baa8b3bc7e1008044cdd98ce96231735604c1c8"
 ],
 "Update Nova.exe": [
 "nova/prebuilt/files/Update Nova.exe",
-"2322e703bb12fae0e530d8622e98029806abf2f23162ee8513a2e376ffb12663"
+"2611de600fb96fa369ee41dd9b11e6458603e303d2c1f47f45b9bd798781e473"
 ],
 "concrt140.dll": [
 "nova/prebuilt/files/concrt140.dll",
@@ -55,7 +55,7 @@
 ],
 "nova/bin/UpdateNova.payload": [
 "nova/prebuilt/files/nova/bin/UpdateNova.payload",
-"2322e703bb12fae0e530d8622e98029806abf2f23162ee8513a2e376ffb12663"
+"2611de600fb96fa369ee41dd9b11e6458603e303d2c1f47f45b9bd798781e473"
 ],
 "nova/content/combat-events/README.md": [
 "nova/mods/combat-events/README.md",
@@ -441,13 +441,33 @@
 "nova/mods/lantern-vale/assets/vg/bronze.ogg",
 "2ecc431689b35450ea84497c5e7f3bc45f6891d88f97ad89e751faef015f5406"
 ],
+"nova/content/lantern-vale/assets/vg/cairn.ogg": [
+"nova/mods/lantern-vale/assets/vg/cairn.ogg",
+"9aaaeb2f522fb0ff0cd1b663d74b9462b3d7dd8607fc2e3fdbf173c2a2cabe13"
+],
 "nova/content/lantern-vale/assets/vg/coin.ogg": [
 "nova/mods/lantern-vale/assets/vg/coin.ogg",
 "513141a48b968d33aeedac4935727c994059e6cb2588341246132c415755ced6"
 ],
+"nova/content/lantern-vale/assets/vg/cradle.ogg": [
+"nova/mods/lantern-vale/assets/vg/cradle.ogg",
+"7109aee2e1074677adb4806aa6cf2dc95536c9fd71db43dad8c0ec47ca1fa9d9"
+],
+"nova/content/lantern-vale/assets/vg/crown.ogg": [
+"nova/mods/lantern-vale/assets/vg/crown.ogg",
+"5f565053358b6061dd45913ae4b412bf8f02a8410c7ce8a23adce44e836e9f37"
+],
 "nova/content/lantern-vale/assets/vg/dawn.ogg": [
 "nova/mods/lantern-vale/assets/vg/dawn.ogg",
 "84480d478f50d2647dfdeb0dbe695c42d1c4712946dc37310d4a6bea72af8afa"
+],
+"nova/content/lantern-vale/assets/vg/eclipse.ogg": [
+"nova/mods/lantern-vale/assets/vg/eclipse.ogg",
+"6b846ab1c82df87f697d9b24efa5856b9f66ffad1650651cb2e3abd234ffad14"
+],
+"nova/content/lantern-vale/assets/vg/ember.ogg": [
+"nova/mods/lantern-vale/assets/vg/ember.ogg",
+"b8183d7ad79d8b7de95f1e854a570c4f7841fd32ec5e4d14e9787dfcd6438e09"
 ],
 "nova/content/lantern-vale/assets/vg/flight.ogg": [
 "nova/mods/lantern-vale/assets/vg/flight.ogg",
@@ -457,9 +477,33 @@
 "nova/mods/lantern-vale/assets/vg/font.ogg",
 "3f68d93427f7c7594a8ab9bbc538da2ccb45563fc95fcf3bc46f79c57bcbfa6f"
 ],
+"nova/content/lantern-vale/assets/vg/gauntlet.ogg": [
+"nova/mods/lantern-vale/assets/vg/gauntlet.ogg",
+"af36ae396aae5bc883270cee91c16023483c6da95fec8e9f5d8f3095cd368ae0"
+],
 "nova/content/lantern-vale/assets/vg/hearth.ogg": [
 "nova/mods/lantern-vale/assets/vg/hearth.ogg",
 "13db066b6b08315984b663000708c69341b0b7acfd099592c6e3262885fb9a4b"
+],
+"nova/content/lantern-vale/assets/vg/husk.ogg": [
+"nova/mods/lantern-vale/assets/vg/husk.ogg",
+"5b4c3d7abc02732d230e66cd084cd24a3722e04e614aa7dc12e4923db311175a"
+],
+"nova/content/lantern-vale/assets/vg/iron.ogg": [
+"nova/mods/lantern-vale/assets/vg/iron.ogg",
+"d3dac102192b29d41052ed1fc7bda2aaf3cd9b6a33babc254dfbcba0df962472"
+],
+"nova/content/lantern-vale/assets/vg/kiln.ogg": [
+"nova/mods/lantern-vale/assets/vg/kiln.ogg",
+"a7aa0bb219ba0b05213e35a3eb674e8d0feac46540e78f838a46599a7e1f5174"
+],
+"nova/content/lantern-vale/assets/vg/kin.ogg": [
+"nova/mods/lantern-vale/assets/vg/kin.ogg",
+"c1222ca996e5f99c5a462be19cbc3e233666fc8f67a255945ae38e8ee40afbba"
+],
+"nova/content/lantern-vale/assets/vg/lance.ogg": [
+"nova/mods/lantern-vale/assets/vg/lance.ogg",
+"fe3f285472a48e72005d3d2dd24f8de675afba725a178b9c77e9517df9a2d79d"
 ],
 "nova/content/lantern-vale/assets/vg/lock.ogg": [
 "nova/mods/lantern-vale/assets/vg/lock.ogg",
@@ -469,9 +513,25 @@
 "nova/mods/lantern-vale/assets/vg/loom.ogg",
 "c01c8ed964bc6ed6cb3658197fc3e22515395fc76d676e4de320043f0467af01"
 ],
+"nova/content/lantern-vale/assets/vg/mitre.ogg": [
+"nova/mods/lantern-vale/assets/vg/mitre.ogg",
+"b2cfbc39bda434850eb78c6eb69a9444c6f08add1377e771ad005aa6e9c63927"
+],
+"nova/content/lantern-vale/assets/vg/oath.ogg": [
+"nova/mods/lantern-vale/assets/vg/oath.ogg",
+"81418c486fa03973cc1e5ab64a2ee310ff50e578f17d9381a3f642c4098a36ad"
+],
+"nova/content/lantern-vale/assets/vg/pack.ogg": [
+"nova/mods/lantern-vale/assets/vg/pack.ogg",
+"b209d66acd003842e0d9e3061cbd25a137e6579dc3ebabef62c513758c243484"
+],
 "nova/content/lantern-vale/assets/vg/pollen.ogg": [
 "nova/mods/lantern-vale/assets/vg/pollen.ogg",
 "820ac2c67d6ca35cc0a9daf8b0fb2282c24ea2deaa16954d9e572b9153f2a4ee"
+],
+"nova/content/lantern-vale/assets/vg/prism.ogg": [
+"nova/mods/lantern-vale/assets/vg/prism.ogg",
+"0c5f5ee5d198fb48ef97e2464fcac8c48e401f1367cf69768bc104c1d59a30bf"
 ],
 "nova/content/lantern-vale/assets/vg/reel.ogg": [
 "nova/mods/lantern-vale/assets/vg/reel.ogg",
@@ -481,6 +541,14 @@
 "nova/mods/lantern-vale/assets/vg/rime.ogg",
 "c7997e9c0eaab5563766b5f6d65143bd91631f5e72778e50e08ef57e80460270"
 ],
+"nova/content/lantern-vale/assets/vg/silk.ogg": [
+"nova/mods/lantern-vale/assets/vg/silk.ogg",
+"59eb08a6fcc7c4287f0865bfdeea5038a2c50c246a2bd730065604a80d6192e3"
+],
+"nova/content/lantern-vale/assets/vg/spire.ogg": [
+"nova/mods/lantern-vale/assets/vg/spire.ogg",
+"1f07efb650043af4b5c9dffb601d775484c799c0c5f223bec2e3b935585b568a"
+],
 "nova/content/lantern-vale/assets/vg/storm.ogg": [
 "nova/mods/lantern-vale/assets/vg/storm.ogg",
 "a7fc92358f08661064024a67928179da0b63e82cfff8cfc79f066c658a617a1a"
@@ -489,9 +557,41 @@
 "nova/mods/lantern-vale/assets/vg/strike.ogg",
 "8582cd8e81c06f58dfdc1fc343da08cc0a95bc3dff959f2b33b064575e9426f3"
 ],
+"nova/content/lantern-vale/assets/vg/throne.ogg": [
+"nova/mods/lantern-vale/assets/vg/throne.ogg",
+"8f9c280e864ca8e0d115a7f41e398dcee5517f5a27167715bd82a21f3c021f07"
+],
+"nova/content/lantern-vale/assets/vg/thunder.ogg": [
+"nova/mods/lantern-vale/assets/vg/thunder.ogg",
+"e1af6e359d40f5a65cf6f6304347b770b289ca524cd47aa08791f0f299eca724"
+],
+"nova/content/lantern-vale/assets/vg/tide.ogg": [
+"nova/mods/lantern-vale/assets/vg/tide.ogg",
+"f42c5a54e1fdadf3f1d245e086c5e9530d874122179d18e7183cb7dad43da9dd"
+],
+"nova/content/lantern-vale/assets/vg/tusk.ogg": [
+"nova/mods/lantern-vale/assets/vg/tusk.ogg",
+"cb74a0138cdfac8d4bcec9f502daac1c0070829821ee70dd54c4dd585c41f248"
+],
 "nova/content/lantern-vale/assets/vg/undertow.ogg": [
 "nova/mods/lantern-vale/assets/vg/undertow.ogg",
 "0b64791fed2a364e113cc8b25509487eb3ef1293fa787e6fe19056133e833ce5"
+],
+"nova/content/lantern-vale/assets/vg/veil.ogg": [
+"nova/mods/lantern-vale/assets/vg/veil.ogg",
+"118d4b05cfec7006bb700b7dea7b9ae2517ff83a69ae3a20f34a4b9b51bb12ce"
+],
+"nova/content/lantern-vale/assets/vg/vesper.ogg": [
+"nova/mods/lantern-vale/assets/vg/vesper.ogg",
+"f6829d33cb32914f7298cc9906e8c2c3fb4c78749ca3f387f9c74da6efac6a9c"
+],
+"nova/content/lantern-vale/assets/vg/vow.ogg": [
+"nova/mods/lantern-vale/assets/vg/vow.ogg",
+"c7d1561e4366f84b390a42d8dfd856e9cd5d310938b1f4087c5f3cf3d9628200"
+],
+"nova/content/lantern-vale/assets/vg/waste.ogg": [
+"nova/mods/lantern-vale/assets/vg/waste.ogg",
+"0e8d4fad870d83434ed4c8c816944d96d7e046b7a5eb00762041802475251e7b"
 ],
 "nova/content/lantern-vale/assets/vg/wings.ogg": [
 "nova/mods/lantern-vale/assets/vg/wings.ogg",
@@ -579,15 +679,15 @@
 ],
 "nova/content/lantern-vale/vale_client.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_client.dll",
-"1fd7228cddda31dcb89735844569814c0543d4fca982bc078591ca5fac8149fd"
+"597ab240e564873eb8a9e9eb1852f7bde929e01198cba5f65ba5e1dca219d6b6"
 ],
 "nova/content/lantern-vale/vale_draw.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_draw.dll",
-"68d19731815385ed9b61388dfb967e3554c105ae9fd23af199adb577eca4c06d"
+"00e52200ebf2c98a401bcbf2ad904db77e89a4e7690fd26ddc4b100ccae0d3d3"
 ],
 "nova/content/lantern-vale/vale_server.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_server.dll",
-"3f9445c1c6367e51c5993e24c3d465e299622da35f8194d8368a77789fcb4ac8"
+"3d2e455ed864f1571fc228e2b31a022d7b27476d74d2a8ee079004ebf07a316e"
 ],
 "nova/content/lantern-vale/vale_visual.lua": [
 "nova/mods/lantern-vale/vale_visual.lua",
@@ -3595,7 +3695,7 @@
 ],
 "nova/content/wollay-quests/quest_client.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_client.dll",
-"c3d8c9ca87dc5abf4e9ced950e9ba4f211fdc51fb6dd1c6216813ec8b60038d2"
+"6b8ad6ac3daccbdb42b0934c0e68c3546a86ea7ef51fbf69f810392550e8e7dc"
 ],
 "nova/content/wollay-quests/quest_exchange.lua": [
 "nova/mods/wollay-quests/quest_exchange.lua",
@@ -3607,7 +3707,7 @@
 ],
 "nova/content/wollay-quests/quest_server.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_server.dll",
-"0d8c07244f50cf0c577c577b70ea5c8f43ab43cfe28613943c8bac5f99305853"
+"c776da5a839c99dcb7861d8d7856c0778da41942e25d772f0ae66f29d5d0ac54"
 ],
 "nova/content/wollay-quests/quest_ui.lua": [
 "nova/mods/wollay-quests/quest_ui.lua",
@@ -23339,7 +23439,7 @@
 ],
 "nova/engine-pack/build-sha256.json": [
 "nova/prebuilt/files/nova/engine-pack/build-sha256.json",
-"4917de98b37f3c66b84b9fc3076031b2df8280f16957079c69c43ac8b0295465"
+"48e558c3085691b4b422800eb40c74b3e7dc5185b4ea294cea932c529177247f"
 ],
 "nova/engine-pack/pack.json": [
 "nova/prebuilt/files/nova/engine-pack/pack.json",
@@ -23383,11 +23483,11 @@
 ],
 "nova/native/NovaCube.lib": [
 "nova/prebuilt/files/nova/native/NovaCube.lib",
-"b86dbb64efa98e4b04e93193d84a4d4b771f092793744bb2a479075826704af5"
+"bca3bce9814bcce1a34102b25e5478ca25354155e865f9ae4083add033671393"
 ],
 "nova/native/NovaServer.lib": [
 "nova/prebuilt/files/nova/native/NovaServer.lib",
-"b26d7e46c8ceb9b53870a4cc170f76bb7e61567ab38853d8a24ad6af4e1ce270"
+"6cd684837cc5aad1b5cf4d0b9053987a3118947d2e3f2495a29eaaaf7b107bb3"
 ],
 "nova/native/include/Thread.h": [
 "alpha/include/Thread.h",
@@ -25591,11 +25691,11 @@
 ],
 "nova/native/include/cube/VigilRuntime.h": [
 "alpha/include/cube/VigilRuntime.h",
-"f4170aafa018fd9e4c88b1fde6a4e9ba659c81a55ca209290c390447bf283c39"
+"0af20e42e49329f329a56199f9cc3ace4bfa46616d1607b433a5a82589e78dfa"
 ],
 "nova/native/include/cube/VigilSip.h": [
 "alpha/include/cube/VigilSip.h",
-"c9b7f7c92a64e200fdf484d365830094a7dd7f3a0915162269cca54c27f5fd3b"
+"b254592be6f2d7af64691bb8d55227f170aa3da7254c04858905ee0a374856f7"
 ],
 "nova/native/include/cube/VoxelPayload.h": [
 "alpha/include/cube/VoxelPayload.h",
@@ -25640,6 +25740,10 @@
 "nova/native/include/cube/WareCard.h": [
 "alpha/include/cube/WareCard.h",
 "1bb770a8c652013465b4c906fec3f27883fefb8ee3dc06ec235b8e3377153c40"
+],
+"nova/native/include/cube/WarriorBlades.h": [
+"alpha/include/cube/WarriorBlades.h",
+"dbcf7648af0aa6c1a83953d4c59afd95abe056534046debc6473207026d21918"
 ],
 "nova/native/include/cube/Waterfalls.h": [
 "alpha/include/cube/Waterfalls.h",
