@@ -19,16 +19,83 @@ struct Destinations {
     }
 };
 constexpr int VisibleRows=9;
-constexpr int Confirm=-1,Leave=-2,Objects=-3,Up=-4,Down=-5;
+constexpr int Confirm=-1,Leave=-2,Objects=-3,Up=-4,Down=-5,MoreEstus=-6,MoreAshen=-7;
 void leavePanel(GameController &g) {
     auto &s=*g.m_world.m_vigil;
     if(s.fromFire&&g.m_player&&g.m_player->m_entityData.currentAbility==AbilitySit)g.m_player->stopActions();
-    s.panel=State::Closed;s.buttons.clear();s.fromFire=false;
+    s.panel=State::Closed;s.buttons.clear();s.fromFire=false;s.allotPendingMs=0;
+}
+Creature *allotmentSmith(GameController &g,const State &s) {
+    auto *smith=g.m_world.creatureByID(s.allotSmith);
+    if(!smith||smith->m_entityData.questZone[2]!=tag(1,Andre)||smith->m_entityData.hp<=0||
+       !g.m_player||g.m_player->m_entityData.hp<=0||s.localScene==5)return nullptr;
+    const plasma::Vector<3,float> delta(smith->m_entityData.position-g.m_player->m_entityData.position);
+    return delta.squaredLength()<=64.f?smith:nullptr;
+}
+void allotmentKey(GameController &g,State &s,unsigned char key) {
+    if(!g.m_player||g.m_player->m_entityData.hp<=0){leavePanel(g);return;}
+    if(s.allotPendingMs||!s.carried.ashen||!s.personalReady)return;
+    const int total=int(s.carried.capacity());
+    const int old=s.allot;
+    switch(key) {
+    case VK_LEFT:case VK_UP:case 'A':s.allot=(std::max)(0,s.allot-1);break;
+    case VK_RIGHT:case VK_DOWN:case 'D':s.allot=(std::min)(total,s.allot+1);break;
+    case VK_HOME:s.allot=0;break;
+    case VK_END:s.allot=total;break;
+    case VK_RETURN:{
+        if(s.allot==s.carried.bag.allotted){leavePanel(g);return;}
+        Interaction talk;
+        talk.type=InteractionTalk;
+        talk.position=s.allotAddress;
+        talk.homeRevision=Request+100+s.allot;
+        talk.pickupKey=s.carried.bag.action;
+        if(!wollay::signHomeAction(g,talk)){s.allotFailed=true;return;}
+        g.m_player->m_interactions.push_back(talk);
+        s.allotPendingMs=5000;s.allotFailed=false;
+        return;
+    }
+    default:return;
+    }
+    if(old!=s.allot) {
+        s.allotFailed=false;
+        g.playSound(SoundMenuSelect,g.m_player->m_entityData.position,.38f,1.f);
+    }
 }
 bool bagVisible(GameController &g) {
     return g.m_player&&g.m_inventoryNode&&g.m_inventoryNode->isVisible()&&!g.m_tradePanel->isVisible()&&
         !g.m_voxelPanel->isVisible()&&!g.m_mapOpen&&!g.m_gameMenuOpen&&!g.m_engine->getPointerNode()&&
         !g.m_chatWidget->m_typeboxActive;
+}
+void drawWatchedAlly(GameController &g) {
+    if(g.isCursorVisible()||g.m_ringMenuOpen||!observing(g))return;
+    int count=0;
+    const auto *ally=watchTarget(g,0,&count);
+    if(!ally)return;
+    const auto &name=ally->m_entityData.name;
+    const auto label=name[0]?widenString(std::string(name,strnlen(name,sizeof(name)))):std::wstring(L"Ally");
+    auto &st=skin::state();
+    const float oldAlpha=st.alpha,oldK=st.k;
+    skin::useEngine(g.m_engine);
+    const float width=count>1?478.f:222.f;
+    const float k=st.k=(std::min)({st.k,(g.m_windowWidth-16.f)/width,g.m_windowHeight/350.f});
+    const float cx=g.m_windowWidth*.5f,y=g.m_windowHeight*.72f-24*k;
+    const float x=cx-width*.5f*k;
+    skin::quad(x,y,width*k,48*k,skin::rgba(.09f,.088f,.091f,.89f),skin::rgba(.025f,.024f,.03f,.86f));
+    skin::fill(x,y,width*k,k,skin::alpha(skin::pal::gold,.66f));
+    if(count>1)for(float dir:{-1.f,1.f}) {
+        skin::fill(cx+dir*106*k,y+9*k,k,30*k,skin::alpha(skin::pal::gold,.36f));
+    }
+    skin::flush(true,true);
+    skin::text(L"Spectating",cx,y+17*k,10,skin::pal::gold,1);
+    skin::text(label,cx,y+37*k,skin::fitSize(label,14,194*k),skin::pal::ink,1);
+    if(count>1) {
+        for(int dir:{-1,1}) {
+            const float col=cx+dir*172*k;
+            skin::text(dir<0?L"Previous":L"Next",col,y+20*k,11,skin::pal::ink,1);
+            skin::text(dir<0?L"Left arrow / LMB":L"Right arrow / RMB",col,y+36*k,9,skin::pal::muted,1);
+        }
+    }
+    st.alpha=oldAlpha;st.k=oldK;
 }
 void chooseRow(State &s,int row,int total) {
     s.row=std::clamp(row,0,(std::max)(0,total-1));
@@ -74,6 +141,7 @@ bool panelKey(GameController &g,unsigned char key) {
     if(s.panel==State::Closed)return false;
     if(arriving(s)&&key!=VK_ESCAPE&&key!=VK_BACK)return true;
     if(key==VK_ESCAPE||key==VK_BACK){leavePanel(g);return true;}
+    if(s.panel==State::Allotment){allotmentKey(g,s,key);return true;}
     if(key==VK_RETURN){depart(g);return true;}
     const Destinations d(s);
     int total=s.panel==State::KeyItems?KeyRing(s).size:d.count;
@@ -109,7 +177,9 @@ bool panelClick(GameController &g,bool left) {
         if(s.panel==State::Closed)return false;
         if(hit.action==Leave)return panelKey(g,VK_ESCAPE);
         if(hit.action==Up||hit.action==Down)return panelKey(g,hit.action==Up?VK_PRIOR:VK_NEXT);
-        if(hit.action==Confirm)depart(g);
+        if(hit.action==MoreEstus||hit.action==MoreAshen)
+            return panelKey(g,hit.action==MoreEstus?VK_LEFT:VK_RIGHT);
+        if(hit.action==Confirm)return panelKey(g,VK_RETURN);
         if(hit.action>=0) {
             if(s.panel==State::TravelList) {
                 s.choice=hit.action;s.row=Destinations(s).selected(s);
@@ -124,10 +194,18 @@ void panelDraw(GameController &g) {
     s.buttons.clear();
     if(!g.m_player||g.m_player->m_entityData.hp<=0||g.m_mapOpen||g.m_gameMenuOpen) {
         if(s.panel!=State::Closed)leavePanel(g);
+        if(g.m_player&&g.m_player->m_entityData.hp<=0&&!g.m_mapOpen&&!g.m_gameMenuOpen)
+            drawWatchedAlly(g);
         return;
     }
     const auto ms=(std::max)(0,int(g.m_frameMilliseconds));
     s.flash=(std::max)(0,s.flash-ms);
+    if(s.panel==State::Allotment) {
+        if(!allotmentSmith(g,s)){leavePanel(g);return;}
+        if(s.allotPendingMs>0 && (s.allotPendingMs-=ms)<=0) {
+            s.allotPendingMs=0;s.allotFailed=true;
+        }
+    }
     if(s.fromFire) {
         s.seated+=ms;
         const plasma::Vector<3,float> diff(g.m_player->m_entityData.position-s.seatedAt);
@@ -182,6 +260,73 @@ void panelDraw(GameController &g) {
                 break;
             }
         }
+        st.alpha=oldAlpha;st.k=oldK;return;
+    }
+    if(s.panel==State::Allotment) {
+        const int total=int(s.carried.capacity());
+        const int blue=std::clamp(s.allot,0,total),warm=total-blue;
+        const bool ready=s.personalReady&&s.carried.ashen,waiting=s.allotPendingMs>0;
+        const auto amber=skin::rgba(1.f,.69f,.28f),azure=skin::rgba(.44f,.8f,1.f);
+        const auto iron=skin::rgba(.08f,.08f,.096f,.99f);
+        const auto brass=skin::rgba(.78f,.58f,.32f,.76f);
+        const float x=std::floor((sw-614*k)*.5f),y=std::floor((sh-394*k)*.5f);
+        auto X=[&](float u){return x+k*u;};auto Y=[&](float u){return y+k*u;};
+        auto rect=[&](float u,float v,float w,float h,skin::Color color) {
+            skin::fill(X(u),Y(v),w*k,h*k,color);
+        };
+        skin::fill(0,0,sw,sh,skin::rgba(.018f,.014f,.014f,.48f));
+        rect(-3,-3,620,400,skin::rgba(.015f,.015f,.02f,.82f));
+        rect(0,0,614,394,brass);
+        skin::quad(X(1),Y(1),612*k,392*k,skin::rgba(.16f,.145f,.13f),iron);
+        rect(22,50,570,1,brass);
+        rect(306,71,2,157,skin::alpha(brass,.4f));
+
+        // Press the side receiving a charge. Give the whole flask the
+        // same target as its arrow, and omit exhausted directions.
+        auto side=[&](bool ashen) {
+            const float start=ashen?316.f:24.f,arrow=ashen?555.f:59.f;
+            const auto color=ashen?azure:amber;
+            const bool enabled=ready&&!waiting&&(ashen?warm:blue)>0;
+            const auto pt=g.m_engine->getPointer();
+            const bool hot=enabled&&pt[0]>=X(start)&&pt[0]<X(start+274)&&pt[1]>=Y(63)&&pt[1]<Y(238);
+            if(enabled)s.buttons.push_back({X(start),Y(63),274*k,175*k,ashen?MoreAshen:MoreEstus});
+            skin::quad(X(start),Y(63),274*k,175*k,skin::alpha(color,hot?.21f:.066f),
+                       skin::rgba(.02f,.02f,.03f,.52f));
+            if(hot)rect(start,63,274,2,color);
+            for(int i=-4;i<=4;++i) {
+                const float u=arrow+(ashen?1.f:-1.f)*(6.f-3.f*std::abs(i));
+                rect(u-2,148+i*3,5,4,skin::alpha(color,!enabled?.18f:hot?1.f:.72f));
+            }
+        };
+        side(false);side(true);
+        // One cell per flask charge. The boundary moves with the draft.
+        const float pitch=540.f/total;
+        for(int j=0;j<total;++j) {
+            const auto color=j<warm?amber:azure;
+            skin::quad(X(39+j*pitch),Y(254),(pitch-4)*k,12*k,color,skin::lift(color,.6f));
+        }
+        rect(22,326,570,1,skin::alpha(brass,.65f));
+        if(ready&&!waiting)btn(X(139),Y(342),162,34,Confirm,true);
+        btn(X(ready&&!waiting?313:226),Y(342),162,34,Leave);
+        skin::flush(true,true);
+        text(L"Allot Estus",X(26),Y(34),335,17,gold);
+        text(std::to_wstring(total)+L" charges",X(588),Y(33),205,12,ink,2);
+        text(L"Estus Flask",X(177),Y(87),206,13,amber,1);
+        text(L"Ashen Estus Flask",X(437),Y(87),206,13,azure,1);
+        text(std::to_wstring(warm),X(177),Y(211),145,24,ink,1);
+        text(std::to_wstring(blue),X(437),Y(211),145,24,ink,1);
+        text(L"Health",X(177),Y(230),160,10,amber,1);
+        text(L"Mana",X(437),Y(230),160,10,azure,1);
+        const wchar_t *hint=waiting?L"Saving allotment...":!s.personalReady?L"Checking flask charges...":
+            !ready?L"Find the Ashen Estus Flask to split your charges.":
+            s.allotFailed?L"Could not confirm the split. Try again.":
+            L"Select a flask or use Left and Right to move one charge.";
+        text(hint,X(307),Y(291),555,11,s.allotFailed?skin::pal::bad:ink,1);
+        text(L"Rest at a bonfire to refill both flasks.",X(307),Y(311),550,10,muted,1);
+        if(ready&&!waiting)text(L"Confirm   Enter",X(220),Y(364),148,11,ink,1);
+        text(ready&&!waiting?L"Cancel   Esc":L"Close   Esc",X(ready&&!waiting?394:307),Y(364),148,11,ink,1);
+        preview(Relic::Estus,X(177),Y(137),98);
+        preview(s.carried.ashen?Relic::Ashen:Relic::EmptyFlask,X(437),Y(137),98);
         st.alpha=oldAlpha;st.k=oldK;return;
     }
     const bool items=s.panel==State::KeyItems;

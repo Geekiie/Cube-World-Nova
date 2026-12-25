@@ -14,10 +14,12 @@
 #include "cube/BytesIO.h"
 #include "cube/TravelerIdentity.h"
 #include "cube/PartyDowned.h"
+#include "cube/LivingLegacy.h"
 #include "cube/SoundIds.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cstdlib>
 #include <type_traits>
 #include <cstddef>
 
@@ -140,12 +142,26 @@ Point pad(int i,int j,int edge=360) {
     return {Fixed(a.x()+(a.col==b.col?offset:edge*(b.col-a.col)))+.5f,
             Fixed(a.y()+(a.row==b.row?offset:edge*(b.row-a.row)))+.5f,Fixed(a.z)};
 }
-void fx(ServerUpdates &out,const Point &at,int sound,int count) {
+void playAt(ServerUpdates &out,const Point &at,int id,float pitch=1.f,float volume=.75f) {
+    ServerUpdates::SoundPacket s;
+    s.sound=id;s.volume=volume;s.pitch=pitch;
+    s.position=plasma::Vector<3,float>(at);out.sounds.push_back(s);
+}
+// Match WorldUpdate's ordinary ground pickup at the collector. One cue for
+// the committed action, even when a coffer grants several items. Redelivery
+// and inventory reconciliation never play it again.
+void pickupSound(ServerUpdates &out,const Creature &p) {
+    const float pitch=1.f+float(std::rand())*.1f/float(RAND_MAX);
+    playAt(out,p.m_entityData.position,SoundPickup,pitch,1.f);
+}
+void glint(ServerUpdates &out,const Point &at,int count) {
     ServerUpdates::ParticlePacket b;
     b.position=at;b.color={1.f,.54f,.16f,.92f};b.count=count;b.size=.16f;
     b.spread=1.25f;b.acceleration={0,0,1.8f};out.particles.push_back(b);
-    ServerUpdates::SoundPacket s;s.sound=sound;s.volume=.6f;s.pitch=.85f;
-    s.position=plasma::Vector<3,float>(at);out.sounds.push_back(s);
+}
+void fx(ServerUpdates &out,const Point &at,int sound,int count) {
+    glint(out,at,count);
+    playAt(out,at,sound,.85f,.6f);
 }
 void send(World &w,Creature &p,ServerUpdates &out,Notice action=Sync,int site=-1,long long actor=0) {
     auto &v=*w.m_vigil;
@@ -285,7 +301,7 @@ bool award(World &w,Creature &p,ServerUpdates &out,Session &s,const Passport &b,
     if(gear && !box.add(grant(w,p,i,false)))return false;
     if(relic && !box.add(grant(w,p,i,true)))return false;
     if(!commit(w,r,&s,&b,&box))return false;
-    s.retry=5000;post(p,out,box,first);fx(out,p.m_entityData.position,SoundLevelUp2,18);
+    s.retry=5000;post(p,out,box,first);glint(out,p.m_entityData.position,18);pickupSound(out,p);
     return true;
 }
 }
@@ -499,6 +515,22 @@ void fixtures(World &w,Zone &z) {
 #include "VigilQuest.inl"
 #include "VigilRemedies.inl"
 
+// Move only filled charges that no longer fit their original flask.
+// Red and blue can both be partially spent. Reconfirming the same split
+// must leave both counts alone, even after a lost acknowledgement.
+static bool allotFlasks(Passport &b,unsigned blue,unsigned action) {
+    if(!b.ashen||action!=b.bag.action||blue>b.capacity())return false;
+    const unsigned filled=b.charges+b.bag.blue;
+    const unsigned red=b.capacity()-blue;
+    const unsigned overflow=filled>red?filled-red:0;
+    const unsigned keep=(std::clamp)(unsigned(b.bag.blue),overflow,blue);
+    b.charges=filled-keep;
+    b.bag.blue=static_cast<unsigned char>(keep);
+    b.bag.allotted=static_cast<unsigned char>(blue);
+    ++b.bag.action;
+    return true;
+}
+
 // Only the host writes ledgers. Resolve every address against the live zone,
 // including the signed traveler and their actual distance from the subject.
 void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::set<Zone *> &changed) {
@@ -516,14 +548,21 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
     auto *s=session(w,p);
     auto tell=[&](Notice n,long long who=0){send(w,p,out,n,i,who);};
     if(!s){tell(Failed);return;}
-    if(s->transit||s->blocked||s->spectator>=0||v.fallen.count(s->seal))return;
+    const bool allot=q.type==InteractionTalk&&choice>=100&&choice<200;
+    if(s->transit||s->blocked||s->spectator>=0||v.fallen.count(s->seal)) {
+        if(allot)tell(Rejected);
+        return;
+    }
     // A reconnect can leave the old socket alive for a few frames. Use
     // the committed claim row for both sessions, even on the same host tick.
     Passport b;
     if(!load(w,s->key,b)||!b.sane()){tell(Failed);return;}
     s->book=b;
     Record r=v.record;
-    if(downed::holds(p)||where(p.m_entityData.position)!=i)return;
+    if(downed::holds(p)||where(p.m_entityData.position)!=i) {
+        if(allot)tell(Rejected);
+        return;
+    }
     if((i==20 && v.scene[i]==5) || (i==3 && courtFalling(v))){tell(Busy);return;}
     if(q.type==InteractionUseObject&&q.homeRevision>=Forge&&q.homeRevision<Forge+Recipes) {
         if(i!=1)return;
@@ -550,14 +589,21 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         if(!b.bag.account)b.bag.account=std::random_device{}()|1u;
         ++b.bag.revision;b.bag.net-=price;++b.bag.quantity[n];
         if(!commit(w,r,s,&b)){tell(Failed);return;}
+        playAt(out,p.m_entityData.position,SoundDrop,1.f,1.f);
         tell(Purchased,n);return;
     }
     #include "VigilSpend.inl"
     if(q.type==InteractionTalk) {
-        if(id[2]>=int(z->m_spawns.size()))return;
-        auto *a=z->m_spawns[id[2]];if(!a||!speaker(a->questZone[2]))return;
-        auto *c=w.creatureByID(a->creatureId);
-        if(!c||c->m_entityData.hp<=0||distance2(c->m_entityData.position,p.m_entityData.position)>64)return;
+        auto *a=id[2]<int(z->m_spawns.size())?z->m_spawns[id[2]]:nullptr;
+        auto *c=a&&speaker(a->questZone[2])?w.creatureByID(a->creatureId):nullptr;
+        if(!c||c->m_entityData.hp<=0||distance2(c->m_entityData.position,p.m_entityData.position)>64) {
+            if(allot)tell(Rejected);
+            return;
+        }
+        if(allot&&(i!=1||a->questZone[2]!=tag(1,Andre)||c->m_entityData.questZone[2]!=tag(1,Andre)||
+                   !allotFlasks(b,choice-100,q.pickupKey))) {
+            tell(Rejected);return;
+        }
         // Face the traveler whose signed interaction we accepted. The
         // closest player may simply be walking past a conversation.
         talkhold::begin(*c,p,true);
@@ -570,17 +616,12 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
                k!=(n<goods::Captain?Andre:FirstNPC+4))return;
             r.gifts|=gift;--b.bag.quantity[n];
             if(!commit(w,r,s,&b)){tell(Failed);return;}
+            pickupSound(out,p);
             tell(Handed,c->m_id);return;
         }
-        if(i==1&&k==Andre&&choice>=100&&choice<=115) {
-            const unsigned n=choice-100;
-            if(!b.ashen||n>b.capacity())return;
-            // Allotment cannot manufacture fresh healing mid-expedition.
-            unsigned filled=b.charges+b.bag.blue;
-            b.bag.allotted=static_cast<unsigned char>(n);
-            b.charges=(std::min)(filled,b.maximum());
-            b.bag.blue=static_cast<unsigned char>(filled-b.charges);
+        if(allot) {
             if(!commit(w,r,s,&b)){tell(Failed);return;}
+            playAt(out,c->m_entityData.position,SoundCraftProc);
             tell(Prepared,c->m_id);return;
         }
         if(choice>1||k>Tertiary)return;
@@ -592,6 +633,8 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
             fx(out,c->m_entityData.position,SoundLevelUp2,18);tell(Reinforced,c->m_id);return;
         }
         const bool newly=converse(r,i,k,choice);
+        const bool received=(r.story&~v.record.story&(Banner|Basin|Scrap)) ||
+                            (r.quests&~v.record.quests&Patches);
         if(newly&&(r.story&Crown)&&!(v.record.story&Crown)){unlock(r,19);light(r,20);}
         // Multiple residents can share a district. Patches cannot make
         // Shira's handoff, or forgive himself on account of Midir's death.
@@ -604,6 +647,7 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         if(prize ? !award(w,p,out,*s,b,r,i,true,false) : newly&&!commit(w,r,s,&b)) {
             tell(Failed);return;
         }
+        if(received&&!prize)pickupSound(out,p);
         if(newly&&i==20)finale(w,out);
         tell(Spoken,c->m_id);return;
     }
@@ -652,25 +696,26 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         b.bag.claimed[i]|=bit(k-Cache);
         b.bag.quantity[c.item]+=c.amount;
         if(!commit(w,r,s,&b)){tell(Failed);return;}
-        fx(out,o.position,SoundLevelUp2,6);tell(Found,k);return;
+        glint(out,o.position,6);pickupSound(out,p);tell(Found,k);return;
     }
     if(k==Shard) {
         if(!(Shards&bit(i))||(b.shards&bit(i))){tell(Empty);return;}
         if(i==11&&!(r.story&Mimic)){tell(Missing,k);return;}
         b.shards|=bit(i);
         if(!commit(w,r,s,&b)){tell(Failed);return;}
-        fx(out,o.position,SoundLevelUp2,15);tell(Found,k);return;
+        glint(out,o.position,15);pickupSound(out,p);tell(Found,k);return;
     }
     if(k==Find) {
         if(i==0||i==2||i==3||i==11||i==14||i==16||i==17||i==25) {
             if(!take(r,i,b)){tell(Missing,k);return;}
             if(!commit(w,r,s,&b)){tell(Failed);return;}
-            fx(out,o.position,SoundLevelUp2,15);tell(Found,k);return;
+            glint(out,o.position,15);pickupSound(out,p);tell(Found,k);return;
         }
         if(b.finds&bit(i)){tell(Empty);return;}
         b.finds|=bit(i);
         ++b.bag.quantity[goods::Soul0+(std::min)(20,i)];
         if(!commit(w,r,s,&b)){tell(Failed);return;}
+        pickupSound(out,p);
         tell(Found,k);return;
     }
     if(k==Coffer) {
@@ -684,6 +729,7 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         if(first)b.bag.quantity[i<6?goods::Small:i<12?goods::Large:goods::Chunk]+=2;
         b.chests|=bit(i);
         if(prize?!award(w,p,out,*s,b,r,i,i==0||i==15,true):!commit(w,r,s,&b)){tell(Failed);return;}
+        if(!prize)pickupSound(out,p); // award already signals a boss prize
         tell(prize?Remember:Granted);return;
     }
     if(k>=Passage&&k<Passage+Roads) {
@@ -732,14 +778,36 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
 
 #include "VigilCourt.inl"
 
+// Match the boss's 33-block engagement radius and floor check. A party
+// member walking past outside the ring cannot keep the dead in spectator mode.
+static bool onBossFloor(const State &v,const Creature &player,int i) {
+    const auto &e=player.m_entityData;
+    if(!valid(i)||where(e.position)!=i)return false;
+    const auto &site=sites[i];
+    const float dx=float(e.position[0]-Fixed(site.x())),dy=float(e.position[1]-Fixed(site.y()-48));
+    if(dx*dx+dy*dy>33.f*33.f)return false;
+    const float feet=float(e.position[2])-.5f*e.appearance.size[2]+.13f;
+    // The slab switches floors before the party reaches the lower arena.
+    if(i==3 && (courtFalling(v)||(v.localSite==3&&v.localScene==2&&v.age<=1300)))
+        return feet>site.z-GreatwoodDrop-18.f && feet<site.z+18.f;
+    return std::abs(feet-courtBase(v,i))<18.f;
+}
+bool spectatorCandidate(const State &v,const Creature &player,int i) {
+    const auto &e=player.m_entityData;
+    return player.m_id && !player.m_awaitingField && e.hostilityType==HostilityPlayer && e.hp>0.f &&
+           !downed::isDowned(player) && downed::state(player)!=downed::Out &&
+           legacy::phase(player)<legacy::Wounded && legacy::memorial(player)==legacy::Regular &&
+           onBossFloor(v,player,i);
+}
+
 void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,std::set<Zone *> &changed) {
     auto &v=*w.m_vigil;
     flying(w,ms,out,changed);
-    for(int slot:{Andre,FirstNPC+4,FirstNPC+5})
+    for(int slot:{FirstNPC+4,FirstNPC+5})
         if(auto *person=w.creatureByID(0x5647000000000000LL|tag(1,slot))) {
             auto &at=person->m_entityData;
-            at.rotation[2]=slot==Andre?30.f:0.f;
-            if(slot!=Andre&&at.hp>0&&at.currentAbility!=AbilitySit) {
+            at.rotation[2]=0.f;
+            if(at.hp>0&&at.currentAbility!=AbilitySit) {
                 at.currentAbility=AbilitySit;at.timeSinceAbility=0;
             }
         }
@@ -761,22 +829,23 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
         if(!v.director[i])v.scene[i]=0;
     }
     if(refresh||v.courtApplied||brokenCourt(v))courtTick(w,v,party,ms,out,refresh);
-    // Only a living participant can hold a fight open. A bystander at
-    // the other end of a district does not keep a dead party waiting.
-    auto engagedHere=[&](const Creature &p,int i) {
-        const auto &e=p.m_entityData;
-        if(!valid(i)||where(e.position)!=i||!phase(v.phases,i))return false;
-        const auto &site=sites[i];
-        const float x=float(e.position[0]-Fixed(site.x())),y=float(e.position[1]-Fixed(site.y()-48));
-        const float reach=(i==18||i==29)?108.f:64.f;
-        return x*x+y*y<reach*reach;
-    };
-    long long live[Count]={};
+    // Only a signed, field-ready player on the same active floor can
+    // keep a spectator. Do not count a returning spectator's stale HP.
+    const Creature *live[Count]={};
     for(auto *other:party) {
-        const int i=where(other->m_entityData.position);
-        if(other->m_awaitingField||!engagedHere(*other,i)||other->m_entityData.hp<=0||downed::isDowned(*other)||
+        if(!other || w.creatureByID(other->m_id)!=other || other->m_legacySeal==traveler::Seal{} ||
            v.fallen.count(other->m_legacySeal))continue;
-        if(!live[i]||other->m_id<live[i])live[i]=other->m_id;
+        const int i=where(other->m_entityData.position);
+        if(!phase(v.phases,i)||!spectatorCandidate(v,*other,i))continue;
+        const auto *record=session(w,*other);
+        if(!record || record->relocate || record->transit || record->dead)continue;
+        if(!live[i]||other->m_id<live[i]->m_id)live[i]=other;
+    }
+    // The boss retains its ordinary leash grace. Spectators do not have
+    // to wait for it after the last fighter dies, leaves or disconnects.
+    for(auto it=v.fallen.begin();it!=v.fallen.end();) {
+        if(!valid(it->second)||!live[it->second])it=v.fallen.erase(it);
+        else ++it;
     }
     unsigned occupied=0;
     for(auto *p:party) {
@@ -791,20 +860,28 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
         if(s) {
             s->repeatIn=(std::max)(0,s->repeatIn-ms);
             const int battle=where(body.position);
-            if(body.hp<=0 && downed::state(*p)==downed::Out && engagedHere(*p,battle) && live[battle])
-                v.fallen[s->seal]=battle;
+            // Decide once per actual death. A traveler entering after a
+            // solo death or wipe cannot take the respawn prompt away.
+            if(body.hp>0)s->deathDecided=false;
+            if(!s->deathDecided && body.hp<=0 && downed::state(*p)==downed::Out) {
+                s->deathDecided=true;
+                if(onBossFloor(v,*p,battle) && live[battle] && live[battle]!=p &&
+                   live[battle]->m_legacySeal!=s->seal)v.fallen[s->seal]=battle;
+            }
             const auto excluded=v.fallen.find(s->seal);
             if(excluded!=v.fallen.end() && phase(v.phases,excluded->second)) {
                 const int fight=excluded->second;
                 body.hp=0;body.velocity=body.acceleration=body.retreat={0,0,0};
                 p->m_downState=downed::Out;
-                s->dead=true;
-                if(refresh||s->spectator!=fight)send(w,*p,out,Observer,fight,live[fight]);
-                s->spectator=fight;
+                s->dead=true;s->deathDecided=true;
+                const auto target=live[fight]->m_id;
+                if(refresh||s->spectator!=fight||s->spectatorTarget!=target)
+                    send(w,*p,out,Observer,fight,target);
+                s->spectator=fight;s->spectatorTarget=target;
                 continue;
             } else if(s->spectator>=0) {
-                s->spectator=-1;
-                send(w,*p,out,Observer,battle,0);
+                send(w,*p,out,Observer,s->spectator,0);
+                s->spectator=-1;s->spectatorTarget=0;
             }
             if(s->relocate&&body.hp>0) {
                 s->relocate=false;

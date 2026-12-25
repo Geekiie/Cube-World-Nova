@@ -41,6 +41,31 @@ if(q.homeRevision==Drink||(q.homeRevision>=Spend&&q.homeRevision<Spend+goods::To
         shine(out,body.position,blue?0x55cfff:0xffac32,.13f,12,1.4f);
         tell(Drank,n);return;
     }
+    // Only committed uses reach here. Native drinking, travel and projectile
+    // release have their own clocks. Put the remaining cues in the same host
+    // update as the effect, so nearby players hear it once even on a bag resync.
+    if(!goods::projectile(n)) {
+        auto cue=[&](SoundId sound,float pitch=1.f){playAt(out,body.position,sound,pitch);};
+        switch(n) {
+        case goods::Ember:cue(SoundFireHit,.85f);break;
+        case goods::Branch:cue(SoundSwirl,1.18f);break;
+        case goods::Prism:cue(SoundMagic02,1.4f);break;
+        case goods::Purge:cue(SoundDisenchant2);break;
+        case goods::Repair:cue(SoundCraftProc);break;
+        case goods::CoalBundle:case goods::PineFire:cue(SoundFireTrap,1.18f);break;
+        case goods::GoldBundle:case goods::PineGold:cue(SoundCharge2,1.2f);break;
+        case goods::Rouge:case goods::PineRot:cue(SoundBlade1,.8f);break;
+        case goods::PineHuman:case goods::PinePale:cue(SoundChannel2);break;
+        case goods::Coin:case goods::GoldCoin:cue(SoundDropCoin,n==goods::Coin?.92f:1.1f);break;
+        case goods::Brew:case goods::Divine:case goods::Hidden:cue(SoundDrink2);break;
+        default:
+            // Nova shares the consumption sound across food and potions.
+            // Pitch it down for the remaining provisions (moss, pellets, fruit).
+            if(n>=goods::Soul0)cue(SoundAbsorb);
+            else cue(SoundDrink2,.86f);
+            break;
+        }
+    }
     using T=affinity::Type;
     switch(n) {
     case goods::Divine:affinity::cleanse(w,p,T::Count);break;

@@ -77,6 +77,40 @@ void shine(ServerUpdates &out,Point at,unsigned rgb,float size,int count,float s
     p.acceleration={0,0,1.5f};p.size=size;p.count=count;p.spread=spread;
     out.particles.push_back(p);
 }
+// Only the host advances a flight. Give each throw two positional cues,
+// independent of witness count, repeated flight snapshots and targets hit.
+// Fire hits avoid the full camera shake that SoundExplosion gives distant peers.
+struct ThrowCue { int sound; float volume,pitch; };
+struct ThrowSounds { ThrowCue release,impact; };
+constexpr ThrowSounds throwSounds(int id) {
+    switch(id) {
+    case goods::Bomb:       return {{SoundFireball,.58f,1.28f}, {SoundFireHit,.97f,.82f}};
+    case goods::BlackBomb:  return {{SoundFireball,.65f,1.04f}, {SoundFireHit,1.f,.62f}};
+    case goods::Rope:       return {{SoundFireTrap,.49f,1.32f}, {SoundFireHit,.97f,.82f}};
+    case goods::RopeBlack:  return {{SoundFireTrap,.54f,1.08f}, {SoundFireHit,1.f,.62f}};
+    case goods::Urn:        return {{SoundSwingSlow,.52f,1.16f},{SoundChannelHit,.91f,1.24f}};
+    case goods::Knife:      return {{SoundSwing,.45f,1.42f},    {SoundHitArrow,.62f,1.18f}};
+    case goods::ToxicKnife: return {{SoundSwing,.44f,1.31f},    {SoundHitArrow,.62f,.95f}};
+    case goods::Kukri:      return {{SoundBlade1,.51f,1.12f},   {SoundSwordHit03,.69f,.82f}};
+    case goods::Shiv:       return {{SoundSwirl,.45f,1.36f},    {SoundChannelHit,.64f,1.42f}};
+    case goods::DivineSpear:return {{SoundChannel2,.58f,1.12f}, {SoundSmashHit2,.83f,.88f}};
+    case goods::RitualSpear:return {{SoundChannel2,.51f,.92f},  {SoundSmashHit2,.75f,1.13f}};
+    case goods::Hunter:     return {{SoundSwing,.41f,1.08f},    {SoundAbsorb,.63f,.87f}};
+    case goods::Duel:       return {{SoundSwing,.41f,1.16f},    {SoundDisenchant2,.64f,1.12f}};
+    case goods::Skull:      return {{SoundSwingSlow,.45f,1.18f},{SoundMagic02,.68f,.75f}};
+    case goods::Dung:       return {{SoundSwing,.43f,.89f},     {SoundWatersplashHit,.59f,.66f}};
+    case goods::Stalk:      return {{SoundSwing,.37f,.77f},     {SoundWatersplashHit,.53f,.71f}};
+    default:return {};
+    }
+}
+static_assert([] {
+    for(int id=0;id<goods::Total;++id)
+        if(goods::projectile(id) && (throwSounds(id).release.volume<=0 || throwSounds(id).impact.volume<=0))return false;
+    return true;
+}(), "Every thrown supply needs release and impact sounds");
+void throwSound(ServerUpdates &out,const Point &at,ThrowCue cue) {
+    playAt(out,at,cue.sound,cue.pitch,cue.volume);
+}
 void impact(World &w,Creature &owner,Flight &f,ServerUpdates &out,std::set<Zone *> &changed) {
     using affinity::Type;
     auto &v=*w.m_vigil;
@@ -167,7 +201,10 @@ void flying(World &w,int ms,ServerUpdates &out,std::set<Zone *> &zones) {
             int step=(std::min)(left,12);left-=step;
             if(f.delay>0) {
                 f.delay-=step;
-                if(f.delay<=0) {showFlight(w,f,out,false);f.nextFrame=48;}
+                if(f.delay<=0) {
+                    throwSound(out,f.at,throwSounds(id).release);
+                    showFlight(w,f,out,false);f.nextFrame=48;
+                }
                 continue;
             }
             f.nextFrame-=step;
@@ -192,6 +229,8 @@ void flying(World &w,int ms,ServerUpdates &out,std::set<Zone *> &zones) {
             }
             if(f.life/45!=(f.life+step)/45)shine(out,f.at,goods::book[id].color,knife?.093f:.17f,3,.05f);
             done=struck||f.life<=0;
+            // A line of spears applies damage every 100 ms, but ends only once.
+            if(done)throwSound(out,f.at,throwSounds(id).impact);
             if(done||(spear&&f.life/100!=(f.life+step)/100))impact(w,*p,f,out,zones);
         }
         if(done) {

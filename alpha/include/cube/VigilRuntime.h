@@ -45,6 +45,8 @@ Point arrival(int fire);
 void openTalk(GameController &,Creature &);
 bool drink(GameController &);
 bool observing(GameController &);
+// Resolve under the world lock. Input events queue a direction in State.
+Creature *watchTarget(GameController &,int step=0,int *count=nullptr);
 constexpr bool vault(int i){return i==7||i==11||i==28;}
 
 struct Session {
@@ -61,6 +63,8 @@ struct Session {
     std::array<unsigned char,16> seal{};
     int retry=0, drinking=0;bool dead=false;
     int spectator=-1;
+    long long spectatorTarget=0;
+    bool deathDecided=false;
     int blocked=0, transit=0, road=-1, destination=-1;
     bool loaded=false,relocate=false;
     Point from{},to{};
@@ -95,8 +99,9 @@ struct State {
     std::map<long long,Point> lures;
     // Encounter-local exclusions survive a socket change, but never a wipe.
     std::map<std::array<unsigned char,16>,int> fallen;
-    long long watching=0;
-    int watchingSite=-1;
+    // The host permits a fight. Each viewer chooses a survivor independently.
+    long long watching=0,watchFocus=0;
+    int watchingSite=-1,watchStep=0;
     bool writable=false,dirty=false;
     std::uint64_t phases=0;
     int beat=0,grace[Count]={},director[Count]={},scene[Count]={};
@@ -112,10 +117,12 @@ struct State {
     Item beltChoice=goods::stack(goods::Estus),preview;
     bool inventoryDirty=true,personalReady=true;
     unsigned inventoryStamp=0,settled=0;
-    int allot=0;
-    // Client-only state for the bonfire and the shared inventory panel.
-    // Each game owns its selection and the host-validated object it rested at.
-    enum Panel { Closed, TravelList, KeyItems } panel=Closed;
+    // The draft is local to this player. Only a host receipt changes carried.
+    int allot=0,allotPendingMs=0;
+    long long allotSmith=0;
+    plasma::Vector<3,int> allotAddress{-1,-1,-1};
+    bool allotFailed=false;
+    enum Panel { Closed, TravelList, KeyItems, Allotment } panel=Closed;
     bool fromFire=false;
     int row=0,top=0,details=0,flash=0;
     plasma::Vector<3,int> fireAddress{-1,-1,-1};
@@ -168,6 +175,7 @@ inline Point camp(int i) {
 }
 inline bool fixture(int t){return marked(t)&&valid(area(t))&&slot(t)>=Flame;}
 inline bool speaker(int t){return marked(t)&&valid(area(t))&&slot(t)>=FirstNPC&&slot(t)<=FirstNPC+6;}
+bool spectatorCandidate(const State &,const Creature &,int site);
 void tick(World &,const std::list<Creature *> &,int,ServerUpdates &,std::set<Zone *> &);
 void interact(World &,Creature &,const Interaction &,ServerUpdates &,std::set<Zone *> &);
 int experience(World &,int tag,Creature &);

@@ -2503,6 +2503,27 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             if (stepMs > 0)
                 nova::fire(nova::Step,stepMs,{this,creature});
         }
+        // Andre works at a fixed anvil. The usual look-at behavior turns a
+        // vendor toward the nearest visitor at AI cadence, fighting his
+        // hammer pose. Keep both feet planted on the replicated forge pad,
+        // even as players pass either side of him or open a conversation.
+        if (m_vigil && layerBody.hostilityType==HostilityFriendlyNpc &&
+            layerBody.questZone[2]==vigil::tag(1,vigil::Andre) && layerBody.hp>0.f) {
+            auto &smith=creature->m_entityData;
+            if (!m_client && creature->m_talkHoldMs>0)
+                talkhold::tick(*this,*creature,milliseconds);
+            smith.position=smith.origin;
+            smith.position[2]+=Fixed(.5f*smith.appearance.size[2]);
+            smith.velocity=smith.acceleration=smith.retreat={0,0,0};
+            smith.flags|=1u<<CreatureFlagOnGround;
+            smith.binaryToggles.faceAim=false;
+            smith.headRotation=0.f;
+            smith.rotation={0.f,0.f,30.f};
+            creature->m_drawnPosition=smith.position;
+            creature->m_drawnRotation=smith.rotation;
+            creature->m_walkAmplitude=creature->m_stepOffset=0.f;
+            continue;
+        }
         // Story scenery occupies spawn slots for dialogue and replication, but
         // must never participate in NPC steering, gravity or separation.
         if(wollay::groveScenery(creature->m_entityData.questZone[2])) {
@@ -5450,16 +5471,18 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         }
         // Drinking or eating heals and regenerates in 200 ms steps over the item's cooldown (half as much
         // for computer creatures).
-        const auto &drinkItem=creature->m_entityData.actionItem;
-        const bool flaskAction=m_vigil && creature->m_entityData.currentAbility==AbilityDrink &&
-            (vigil::flask(drinkItem,false) || vigil::flask(drinkItem,true));
-        if (!flaskAction && ((!m_client && creature->m_entityData.hostilityType != HostilityPlayer) || creature == m_localPlayer) &&
+        if (((!m_client && creature->m_entityData.hostilityType != HostilityPlayer) || creature == m_localPlayer) &&
             (creature->m_entityData.currentAbility == AbilityDrink ||
              creature->m_entityData.currentAbility == AbilityEat)) {
             Item &item = creature->m_entityData.actionItem;
             int time = creature->m_entityData.timeSinceAbility;
             int before = time - milliseconds;
-            if (before < item.cooldown() && before / 200 != time / 200) {
+            const bool flaskAction = m_vigil && (vigil::flask(item,false) || vigil::flask(item,true));
+            // A replicated bottle animates on all peers. Only the owner has a
+            // receipt and can apply its dose through the ordinary potion path.
+            const bool authorized = !flaskAction || (creature == m_localPlayer &&
+                vigil::advanceSip(creature->m_entityData,m_vigil->sip,m_vigil->sipId,before));
+            if (authorized && before < item.cooldown() && before / 200 != time / 200) {
                 const int completed=(std::min)(item.cooldown(),time)/200;
                 const int earlier=(std::max)(0,before)/200;
                 float share = 200.f*(completed-earlier)/float(item.cooldown());
@@ -5469,10 +5492,14 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 const float missing=(std::max)(0.f,creature->maxHP()-creature->m_entityData.hp);
                 // 2.2.18: Iron Gut, Field Medic, Camp Cook (SkillTreeFx.h): drinks and food do more.
                 const float potency=1.f+(std::max)(0.f,skill_tree::fx(*creature,creature->m_entityData.currentAbility==AbilityDrink?skill_tree::FxPotion:skill_tree::FxFood));
-                const float healing=(std::min)(missing,remedies::healing(item,creature->m_entityData.level)*share*potency);
+                const auto flask = flaskAction ? vigil::flaskDose(m_vigil->sipId==vigil::goods::Ashen,
+                    m_vigil->carried.bag.strength,creature->maxHP()) : vigil::FlaskDose{};
+                const float hp = flaskAction ? flask.hp : remedies::healing(item,creature->m_entityData.level);
+                const float healing=(std::min)(missing,hp*share*potency);
                 if(dose>=0) {
                     const auto &recipe=remedies::doses[dose];
-                    creature->m_entityData.mp=(std::min)(1.f,creature->m_entityData.mp+recipe.mp*.01f*share*potency);
+                    const float mp = flaskAction ? flask.mp : recipe.mp*.01f;
+                    creature->m_entityData.mp=(std::min)(1.f,creature->m_entityData.mp+mp*share*potency);
                     creature->m_stamina=(std::min)(1.f,creature->m_stamina+recipe.stamina*.01f*share*potency);
                     // A remedy shows what it restores: a few motes rising round the drinker,
                     // blue for mana, amber for breath, green for mending, every 400 ms.
@@ -5515,8 +5542,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     }
                     recovering = 0.0f;
                 }
-                if (dose!=25 && (creature->m_entityData.timeSinceAbility - milliseconds) / ConsumptionSoundPeriodMs !=
-                    creature->m_entityData.timeSinceAbility / ConsumptionSoundPeriodMs) {
+                if (dose!=25 && before / ConsumptionSoundPeriodMs != time / ConsumptionSoundPeriodMs) {
                     ServerUpdates::SoundPacket sound;
                     sound.position = creature->m_entityData.position;
                     sound.pitch = 1.0f;

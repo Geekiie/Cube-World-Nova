@@ -40,6 +40,7 @@
 #include "cube/CombatCombos.h"
 #include "cube/BoomerangFlight.h"
 #include "cube/DualBladePose.h"
+#include "cube/WarriorBlades.h"
 #include "cube/CombatMoves.h"
 #include "cube/CreatureIds.h"
 #include "cube/CrownbackFooting.h"
@@ -75,6 +76,36 @@
 namespace cube {
 
 namespace {
+// Only take over an attack if it is still the pose being drawn. Hit
+// reactions, Journey and skill overrides must keep precedence.
+warrior_blades::Move warriorMotion(const Creature::EntityData &d,int animation) {
+    using M=warrior_blades::Move;
+    if(d.classType!=ClassWarrior || !combo::pairedWeapons(d) ||
+       d.equipment.weaponRight.id>WeaponMace || d.equipment.weaponLeft.id>WeaponMace)
+        return M::None;
+    if(combo::isMove(d.currentAbility) && animation!=combo::pose(d))return M::None;
+    switch(d.currentAbility) {
+    case combo::ArcLeft: return M::Forehand;
+    case combo::ArcRight: return M::Return;
+    case combo::FallDiagLeft: return M::Diagonal;
+    case combo::HeavyChop: return M::Chop;
+    case combo::SpinLeft: case combo::SpinRight: return M::Wheel;
+    case combo::DashLunge: return M::Rush;
+    case combo::SweepLeft: case combo::SweepRight: return M::Sweep;
+    case combo::BackstepCounter: return M::Counter;
+    case combo::RollStrike: return M::Roll;
+    case combo::Riposte: return M::Riposte;
+    case combo::AirSlash: return M::AirCut;
+    case combo::AerialStrike: return M::AirWheel;
+    case combo::AirLunge: return M::AirThrust;
+    case combo::AirLand: return M::Land;
+    case AbilitySwirl: return animation==AnimationSwirl?M::Brace:M::None;
+    case AbilitySwirlStrike: return animation==AnimationSwirlStrike?M::Release:M::None;
+    case AbilitySmash: return animation==AnimationSmash?M::Smash:M::None;
+    case AbilityCyclone: return animation==AnimationCyclone?M::Cyclone:M::None;
+    default: return M::None;
+    }
+}
 enum {
     BowDrawPoseDurationMultiplier = 2,
     CycloneWindupMs = 600,
@@ -597,7 +628,46 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         : attack_motion::Profile{};
     const auto attackMotion = chargedMotion ? chargedMotion : attack_motion::profile(m_animation);
     bool attackTrail = false;
-    if (attackMotion) {
+    using BladeMove=warrior_blades::Move;
+    const auto blades=m_skillPoseLength<=0 && !attackMotion ? warriorMotion(vigilActor,m_animation) : BladeMove::None;
+    const bool warriorPair=blades!=BladeMove::None &&
+        (blades==BladeMove::Brace || m_animationTime<m_creature->attackDuration());
+    if(warriorPair) {
+        const bool mirror=ability==combo::SweepRight || ability==combo::SpinLeft;
+        const auto pose=warrior_blades::sample(blades,mirror,float(m_animationTime),
+            float(m_creature->anticipationTime()),float(m_creature->strikeTime()),float(m_creature->attackDuration()));
+        const auto &k=pose.key;
+        pairedStrike=true;
+        attackTrail=pose.trail;
+        rightHandOffset=plasma::Vector<3,float>(k.right.x,k.right.y,k.right.z)-rightHandPosition;
+        leftHandOffset=plasma::Vector<3,float>(k.left.x,k.left.y,k.left.z)-leftHandPosition;
+        rightHandRotation={k.right.pitch,k.right.roll,k.right.yaw};
+        leftHandRotation={k.left.pitch,k.left.roll,k.left.yaw};
+        bodyRotation={k.pitch,k.bank,k.twist};
+        bodyOffset[2]+=k.sink;
+        creatureRotation={0.f,0.f,pose.turn};
+        creatureOffset[1]+=k.forward;
+        headRotation[0]-=.43f*k.pitch;
+        headRotation[2]+=.35f*k.twist;
+
+        // Start by following the actual last visible pose, including a
+        // cancelled air move. Tighten the blend as the edges reach speed.
+        blendRate=.009f+.12f*pose.entry*pose.entry;
+        float stride=m_novaSwing.sinceMs<100?m_novaSwing.stride:0.f;
+        blend(stride,k.stride,milliseconds,(std::min)(blendRate,.035f));
+        if(milliseconds>0) {
+            m_novaSwing.stride=stride;
+            m_novaSwing.sinceMs=0;
+            m_novaSwing.move=-1;
+        }
+        rightFootPosition[1]+=stride; leftFootPosition[1]-=stride;
+        const float catchFoot=blades==BladeMove::Land?1.f-pose.entry:0.f;
+        const float rightKnee=k.tuckRight+catchFoot;
+        const float leftKnee=k.tuckLeft+catchFoot;
+        rightFootLift+=rightKnee; leftFootLift+=leftKnee;
+        rightFootSwing+=9.f*rightKnee-4.f*leftKnee;
+        leftFootSwing+=9.f*leftKnee-4.f*rightKnee;
+    } else if (attackMotion) {
         const auto &gear = m_creature->m_entityData.equipment;
         const bool right = gear.weaponRight.id == WeaponBow || gear.weaponRight.id == WeaponCrossbow;
         const auto &bow = right ? gear.weaponRight : gear.weaponLeft;
@@ -729,30 +799,6 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         // Fall through
     case AnimationDrink: // drinking (AbilityDrink; AnimationDrink): the item to the mouth while its cooldown runs
         if (m_creature->m_entityData.timeSinceAbility < m_creature->m_entityData.actionItem.cooldown()) {
-            if(vigilFlask) {
-                // Both hands follow the same bottle, with the supporting wrist
-                // a little below the gripping hand. Use the ability clock so a
-                // late packet joins the current swallow instead of restarting it.
-                const float ms=3000.f*float(vigilActor.timeSinceAbility)/vigilActor.actionItem.cooldown();
-                auto ease=[&](float first,float last) {
-                    const float t=(std::clamp)((ms-first)/(last-first),0.f,1.f);
-                    return t*t*(3.f-2.f*t);
-                };
-                const float draw=ease(0,320)-ease(2740,3000);
-                const float lift=ease(265,660)-ease(2580,2820);
-                const float tip=ease(450,760)-ease(2490,2720);
-                const float sip=ease(860,1030)-ease(1030,1220)+ease(1510,1630)-ease(1630,1820)
-                               +ease(2110,2250)-ease(2250,2420);
-                const float x=2.f*draw-.55f*tip, y=5.4f*draw+2.1f*lift, z=2.5f*draw+5.6f*lift+.65f*sip;
-                leftHandOffset={x+draw,y,z-.37f*draw};
-                rightHandOffset={x-draw,y,z+.37f*draw};
-                const float pitch=9.f*draw+31.f*lift+57.f*tip+6.f*sip;
-                leftHandRotation={pitch,0.f,0.f};rightHandRotation={pitch,0.f,0.f};
-                bodyRotation={7.f*lift,0.f,-15.f*draw+4.f*tip};
-                creatureRotation[0]=8.f*tip;headRotation={-6.f*draw+44.f*tip+5.f*sip,0.f,-7.f*draw};
-                blendRate=.027f;
-                break;
-            }
             const int dose=remedies::index(m_creature->m_entityData.actionItem);
             const float serving=(dose>=0)?float(m_creature->m_entityData.timeSinceAbility)/remedies::doses[dose].drinkMs:0.f;
             if(dose==25) {
@@ -3773,7 +3819,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     m_glideLift = (glideLift - m_glideLift) * poseBlend + m_glideLift;
     m_creatureRotation[0] = interpolateAngle(m_creatureRotation[0], creatureRotation[0], poseBlend);
     m_creatureRotation[1] = interpolateAngle(m_creatureRotation[1], creatureRotation[1], poseBlend);
-    if(vigilBody) {
+    if(vigilBody || warriorPair) {
         // A wide turn can cover over 90 degrees between two received
         // poses. Use the signed angle around the vertical axis, including
         // the back half of a spin and the last turn into the idle stance.
@@ -4367,13 +4413,13 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     m_handsMatrix = creatureMatrix;
     m_handsMatrix.translate(0.0f, 0.0f, bob);
     m_handsMatrix.translate(m_bodyOffset[0], m_bodyOffset[1], m_bodyOffset[2]);
-    if (!lastRite && !vigilFlask && !throwing && !(m_creature->m_entityData.binaryToggles.climbing &&
+    if (!lastRite && !throwing && !(m_creature->m_entityData.binaryToggles.climbing &&
           (m_creature->m_entityData.flags & (1 << CreatureFlagAtWall))) &&
         m_animation != AnimationTwoHandedSweep && m_animation != AnimationTwoHandedThrust &&
         m_animation != AnimationTwoHandedSwing)
         m_handsMatrix.rotateX(pairedStrike?(std::clamp)(m_creature->m_entityData.headRotation*.18f,-4.f,4.f):
                               m_creature->m_entityData.headRotation*2.f);
-    if (!lastRite && !vigilFlask && !throwing && !pairedStrike && m_creature->m_entityData.binaryToggles.sneaking)
+    if (!lastRite && !throwing && !pairedStrike && m_creature->m_entityData.binaryToggles.sneaking)
         m_handsMatrix.rotateX(60.0f);
     m_handsMatrix.translate(0.0f, 0.0f, -4.0f);
     m_handsMatrix.rotateY(m_handsTurn[1]);
@@ -4860,7 +4906,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             m_trails[1][i] = spinMatrix * (innerTrailRadius * plasma::Vector<3, float>(sine, cosine, 0.0f)) + shift;
             m_trails[0][i] = spinMatrix * (outerTrailRadius * plasma::Vector<3, float>(sine, cosine, 0.0f)) + shift;
         }
-    } else if (attackTrail || (!attackMotion && (m_animation == AnimationLeftSweep || m_animation == AnimationRightSweep ||
+    } else if (attackTrail || (!warriorPair && !attackMotion && (m_animation == AnimationLeftSweep || m_animation == AnimationRightSweep ||
                 m_animation == AnimationOverheadChop || m_animation == 14 || m_animation == 12 ||
                 m_animation == AnimationBlockJab || m_animation == AnimationParry ||
                 m_animation == AnimationSwirlStrike || m_animation == AnimationSmash ||
@@ -4883,7 +4929,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             m_trails[3][i] += share * (m_trails[3][i - 1] - m_trails[3][i]);
             m_trails[2][i] += share * (m_trails[2][i - 1] - m_trails[2][i]);
         }
-    } else if ((m_animation == AnimationLeftSlash || m_animation == AnimationRightBackhand ||
+    } else if (!warriorPair && (m_animation == AnimationLeftSlash || m_animation == AnimationRightBackhand ||
                 m_animation == AnimationLeftStab) &&
                m_creature->m_entityData.timeSinceAbility > m_creature->anticipationTime()) {
         // The left weapon swings; the right one's trail collapses.
@@ -4897,7 +4943,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             m_trails[3][i] += share * (m_trails[3][i - 1] - m_trails[3][i]);
             m_trails[2][i] += share * (m_trails[2][i - 1] - m_trails[2][i]);
         }
-    } else if ((m_animation == AnimationRightSlash || m_animation == AnimationLeftBackhand ||
+    } else if (!warriorPair && (m_animation == AnimationRightSlash || m_animation == AnimationLeftBackhand ||
                 m_animation == AnimationRightStab || m_animation == AnimationKick) &&
                m_creature->m_entityData.timeSinceAbility > m_creature->anticipationTime() &&
                m_creature->m_entityData.timeSinceAbility <

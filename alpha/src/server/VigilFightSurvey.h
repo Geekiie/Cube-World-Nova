@@ -10,6 +10,7 @@
 #include "cube/VigilReceive.h"
 #include "cube/VigilForge.h"
 #include "cube/VigilSip.h"
+#include "cube/SoundIds.h"
 #include "cube/Venom.h"
 #include "cube/VigilRoster.h"
 #include "cube/VigilRuntime.h"
@@ -391,22 +392,42 @@ struct Survey {
         e.hp=traveler.maxHP()*.08f;e.mp=.10f;
         e.currentAbility=AbilityDrink;e.rollTime=0;e.stunTime=0;
         auto &item=e.actionItem;
-        item.category=ItemCategoryConsumable;item.id=ConsumableLifePotion;item.modifier=0x56474631u;
-        int left=415;
-        const auto before=e.hp;
-        bool once=!sip(traveler,414,left,goods::Estus,0) && before==e.hp &&
-            sip(traveler,1,left,goods::Estus,0) && !sip(traveler,420,left,goods::Estus,0) &&
-            std::abs(e.hp/traveler.maxHP()-.54f)<.001f;
-        const auto red=e.hp;
-        item.id=ConsumableManaPotion;item.modifier=0x56474632u;left=415;
-        once&=sip(traveler,420,left,goods::Ashen,3) && std::abs(e.mp-.89f)<.001f && e.hp==red;
-        e.mp=.10f;left=415;e.stunTime=1;
-        const bool blocked=!sip(traveler,120,left,goods::Ashen,0) && left==0;
-        e.stunTime=0;
-        const bool stopped=!sip(traveler,420,left,goods::Ashen,0) && e.mp==.10f;
-        item.modifier=0;left=415;
-        expect(once && blocked && stopped && !sip(traveler,420,left,goods::Ashen,0) && !left &&
-               e.hp==red && e.mp==.10f,"one committed sip, red and blue, stun cancels, ordinary excluded");
+        item.category=ItemCategoryConsumable;
+        for(bool blue:{false,true}) {
+            const int id=blue?goods::Ashen:goods::Estus;
+            item.id=blue?ConsumableManaPotion:ConsumableLifePotion;
+            item.modifier=blue?0x56474632u:0x56474631u;
+            const int duration=item.cooldown();
+            int left=duration,before=0;
+            auto portions=[&](int time) {
+                e.timeSinceAbility=time;
+                if(!advanceSip(e,left,id,before))return 0;
+                return (std::min)(time,duration)/200-before/200;
+            };
+            // Polling twice cannot award the same tick. A slow frame can
+            // cross multiple boundaries, including the end of the bottle.
+            expect(duration==(blue?2800:3000) && portions(199)==0 && portions(200)==1 &&
+                   portions(200)==0 && portions(415)==1 && portions(duration+75)==duration/200-2 &&
+                   !left && portions(duration+400)==0,"one receipt covers exactly one potion clock");
+            const auto base=flaskDose(blue,0,100.f), plus=flaskDose(blue,3,100.f), cap=flaskDose(blue,11,100.f);
+            expect(blue ? (base.hp==0 && plus.hp==0 && cap.hp==0 && std::abs(base.mp-.7f)<.001f &&
+                           std::abs(plus.mp-.79f)<.001f && std::abs(cap.mp-1.f)<.001f) :
+                          (base.mp==0 && plus.mp==0 && cap.mp==0 && std::abs(base.hp-46.f)<.001f &&
+                           std::abs(plus.hp-55.9f)<.001f && std::abs(cap.hp-79.f)<.001f),
+                   "reinforcement scales only the intended resource, capped at ten");
+            left=duration;
+            expect(portions(200)==1,"interrupted drink begins normally");
+            e.stunTime=1;
+            expect(portions(400)==0 && !left,"stun cancels remaining potion ticks");
+            e.stunTime=0;
+            expect(portions(600)==0,"stun recovery cannot restart the old drink");
+            left=duration;e.rollTime=1;
+            expect(portions(200)==0 && !left,"roll cancels the drink");
+            e.rollTime=0;left=duration;
+            expect(portions(400)==2 && portions(200)==0 && !left,"clock rewind invalidates the receipt");
+            item.modifier=0;left=duration;
+            expect(portions(200)==0 && !left,"an ordinary potion cannot spend a flask receipt");
+        }
     }
     void attentionAndAffinities() {
         using fight::Attention;
@@ -1780,7 +1801,8 @@ struct Survey {
         hero.m_fallStartHeight=float(e.position[2]);
         w.setLocalPlayer(&hero);
         constexpr int frame=20;
-        int lastDrink=-4000,drinks=0,sipTime=0,delivered=0;
+        int lastDrink=-4000,drinks=0,delivered=0,drinkSounds=0;
+        const auto priorStrength=v.carried.bag.strength;
         const int reserve=earned?archiveFlasks:deliberate?3:0;
         int charges=reserve,lastHit=0,maxGap=0,rimMs=0,reachMs=0,readyMs=0,lockedMs=0;
         int rimRolls=0,prayers=0,interrupts=0;
@@ -1957,7 +1979,11 @@ struct Survey {
                             if(accepted) {
                                 Item flask;flask.category=ItemCategoryConsumable;flask.id=ConsumableLifePotion;
                                 flask.level=short(earned?startLevel:1+4*((startLevel-1)/4));
-                                if(earned){flask.modifier=0x56474631u;sipTime=415;}
+                                if(earned) {
+                                    flask.modifier=0x56474631u;
+                                    v.sip=flask.cooldown();v.sipId=goods::Estus;
+                                    v.carried.bag.strength=v.party[A].book.bag.strength;
+                                }
                                 e.actionItem=flask;e.currentAbility=AbilityDrink;e.timeSinceAbility=0;
                                 ++drinks;--charges;
                             }
@@ -2023,12 +2049,26 @@ struct Survey {
             ServerUpdates out;
             const float hpStart=e.hp;
             const auto parryAt=hero.m_moves.parriedAt;
+            const int sipBefore=v.sip;
             w.enterRegions();w.update(frame,&out,nullptr);w.leaveRegions();
             ms+=frame;duelMs+=frame;
             if(earned) {
-                delivered+=sip(hero,frame,sipTime,goods::Estus,v.party[A].book.bag.strength);
-                if(e.currentAbility==AbilityDrink && e.timeSinceAbility>=e.actionItem.cooldown()) {
-                    e.currentAbility=AbilityNone;e.actionItem=Item{};
+                // World::update already paid the tick and queued the sound.
+                // Mirror only the client's release of a finished or broken action.
+                if(e.currentAbility!=AbilityDrink || e.hp<=0) v.sip=0;
+                else if(sipBefore>0) {
+                    const int duration=e.actionItem.cooldown();
+                    if((duration-sipBefore)/400!=e.timeSinceAbility/400 && e.rollTime<=0) {
+                        const bool heard=std::any_of(out.sounds.begin(),out.sounds.end(),[](const auto &cue) {
+                            return cue.sound==SoundDrink2 && cue.volume>0;
+                        });
+                        expect(heard,"regular potion sound on an Estus drinking beat");
+                        drinkSounds+=heard;
+                    }
+                    if(e.timeSinceAbility>=duration) {
+                        expect(!v.sip,"completed drink exhausts the receipt");
+                        ++delivered;e.currentAbility=AbilityNone;e.actionItem=Item{};
+                    }
                 }
             }
             if(maneuver) {
@@ -2132,7 +2172,9 @@ struct Survey {
            <<" claim="<<(earned?int(archiveWeapon.id):-1)<<","<<(earned?int(archiveArmor.category):-1)<<std::endl;
         if(earned) {
             const auto &book=v.party[A].book;
-            log<<"SWALLOW drinks="<<drinks<<" restored="<<delivered<<" interrupted="<<drinks-delivered<<std::endl;
+            log<<"SWALLOW drinks="<<drinks<<" restored="<<delivered<<" interrupted="<<drinks-delivered
+               <<" sounds="<<drinkSounds<<std::endl;
+            v.sip=0;v.carried.bag.strength=priorStrength;
             expect(delivered<=drinks && reserve==4 && book.upgrades==1 && int(book.charges)==charges && charges+drinks==reserve,
                    "reinforced balance persists through actual combat");
         }

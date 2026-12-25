@@ -491,7 +491,8 @@ void GameController::updateScore(int ms)
         AdaptiveMusic::Cue cue;
         cue.crossfade=.55f;
         cue.volume=std::clamp(m_options.musicVolume*.01f,0.f,1.f);
-        const char *key=vigil::music(m_world,*m_player);
+        const auto *listener=vigil::watchTarget(*this);
+        const char *key=vigil::music(m_world,listener?*listener:*m_player);
         const auto id=key?std::string("vg/")+key:std::string();
         // Distinguish the requested field silence from a selector cleared on load.
         const auto selected=key?id:std::string("vg/");
@@ -499,7 +500,26 @@ void GameController::updateScore(int ms)
             m_score.track=selected;
             m_score.cued=AdaptiveMusic::Track();
             m_score.cued.id=id;
-            if(key)m_score.cued.stems[0]=nova::asset(id+".ogg").wstring();
+            if(key) {
+                // The public installer mounts nova/content, local builds use
+                // mods. An unindexed asset name alone isn't a playable path.
+                auto recording=[](const std::string &name) {
+                    const std::filesystem::path file(name+".ogg");
+                    std::error_code ec;
+                    for(const auto &path:{nova::asset(file),
+                            std::filesystem::path("nova/content/lantern-vale/assets")/file,
+                            std::filesystem::path("mods/lantern-vale/assets")/file})
+                        if(std::filesystem::is_regular_file(path,ec))return path.wstring();
+                    return std::wstring();
+                };
+                auto &stem=m_score.cued.stems[0];
+                stem=recording(id);
+                if(stem.empty()) {
+                    traceScore("missing\tvigil\t"+id);
+                    // An older content pack can still score combat during an update.
+                    stem=recording("vg/bronze");
+                }
+            }
             traceScore("track	vigil	"+(key?id:std::string("(silence)")));
         }
         cue.track=m_score.cued;

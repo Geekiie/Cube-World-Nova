@@ -5,8 +5,8 @@ namespace ash_talk {
 using namespace vigil;
 #include "VigilVoices.inl"
 enum Topic {
-    Main=600,Subject,Follow,Trade,Leave,Branch,Flasks,Split,Bluer,Warmer,
-    Gifts,MoreGifts,ExplainShard,ExplainSplit,GiftPreview=800,Submit=1200
+    Main=600,Subject,Follow,Trade,Leave,Branch,Split,
+    Gifts,MoreGifts,ExplainShard,GiftPreview=800,Submit=1200
 };
 void row(int action,const std::wstring &label,const std::wstring &note={}) {
     chatMenu().choices.push_back({action,label,{},note});
@@ -98,7 +98,10 @@ void mainPage(GameController &g,Creature &person) {
     const bool shop=(i==1&&k>=FirstNPC+4)||(i==24&&k==FirstNPC+4);
     if(smith) {
         row(Submit,L"Reinforce or infuse a weapon");
-        row(Flasks,L"Work on Estus flasks");
+        const unsigned shards=v.carried.loose();
+        row(shards&&v.carried.upgrades<11?Submit+1:ExplainShard,L"Reinforce Estus",
+            std::to_wstring(shards)+(shards==1?L" shard":L" shards"));
+        row(Split,L"Allot Estus");
     } else if(shop)row(Trade,L"Buy or sell");
     else action(v.record,i,k);
     if(i==1&&(smith||k==FirstNPC+4)&&!offerings(v,k).empty())
@@ -141,36 +144,15 @@ void branching(GameController &g,Creature &person,int i,int k) {
     }
     row(Main,L"Not yet");show(g,person,line);
 }
-std::wstring mix(int gold,int blue) {
-    return L"Estus "+std::to_wstring(gold)+L"   Ashen "+std::to_wstring(blue);
-}
-void flaskPage(GameController &g,Creature &person) {
-    const auto &b=g.m_world.m_vigil->carried;
-    beginPage();
-    const unsigned shards=b.loose();
-    row(shards&&b.upgrades<11?Submit+1:ExplainShard,L"Reinforce Estus",
-        std::to_wstring(shards)+(shards==1?L" shard":L" shards"));
-    // The native strip allows a note only 45% of the row. Refer to
-    // the health and mana bar colours here, then name both flasks in full.
-    row(b.ashen?Split:ExplainSplit,L"Allot Estus flasks",
-        std::to_wstring(b.maximum())+L" red "+std::to_wstring(b.maximum(true))+L" blue");
-    row(Main,L"Back");
-    show(g,person,L"Bring a shard to make room for another draught. How shall we divide them?");
-}
-void splitPage(GameController &g,Creature &person,int change) {
-    auto &m=chatMenu();const auto &b=g.m_world.m_vigil->carried;
-    if(!b.ashen){flaskPage(g,person);return;}
-    const int count=int(b.capacity());
-    m.split=std::clamp(change?m.split+change:int(b.bag.allotted),0,count);
-    beginPage();
-    if(m.split<count)row(Bluer,L"Move one to Ashen Estus");
-    if(m.split>0)row(Warmer,L"Move one to Estus");
-    row(Submit+100+m.split,L"Confirm allotment",mix(count-m.split,m.split));
-    row(Flasks,L"Back");
-    for(int n=0;n<int(m.choices.size());++n)
-        if((change>0&&m.choices[n].ask==Bluer)||(change<0&&m.choices[n].ask==Warmer))
-            m.ui.hovered=n;
-    show(g,person,L"Estus fills the red bar. Ashen fills the blue. Rest at a fire to refill both flasks.");
+void beginAllotment(GameController &g,Creature &person) {
+    auto &s=*g.m_world.m_vigil;
+    closeChatMenu(g);
+    g.clearNearbySpeech();
+    s.panel=State::Allotment;s.buttons.clear();s.fromFire=false;
+    s.offer=-1;s.pressing=false;s.flash=0;
+    s.allotSmith=person.m_id;s.allotAddress=person.m_entityData.spawnSlot;
+    s.allot=s.carried.bag.allotted;
+    s.allotPendingMs=0;s.allotFailed=false;
 }
 void giftPage(GameController &g,Creature &person,int k,bool advance) {
     auto &menu=chatMenu();
@@ -202,9 +184,9 @@ void choose(GameController &g,Creature &person,const ChatChoice &choice) {
         g.openInteraction();return;
     }
     if(id==Branch){branching(g,person,i,k);return;}
-    if(id==Flasks){flaskPage(g,person);return;}
-    if(id==Split||id==Bluer||id==Warmer) {
-        splitPage(g,person,id==Split?0:id==Bluer?1:-1);return;
+    if(id==Split) {
+        if(i==1&&k==Andre)beginAllotment(g,person);
+        return;
     }
     if(id==Gifts||id==MoreGifts){giftPage(g,person,k,id==MoreGifts);return;}
     if(id>=GiftPreview&&id<GiftPreview+goods::Total) {
@@ -215,10 +197,9 @@ void choose(GameController &g,Creature &person,const ChatChoice &choice) {
         show(g,person,k==Andre?goods::book[item].tip:L"Leave them with me and I'll find room for the old owner's stock.");
         return;
     }
-    if(id==ExplainShard||id==ExplainSplit) {
-        beginPage();row(Flasks,L"Back");row(Leave,L"Leave");
-        show(g,person,id==ExplainSplit?L"I'll need the ashen flask first. Look by the old sword in the cemetery.":
-            v.carried.upgrades>=11?L"That's the last shard she'll take.":L"Bring an Estus Shard when you find one.");
+    if(id==ExplainShard) {
+        beginPage();row(Main,L"Back");row(Leave,L"Leave");
+        show(g,person,v.carried.upgrades>=11?L"That's the last shard she'll take.":L"Bring an Estus Shard when you find one.");
         return;
     }
     if(id==Subject||id==Follow) {
@@ -231,9 +212,6 @@ void choose(GameController &g,Creature &person,const ChatChoice &choice) {
     if(id<Submit)return;
     const int arg=id-Submit;
     if(arg>=200&&!available(v,k,arg-200)){mainPage(g,person);return;}
-    if(arg>=100&&arg<200&&(!v.carried.ashen||arg-100>int(v.carried.capacity()))) {
-        flaskPage(g,person);return;
-    }
     Interaction talk;
     talk.type=InteractionTalk;
     talk.position=person.m_entityData.spawnSlot;

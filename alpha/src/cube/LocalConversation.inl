@@ -261,7 +261,7 @@ struct ChatMenu {
     std::wstring cardTitle,cardSub;
     // This strip refers to one live campaign speaker. Keep the offered
     // choices and the host state they refer to for the life of this menu.
-    int vigilTag=0,split=0,giftPage=0;
+    int vigilTag=0,giftPage=0;
     unsigned vigilStory=0,vigilQuests=0,vigilBosses=0;
     std::wstring parting;
 };

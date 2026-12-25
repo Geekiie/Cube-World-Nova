@@ -4641,6 +4641,16 @@ static bool vigilPanelVisible(const GameController &g)
 {
     return g.m_world.m_vigil && g.m_world.m_vigil->panel!=vigil::State::Closed;
 }
+// Leave the camera free to orbit and the wheel free to zoom. Resolve the
+// requested target in the world update, never from a window event.
+static bool switchWatchedAlly(GameController &g,int direction)
+{
+    if(!g.m_world.m_vigil||!g.m_world.m_vigil->watching||!g.m_player||
+       g.m_player->m_entityData.hp>0||g.isCursorVisible()||g.m_ringMenuOpen||
+       g.m_engine->getFocusWidget()||g.m_chatWidget->m_typeboxActive)return false;
+    g.m_world.m_vigil->watchStep=direction;
+    return true;
+}
 
 // A button went down (0 left, 1 right, 2 middle). The left button works the start and game menus,
 // the skill screen (spending points, learning or resetting them), the crafting list, the spirit
@@ -4653,6 +4663,13 @@ void GameController::handleButtonDown(int button)
 {
     if (button == plasma::MOUSE_BUTTON_LEFT) s_uiPressLeft = isCursorVisible();
     else if (button == plasma::MOUSE_BUTTON_RIGHT) s_uiPressRight = isCursorVisible();
+    if((button==plasma::MOUSE_BUTTON_LEFT||button==plasma::MOUSE_BUTTON_RIGHT)&&
+       switchWatchedAlly(*this,button==plasma::MOUSE_BUTTON_LEFT?-1:1)) {
+        // Consume the held press too if the last survivor falls before button-up.
+        if(button==plasma::MOUSE_BUTTON_LEFT)s_uiPressLeft=true;
+        else s_uiPressRight=true;
+        return;
+    }
     if(m_world.m_vigil&&vigil::panelClick(*this,button==plasma::MOUSE_BUTTON_LEFT)) {
         if(button==plasma::MOUSE_BUTTON_LEFT)m_dialogueClick=true;
         return;
@@ -5385,6 +5402,7 @@ void GameController::handleKeyDown(unsigned char key)
     }
     if(m_engine->getFocusWidget())return;
     if(m_world.m_vigil&&vigil::panelKey(*this,key))return;
+    if((key==VK_LEFT||key==VK_RIGHT)&&switchWatchedAlly(*this,key==VK_LEFT?-1:1))return;
     if (cook_give::key(*this,key)) return;
     if (ware_card::key(*this,key)) return; // patch 736: the card of a ware on display (Esc, arrows, Enter)
     if (waystones::key(*this,key)) return; // patch 712: the waystone menu
@@ -11547,11 +11565,13 @@ void GameController::update(int elapsed)
     // and pad were sampled. Keep the held edges for release tracking, but
     // do not let the same frame move, jump, pick up, or use a second object.
     const bool vigilPanel=vigilPanelVisible(*this);
+    const bool watchingParty=vigil::observing(*this);
     const bool rawInteract=m_inputs[InputKeyR],rawPickUp=m_inputs[InputKeyE];
     const bool rawCall=m_inputs[InputKeyT],rawQuick=m_inputs[InputKeyQ];
-    if(vigilPanel) {
+    if(vigilPanel||watchingParty) {
         std::fill_n(m_inputs,InputCount,false);
-        m_moveStick=m_lookStick=plasma::Vector<2,int>(0,0);
+        m_moveStick=plasma::Vector<2,int>(0,0);
+        if(vigilPanel)m_lookStick=plasma::Vector<2,int>(0,0);
         m_ringMenuOpen=false;
     }
     // The quick item: the selected usable item's count on the last ability button and its sprite; Q
@@ -11702,7 +11722,7 @@ void GameController::update(int elapsed)
     if (m_crosshair) {
         // 2.2.16: hidden by Alpha's Shift walk only (the dash moved onto Shift in 2.2.15, but the
         // crosshair still went away whenever Shift was held).
-        m_crosshair->setVisible(!(m_world.m_vigil && m_world.m_vigil->localScene==5) && !isCursorVisible() && !(m_player->m_entityData.binaryToggles.sneaking) &&
+        m_crosshair->setVisible(!watchingParty && !(m_world.m_vigil && m_world.m_vigil->localScene==5) && !isCursorVisible() && !(m_player->m_entityData.binaryToggles.sneaking) &&
                                 !(m_inputs[InputKeyShift] && controls::binding("dash") != VK_SHIFT));
         plasma::Transformation *transformation = m_crosshair->transformation();
         transformation->m_translation =
@@ -11711,7 +11731,7 @@ void GameController::update(int elapsed)
         m_crosshair->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
     }
     if (m_zoomCrosshair) {
-        m_zoomCrosshair->setVisible(!(m_world.m_vigil && m_world.m_vigil->localScene==5) && !isCursorVisible() && (m_player->m_entityData.binaryToggles.sneaking));
+        m_zoomCrosshair->setVisible(!watchingParty && !(m_world.m_vigil && m_world.m_vigil->localScene==5) && !isCursorVisible() && (m_player->m_entityData.binaryToggles.sneaking));
         plasma::Transformation *transformation = m_zoomCrosshair->transformation();
         transformation->m_translation =
             plasma::Vector<2, float>((float)(m_windowWidth / 2), (float)(m_windowHeight / 2)) -
@@ -12871,8 +12891,8 @@ void GameController::update(int elapsed)
     // the player occupies it.
     static bool interactWasDown, pickUpWasDown;
     m_crosshair->setText(L"");
-    if (m_player->m_entityData.hp <= 0.0f)
-        m_crosshair->setText(vigil::observing(*this)?std::wstring(L"Spectating"):controls::prompt("interact", L"Revive"));
+    if (m_player->m_entityData.hp <= 0.0f && !watchingParty)
+        m_crosshair->setText(controls::prompt("interact", L"Revive"));
     Creature *partner = m_world.creatureByID(m_interactionCreatureId);
     auto *campObject=m_world.object(m_hoveredObject);
     // The supply table can serve through its cook, or as a food preparation
@@ -14947,7 +14967,7 @@ void GameController::update(int elapsed)
     // to 4) starts while its input is held, and a held skill ends with its release form when let go.
     // Without a skill input the left button attacks.
     // Patch 733: nor with a cook's crate in the arms; it has to be set down first.
-    if (!cursorShown && !m_buildingMode && !supply_view::carrying()) {
+    if (!watchingParty && !cursorShown && !m_buildingMode && !supply_view::carrying()) {
         bool skillInput = false;
         // 2.2.15: the parry (every class): both mouse buttons pressed within 60 ms (2.2.16: 90 ms) of each other. The
         // first button's attack or skill began a moment earlier and is still in its windup with nothing
@@ -15379,20 +15399,28 @@ void GameController::update(int elapsed)
         m_cameraFocus = cameraFollow;
     cameraFollowKept = false;
     auto *focusPlayer=m_player;
-    if(vigil::observing(*this)) {
-        const auto &story=*m_world.m_vigil;
-        if(auto *friendBody=m_world.creatureByID(story.watching);
-           friendBody && friendBody->m_entityData.hostilityType==HostilityPlayer &&
-           friendBody->m_entityData.hp>0 && vigil::where(friendBody->m_entityData.position)==story.watchingSite)
-            focusPlayer=friendBody;
+    bool changedViewer=false;
+    if(auto *v=m_world.m_vigil.get()) {
+        auto *watched=vigil::watchTarget(*this,v->watchStep);
+        v->watchStep=0;
+        const long long id=watched?watched->m_id:0;
+        changedViewer=v->watchFocus!=id;
+        v->watchFocus=id;
+        if(watched)focusPlayer=watched;
     }
-    if (plasma::Vector<3, float>(m_cameraFocus - focusPlayer->m_entityData.position).squaredLength() > 2500.0f)
-        m_cameraFocus = focusPlayer->m_entityData.position;
+    // A remote body is already interpolated between network snapshots.
+    // Move the collision boom and its eye ray along with that same body.
+    auto followBody=focusPlayer->m_entityData.position;
+    const bool followingAlly=focusPlayer!=m_player;
+    if(followingAlly&&plasma::Vector<3,float>(focusPlayer->m_drawnPosition-followBody).squaredLength()<64.f)
+        followBody=focusPlayer->m_drawnPosition;
+    if(changedViewer||plasma::Vector<3,float>(m_cameraFocus-followBody).squaredLength()>2500.f)
+        m_cameraFocus=followBody;
     if (!m_startScreen->isVisible() && !m_characterListScreen->isVisible() && !m_connectScreen->isVisible() &&
         !m_worldListScreen->isVisible()) {
         float factor = 0.0f;
         blend(factor, 1.0f, milliseconds, 0.025f);
-        auto target=focusPlayer->m_entityData.position;
+        auto target=followBody;
         if(const auto *v=m_world.m_vigil.get();v&&v->camera&&v->localScene==5&&!m_mapOpen) {
             target[0]+=Fixed(v->ceremonyX);
             target[1]+=Fixed(v->ceremonyY);
@@ -15400,13 +15428,13 @@ void GameController::update(int elapsed)
         }
         m_cameraFocus[0] += Fixed(factor) * (target[0] - m_cameraFocus[0]);
         m_cameraFocus[1] += Fixed(factor) * (target[1] - m_cameraFocus[1]);
-        Fixed height = target[2] - Fixed(m_player->m_stepOffset);
+        Fixed height = target[2] - Fixed(focusPlayer->m_stepOffset);
         if (!m_characterCreationScreen->isVisible() && !m_worldCreationScreen->isVisible()) {
-            unsigned char ability = m_player->m_entityData.currentAbility;
+            unsigned char ability = focusPlayer->m_entityData.currentAbility;
             if (ability == AbilitySleep || ability == AbilitySit) {
-                height += Fixed(m_player->m_entityData.appearance.size[0] * 0.5f);
+                height += Fixed(focusPlayer->m_entityData.appearance.size[0] * 0.5f);
             } else {
-                height += Fixed(m_player->m_entityData.appearance.size[2] * 0.5f);
+                height += Fixed(focusPlayer->m_entityData.appearance.size[2] * 0.5f);
                 height += Fixed(ability == AbilityRidePet || ability == AbilitySailBoat ? 1.5f : 0.5f);
             }
         }
@@ -15420,7 +15448,8 @@ void GameController::update(int elapsed)
             static float climbRate = 0.0f, lastHeight = 0.0f;
             static bool heightKnown = false;
             const float target = (float)height;
-            if (!heightKnown || std::fabs(target - lastHeight) > 6.0f || milliseconds <= 0) {
+            if(changedViewer)m_cameraFocus[2]=height;
+            if (changedViewer || !heightKnown || std::fabs(target - lastHeight) > 6.0f || milliseconds <= 0) {
                 climbRate = 0.0f;
             } else {
                 const float rate = (std::max)(-40.0f, (std::min)(40.0f, (target - lastHeight) * 1000.0f / (float)milliseconds));
@@ -15440,7 +15469,7 @@ void GameController::update(int elapsed)
             // 2.2.39: travel the traveler chose (a glider dive, a line, a lift, a ladder) leads downward
             // as a climb leads upward, so a long dive or a ride down the line keeps the pivot at the head
             // instead of trailing blocks above it. An ordinary fall keeps Alpha's follow.
-            if (airways::travelling(*m_player) && climbRate < -0.5f) {
+            if (airways::travelling(*focusPlayer) && climbRate < -0.5f) {
                 m_cameraFocus[2] += Fixed(climbRate * 0.8f * (float)milliseconds * 0.001f);
                 if (m_cameraFocus[2] < height - Fixed(0.25f))
                     m_cameraFocus[2] = height - Fixed(0.25f);
@@ -15463,22 +15492,24 @@ void GameController::update(int elapsed)
     plasma::Vector<3, float> cameraDirection =
         orientation.transformDirection(plasma::Vector<3, float>(0.0f, 0.0f, 1.0f));
     if (m_world.m_livingGeography && !m_world.getName().empty() && m_gameScreen->isVisible()) {
-        if(!m_returnCamera && m_arrivalCameraYaw<0 && !m_remoteArrivalPending && !worldChangePending()) {
+        if(!followingAlly && !m_returnCamera && m_arrivalCameraYaw<0 && !m_remoteArrivalPending && !worldChangePending()) {
             m_fieldCamera=shrine_view::at(m_player->m_entityData.position,m_cameraRotation[0],m_cameraRotation[2],m_cameraDistance);
             m_fieldCameraObserved=true;
         }
         const auto backward=-1.0f*cameraDirection;
-        const auto boom=follow_camera::fit(m_world,m_player->m_entityData.position,m_player->sightPosition(),
-                                           m_cameraFocus,orientation,backward,
-                                           m_boundMerchantId?(std::max)(6.5f,m_targetCameraDistance):m_targetCameraDistance,
-                                           m_boundMerchantId,&m_counterSlide,milliseconds);
+        const auto eye=focusPlayer->sightPosition()+(followBody-focusPlayer->m_entityData.position);
+        const auto merchant=followingAlly?0:m_boundMerchantId;
+        if(changedViewer)m_counterSlide=0.f;
+        const auto boom=follow_camera::fit(m_world,followBody,eye,m_cameraFocus,orientation,backward,
+                                           merchant?(std::max)(6.5f,m_targetCameraDistance):m_targetCameraDistance,
+                                           merchant,&m_counterSlide,milliseconds);
         cameraFollow=m_cameraFocus;
         m_cameraFocus=boom.focus;
         cameraPivot=m_cameraFocus;cameraFollowKept=true;
         const float distance=boom.distance;
         // Keep the player's desired zoom independent of the collision result.
         // Otherwise the near-plane threshold can pin a fast client at zero zoom.
-        if (distance<m_actualCameraDistance)
+        if (changedViewer||distance<m_actualCameraDistance)
             m_actualCameraDistance=distance;
         else
             blend(m_actualCameraDistance,distance,milliseconds,.012f);
@@ -15512,13 +15543,13 @@ void GameController::update(int elapsed)
         m_cameraPosition = m_cameraFocus - plasma::Vector<3, Fixed>(cameraDistance * cameraDirection);
         m_actualCameraDistance = m_targetCameraDistance;
         if (m_world.getBlock(m_cameraPosition[0], m_cameraPosition[1], m_cameraPosition[2], 0).isSolid()) {
-            plasma::Vector<3, float> fromPlayer(m_cameraPosition - m_player->m_entityData.position);
+            plasma::Vector<3, float> fromPlayer(m_cameraPosition - followBody);
             if (fromPlayer.squaredLength() > 0.0f) {
                 fromPlayer.normalize();
                 float length =
-                    m_world.rayLength(m_player->m_entityData.position, fromPlayer, CameraEscapeRayLength, true, true);
+                    m_world.rayLength(followBody, fromPlayer, CameraEscapeRayLength, true, true);
                 if (length >= 0.0f)
-                    m_cameraPosition = m_player->m_entityData.position + plasma::Vector<3, Fixed>(length * fromPlayer);
+                    m_cameraPosition = followBody + plasma::Vector<3, Fixed>(length * fromPlayer);
             }
         }
     }
@@ -15576,6 +15607,12 @@ void GameController::update(int elapsed)
     } else {
         m_playerZones.push_back(plasma::Vector<2, int>((int)m_player->m_entityData.position[0] / BlocksPerZone,
                                                        (int)m_player->m_entityData.position[1] / BlocksPerZone));
+        // Keep the death site loaded as well as the viewed player's sector.
+        if(followingAlly) {
+            const plasma::Vector<2,int> zone{int(followBody[0])/BlocksPerZone,int(followBody[1])/BlocksPerZone};
+            if(zone[0]!=m_playerZones.front()[0]||zone[1]!=m_playerZones.front()[1])
+                m_playerZones.push_back(zone);
+        }
     }
     m_zoneRequests.clear();
     m_regionRequests.clear();

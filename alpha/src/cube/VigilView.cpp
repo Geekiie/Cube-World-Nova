@@ -48,25 +48,20 @@ const char *music(const World &w,const Creature &p) {
     const auto &v=*w.m_vigil;
     const int i=where(p.m_entityData.position);
     if(!valid(i)||p.m_entityData.hp<=0)return nullptr;
-    if(i==v.localSite) {
-        if(v.localScene==5)return "dawn";
-        if(v.localScene==1||v.localScene==4||v.localScene>=6)return "reel";
-        if(v.localScene==2||v.localScene==3)return "storm";
-    }
-    const int stage=phase(v.viewPhases,i);
-    if(stage) {
+    const auto phases=w.m_client?v.viewPhases:v.phases;
+    // The entrance is part of the fight. Keep its theme running through
+    // transformations, even when several phase messages arrive together.
+    if(i==v.localSite && v.age>0 && v.localScene==5)return "dawn";
+    if(phase(phases,i) || (i==v.localSite && v.age>0 && v.localScene==1)) {
         static constexpr const char *themes[Count]={
-            "bronze",nullptr,"rime","loom","coin","font","strike","undertow",
-            "lock","flight","font",nullptr,"bronze","rime","strike","witness",
-            "pollen","bronze","wings","flight","witness",nullptr,"wings","rime",
-            nullptr,"lock",nullptr,"font","wings","strike"};
-        static constexpr const char *climax[Count]={
-            "undertow",nullptr,"strike","lock","pollen","undertow","bronze","lock",
-            "strike","rime","pollen",nullptr,"witness","flight","wings","font",
-            "undertow","strike","wings","bronze","hearth",nullptr,"flight","witness",
-            nullptr,"wings",nullptr,"coin","witness","bronze"};
-        return stage==3?"storm":stage==2?climax[i]:themes[i];
+            "oath",nullptr,"tusk","husk","prism","vesper",
+            "vow","cairn","kiln","mitre","tide",nullptr,
+            "throne","silk","iron","kin","cradle","gauntlet",
+            "spire","thunder","crown",nullptr,"pack","veil",
+            nullptr,"ember",nullptr,"lance","eclipse","waste"};
+        if(themes[i])return themes[i];
     }
+    if(i==v.localSite && v.age>0 && (v.localScene==4 || v.localScene>=6))return "reel";
     return i==1?"hearth":nullptr;
 }
 const wchar_t *verb(int t) {
@@ -163,18 +158,46 @@ bool input(GameController &g,Creature *npc,Zone::Object *o,bool down,bool was,bo
     return true;
 }
 
-bool observing(GameController &g) {
-    if(!g.m_world.m_vigil||!g.m_player||g.m_player->m_entityData.hp>0||downed::holds(*g.m_player))return false;
-    const auto &v=*g.m_world.m_vigil;
-    if(valid(v.watchingSite))return phase(v.viewPhases,v.watchingSite)!=0;
-    // The expiry signal can arrive before the first spectator receipt.
-    const auto &at=g.m_player->m_entityData.position;
-    const int i=where(at);
-    if(!phase(v.viewPhases,i))return false;
-    const float x=float(at[0]-Fixed(sites[i].x())),y=float(at[1]-Fixed(sites[i].y()-48));
-    const float reach=(i==18||i==29)?108.f:64.f;
-    return x*x+y*y<reach*reach;
+static void stopWatching(State &v) {
+    v.watchingSite=-1;v.watching=0;v.watchStep=0;
 }
+Creature *watchTarget(GameController &g,int step,int *count) {
+    if(count)*count=0;
+    if(!g.m_world.m_vigil||!g.m_player)return nullptr;
+    auto &v=*g.m_world.m_vigil;
+    // A boss phase on its own says nothing about surviving teammates.
+    // Only an addressed Observer receipt opens this view.
+    if(!valid(v.watchingSite))return nullptr;
+    if(g.m_player->m_entityData.hp>0||downed::holds(*g.m_player)||!phase(v.viewPhases,v.watchingSite)) {
+        stopWatching(v);return nullptr;
+    }
+    auto eligible=[&](const Creature *p) {
+        return p&&p!=g.m_player&&p->m_id&&p->m_id!=g.m_player->m_id&&
+               spectatorCandidate(v,*p,v.watchingSite);
+    };
+    // Keep the selected player across host refreshes and new arrivals.
+    // Never retain a creature pointer beyond the world's read lock.
+    if(!step&&!count&&v.watching)
+        if(auto *p=g.m_world.creatureByID(v.watching);eligible(p))return p;
+    Creature *first=nullptr,*last=nullptr,*current=nullptr,*previous=nullptr,*next=nullptr;
+    for(const auto &entry:g.m_world.m_creatures) {
+        auto *p=entry.second;
+        if(!eligible(p))continue;
+        if(count)++*count;
+        if(!first)first=p;
+        last=p;
+        if(entry.first==v.watching)current=p;
+        else if(entry.first<v.watching)previous=p;
+        else if(!next)next=p;
+    }
+    // The map is ordered by network id. Wrap and advance on a disconnect
+    // or death, including the case where the last survivor just disappeared.
+    auto *selected=step<0?(previous?previous:last):
+                   step==0&&current?current:(next?next:first);
+    v.watching=selected?selected->m_id:0;
+    return selected;
+}
+bool observing(GameController &g) {return watchTarget(g)!=nullptr;}
 void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
     auto &v=*g.m_world.m_vigil;
     auto &r=v.record;
@@ -234,14 +257,17 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
     }
     v.viewPhases=unsigned(e.move)|(std::uint64_t(e.depth)&0x0fffffff00000000ULL);
     if(e.reply==Receipt+Observer) {
-        v.watchingSite=phase(v.viewPhases,i)?i:-1;
-        v.watching=e.anchor;
-        if(v.watchingSite>=0) {
+        if(!e.anchor||e.anchor==p.m_id||!phase(v.viewPhases,i))stopWatching(v);
+        else {
+            if(v.watchingSite!=i)stopWatching(v);
+            v.watchingSite=i;
+            if(!v.watching)v.watching=e.anchor;
             b.hp=0;p.m_downState=downed::Out;
             v.offer=-1;v.panel=State::Closed;v.fromFire=false;
+            watchTarget(g);
         }
     } else if(valid(v.watchingSite)&&!phase(v.viewPhases,v.watchingSite)) {
-        v.watchingSite=-1;v.watching=0;
+        stopWatching(v);
     }
     if(g.m_world.m_client) {
         v.lowerCourt=(std::uint64_t(e.depth)&LowerCourtFlag)!=0;
@@ -265,6 +291,11 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
             i==0?L"Coiled Sword":i==5?L"Small Doll":i==29?L"Blood of the Dark Soul":
             (Thrones&bit(i))?L"Cinders of a Lord":L"");
     }
+    if(v.panel==State::Allotment&&v.allotPendingMs>0&&
+       (e.reply==Receipt+Failed||e.reply==Receipt+Rejected||e.reply==Receipt+Busy)) {
+        v.allotPendingMs=0;v.allotFailed=true;
+        return;
+    }
     switch(e.reply-Receipt) {
     case Rested:
         p.stopActions();b.currentAbility=AbilitySit;b.timeSinceAbility=0;b.hp=p.maxHP();b.mp=1.f;
@@ -285,12 +316,12 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
         }
         break;
     case Drank:
-        if(b.hp<=0)return;
+        if(b.hp<=0 || (e.anchor!=goods::Estus && e.anchor!=goods::Ashen))return;
         b.actionItem=Item{};b.actionItem.category=ItemCategoryConsumable;
-        v.sip=415;v.sipId=int(e.anchor);
         b.actionItem.id=e.anchor==goods::Ashen?ConsumableManaPotion:ConsumableLifePotion;
         b.actionItem.level=short(b.level);
         b.actionItem.modifier=e.anchor==goods::Ashen?0x56474632u:0x56474631u;
+        v.sip=b.actionItem.cooldown();v.sipId=int(e.anchor);
         b.currentAbility=AbilityDrink;b.timeSinceAbility=0;b.rollTime=0;
         break;
     case Dry:say(L"The flask is empty.");break;
@@ -324,8 +355,11 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
         g.m_voxelPanel->setVisible(true);g.m_inventoryNode->setVisible(true);
         break;
     case Handed:g.speakNearby(e.anchor,L"Leave it with me. You can see what it unlocks now.",true);break;
-    case Prepared:g.speakNearby(e.anchor,L"Estus "+std::to_wstring(v.carried.maximum())+
-        L"   Ashen "+std::to_wstring(v.carried.maximum(true)),true);break;
+    case Prepared:
+        if(v.panel==State::Allotment&&v.allotSmith==e.anchor) {
+            v.panel=State::Closed;v.buttons.clear();v.allotPendingMs=0;
+        }
+        break;
     case Reinforced:g.speakNearby(e.anchor,L"Take good care of it. Estus now holds "+std::to_wstring(v.carried.capacity())+L" charges.",true);break;
     case Spoken:
         g.speakNearby(e.anchor,response(i,slot(int(e.anchor)),r),true);
@@ -369,7 +403,7 @@ void view(GameController &g,int ms) {
     auto &p=*g.m_player;
     auto &action=p.m_entityData;
     const bool drinking=action.currentAbility==AbilityDrink&&
-       (action.actionItem.modifier==0x56474631u||action.actionItem.modifier==0x56474632u);
+       (flask(action.actionItem,false)||flask(action.actionItem,true));
     for(auto it=throwing.begin();it!=throwing.end();) {
         if((it->second.remaining-=ms)<=0)it=throwing.erase(it);else ++it;
     }
@@ -379,7 +413,7 @@ void view(GameController &g,int ms) {
         if(cast.age>=cast.life||cast.age>230)it=v.airborne.erase(it);
         else ++it;
     }
-    sip(p,ms,v.sip,v.sipId,v.carried.bag.strength);
+    if(!drinking)v.sip=0;
     if(action.hp>0) {
         for(auto &d:v.effects)d=(std::max)(0,d-ms);
         if(v.effects[goods::Bud]||v.effects[goods::Blossom])

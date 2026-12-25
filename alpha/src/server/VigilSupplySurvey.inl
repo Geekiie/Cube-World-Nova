@@ -143,8 +143,18 @@
             const auto particles=out.particles.size();
             const auto announced=out.scarPassages.size();
             const auto serial=v.nextShot;
+            const auto sounds=out.sounds.size();
             step(2100);
             log.check(fired&&flight()==0&&out.particles.size()>particles,0,"projectile resolved",n);
+            // The host sends a single sound for each end of the flight,
+            // independent of witnesses, hit count and spear pulses.
+            bool audible=out.sounds.size()==sounds+2;
+            if(audible) {
+                const auto &impact=out.sounds.back(),&release=*std::next(out.sounds.rbegin());
+                audible=release.volume>0 && release.pitch>0 && impact.volume>0 && impact.pitch>0;
+                if(n==goods::Bomb)audible&=release.sound==SoundFireball && impact.sound==SoundFireHit;
+            }
+            log.check(audible,0,"one release and one impact sound",n);
             auto signalled=[&](long long who) {
                 int count=0,stop=0;bool ordered=true;
                 auto msg=out.scarPassages.rbegin();

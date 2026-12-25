@@ -57,6 +57,7 @@ inline void story(World &w,Log &log,bool right,bool reload) {
         if(!zone){log.check(false,i,"zone for request",k);return;}
         Interaction q;
         q.homeRevision=Request+answer;
+        if(k==Andre&&answer>=100&&answer<200)q.pickupKey=v.party.at(p->m_id).book.bag.action;
         q.type=k>=FirstNPC&&k<=FirstNPC+6 ? InteractionTalk:InteractionUseObject;
         q.position={zone->m_position[0],zone->m_position[1],-1};
         if(k>=FirstNPC&&k<=FirstNPC+6) {
@@ -282,6 +283,29 @@ inline void story(World &w,Log &log,bool right,bool reload) {
                 const auto id=b->m_id;
                 v.party.erase(id);b->m_entityData.hp=1;step(100);
                 log.check(b->m_entityData.hp==0&&v.party.at(id).spectator==i,i,"spectator exclusion survives reconnect");
+                if(i==0) {
+                    auto *ally=player(157,72);party.push_back(ally);
+                    ally->m_entityData.position=arena;
+                    a->m_entityData.position=arena+Point(42,0,0);
+                    step(50);
+                    log.check(v.party.at(id).spectatorTarget==ally->m_id,i,"live fighter replaces bystander immediately");
+                    party.remove(ally);w.m_creatures.erase(ally->m_id);v.party.erase(ally->m_id);delete ally;
+                    step(50);
+                    const auto &viewer=v.party.at(id);
+                    const auto notice=std::find_if(out.scarPassages.rbegin(),out.scarPassages.rend(),[&](const auto &msg) {
+                        return msg.player==id&&msg.reply==Receipt+Observer;
+                    });
+                    log.check(phase(v.phases,i)&&viewer.spectator<0&&!viewer.spectatorTarget&&
+                              notice!=out.scarPassages.rend()&&!notice->anchor&&!v.fallen.count(b->m_legacySeal),
+                              i,"last fighter disconnect releases before boss grace ends");
+                    a->m_entityData.position=arena;step(50);
+                    log.check(viewer.spectator<0,i,"late arrival cannot revoke respawn");
+                    // New solo death, with the encounter still active.
+                    party.remove(a);v.party.erase(id);step(50);
+                    log.check(phase(v.phases,i)&&v.party.at(id).spectator<0&&!v.fallen.count(b->m_legacySeal),
+                              i,"solo death never enters spectator mode");
+                    party.push_front(a);
+                }
                 engage(w,i,0,out);step(80);
                 log.check(v.party.at(id).spectator==-1&&!v.fallen.count(b->m_legacySeal),i,"wipe releases spectator");
                 b->m_downState=downed::None;b->m_entityData.hp=20;step(180);
@@ -350,8 +374,12 @@ inline void story(World &w,Log &log,bool right,bool reload) {
     road(0);log.check(!lit(r,2),1,"High Wall hidden before embedding");visit(1);
     log.check(lit(r,2)&&travel(r,1,2),1,"High Wall open on embed");
     act(a,1,Andre,0,Smith);act(b,1,Shard,0,Found);
+    const auto actionBeforeSplit=v.party.at(a->m_id).book.bag.action;
+    act(b,1,Andre,101,Rejected); // No Ashen flask on this guest.
+    act(a,1,Andre,105,Rejected); // Four charges available.
     act(a,1,Andre,103,Prepared);
     log.check(v.party[a->m_id].book.charges==1&&v.party[a->m_id].book.bag.blue==3,1,"allot blue");
+    log.check(v.party.at(a->m_id).book.bag.action==actionBeforeSplit+1,1,"one committed flask allocation");
     act(a,1,Andre,101,Prepared);
     road(1);visit(2);talk(2);act(a,2,Passage+2,0,Locked);
     road(12);talk(13);act(a,13,Ritual,0,Missing);road(2);
