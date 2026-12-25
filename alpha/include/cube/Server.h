@@ -50,7 +50,7 @@ enum PacketId {
 // Seed messages also carry the host's saved town-depth overrides.
 // 2.2.40 (0x4e56000e): the world update carries the co-op concord sigil (CoopConcord.h SigilPacket) and journey
 // cues for the concord arts (WollayJourneyRules.h ConcordCircle..ConcordRiposte).
-const int ProtocolVersion = 0x4e56000e; // 2.2.20 (0x4e56000d): the revision-7 seed packet carries the world difficulty
+const int ProtocolVersion = 0x4e56000f; // Revision 7 now carries the host's reserved regions after difficulty.
 const unsigned short ServerPort = 12345;
 // Creature ids 1..10 are the players'.
 const int MaxPlayers = 10;

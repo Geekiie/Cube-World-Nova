@@ -151,7 +151,7 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
     const auto f=castList[k].form;
     const auto [cloth,metal,edge,fire]=p;
     if(k==170) {stormBird(g,jaw,b,p);return;}
-    const bool dragon=f==Form::Wyvern || f==Form::Oceiros || f==Form::Prince;
+    const bool dragon=f==Form::Wyvern || f==Form::Briarback || f==Form::Prince;
     const bool soft=f==Form::Wolf || f==Form::Hound || f==Form::Rat || f==Form::Lycan;
     const bool tiny=f==Form::Rat || f==Form::Basilisk || f==Form::Crab;
     const int length=dragon?10:tiny?6:8;
@@ -420,7 +420,7 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
 inline bool apparition(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
     const auto [cloth,metal,edge,fire]=p;
     switch(castList[k].form) {
-    case Form::Greatwood: {
+    case Form::OldRoot: {
         constexpr Ink sap=0xbd8e51,moss=0x788347,rot=0x342328,grey=0x8c8661;
         // Split trunk. Each rib beneath the hanging moss curves out of the
         // hollow and rejoins the crown at a different height and depth.
@@ -599,10 +599,31 @@ inline void stormWing(Clay &g,Pigment p) {
 }
 inline void wing(Clay &g,int k,Pigment p,int phase) {
     if(k==170) {stormWing(g,p);return;}
+    if(k==25) {
+        // Two lobes with an eyespot and an asymmetric, notched edge.
+        // The shaft is the local Y axis. The animator mirrors the joint.
+        for(int y=-11;y<=12;++y)for(int x=-12;x<=12;++x) {
+            int a=(x-3)*(x-3)*2+(y-3)*(y-3);
+            int b=(x+5)*(x+5)*2+2*y*y;
+            if(a>98 && b>85)continue;
+            const bool rim=a>79 && b>68;
+            if(rim && x<0 && (17+x-y)%5==0)continue;
+            Ink c=rim?p.edge:(a/10+x/3)%2?p.metal:p.cloth;
+            int ring=(x-4)*(x-4)+(y-6)*(y-6);
+            if(ring<=12)c=ring<=2?pearl:ring<=6?shadow:p.fire;
+            if((x+6)*(x+6)+(y-1)*(y-1)<5)c=p.fire;
+            g.put(x,y,0,c);
+        }
+        g.stroke(0,-11,0,0,-1,0,p.metal,1);
+        g.stroke(0,-2,1,7,9,1,p.edge);
+        g.stroke(0,-2,1,-8,4,1,p.edge);
+        g.stroke(0,-3,1,-8,-4,1,p.edge);
+        return;
+    }
     if(k==123) {p.metal=0xd8d8c7;p.edge=pearl;}
     const auto [cloth,metal,edge,fire]=p;
     const Form f=castList[k].form;
-    const bool feather=f==Form::Angel || f==Form::Winged || f==Form::Raven || f==Form::Pontiff;
+    const bool feather=f==Form::Angel || f==Form::Winged || f==Form::Raven || f==Form::Vey;
     const bool insect=f==Form::Fly || f==Form::Locust || f==Form::Butterfly;
     for(int n=0;n<=24;++n) {
         int leading=n<8?n:8-(n-8)/3;
@@ -625,8 +646,8 @@ inline void wing(Clay &g,int k,Pigment p,int phase) {
 inline void tail(Clay &g,int k,Pigment p) {
     const auto [cloth,metal,edge,fire]=p;
     const Form f=castList[k].form;
-    const bool bush=f==Form::Wolf || f==Form::Aldrich;
-    const bool spine=f==Form::Wyvern || f==Form::Prince || f==Form::Oceiros;
+    const bool bush=f==Form::Wolf || f==Form::Orra;
+    const bool spine=f==Form::Wyvern || f==Form::Prince || f==Form::Briarback;
     int lastX=0,lastZ=0;
     for(int y=0;y<23;++y) {
         int z=f==Form::Lizard?(y*y/52)-1:y<12?-y/5:(y-12)/3-2;
@@ -649,6 +670,14 @@ inline void tail(Clay &g,int k,Pigment p) {
             if(y<10)g.put(x,9-y,top+1,metal);
         } else if(y%4==1 && !spine)g.stroke(x,11-y,z+w,x,9-y,z+w+2,edge);
         if(bush)g.block(x-w,11-y,z-w-1,x+w,11-y,z-w,f==Form::Wolf?edge:metal);
+        if(f==Form::Orra || k==28 || k==135) {
+            // A ribbon fin follows the bent spine, with a contrasting
+            // luminous margin and larger terminal fan for Nightfin.
+            const int height=f==Form::Orra?3+(y/3)%2:y<14?2:(y-12)/2+1;
+            g.block(x,11-y,z+w,x,11-y,z+w+height,y%3?metal:edge);
+            g.put(x,11-y,z+w+height,fire);
+            if(y%4==2)g.put(x+w,11-y,z,fire);
+        }
         if(f==Form::Prince && y%3==2)g.put(x,11-y,z+w+1,fire);
     }
 }

@@ -22,8 +22,8 @@ constexpr int Spacing = 6200;               // and this far apart within it
 constexpr int Reach = 400;                  // widest belt half-width any reader blends over
 constexpr int MeadowReach = 3300;           // countries this near the first town are ordinary
 
-struct Site { int x, y; unsigned key; Biome biome; };
-struct Near { int count; Biome biome[3]; unsigned key[3]; int gap[3]; };
+struct Site { int x, y; unsigned key; Biome biome; WildForm wild; };
+struct Near { int count; Biome biome[3]; unsigned key[3]; int gap[3]; WildForm wild[3]; };
 
 inline Biome kindOf(unsigned key) { const unsigned slot = (key >> 20) & 7u; return slot < 4 ? Biome(slot + 1) : Native; }
 
@@ -45,6 +45,14 @@ inline int sitesOf(unsigned seed, int cx, int cy, Site *out) {
         out[n].x = x; out[n].y = y;
         out[n].key = landHash(k ^ 0x434e5452u, cx, cy) | 1u;
         out[n].biome = kindOf(out[n].key);
+        out[n].wild = out[n].biome==Native
+            ? wildHabitat(out[n].key,x,y,landHash(out[n].key^0x7421cddbu,cx,cy)) : WildForm::None;
+        // A country mixed into a column is at most sqrt(2)*(CellSize-Margin)
+        // from its warped location, plus twice Reach. Allow 1920 per warp
+        // axis and an extra zone. Suppress the *whole* country if its support
+        // can reach a legacy region, avoiding rectangular seams in old saves.
+        if(out[n].wild!=WildForm::None && !frontier::available(x,y,23200))
+            out[n].wild=WildForm::None;
         ++n;
     }
     return n;
@@ -70,6 +78,9 @@ inline void warp(unsigned seed, int x, int y, int &wx, int &wy) {
 inline Near nearestRaw(unsigned seed, int x, int y) {
     struct Block3 { bool used = false; unsigned seed = 0; int cx = 0, cy = 0, n = 0; Site site[27]; };
     thread_local Block3 cache;
+    thread_local unsigned revision=0;
+    const unsigned current=frontier::epoch();
+    if(revision!=current){cache.used=false;revision=current;}
     int wx, wy;
     warp(seed, x, y, wx, wy);
     const int cx = floorLand(wx, CellSize), cy = floorLand(wy, CellSize);
@@ -99,6 +110,7 @@ inline Near nearestRaw(unsigned seed, int x, int y) {
         if (gap >= Reach) break;
         out.biome[out.count] = cache.site[index[k]].biome;
         out.key[out.count] = cache.site[index[k]].key;
+        out.wild[out.count] = cache.site[index[k]].wild;
         out.gap[out.count++] = gap;
     }
     return out;
@@ -134,9 +146,14 @@ inline Near nearest(unsigned seed, int x, int y) {
     struct Memo { bool used = false; unsigned seed = 0; int x = 0, y = 0; Near n; };
     thread_local Memo memo[4];
     thread_local unsigned next = 0;
+    thread_local unsigned revision=0;
+    const unsigned current=frontier::epoch();
+    if(revision!=current){for(auto &m:memo)m.used=false;revision=current;}
     for (const auto &m : memo) if (m.used && m.seed == seed && m.x == x && m.y == y) return m.n;
     Near n = nearestRaw(seed, x, y);
-    for (int i = 0; i < n.count; ++i) if (meadow(seed, n.key[i])) n.biome[i] = Native;
+    for (int i = 0; i < n.count; ++i) {
+        if (meadow(seed, n.key[i])) { n.biome[i] = Native; n.wild[i] = WildForm::None; }
+    }
     Memo &slot = memo[next++ & 3u];
     slot.used = true; slot.seed = seed; slot.x = x; slot.y = y; slot.n = n;
     return n;

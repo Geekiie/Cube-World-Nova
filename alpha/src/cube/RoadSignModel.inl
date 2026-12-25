@@ -45,6 +45,11 @@ inline std::wstring armText(World &w, const Arm &arm) {
 struct Model {
     int x = 0, y = 0, z = 0;
     std::unique_ptr<Sprite> post;
+    std::unique_ptr<Sprite> swallow;
+    float bearing = 0;
+    std::unique_ptr<Sprite> pennant;
+    float direction = 0;
+    int cap = PostHeight;
     std::unique_ptr<Sprite> boards[MaximumArms];
     float dx[MaximumArms] = {}, dy[MaximumArms] = {};
     int count = 0;
@@ -82,18 +87,90 @@ inline std::unique_ptr<Sprite> board(IDirect3DDevice9 *device, const std::wstrin
     return sprite;
 }
 
+// The pin and the bird turn together. The forked tail trails behind -X.
+inline std::unique_ptr<Sprite> swallow(IDirect3DDevice9 *device) {
+    using Color = plasma::Vector<3, unsigned char>;
+    const Color brass(182, 128, 56), polish(237, 192, 93), dark(96, 66, 39), green(74, 127, 113);
+    auto bird = std::make_unique<Sprite>(device, false);
+    bird->resize(17, 11, 9);
+    for (int z = 0; z <= 3; ++z) bird->voxel(8, 5, z) = dark;
+    for (int y = 4; y <= 6; ++y) for (int x = 7; x <= 9; ++x)
+        bird->voxel(x, y, 0) = brass;
+    for (int x = 4; x <= 13; ++x) {
+        const int width = x < 6 ? 0 : 1;
+        for (int y = 5-width; y <= 5+width; ++y) {
+            bird->voxel(x, y, 4) = brass;
+            if (width) bird->voxel(x, y, 5) = y == 5 ? polish : brass;
+            if (x >= 11) bird->voxel(x, y, 6) = brass;
+        }
+    }
+    for (int side : {-1, 1}) {
+        for (int x = 0; x <= 6; ++x) {
+            const int y = 5 + side * (1 + (6-x)/3);
+            bird->voxel(x, y, 4) = x ? brass : polish;
+            if (x % 3 == 0) bird->voxel(x, y-side, 4) = brass;
+        }
+        for (int i = 1; i <= 5; ++i) {
+            const int y = 5 + side*i;
+            for (int x = 6-i; x <= 12-2*i; ++x) {
+                bird->voxel(x, y, 4+i/2) = x == 12-2*i ? polish : green;
+                if (i % 2 == 0) bird->voxel(x, y, 3+i/2) = brass;
+            }
+        }
+        bird->voxel(13, 5+side, 6) = dark;
+        // A stamped three-point crown below the wing.
+        for (int x = 9; x <= 13; ++x) {
+            bird->voxel(x, 5+side, 3) = dark;
+            bird->voxel(x, 5+side, 4) = x%2 ? polish : dark;
+        }
+    }
+    for (int x = 11; x <= 14; ++x) bird->voxel(x, 5, 7) = polish;
+    for (int x = 14; x <= 16; ++x) bird->voxel(x, 5, 6) = polish;
+    bird->updateMesh();
+    return bird;
+}
+
+// A short iron stay holds the silk taut over the town arms, keeping
+// their lettering and the sightline of the carter below clear.
+inline std::unique_ptr<Sprite> pennant(IDirect3DDevice9 *device) {
+    using Color = plasma::Vector<3, unsigned char>;
+    auto flag = std::make_unique<Sprite>(device, false);
+    flag->resize(17, 2, 7);
+    for (int y = 0; y < 2; ++y) for (int z = 0; z < 7; ++z) {
+        const int side = std::abs(z - 3);
+        for (int x = 0; x < 17 - side*3; ++x) {
+            const bool diamond = std::abs(x - 5) + side == 2;
+            flag->voxel(x, y, z) = x == 0 ? Color(95, 76, 59) :
+                diamond ? Color(244, 210, 140) : z == 0 || z == 6 ? Color(135, 40, 28) :
+                Color(185 + x%4*4, 61 + y*6, 44);
+        }
+    }
+    flag->updateMesh();
+    return flag;
+}
+
 inline std::unique_ptr<Model> build(World &w, IDirect3DDevice9 *device, const Post &p) {
     using Color = plasma::Vector<3, unsigned char>;
     auto model = std::make_unique<Model>();
     model->x = p.x; model->y = p.y; model->z = p.z; model->count = p.count;
     const unsigned grain = wollay::landHash(unsigned(w.m_generationSeed) ^ 0x5349474eu, p.x, p.y);
+    const auto nearby = ::cube::roadsign::landmark(w, p);
+    if (nearby.site >= 0) {
+        model->pennant = pennant(device);
+        model->direction = nearby.angle;
+        model->cap += BoardStep;
+    }
     model->post = std::make_unique<Sprite>(device, false);
-    model->post->resize(PostWidth + 2, PostWidth + 2, PostHeight + 2);
-    for (int z = 0; z < PostHeight; ++z) for (int x = 1; x <= PostWidth; ++x) for (int y = 1; y <= PostWidth; ++y)
+    model->post->resize(PostWidth + 2, PostWidth + 2, model->cap + 2);
+    for (int z = 0; z < model->cap; ++z) for (int x = 1; x <= PostWidth; ++x) for (int y = 1; y <= PostWidth; ++y)
         model->post->voxel(x, y, z) = Color(92 + (z / 5 % 2) * 6, 66 + (z / 7 % 2) * 4, 40);
     for (int x = 0; x < PostWidth + 2; ++x) for (int y = 0; y < PostWidth + 2; ++y)
-        for (int z = PostHeight; z < PostHeight + 2; ++z) model->post->voxel(x, y, z) = Color(72, 52, 33);
+        for (int z = model->cap; z < model->cap + 2; ++z) model->post->voxel(x, y, z) = Color(72, 52, 33);
     model->post->updateMesh();
+    if (!p.guild && crown_trail::marked(unsigned(w.m_generationSeed), p.x, p.y)) {
+        model->swallow = swallow(device);
+        model->bearing = float(crown_trail::heading(p.x, p.y));
+    }
     for (int i = 0; i < p.count && i < MaximumArms; ++i) {
         model->boards[i] = p.guild ? board(device, L"GUILD " + blocks(p.arms[i].distance), grain * 2654435761u + unsigned(i), true)
                                    : board(device, armText(w, p.arms[i]), grain * 2654435761u + unsigned(i));
@@ -128,7 +205,11 @@ inline void draw(GameController &g, const plasma::Matrix<float> &view, const pla
     }
     static int seed = 0;
     static std::string name;
-    if (seed != w.m_generationSeed || name != w.getName()) { cache.clear(); seed = w.m_generationSeed; name = w.getName(); }
+    static unsigned revision = 0;
+    const unsigned current = frontier::epoch();
+    if (seed != w.m_generationSeed || name != w.getName() || revision != current) {
+        cache.clear(); seed = w.m_generationSeed; name = w.getName(); revision = current;
+    }
     const auto &eye = g.m_cameraPosition;
     const int cx = int(eye[0]) / 256, cy = int(eye[1]) / 256;
     bool built = false;
@@ -159,6 +240,26 @@ inline void draw(GameController &g, const plasma::Matrix<float> &view, const pla
             pose.translate(-(PostWidth + 2) * .5f, -(PostWidth + 2) * .5f, 0.f);
             g.m_shader->setMatrices(pose, view, projection);
             m.post->draw();
+            if (m.pennant) {
+                plasma::Matrix<float> flag;
+                flag.identity();
+                flag.translate(baseX, baseY, baseZ);
+                flag.rotateZ(m.direction * 57.29578f * turnSense());
+                flag.scale(Voxel, Voxel, Voxel);
+                flag.translate(PostWidth * .5f, -1.f, float(PostHeight));
+                g.m_shader->setMatrices(flag, view, projection);
+                m.pennant->draw();
+            }
+            if (m.swallow) {
+                plasma::Matrix<float> vane;
+                vane.identity();
+                vane.translate(baseX, baseY, baseZ);
+                vane.rotateZ(m.bearing * 57.29578f * turnSense());
+                vane.scale(Voxel, Voxel, Voxel);
+                vane.translate(-8.5f, -5.5f, float(m.cap + 2));
+                g.m_shader->setMatrices(vane, view, projection);
+                m.swallow->draw();
+            }
             for (int a = 0; a < m.count; ++a) {
                 if (!m.boards[a]) continue;
                 const float degrees = std::atan2(m.dy[a], m.dx[a]) * 57.29578f * turnSense();

@@ -164,7 +164,7 @@ void Plan::shrineFurniture() {
         const auto start=runs.size(),firstWick=wicks.size();
         const auto q=throne(k);
         const int x=q.x,y=q.y-5,z=throneRise(k);
-        // Wolf relief and matched blades, a slim gold reliquary,
+        // Pine Wolf relief and matched blades, a slim gold reliquary,
         // a giant's iron seat, then the towering empty high throne.
         const int w=k==2||k==3?5:4,h=k==3?26:k==2?18:k==1?16:12;
         const RGB body=k==1?glaze(p.wall,brass):k==2?basalt:k==3?glaze(p.wall,ash):p.rock;

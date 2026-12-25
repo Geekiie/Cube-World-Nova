@@ -526,7 +526,7 @@ void Plan::lateMasonry() {
         build.tipped(-131,-125,36,65,49,true);
         break;
     case 21: {
-        // Northern cliff and the half-ruined Millwood tower. Upper
+        // Northern cliff and the half-ruined MillGuard tower. Upper
         // landing turns into the tower, lower steps keep to the cliff.
         build.fan(255,130,41,39,6,true,true);
         build.fan(220,190,23,18,-4,true);
@@ -692,7 +692,7 @@ void Plan::lateMasonry() {
         build.run(L::Chantry,7,25,{{-108,-148},{-151,-138},F});
         build.run(L::Arcade,7,29,{{-193,-259},{-219,-223},{-200,-185},F},1);
         build.run(L::Balcony,7,3,{{-193,-259},{-99,-266},{-76,-317}});
-        // Leave the actual Midir crossing at (-32,12) clear. Its
+        // Leave the actual Nightfin crossing at (-32,12) clear. Its
         // eastern abutment gives way into the arched sanctuary windows.
         for(int k=0;k<4;++k) {
             int y=-79+k*18;

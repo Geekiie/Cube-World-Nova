@@ -1,3 +1,5 @@
+#include "cube/VigilRuntime.h"
+#include "cube/WickRuntime.h"
 #include "cube/WollayAtlas.h"
 #include "cube/MineCorner.h"
 #include "cube/GameController.h"
@@ -158,7 +160,7 @@ bool updateMap(GameController &g)
     const bool pencilPressed=controls::takeMapPencil();
     // An arch or a hole in a roof is part of the same walk. Keep this
     // chart even for the frame in which the next district is streaming.
-    const bool campaign=bool(g.m_world.m_vigil);
+    const bool campaign=g.m_player && (vigil::inside(g.m_world,g.m_player->m_entityData.position) || wick::inside(g.m_world,g.m_player->m_entityData.position));
     if(!g.m_player || !g.m_player->m_playerData || !g.m_world.m_localPlayer ||
        (g.m_world.getName().empty() && !g.m_connected)) return campaign;
     const auto &p=g.m_player->m_entityData.position;
@@ -381,7 +383,7 @@ void chartSigns(GameController &g,float zoom,float tilt,float px,float py,bool l
 void paintMap(GameController &g,bool large)
 {
     if(!g.m_player || !g.m_player->m_playerData || !g.m_world.m_localPlayer) return;
-    const bool campaign=bool(g.m_world.m_vigil);
+    const bool campaign=g.m_player && (vigil::inside(g.m_world,g.m_player->m_entityData.position) || wick::inside(g.m_world,g.m_player->m_entityData.position));
     auto &maps=g.m_player->m_playerData->atlas;
     const auto realm=worldKey(g);
     auto it=maps.find(realm);
@@ -611,9 +613,13 @@ void paintMap(GameController &g,bool large)
         auto *fonts=g.m_engine->getFontEngine();
         std::wstring title=L"Underground map";
         if(campaign) {
-            const int site=vigil::district(int(p[0])/256,int(p[1])/256);
+            const int site=g.m_world.m_vigil?vigil::district(int(p[0])/256,int(p[1])/256):-1;
+            const int valley=g.m_world.m_wick?wick::where(p):-1;
             if(unsigned(site)<vigil::Count) {
                 const std::string name=vigil::sites[site].name;
+                title.assign(name.begin(),name.end());
+            } else if(wick::valid(valley)) {
+                const std::string name=wick::sites[valley].name;
                 title.assign(name.begin(),name.end());
             } else title=L"Map";
         }

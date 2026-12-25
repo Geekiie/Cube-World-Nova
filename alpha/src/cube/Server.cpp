@@ -1,4 +1,5 @@
 #include "cube/SessionClock.h"
+#include "cube/Frontier.h"
 #include "cube/WollayScar.h"
 #include "cube/WorldDifficulty.h"
 #include "cube/WollayCaves.h"
@@ -18,6 +19,9 @@
 #include "cube/PartyDowned.h"
 #include "cube/SmokeCover.h"
 #include "cube/VigilCombat.h"
+#include "cube/WickRuntime.h"
+#include "cube/WickCombat.h"
+#include "cube/WickRoster.h"
 #include "cube/VigilDelivery.h"
 #include "cube/BuffPacket.h"
 #include "cube/BulletPacket.h"
@@ -472,11 +476,14 @@ void Server::start()
                 for (int k=0;k<3;++k) layout.write(&world->m_arrivalPosition[k].raw,sizeof(long long));
             if (packetId==PacketCompactSeed) layout.write(&world->m_obstructedLegacyRoad,sizeof(int));
             // Revision 7 (new in this protocol version) also carries the world's archival-story choice.
-            const int archivalStories=vigil::active(*world)?2:world->m_archivalStories?1:0;
+            const int archivalStories=wick::standalone()?3:world->m_archivalStories?1:0;
             if (packetId==PacketPolishSeed) layout.write(&archivalStories,sizeof(int));
             // 2.2.20 (protocol 0x4e56000d): and the world's difficulty (WorldDifficulty.h), the host's.
             const int worldDifficulty=difficulty::level();
-            if (packetId==PacketPolishSeed) layout.write(&worldDifficulty,sizeof(int));
+            if (packetId==PacketPolishSeed) {
+                layout.write(&worldDifficulty,sizeof(int));
+                frontier::writeRegions(layout,world->m_legacyFrontierRegions);
+            }
             world->leaveRegions();
             for (int sent = 0; sent < layout.size();) {
                 int n = send(client, layout.data() + sent, layout.size() - sent, 0);
@@ -526,9 +533,9 @@ void Server::start()
                         world->leaveRegions();
                         readEntityData(data, entityData);
                         world->enterRegions();
-                        if(world->m_vigil) {
+                        if(world->m_vigil || world->m_wick) {
                             entityData.hostilityType=HostilityPlayer;
-                            if(vigil::marked(entityData.questZone[2]))entityData.questZone={0,0,0};
+                            if(vigil::marked(entityData.questZone[2])||wick::marked(entityData.questZone[2]))entityData.questZone={0,0,0};
                         }
                         world->creatureByID(creatureId)->m_entityData = entityData;
                         legacy::lockPosition(*world,*world->creatureByID(creatureId));
@@ -597,15 +604,15 @@ void Server::start()
                         const bool known=hit.hitType==HitTypeDamage || hit.hitType==HitTypeBlock ||
                             hit.hitType==HitTypeDodge || hit.hitType==HitTypeMiss ||
                             hit.hitType==HitTypeMana || hit.hitType==HitTypeTameness;
-                        const bool authorized=!world->m_vigil || (from && to && owner && known &&
-                            (!vigil::marked(to->m_entityData.questZone[2]) ||
+                        const bool authorized=(!world->m_vigil&&!world->m_wick) || (from && to && owner && known &&
+                            ((!vigil::marked(to->m_entityData.questZone[2]) && !wick::marked(to->m_entityData.questZone[2])) ||
                              (hit.damage>=0.f && (hit.damage==0.f || hit.hitType!=HitTypeTameness))) &&
                             !(to!=owner && to->m_entityData.hostilityType==HostilityPlayer && hit.hitType==HitTypeDamage && hit.damage>0.f) &&
                             (hit.attackerId==creatureId || hit.attackerId==owner->m_petId ||
                              hit.attackerId==owner->m_companionId) && std::isfinite(hit.damage));
                         if (authorized && !(from && to && from->m_entityData.hostilityType==HostilityPlayer &&
                               to->m_entityData.hostilityType==HostilityPlayer && hit.attackerId!=creatureId)) {
-                            if(world->m_vigil) {
+                            if(world->m_vigil || world->m_wick) {
                                 if(from==owner && vigil::contact(*world,hit))
                                     casts.receive(hit,*owner,session_clock::milliseconds());
                                 else vigil::affinity::takeHand(hit);
@@ -622,7 +629,7 @@ void Server::start()
                             continue;
                         }
                         world->enterRegions();
-                        if(world->m_vigil) {
+                        if(world->m_vigil || world->m_wick) {
                             auto *owner=world->creatureByID(creatureId);
                             if(!owner || (buff.sourceId!=creatureId && buff.sourceId!=owner->m_petId &&
                                 buff.sourceId!=owner->m_companionId)) { world->leaveRegions();break; }
@@ -643,7 +650,7 @@ void Server::start()
                             continue;
                         }
                         world->enterRegions();
-                        if(world->m_vigil && projectile.ownerId!=creatureId) {
+                        if((world->m_vigil||world->m_wick) && projectile.ownerId!=creatureId) {
                             world->leaveRegions();break;
                         }
                         if(world->m_vigil && projectile.projectileType==ProjectileMagic)
@@ -933,7 +940,7 @@ void Server::start()
                 if (connections[slot]) {
                     nova::detach(connections[slot]->socket);
                     closesocket(connections[slot]->socket);
-                    if(world->m_vigil) {
+                    if(world->m_vigil || world->m_wick) {
                         const auto *p=world->creatureByID(creatureId);
                         const auto owned=[&](long long id) {
                             return id && (id==creatureId || (p && (id==p->m_companionId || id==p->m_petId)));
@@ -941,7 +948,8 @@ void Server::start()
                         m_hits.remove_if([&](const auto &h){return owned(h.attackerId);});
                         m_buffs.remove_if([&](const auto &b){return owned(b.sourceId);});
                         m_projectiles.remove_if([&](const auto &b){return owned(b.ownerId);});
-                        vigil::departed(*world,creatureId);
+                        if(world->m_vigil)vigil::departed(*world,creatureId);
+                        if(world->m_wick)wick::departed(*world,creatureId);
                     }
                     delete world->m_creatures[creatureId];
                     world->m_creatures.erase(creatureId);

@@ -1,6 +1,8 @@
 #include "Nova.h"
 // Database wraps SQLite storage and compressed, scrambled binary values.
 #include "cube/Database.h"
+#include "cube/Frontier.h"
+#include <filesystem>
 #include "cube/WorldCard.h"
 #include <memory>
 #include <limits>
@@ -350,6 +352,30 @@ bool world_card::savedLayout(const std::string &path,Layout &layout)
     return found;
 }
 
+namespace {
+// A session could end before the first pickup or boss kill. An arrival
+// receipt or terrain edit may be the only evidence of the older geography.
+// Ordinary districts share the terrain key family but carry their own
+// generator marker. Freeze the choice even if a receipt is later cleared.
+bool rememberFormerAtlas(sqlite3 *db)
+{
+    constexpr const char *sql=
+        "SELECT CASE WHEN EXISTS(SELECT 1 FROM blobs WHERE key IN "
+        "('nova/frontier/first-regions/v1','nova/frontier/former-atlas/v1','nova/ranges/1')) THEN 0 "
+        "ELSE EXISTS(SELECT 1 FROM blobs WHERE key='nova/ash/2' OR key GLOB 'nova/ash/terrain3/arrived/?*' "
+        "OR key GLOB 'nova/ash/terrain3/[0-9]*_[0-9]*' OR key GLOB 'nova/ash/2/visitors/?*') END";
+    sqlite3_stmt *q=nullptr;
+    if(sqlite3_prepare_v2(db,sql,-1,&q,nullptr)!=SQLITE_OK)return false;
+    const bool ok=sqlite3_step(q)==SQLITE_ROW;
+    const bool old=ok && sqlite3_column_int(q,0)!=0;
+    if(sqlite3_finalize(q)!=SQLITE_OK || !ok)return false;
+    if(!old)return true;
+    return sqlite3_exec(db,"INSERT OR IGNORE INTO blobs SELECT 'nova/frontier/former-atlas/v1',X'01' "
+        "WHERE NOT EXISTS(SELECT 1 FROM blobs WHERE key IN ('nova/frontier/first-regions/v1','nova/ranges/1'))",
+        nullptr,nullptr,nullptr)==SQLITE_OK;
+}
+}
+
 bool Database::openWorld(const std::string &path, bool &hasMarketWard, bool &compactSettlements, bool &livingGeography)
 {
     close();
@@ -373,13 +399,18 @@ bool Database::openWorld(const std::string &path, bool &hasMarketWard, bool &com
             sqlite3_finalize(query);
             return result == SQLITE_DONE || hasMarketWard;
         };
-        if (readLayout())
-            return true;
+        if (readLayout()) {
+            if(rememberFormerAtlas(m_db))return true;
+            std::cerr << "Could not read saved geography in " << path << std::endl;
+            close();
+            return false;
+        }
         // The schema and its generator marker must become visible together, including after an interrupted first run.
         if (sqlite3_exec(m_db, "BEGIN IMMEDIATE;"
                                "CREATE TABLE blobs(key TEXT PRIMARY KEY, value BLOB);"
                                "INSERT INTO blobs VALUES('nova/living-world/layout', X'04');"
                                "INSERT INTO blobs VALUES('nova/living-world/market-territories', X'07');"
+                               "INSERT INTO blobs VALUES('nova/frontier/first-regions/v1', X'00000000ffffffff');"
                                "COMMIT;", nullptr, nullptr, nullptr) != SQLITE_OK)
             sqlite3_exec(m_db, "ROLLBACK", nullptr, nullptr, nullptr);
         if (readLayout())
@@ -400,6 +431,74 @@ bool readTownCoordinate(std::string_view &text, char separator, int &x, int &y)
     if (second.ec != std::errc{}) return false;
     text.remove_prefix(second.ptr - start);
     return x >= 0 && y >= 0;
+}
+
+// Only coordinates leave this query. Never copy a character, map image,
+// endpoint, mission payload, or point of interest into the migration list.
+bool collectFrontier(sqlite3 *db,bool chart,int seed,int generationSeed,std::set<int> &reserved)
+{
+    const char *sql=chart?
+        "SELECT key FROM blobs WHERE key GLOB 'land[0-9]*' OR key GLOB 'reg[0-9]*' OR "
+        "key GLOB 'nova/charts/v1/*/local/land[0-9]*' OR key GLOB 'nova/charts/v1/*/local/reg[0-9]*' OR "
+        "key GLOB 'nova/charts/v1/*/local/footsteps/[0-9]*' OR key GLOB 'novaSurvey2_*' OR "
+        "key GLOB 'wollay1tile[0-9]*' OR key GLOB 'tile[0-9]*'":
+        "SELECT key FROM blobs WHERE key GLOB 'zone[0-9]*' OR key GLOB 'mission[0-9]*' OR "
+        "key GLOB 'monster[0-9]*' OR key GLOB 'nova/town-depths/v1/*' OR key GLOB 'nova/town-depths/cache/*' OR "
+        "key GLOB 'ward/forge/*' OR key GLOB 'nova/living-world/watching-stone/*'";
+    const std::string local="/"+std::to_string(seed)+"/local/";
+    const std::string survey="novaSurvey2_"+std::to_string(generationSeed)+"_";
+    sqlite3_stmt *stmt=nullptr;
+    if(sqlite3_prepare_v2(db,sql,-1,&stmt,nullptr)!=SQLITE_OK)return false;
+    int rc;
+    while((rc=sqlite3_step(stmt))==SQLITE_ROW) {
+        const char *name=reinterpret_cast<const char*>(sqlite3_column_text(stmt,0));
+        if(!name)break;
+        std::string_view key(name);
+        int stride=1;
+        char separator='_';
+        if(chart) {
+            if(key.substr(0,15)=="nova/charts/v1/") {
+                const auto at=key.find(local);
+                if(at==std::string_view::npos)continue;
+                key.remove_prefix(at+local.size());
+            }
+            if(key.substr(0,4)=="land")key.remove_prefix(4);
+            else if(key.substr(0,3)=="reg")key.remove_prefix(3);
+            else {
+                // Footsteps can be the only trace of a distant vista. The
+                // older shared chart also falls back to unscoped tile keys.
+                stride=ZonesPerRegion;
+                if(key.substr(0,survey.size())==survey)key.remove_prefix(survey.size());
+                else if(key.substr(0,sizeof("footsteps/")-1)=="footsteps/")key.remove_prefix(sizeof("footsteps/")-1);
+                else if(key.substr(0,sizeof("wollay1tile")-1)=="wollay1tile")key.remove_prefix(sizeof("wollay1tile")-1);
+                else if(key.substr(0,4)=="tile")key.remove_prefix(4);
+                else continue;
+            }
+        } else if(key.substr(0,4)=="zone") {
+            key.remove_prefix(4);stride=ZonesPerRegion;
+        } else if(key.substr(0,7)=="mission" || key.substr(0,7)=="monster") {
+            key.remove_prefix(7);stride=SceneryRecordsPerRegionAxis;
+        } else if(key.substr(0,sizeof("nova/living-world/watching-stone/")-1)=="nova/living-world/watching-stone/") {
+            key.remove_prefix(sizeof("nova/living-world/watching-stone/")-1);
+            stride=ZonesPerRegion;
+        } else {
+            if(key.substr(0,sizeof("ward/forge/")-1)=="ward/forge/") {
+                key.remove_prefix(sizeof("ward/forge/")-1);
+                constexpr std::string_view suffix="/finished";
+                if(key.size()>=suffix.size() && key.substr(key.size()-suffix.size())==suffix)
+                    key.remove_suffix(suffix.size());
+            } else if(key.substr(0,sizeof("nova/town-depths/cache/")-1)=="nova/town-depths/cache/") {
+                key.remove_prefix(sizeof("nova/town-depths/cache/")-1);
+            } else key.remove_prefix(sizeof("nova/town-depths/v1/")-1);
+            separator='/';stride=BlocksPerRegion;
+        }
+        int x=0,y=0;
+        if(!readTownCoordinate(key,separator,x,y) || !key.empty() ||
+           x/stride>=RegionsPerWorld || y/stride>=RegionsPerWorld)break;
+        reserved.insert(frontier::index(x/stride,y/stride));
+    }
+    const int finish=sqlite3_finalize(stmt);
+    return rc==SQLITE_DONE && finish==SQLITE_OK;
 }
 
 bool collectOldTownDepths(sqlite3 *db, std::vector<int> &records)
@@ -450,6 +549,62 @@ bool collectOldTownDepths(sqlite3 *db, std::vector<int> &records)
     records.assign(old.begin(), old.end());
     return true;
 }
+}
+
+// One immutable list per save. New schemas have the empty record already.
+// Older servers kept whole-region snapshots even for unmodified zones. Add
+// independent edits and the matching local chart in case the host crashed
+// before its next population checkpoint. Guests always take the host's list.
+bool Database::loadFrontierRegions(const std::string &chart,int seed,int generationSeed,std::vector<int> &regions)
+{
+    static constexpr const char *key="nova/frontier/first-regions/v1";
+    auto check=[](const std::vector<int> &rows) {
+        unsigned h=~unsigned(rows.size());
+        for(int id:rows)h=(h^unsigned(id))*16777619u;
+        return h;
+    };
+    std::vector<int> ids;
+    const bool ok=writeAtomically([&] {
+        BytesIO data;
+        bool found=false;
+        if(!readOptional(key,data,found))return false;
+        if(found) {
+            int n;
+            if(!data.take(n) || n<0 || n>frontier::RegionCount || data.size()!=int(sizeof(int))*(n+2))return false;
+            ids.resize(n);
+            if(n)data.read(ids.data(),n*sizeof(int));
+            unsigned checksum;
+            return data.take(checksum) && checksum==check(ids) && frontier::valid(ids);
+        }
+        std::set<int> reserved;
+        if(!collectFrontier(m_db,false,seed,generationSeed,reserved))return false;
+        // Recover guild errands and hires recorded before their home region
+        // had a chance to write a population snapshot.
+        std::vector<int> towns;
+        if(!collectOldTownDepths(m_db,towns))return false;
+        for(int t:towns)reserved.insert(frontier::index(t/TownRecordsPerAxis/SceneryRecordsPerRegionAxis,
+                                                        t%TownRecordsPerAxis/SceneryRecordsPerRegionAxis));
+        std::error_code err;
+        const bool exists=std::filesystem::exists(std::filesystem::u8path(chart),err);
+        if(err)return false;
+        if(exists) {
+            sqlite3 *view=nullptr;
+            const bool opened=sqlite3_open_v2(chart.c_str(),&view,SQLITE_OPEN_READONLY,nullptr)==SQLITE_OK;
+            if(opened)sqlite3_busy_timeout(view,3000);
+            const bool read=opened && collectFrontier(view,true,seed,generationSeed,reserved);
+            if(view)sqlite3_close(view);
+            if(!read)return false;
+        }
+        ids.assign(reserved.begin(),reserved.end());
+        const int n=int(ids.size());
+        const unsigned checksum=check(ids);
+        data.write(&n,sizeof(n));
+        if(n)data.write(ids.data(),n*sizeof(int));
+        data.write(&checksum,sizeof(checksum));
+        return write(key,data);
+    });
+    if(ok)regions.swap(ids);
+    return ok;
 }
 
 // Freeze only once, before any variable-depth zone or guild changes can enter the save.

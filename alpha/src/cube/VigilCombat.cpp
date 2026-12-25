@@ -523,7 +523,7 @@ void Fight::idle(World &w,Creature &c,ServerUpdates &out,int ms,bool occupied) {
         c.m_buffs.remove_if([](const auto &b){return b.type==BuffPoisoned;});
         e.hp=share*c.maxHP();
         if(boss) {
-            if(site==2)vordtArrival(w.m_vigil->record,false);
+            if(site==2)tundraArrival(w.m_vigil->record,false);
             engage(w,site,0,out);
             if(site==3)e.origin[2]=Fixed(sites[3].z);
             e.hp=c.maxHP();
@@ -1237,7 +1237,7 @@ void Fight::proceed(World &w,Creature &c,Creature &target,ServerUpdates &out,int
                 sound(out,e.position,move==Rise?SoundCharge2:SoundBulwark,.69f,.7f);
             }
         } else if(move==Slip && id==182 && passed(wind/2)) {
-            // Kirk's thorned roll has a single contact, never a hit on
+            // Jory's thorned roll has a single contact, never a hit on
             // every movement step or on the far side of a wall.
             for(auto traveler:w.m_fieldTravelers) {
                 auto *p=w.creatureByID(traveler);
@@ -1434,7 +1434,7 @@ bool Fight::Update(Creature *actor,World *world,int dt,ServerUpdates *updates) {
         return true;
     }
     if(id==48) {
-        // An Undead Hunter Charm closes the Mimic back into a chest.
+        // An Hush Charm closes the Treasure Maw back into a chest.
         // Wounds end its sleep. Otherwise it wakes on the host timer.
         const auto &map=w.m_vigil->ailments;
         const auto it=map.find(c.m_id);
@@ -1641,7 +1641,7 @@ Creature *relay(World &w,Creature &body,Creature *attacker,HitPacket &hit,Server
        !lead->canBeDamaged() || !lead->m_entityData.speechExpression ||
        body.m_entityData.speechExpression!=lead->m_entityData.speechExpression ||
        !fight::allotted(k,lead->m_entityData.speechExpression))return nullptr;
-    // The red light marks the Deacon bearing the soul. Deflecting a blow
+    // The red light marks the Choir Singer bearing the soul. Deflecting a blow
     // onto a projected image disperses it but barely wounds the caster.
     const bool lit=k>=163 && k<=165 && lead->m_entityData.speechExpression==1 &&
         fight::redMantle(w)==k;

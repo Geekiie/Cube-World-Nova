@@ -334,7 +334,8 @@ public:
     bool worldChangePending() const;
     void changeWorld(int seed, const std::string &name, LayoutSource layout = LayoutSource::LocalSave,
                      const std::vector<int> &hostTownDepths = {},
-                     const plasma::Vector<3,Fixed> &hostArrival = {Fixed(0),Fixed(0),Fixed(0)}, int obstructedLegacyRoad = -1);
+                     const plasma::Vector<3,Fixed> &hostArrival = {Fixed(0),Fixed(0),Fixed(0)}, int obstructedLegacyRoad = -1,
+                     const std::vector<int> &hostFrontier = {});
     // Leaves the server: saves the character, closes the socket, waits for the network threads and
     // reloads the local world.
     void disconnect(bool interrupted=false);
@@ -822,6 +823,7 @@ public:
     wollay::CampToolPause m_campToolPause;
     LayoutSource m_requestedLayout = LayoutSource::LocalSave;
     std::vector<int> m_requestedTownDepths;
+    std::vector<int> m_requestedFrontierRegions;
     int m_requestedLegacyRoad = -1;
     bool m_requestedArchival = true; // the host's archival-story choice (World::m_archivalStories)
     int m_requestedDifficulty = 1;   // 2.2.20: the host's world difficulty (WorldDifficulty.h), from its seed packet

@@ -65,6 +65,9 @@
 #include "cube/TownDepths.h"
 #include "cube/VigilRuntime.h"
 #include "cube/VigilCombat.h"
+#include "cube/WickRuntime.h"
+#include "cube/WickCombat.h"
+#include "cube/WickRoster.h"
 #include "cube/VigilCombatPlan.h"
 #include "cube/VigilReach.h"
 #include "cube/VigilDelivery.h"
@@ -1285,7 +1288,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 it->second->m_inventory = zone->m_spawns[home[2]]->inventory;
         }
         Creature *&creature = it->second;
-        if (!m_vigil && m_livingGeography && creature->m_entityData.hostilityType==HostilityPlayer &&
+        if (!wick::standalone() && m_livingGeography && creature->m_entityData.hostilityType==HostilityPlayer &&
             creature->m_entityData.level<80) {
             auto &e=creature->m_entityData;
             const int x=surveyCoordinate(int(e.position[0]));
@@ -1305,7 +1308,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         }
         if (!m_client && m_livingGeography && outgoing && creature->m_entityData.hostilityType == HostilityPlayer &&
             (m_clock - milliseconds) / 200 != m_clock / 200)
-            if(!m_vigil)country_walk::sample(*this, *creature, *outgoing);
+            if(!wick::standalone())country_walk::sample(*this, *creature, *outgoing);
         if (!m_client && outgoing && creature->m_entityData.hostilityType==HostilityPlayer &&
             creature->m_legacySeal!=traveler::Seal{} && m_clock/30000!=(m_clock-milliseconds)/30000) {
             mineral_book::restore(*this,*creature,*outgoing);
@@ -1384,6 +1387,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
     if(m_vigil && !m_client && outgoing) {
         vigil::tick(*this,players,milliseconds,*outgoing,changedZones);
         vigil::hazards(*this,players,milliseconds,*outgoing,changedZones);
+    }
+    if(m_wick && !m_client && outgoing) {
+        wick::tick(*this,players,milliseconds,*outgoing,changedZones);
+        wick::hazards(*this,players,milliseconds,*outgoing,changedZones);
     }
     if (!m_client && m_clock/5000 != (m_clock-milliseconds)/5000) {
         for (auto *zone : playerZones)
@@ -1532,7 +1539,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
     // (Test harness only, PlaytestSlay.h: the blows a route test asked for. Empty in play.)
     if (!m_client)
         for (const HitPacket &asked : playtest_slay::take()) {
-            if(!vigil::contact(*this,asked))outgoing->hits.push_back(asked);
+            if(!vigil::contact(*this,asked)&&!wick::contact(*this,asked))outgoing->hits.push_back(asked);
             applyHit(asked, outgoing, &changedZones);
         }
     if (incoming) {
@@ -1560,6 +1567,12 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     if(!source || buff->buff.sourceId!=buff->sourceId ||
                        !vigil::affinity::acceptsVenom(*recipient,source) ||
                        vigil::wound(*this,*recipient,source,1.f)<=0.f)continue;
+                }
+                if(!m_client && m_wick && buff->buff.type==BuffPoisoned &&
+                   wick::marked(recipient->m_entityData.questZone[2])) {
+                    auto *source=creatureByID(buff->sourceId);
+                    if(!source || buff->buff.sourceId!=buff->sourceId ||
+                       wick::wound(*this,*recipient,source,1.f)<=0.f)continue;
                 }
                 recipient->setBuff(buff->buff);
             }
@@ -2198,8 +2211,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 // dungeon floor's beasts, are made out to the drawn creature range; only they are looked at
                 // in the outer zones.
                 const int wideTag = spawn->questZone[2];
-                if(m_vigil) {
-                    if(!vigil::marked(wideTag) || vigil::slain(*this,wideTag))continue;
+                const bool valleyPost=m_wick && wick::marked(wideTag);
+                const bool localPost=valleyPost || (m_vigil && vigil::marked(wideTag));
+                if(localPost) {
+                    if(valleyPost?wick::slain(*this,wideTag):vigil::slain(*this,wideTag))continue;
                     spawn->respawnTimeRemaining=0;
                 }
                 const bool floorFoe = town_depths::combatActor(wideTag) && town_depths::roleOf(wideTag) == town_depths::Wanderer;
@@ -2232,7 +2247,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     continue;
                 // 2.2.222: a traveler's kill stands again only after a full day and once a traveler has left its
                 // biome or floor since (FoeRest.h).
-                if (!m_vigil && foe_rest::sealed(*spawn) && !foe_rest::release(*this, *zone, *spawn))
+                if (!localPost && foe_rest::sealed(*spawn) && !foe_rest::release(*this, *zone, *spawn))
                     continue;
                 if((spawn->questZone[2]==(legends::Tag|legends::Dragon) || spawn->questZone[2]==(legends::Tag|legends::Castle) ||
                     spawn->questZone[2]==(legends::Tag|legends::Fox) || spawn->questZone[2]==(legends::Tag|legends::Whale)) && !legends::presentWalker(*this,*spawn))continue;
@@ -2282,11 +2297,11 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 const int depthMark=spawn->questZone[2];
                 const bool cavernPatrol=zone->m_cavernLandscape && town_depths::marked(depthMark) &&
                                         town_depths::roleOf(depthMark)==town_depths::Wanderer;
-                if(!m_vigil && (!town_depths::rollPosition(*this,*zone,*spawn) || (!cavernPatrol && shore::drowned(*this,*spawn)))) {
+                if(!localPost && (!town_depths::rollPosition(*this,*zone,*spawn) || (!cavernPatrol && shore::drowned(*this,*spawn)))) {
                     spawn->deathDay=m_day;spawn->respawnTimeRemaining=1900;continue;
                 }
                 // 2.2.16: on walkable open ground, never in a tree, a wall or mid-air (FoeSpawns.h).
-                if(!m_vigil && !cavernPatrol)foe_spawn::seat(*this, *spawn);
+                if(!localPost && !cavernPatrol)foe_spawn::seat(*this, *spawn);
                 if (guild::contractedId(spawn->creatureId) && guild::onPayroll(*this,spawn->creatureId)) {
                     spawn->deathDay=m_day;spawn->respawnTimeRemaining=30000;
                     continue;
@@ -2362,6 +2377,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 creature->m_entityData.spawnSlot =
                     plasma::Vector<3, int>(zone->m_position[0], zone->m_position[1], index);
                 creature->m_streetDuty=street_watch::duty(*spawn,square);
+                creature->m_foe.frontierDuty=spawn->frontierDuty;
                 creature->m_entityData.speechExpression = spawn->speechExpression;
                 creature->m_entityData.questZone = spawn->questZone;
                 if(m_vigil && vigil::boss(wideTag)) {
@@ -2503,12 +2519,12 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             if (stepMs > 0)
                 nova::fire(nova::Step,stepMs,{this,creature});
         }
-        // Andre works at a fixed anvil. The usual look-at behavior turns a
+        // Borin works at a fixed anvil. The usual look-at behavior turns a
         // vendor toward the nearest visitor at AI cadence, fighting his
         // hammer pose. Keep both feet planted on the replicated forge pad,
         // even as players pass either side of him or open a conversation.
         if (m_vigil && layerBody.hostilityType==HostilityFriendlyNpc &&
-            layerBody.questZone[2]==vigil::tag(1,vigil::Andre) && layerBody.hp>0.f) {
+            layerBody.questZone[2]==vigil::tag(1,vigil::Borin) && layerBody.hp>0.f) {
             auto &smith=creature->m_entityData;
             if (!m_client && creature->m_talkHoldMs>0)
                 talkhold::tick(*this,*creature,milliseconds);
@@ -2553,7 +2569,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         NOVA_SPAN(CreatureNova);
         // 2.2.15: down and revive first, so a sworn traveler with a party goes down before the oath wounds.
         // A remote body's snapshot also carries its descent through the
-        // Greatwood slab. The normal downed verdict carries no coordinates,
+        // OldRoot slab. The normal downed verdict carries no coordinates,
         // and would pin an observer's copy to the previous floor.
         if (m_vigil && m_client && creature!=m_localPlayer && downed::isDowned(*creature) &&
             vigil::where(creature->m_entityData.position)==3)
@@ -2640,6 +2656,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         companion_bite::remind(*this,*creature,*outgoing);
                     }
                 }
+            }
+            if (m_wick && (interaction.homeRevision & 0xffff0000)==wick::Request) {
+                if (!m_client && outgoing) wick::interact(*this,*creature,interaction,*outgoing,changedZones);
+                continue;
             }
             if (m_vigil && (interaction.homeRevision & 0xffff0000)==vigil::Request) {
                 if (!m_client && outgoing) vigil::interact(*this,*creature,interaction,*outgoing,changedZones);
@@ -2972,7 +2992,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 if (id[2] >= (int)objects.size())
                     break;
                 Zone::Object &object = objects[id[2]];
-                if(m_vigil && vigil::fixture(object.unused38))break;
+                if((m_vigil && vigil::fixture(object.unused38)) || (m_wick && wick::fixture(object.unused38)))break;
                 if(creature->m_entityData.hostilityType==HostilityPlayer && !wollay::scarTagged(object.unused38) &&
                    !canTouch(creature->sightPosition(),object,5.f))break;
                 // Patch 712: the traveler's choice at a woken waystone (Waystones.inl).
@@ -5156,7 +5176,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             // Charge widens the bolt and increases its push.
             spell.knockback = charge;
             spell.visualSize = charge + 0.5f;
-            if(creature->m_entityData.race==RaceDragon && !(m_vigil && vigil::foe(creature->m_entityData.questZone[2])))
+            if(creature->m_entityData.race==RaceDragon && !(m_vigil && vigil::foe(creature->m_entityData.questZone[2])) && !(m_wick && wick::foe(creature->m_entityData.questZone[2])))
                 spell.position=ridge_dragon::castPoint(*this,*creature);
             spell.ownerId = creature->m_id;
             spell.home = creature->m_entityData.spawnSlot;
@@ -5348,7 +5368,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     const HitPacket sting = venom::sting(*creature, buff, source);
                     // A remote traveler's health is its own client's: applyHit passes the hit on.
                     if ((creature == m_localPlayer || creature->m_entityData.hostilityType != HostilityPlayer) &&
-                        !vigil::contact(*this,sting))
+                        !vigil::contact(*this,sting)&&!wick::contact(*this,sting))
                         outgoing->hits.push_back(sting);
                     applyHit(sting, outgoing, &changedZones);
                 }
@@ -5492,7 +5512,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 const float missing=(std::max)(0.f,creature->maxHP()-creature->m_entityData.hp);
                 // 2.2.18: Iron Gut, Field Medic, Camp Cook (SkillTreeFx.h): drinks and food do more.
                 const float potency=1.f+(std::max)(0.f,skill_tree::fx(*creature,creature->m_entityData.currentAbility==AbilityDrink?skill_tree::FxPotion:skill_tree::FxFood));
-                const auto flask = flaskAction ? vigil::flaskDose(m_vigil->sipId==vigil::goods::Ashen,
+                const auto flask = flaskAction ? vigil::flaskDose(m_vigil->sipId==vigil::goods::Azure,
                     m_vigil->carried.bag.strength,creature->maxHP()) : vigil::FlaskDose{};
                 const float hp = flaskAction ? flask.hp : remedies::healing(item,creature->m_entityData.level);
                 const float healing=(std::min)(missing,hp*share*potency);
@@ -6932,7 +6952,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     .squaredLength() > 0.0f)
             motion = -5.0f * wallBefore;
         // Race 101 rears up during the first second of ability 51.
-        if (creature->m_entityData.race == RaceDragon && !(m_vigil && vigil::foe(creature->m_entityData.questZone[2]))) {
+        if (creature->m_entityData.race == RaceDragon && !(m_vigil && vigil::foe(creature->m_entityData.questZone[2])) && !(m_wick && wick::foe(creature->m_entityData.questZone[2]))) {
             if(!m_client && outgoing && creature->m_entityData.hp>0 &&
                ridge_dragon::crosses(m_time,creature->m_id,unsigned(milliseconds),3440,860)) {
                 const auto &dragon=creature->m_entityData;

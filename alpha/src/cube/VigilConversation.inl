@@ -27,11 +27,11 @@ void leave(GameController &g,Creature &person) {
 bool available(const State &v,int slotId,int item) {
     if(!goods::gift(item)||!v.carried.bag.quantity[item]||
        (v.record.gifts&goods::giftBit(item)))return false;
-    return slotId==(item<goods::Captain?Andre:FirstNPC+4);
+    return slotId==(item<goods::Captain?Borin:FirstNPC+4);
 }
 std::vector<int> offerings(const State &v,int roleId) {
     std::vector<int> list;
-    for(int j=goods::Farron;j<=goods::Yuria;++j)
+    for(int j=goods::Reedwatch;j<=goods::Sable;++j)
         if(available(v,roleId,j))list.push_back(j);
     return list;
 }
@@ -42,47 +42,54 @@ void action(const Record &r,int i,int k) {
     switch(i) {
     case 1:
         if(k==Secondary) {
-            if((q&Loretta)&&!(q&Grief))row(Submit,L"Give Loretta's bone");
+            if((q&Merrin)&&!(q&Grief))row(Submit,L"Give Merrin's keepsake");
             else if((q&Grief)&&!(q&(Sent|Stay)))row(Branch,L"Discuss a scouting trip");
-            else row(Submit,q&Stay?L"Ask how he fares":L"Ask about the settlement");
+            else row(Submit,q&Stay?L"Ask how he fares":L"Ask about Ciderfall");
             break;
         }
-        row(Submit,has(q,0xf0000000u)&&!(s&Crown)?L"Kneel before the fire":L"Ask for guidance");
-        if((s&Eyes)&&!(s&Sight))row(Branch,L"Show the eyes");
+        if((s&Sword)&&!(s&Kindled))row(Submit,L"Return the Bellguard's Blade");
+        else row(Submit,has(q,0xf0000000u)&&!(s&Crown)?L"Ring the guild bell":L"Ask about the town");
+        if((s&Eyes)&&!(s&Sight))row(Branch,L"Show the lenses");
         break;
     case 2:row(Submit,q&Cell?L"Unlock the cell":L"Ask how to help");break;
     case 3:row(Submit,L"Examine the lift together");break;
     case 4:row(Submit,k==Secondary?L"Introduce yourself":L"Ask where they travel");break;
     case 5:
         if(k==FirstNPC)row(Submit,s&Scrap?L"Ask about the snow":L"Examine the scrap");
-        else if(k==Secondary)row(Submit,has(q,Tower|Patches)&&!(q&Armour)?L"Return the armour":L"Call into the well");
-        else row(Submit,q&Patches?L"Ask about the knight":L"Question him about the armour");
+        else if(k==Secondary)row(Submit,(q&Buckle)&&!(q&Armour)?
+            L"Return the armour":q&Armour?L"Ask about the journey":L"Call into the well");
+        else row(Submit,q&Buckle?L"Ask about the knight":L"Question him about the armour");
         break;
     case 7:
-        if(has(q,Meeting|Horace)&&!(q&(Tell|Quiet)))row(Branch,L"Answer Anri");
+        if(has(q,Meeting|Wynn)&&!(q&(Tell|Quiet)))row(Branch,L"Answer Skye");
         else row(Submit,L"Ask about the search");
         break;
     case 9:
         if(k==Secondary)row(Submit,q&Soup?L"Share a toast":L"Share the soup");
         else if(k==Tertiary)row(Submit,L"Confront the hidden pilgrim");
-        else row(Submit,q&Vengeance?L"Remember Horace":q&Pilgrim?L"Tell Anri about the pilgrim":L"Listen to Anri");
+        else row(Submit,q&Vengeance?L"Remember Wynn":q&Pilgrim?L"Tell Skye about the pilgrim":L"Listen to Skye");
         break;
     case 11:row(Submit,q&OldCell?L"Use the old cell key":L"Ask about his escape");break;
-    case 12:row(Submit,(r.bosses&bit(12))?L"Share a last toast":L"Stand with Siegward");break;
-    case 13:row(Submit,!(s&Banner)?L"Receive the banner":has(r.bosses,Lords)&&!(s&Basin)?
-        L"Receive the Basin of Vows":L"Ask what comes next");break;
-    case 20:if(!(s&End))row(Branch,L"Discuss the fate of the flame");break;
+    case 12:row(Submit,(r.bosses&bit(12))?L"Share a last toast":L"Stand with Otto");break;
+    case 13:
+        row(Submit,!(s&Basin)?L"Receive the Chapel Basin":
+            (r.bosses&bit(13))&&!(s&Banner)?L"Accept the Rook Pennant":L"Ask about the chapel");
+        break;
+    case 20:row(Submit,L"Ask about the mill");break;
     case 21:case 23:
         if(k==FirstNPC&&(s&Blood)&&!(s&Pigment))row(Branch,L"Offer the pigment");
         else row(Submit,k==Secondary?L"Ask about the stairs":(s&Pigment)?L"See the new painting":L"Ask about the colour");
         break;
-    case 22:row(Submit,L"Listen to the Corvian");break;
-    case 24:row(Submit,q&Trust?L"Speak with Lapp":L"Offer to help Lapp");break;
-    case 26:row(Submit,(q&Trust)&&!(q&Delivered)?L"Tell him where it stands":L"Ask if he remembers");break;
+    case 22:row(Submit,L"Listen to the jackdaw");break;
+    case 24:row(Submit,q&Trust?L"Speak with Reeve":L"Offer to help Reeve");break;
+    case 26:
+        row(Submit,!(q&Trust)?L"Offer to help Reeve":
+            (q&Trust)&&!(q&Delivered)?L"Tell him where it stands":L"Ask if he remembers");
+        break;
     case 27:
         if(k==Secondary&&(q&Delivered)&&!(q&(Pardon|Refuse)))row(Branch,L"Answer the knight");
         else if(k==Secondary)row(Submit,L"Speak with the knight");
-        else row(Submit,(r.bosses&bit(28))?L"Tell Shira of Midir's fate":L"Hear Shira's request");
+        else row(Submit,(r.bosses&bit(28))?L"Tell Nella of Nightfin's fate":L"Hear Nella's request");
         break;
     }
 }
@@ -94,18 +101,18 @@ void mainPage(GameController &g,Creature &person) {
     menu.vigilStory=v.record.story;menu.vigilQuests=v.record.quests;
     menu.vigilBosses=v.record.bosses;menu.parting=lines.parting;
     beginPage();
-    const bool smith=i==1&&k==Andre;
+    const bool smith=i==1&&k==Borin;
     const bool shop=(i==1&&k>=FirstNPC+4)||(i==24&&k==FirstNPC+4);
     if(smith) {
         row(Submit,L"Reinforce or infuse a weapon");
         const unsigned shards=v.carried.loose();
-        row(shards&&v.carried.upgrades<11?Submit+1:ExplainShard,L"Reinforce Estus",
+        row(shards&&v.carried.upgrades<11?Submit+1:ExplainShard,L"Upgrade flask",
             std::to_wstring(shards)+(shards==1?L" shard":L" shards"));
-        row(Split,L"Allot Estus");
+        row(Split,L"Split charges");
     } else if(shop)row(Trade,L"Buy or sell");
     else action(v.record,i,k);
     if(i==1&&(smith||k==FirstNPC+4)&&!offerings(v,k).empty())
-        row(Gifts,smith?L"Give a coal":L"Give umbral ash");
+        row(Gifts,smith?L"Give a coal":L"Give trade dust");
     row(Subject,lines.subject);
     row(Leave,L"Leave");
     show(g,person,lines.greeting);
@@ -124,19 +131,19 @@ void branching(GameController &g,Creature &person,int i,int k) {
     beginPage();
     const wchar_t *line=L"";
     if(i==1&&k==Secondary) {
-        line=L"One more trip. I might find something you could use. Or perhaps I should stay here?";
-        row(Submit,L"Send him scouting");row(Submit+1,L"Ask him to stay");
+        line=(g.m_world.m_vigil->record.bosses&bit(9))?
+            L"The way through Shivergate is clear. I could take the cart and fetch my stock, or stay here and tend the lamps.":
+            L"I can slip up to Shivergate tonight. Or would you rather I stay and mind the fire?";
+        row(Submit,(g.m_world.m_vigil->record.bosses&bit(9))?L"Send for supplies":L"Send him scouting");
+        row(Submit+1,L"Ask him to stay");
     } else if(i==1) {
-        line=L"If I take those eyes, I may see an age beyond the fire. Is that thy wish?";
-        row(Submit+1,L"Give the eyes");
+        line=L"With both lenses I could find a path through the smoke. May I have them?";
+        row(Submit+1,L"Give the lenses");
     } else if(i==7) {
-        line=L"Please, tell me. Where did you find Horace?";
-        row(Submit,L"Keep silent");row(Submit+1,L"Tell Anri about the lake");
-    } else if(i==20) {
-        line=L"The fire will fade in my hands. Shall I let it go?";
-        row(Submit,L"Let the flame fade");
+        line=L"Please, tell me. Where did you find Wynn?";
+        row(Submit,L"Keep silent");row(Submit+1,L"Tell Skye about the lake");
     } else if(i==21||i==23) {
-        line=L"At last, the colour I was waiting for. What shall I call this world?";
+        line=L"That blue is perfect for the stream. What shall I call this valley?";
         row(Submit,L"Give your name");row(Submit+1,L"Leave it nameless");
     } else if(i==27) {
         line=L"So you know my old name. Tell me, can you forgive an old trickster?";
@@ -166,7 +173,7 @@ void giftPage(GameController &g,Creature &person,int k,bool advance) {
     }
     if(count>3)row(MoreGifts,menu.giftPage+3<count?L"More":L"First page");
     row(Main,L"Back");
-    show(g,person,k==Andre?L"Let's see what sort of coal you've found.":L"Whose ashes have you brought me?");
+    show(g,person,k==Borin?L"Let's see what sort of coal you've found.":L"Whose trade dust have you brought me?");
 }
 void choose(GameController &g,Creature &person,const ChatChoice &choice) {
     auto &menu=chatMenu();
@@ -185,7 +192,7 @@ void choose(GameController &g,Creature &person,const ChatChoice &choice) {
     }
     if(id==Branch){branching(g,person,i,k);return;}
     if(id==Split) {
-        if(i==1&&k==Andre)beginAllotment(g,person);
+        if(i==1&&k==Borin)beginAllotment(g,person);
         return;
     }
     if(id==Gifts||id==MoreGifts){giftPage(g,person,k,id==MoreGifts);return;}
@@ -194,12 +201,12 @@ void choose(GameController &g,Creature &person,const ChatChoice &choice) {
         if(!available(v,k,item)){mainPage(g,person);return;}
         beginPage();
         row(Submit+200+item,std::wstring(L"Give ")+goods::book[item].name);row(Gifts,L"Back");
-        show(g,person,k==Andre?goods::book[item].tip:L"Leave them with me and I'll find room for the old owner's stock.");
+        show(g,person,k==Borin?goods::book[item].tip:L"There are trade marks in this dust. Let me check my stock.");
         return;
     }
     if(id==ExplainShard) {
         beginPage();row(Main,L"Back");row(Leave,L"Leave");
-        show(g,person,v.carried.upgrades>=11?L"That's the last shard she'll take.":L"Bring an Estus Shard when you find one.");
+        show(g,person,v.carried.upgrades>=11?L"That's the last shard she'll take.":L"Bring an Amber Shard when you find one.");
         return;
     }
     if(id==Subject||id==Follow) {

@@ -21,11 +21,19 @@ std::wstring name(World &w,Creature &c,bool personal) {
         const auto *home=w.zone(slot[0],slot[1]);
         if(home && size_t(slot[2])<home->m_spawns.size()) {
             const auto *spawn=home->m_spawns[slot[2]];
-            if(spawn && !spawn->fullTitle.empty() && raw==spawn->name)raw=spawn->fullTitle;
+            if(spawn && raw==spawn->name) {
+                if(!spawn->fullTitle.empty())raw=spawn->fullTitle;
+                // A named roaming chief already has a full title. Keep
+                // its native boss gauge without a second generated name.
+                if(slot[2]>=home->m_roamFirst && slot[2]<home->m_roamFirst+home->m_roamCount)
+                    return widenString(raw);
+            }
         }
     }
     auto given=widenString(raw);
     const int tag=e.questZone[2];
+    if(wick::active(w) && wick::marked(tag))
+        return wick::foe(tag)?widenString(wick::actorName(tag)):given;
     if(vigil::active(w) && vigil::marked(tag))
         return vigil::foe(tag)?widenString(vigil::actorName(tag)):given;
     const bool titled=c.isBoss() || town_depths::confinedGuardian(e.questZone) || tag==wollay::ScarGuardian ||
@@ -76,6 +84,11 @@ Creature *opponent(GameController &g) {
         auto *c=pair.second;
         if(!c || c->m_entityData.hostilityType!=HostilityEnemy || !(c->m_entityData.hp>0.f))continue;
         const auto &e=c->m_entityData;
+        if(wick::active(w) && wick::marked(e.questZone[2])) {
+            if(!e.speechExpression || wick::slot(e.questZone[2])!=wick::Boss)continue;
+            const auto local=plasma::Vector<3,float>(g.m_player->m_entityData.position-e.origin);
+            if(local.squaredLength()>35.f*35.f)continue;
+        }
         if(vigil::active(w) && vigil::marked(e.questZone[2])) {
             if(!e.speechExpression || !vigil::principal(e.questZone[2]) || vigil::concealed(*c))continue;
             const auto local=plasma::Vector<3,float>(g.m_player->m_entityData.position-e.origin);

@@ -1,6 +1,7 @@
 #include "Nova.h"
 #include "cube/GameController.h"
 #include "cube/VigilRuntime.h"
+#include "cube/WickRuntime.h"
 #include "cube/TravelWays.h"
 #include "cube/AdaptiveMusic.h"
 #include "cube/DeepFloors.h"
@@ -33,6 +34,7 @@
 #include "cube/TravelCamp.h"
 #include "cube/CampfireRest.h" // 2.2.39: seated by a fire, the camp context
 #include "cube/WollayMarket.h"
+#include "cube/WollayLands.h"
 #include "cube/WollaySky.h"
 #include "cube/WollayEcology.h"
 #include "cube/WollayCampMusic.h"
@@ -72,11 +74,13 @@ void GameController::updateRainAudio(int ms)
         const auto &p=m_player->m_entityData.position;
         const int x=int(p[0]),y=int(p[1]),z=int(p[2]);
         const auto state=sky::at(m_world.m_generationSeed,m_world.m_day,m_world.m_time);
-        float amount=m_world.m_vigil?vigil::weather(*m_world.m_vigil,vigil::where(p)):
+        const int site=m_world.m_vigil?vigil::where(p):-1;
+        float amount=vigil::valid(site)?vigil::weather(*m_world.m_vigil,site):
             sky::rainfall(state,m_world.m_generationSeed,x,y);
         auto *f=m_world.getField(x,y);
         // Under water or deep below ground the rain is out of hearing.
-        if((m_world.m_vigil && vigil::vault(vigil::where(p))) ||
+        if((vigil::valid(site) && vigil::vault(site)) ||
+           (m_world.m_wick&&wick::where(p)==6) ||
            m_world.getBlock(x,y,z+1,nullptr).blockType()==BlockWater || !f || z+12<f->m_groundZ) amount=0.f;
         const bool roof=ecology::sheltered(m_world,x,y,z);
         const float gain=m_options.soundVolume*.01f;
@@ -248,6 +252,13 @@ const char *tierWord(wollay::settlement::Tier tier) {
 }
 std::string landWord(World &w,int x,int y,Zone *zone,bool loaded) {
     const auto land=wollay::landAt(w.m_generationSeed,x,y,w.m_compactSettlements,w.m_livingGeography);
+    if(w.m_livingGeography && w.m_marketTerritories>=7) {
+        switch(wollay::wildBiome(land)) {
+        case wollay::Frostbloom:return "frostbloom";
+        case wollay::Emberpine:return "emberpine";
+        default:break;
+        }
+    }
     float heat,wet,fire;
     if(loaded) {
         Field *column=w.getField(x,y,zone);
@@ -382,6 +393,73 @@ bool musicFile(std::map<std::string,bool> &cache,const std::string &folder) {
     cache[folder]=there;
     return there;
 }
+// Register the regional day/night arrangements at ordinary town and
+// overworld precedence. Explicit contexts (including silence), tier-specific
+// town music, guild halls, capitals, deep floors and camps keep their order.
+void regionalMusic(soundtrack::Manifest &score) {
+    struct RegionMusic { const char *name,*climate; };
+    constexpr RegionMusic regions[]={{"frostbloom","cold"},{"emberpine","savanna"}};
+    for(const auto &region:regions)for(bool night:{false,true}) {
+        const std::string suffix=night?"/night":"";
+        for(const std::string prefix:{"guild/","camp/"}) {
+            auto source=score.contexts.find(prefix+region.climate+suffix);
+            if(source!=score.contexts.end())
+                score.contexts.emplace(prefix+region.name+suffix,source->second);
+        }
+        for(const std::string prefix:{"overworld/","town/"}) {
+            const auto key=prefix+region.name+suffix;
+            if(score.contexts.count(key))continue;
+            const auto base=prefix+region.climate+suffix;
+            const auto source=score.contexts.find(base);
+            if(source!=score.contexts.end() && source->second.empty())continue;
+            const auto id=std::string("vg/")+region.name+(prefix=="town/"?"-town":"")+(night?"-night":"");
+            score.tracks.emplace(id,score.track(source==score.contexts.end()?base:source->second.front()));
+            score.contexts[key]={id};
+        }
+    }
+}
+const char *regionalBattle(const std::string &name,int intensity) {
+    if(intensity!=soundtrack::Combat)return nullptr;
+    if(name=="vg/frostbloom" || name=="vg/frostbloom-town")return "vg/frostbloom-fight";
+    if(name=="vg/frostbloom-night" || name=="vg/frostbloom-town-night")return "vg/frostbloom-fight-night";
+    if(name=="vg/emberpine" || name=="vg/emberpine-town")return "vg/emberpine-fight";
+    if(name=="vg/emberpine-night" || name=="vg/emberpine-town-night")return "vg/emberpine-fight-night";
+    return nullptr;
+}
+bool regionalRecording(const std::string &name) {
+    return regionalBattle(name,soundtrack::Combat)!=nullptr;
+}
+// The native pair loops combat and boss on a single clock. Each new fight
+// recording has its own length, so crossfade it as one full-length deck.
+// The mixer remembers the outgoing music's position so a town tune can
+// resume after the fight. A boss still uses the native boss stem or
+// the named encounter's own score, with neither recording cut or padded.
+AdaptiveMusic::Track regionalBattleTrack(const char *id,const std::wstring &path,float gain) {
+    AdaptiveMusic::Track track;
+    track.id=id;
+    track.stems[0]=path;
+    track.gain=gain;
+    track.lockstep=1;
+    return track;
+}
+// Cache results, including misses, only as long as this world's manifest.
+// Encounter selection runs each frame; resolving the audio path must not.
+std::map<std::string,std::wstring> &cuePaths() {
+    static std::map<std::string,std::wstring> paths;
+    return paths;
+}
+const std::wstring &recording(const std::string &name) {
+    auto slot=cuePaths().try_emplace(name);
+    auto &cached=slot.first->second;
+    if(!slot.second)return cached;
+    const std::filesystem::path file(name+".ogg");
+    std::error_code ec;
+    for(const auto &path:{nova::asset(file),
+            std::filesystem::path("nova/content/lantern-vale/assets")/file,
+            std::filesystem::path("mods/lantern-vale/assets")/file})
+        if(std::filesystem::is_regular_file(path,ec)){cached=path.wstring();break;}
+    return cached;
+}
 void traceScore(const std::string &line) {
     static const wchar_t *path=_wgetenv(L"NOVA_MUSIC_TRACE");
     if(!path || !*path)return;
@@ -402,7 +480,8 @@ std::string GameController::scoreTrack(const soundtrack::Context &context)
             if(listed->second.empty())return std::string();
             std::vector<std::string> ready;
             for(const auto &name:listed->second)
-                if(musicFile(m_score.folders,m_score.manifest.track(name).folder))ready.push_back(name);
+                if(musicFile(m_score.folders,m_score.manifest.track(name).folder) ||
+                   (regionalRecording(name) && !recording(name).empty()))ready.push_back(name);
             if(ready.empty())continue;
             if(std::find(ready.begin(),ready.end(),m_score.track)!=ready.end())return m_score.track;
             int &visit=m_score.visits[key];
@@ -437,7 +516,9 @@ void GameController::updateScore(int ms)
         m_score.loaded=true;m_score.seed=m_world.getSeed();
         m_score.manifest=soundtrack::Manifest();m_score.folders.clear();m_score.visits.clear();
         m_score.selector.reset();m_score.heat.reset();m_score.track.clear();m_score.cued=AdaptiveMusic::Track();
+        m_score.sampled={};m_score.poll=0;m_score.threat=0;
         forgetEngagements();
+        cuePaths().clear();
         startMusicScan(); // patch 765
         std::ifstream file(nova::asset("music/manifest.json"),std::ios::binary);
         if(file) {
@@ -449,14 +530,27 @@ void GameController::updateScore(int ms)
                 traceScore("manifest\t"+error);
             }
         }
+        regionalMusic(m_score.manifest);
     }
     // The cued track's resolved stems.
-    auto resolve=[&]() {
+    auto resolve=[&](int intensity=soundtrack::Explore) {
         if(m_score.track.empty()) return AdaptiveMusic::Track();
         const auto info=m_score.manifest.track(m_score.track);
-        if(m_score.cued.id!=info.folder) {
+        if(const auto *fight=regionalBattle(m_score.track,intensity)) {
+            const auto &path=recording(fight);
+            if(!path.empty()) {
+                if(m_score.cued.id!=fight) {
+                    m_score.cued=regionalBattleTrack(fight,path,info.gain);
+                    traceScore(std::string("track\tregional combat\t")+fight);
+                }
+                return m_score.cued;
+            }
+        }
+        const bool regional=regionalRecording(m_score.track);
+        const auto &id=regional?m_score.track:info.folder;
+        if(m_score.cued.id!=id) {
             AdaptiveMusic::Track t;
-            t.id=info.folder;
+            t.id=id;
             const auto *scanned=scannedStems(info.folder); // patch 765: known without asking the drive
             for(int s=0;s<3;++s) {
                 const auto file=nova::asset("music/"+info.folder+"/"+StemNames[s]+".ogg");
@@ -469,6 +563,16 @@ void GameController::updateScore(int ms)
                 t.timing[g].loopStart=clocks[g]->loopStart;t.timing[g].loopEnd=clocks[g]->loopEnd;
             }
             t.lockstep=info.lockstep;t.gain=info.gain;t.sync=info.sync;
+            if(regional) {
+                auto theme=recording(id);
+                if(theme.empty())traceScore("missing\tregion\t"+id);
+                else {
+                    t.stems[0]=std::move(theme);
+                    t.timing[0]={};
+                    t.lockstep=0;
+                    t.sync.clear();
+                }
+            }
             m_score.cued=t;
         }
         return m_score.cued;
@@ -476,6 +580,14 @@ void GameController::updateScore(int ms)
     auto send=[&](AdaptiveMusic::Cue &cue) {
         cue.fadeUp=m_score.manifest.fadeUp;cue.fadeDown=m_score.manifest.fadeDown;cue.battleReturn=m_score.manifest.battleReturn;
         cue.crossfade=m_score.manifest.crossfade;
+        if(const auto *fight=regionalBattle(m_score.track,soundtrack::Combat)) {
+            if(cue.track.id==fight) {
+                // Intensity affects both decks. Leave the outgoing regional
+                // tune on its first stem while the complete fight cue fades in.
+                cue.intensity=soundtrack::Explore;
+                cue.crossfade=cue.fadeUp;
+            } else if(haveHeld && held.track.id==fight)cue.crossfade=cue.battleReturn;
+        }
         mixer->cue(cue);
         held=cue;haveHeld=true;
     };
@@ -487,41 +599,60 @@ void GameController::updateScore(int ms)
                     m_characterListScreen->isVisible() || m_characterCreationScreen->isVisible() ||
                     m_worldListScreen->isVisible() || m_worldCreationScreen->isVisible() || m_connectScreen->isVisible() ||
                     (m_world.getName().empty() && !m_connected);
-    if(!menu && m_world.m_vigil) {
-        AdaptiveMusic::Cue cue;
-        cue.crossfade=.55f;
-        cue.volume=std::clamp(m_options.musicVolume*.01f,0.f,1.f);
-        const auto *listener=vigil::watchTarget(*this);
-        const char *key=vigil::music(m_world,listener?*listener:*m_player);
-        const auto id=key?std::string("vg/")+key:std::string();
-        // Distinguish the requested field silence from a selector cleared on load.
-        const auto selected=key?id:std::string("vg/");
-        if(m_score.track!=selected || m_score.cued.id!=id) {
-            m_score.track=selected;
+    // An encounter may temporarily replace the field score. A traveler
+    // exploring the ruins or a distant party member keeps normal music.
+    const char *encounter=nullptr;
+    if(!menu && (m_world.m_vigil||m_world.m_wick)) {
+        const auto *listener=m_world.m_vigil?vigil::watchTarget(*this):nullptr;
+        if(!listener)listener=m_player;
+        // Both scores reject out-of-district listeners. A world can carry
+        // either ledger without changing its ordinary overworld music.
+        if(m_world.m_vigil)encounter=vigil::music(m_world,*listener);
+        if(!encounter&&m_world.m_wick)encounter=wick::music(m_world,*listener);
+    }
+    std::string id;
+    const std::wstring *encounterStem=nullptr;
+    if(encounter && *encounter) {
+        id=std::string("vg/")+encounter;
+        encounterStem=&recording(id);
+        if(encounterStem->empty())encounterStem=&recording("vg/bronze");
+    }
+    // A partial asset install keeps the current town or combat arrangement.
+    const bool wickField=!menu&&m_world.m_wick&&wick::standalone();
+    if(wickField&&(!encounterStem||encounterStem->empty())) {
+        // Preserve the original valley's quiet exploration. The same
+        // districts in an ordinary world keep the host biome's score.
+        if(m_score.track!="vg/") {
+            m_score.selector.reset();m_score.heat.reset();m_score.sampled={};
+            m_score.poll=0;m_score.threat=0;forgetEngagements();
+            m_score.track="vg/";m_score.cued=AdaptiveMusic::Track();
+            traceScore("track\twick\t(silence)");
+        }
+        AdaptiveMusic::Cue quiet;
+        quiet.crossfade=.55f;
+        quiet.volume=std::clamp(m_options.musicVolume*.01f,0.f,1.f);
+        mixer->cue(quiet);held=quiet;haveHeld=true;
+        return;
+    }
+    if(encounterStem && !encounterStem->empty()) {
+        if(m_score.track!=id || m_score.cued.id!=id) {
+            // Force an immediate field resample after victory or withdrawal,
+            // even when the pre-fight biome and post-fight biome are the same.
+            m_score.selector.reset();m_score.heat.reset();m_score.sampled={};
+            m_score.poll=0;m_score.threat=0;
+            forgetEngagements();
+            m_score.track=id;
             m_score.cued=AdaptiveMusic::Track();
             m_score.cued.id=id;
-            if(key) {
-                // The public installer mounts nova/content, local builds use
-                // mods. An unindexed asset name alone isn't a playable path.
-                auto recording=[](const std::string &name) {
-                    const std::filesystem::path file(name+".ogg");
-                    std::error_code ec;
-                    for(const auto &path:{nova::asset(file),
-                            std::filesystem::path("nova/content/lantern-vale/assets")/file,
-                            std::filesystem::path("mods/lantern-vale/assets")/file})
-                        if(std::filesystem::is_regular_file(path,ec))return path.wstring();
-                    return std::wstring();
-                };
-                auto &stem=m_score.cued.stems[0];
-                stem=recording(id);
-                if(stem.empty()) {
-                    traceScore("missing\tvigil\t"+id);
-                    // An older content pack can still score combat during an update.
-                    stem=recording("vg/bronze");
-                }
-            }
-            traceScore("track	vigil	"+(key?id:std::string("(silence)")));
+            if(recording(id).empty())traceScore("missing\tvigil\t"+id);
+            m_score.cued.stems[0]=*encounterStem;
+            traceScore("track\tvigil\t"+id);
         }
+        AdaptiveMusic::Cue cue;
+        cue.crossfade=.55f;
+        float volume=std::clamp(m_options.musicVolume*.01f,0.f,1.f);
+        if(m_gameMenuOpen || m_mapOpen)volume*=m_score.manifest.menuGain;
+        cue.volume=volume;
         cue.track=m_score.cued;
         mixer->cue(cue);held=cue;haveHeld=true;
         return;
@@ -535,7 +666,7 @@ void GameController::updateScore(int ms)
             traceScore("track\tmenu\t"+(track.empty()?std::string("(silence)"):track));
         }
         if(m_score.selector.started){m_score.selector.reset();m_score.heat.reset();m_score.threat=0;forgetEngagements();}
-        m_score.sampled=soundtrack::Context();
+        m_score.sampled=soundtrack::Context();m_score.poll=0;
         AdaptiveMusic::Cue cue;
         cue.track=resolve();
         cue.intensity=soundtrack::Explore;
@@ -665,7 +796,7 @@ void GameController::updateScore(int ms)
     if(level!=tracedLevel){tracedLevel=level;traceScore("intensity\t"+std::string(StemNames[level]));}
 
     AdaptiveMusic::Cue cue;
-    cue.track=resolve();
+    cue.track=resolve(level);
     cue.intensity=level;
     float duck=1.f;
     if(m_gameMenuOpen || m_mapOpen)duck=(std::min)(duck,m_score.manifest.menuGain);

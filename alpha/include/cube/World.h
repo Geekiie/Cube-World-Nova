@@ -4,6 +4,8 @@
 #pragma once
 #include <windows.h>
 #include "cube/Vigil.h"
+#include "cube/Wick.h"
+#include "cube/WildHabitat.h"
 #include <list>
 #include <deque>
 #include <map>
@@ -112,9 +114,9 @@ enum {
 };
 
 // A local world selects its generator from its save. Remote worlds use the host's seed packet.
-enum class LayoutSource { LocalSave, LegacyHost, MarketHost, CompactHost, OriginalNovaHost, LivingHost, RegionalHost, HinterlandHost, TradingHost, FoldedHost, ConfluenceHost, ReliefHost, PolishHost, VigilHost };
+enum class LayoutSource { LocalSave, LegacyHost, MarketHost, CompactHost, OriginalNovaHost, LivingHost, RegionalHost, HinterlandHost, TradingHost, FoldedHost, ConfluenceHost, ReliefHost, PolishHost, WickHost };
 inline bool livingHost(LayoutSource layout) {
-    return layout==LayoutSource::VigilHost || layout==LayoutSource::LivingHost || layout==LayoutSource::RegionalHost || layout==LayoutSource::HinterlandHost || layout==LayoutSource::TradingHost || layout==LayoutSource::FoldedHost || layout==LayoutSource::ConfluenceHost || layout==LayoutSource::ReliefHost || layout==LayoutSource::PolishHost;
+    return layout==LayoutSource::WickHost || layout==LayoutSource::LivingHost || layout==LayoutSource::RegionalHost || layout==LayoutSource::HinterlandHost || layout==LayoutSource::TradingHost || layout==LayoutSource::FoldedHost || layout==LayoutSource::ConfluenceHost || layout==LayoutSource::ReliefHost || layout==LayoutSource::PolishHost;
 }
 
 class World {
@@ -344,10 +346,12 @@ public:
     // Raises a rock, arch or tree of the given extent at the ground position.
     void buildRock(int x, int y, int z, int sizeX, int sizeY, int sizeZ, Zone *zone);
     void buildArch(int x, int y, int z, int sizeX, int sizeY, int sizeZ, Zone *zone);
-    void buildTree(int x, int y, int z, int radius, int height, int kind, Zone *zone);
+    void buildTree(int x, int y, int z, int radius, int height, int kind, Zone *zone,
+                   wollay::WildForm habitat=wollay::WildForm::None);
     // A blob of foliage of a radius around (x, y, z), in two colours, for a tree kind.
     void growFoliage(int x, int y, int z, float radius, float inner, plasma::Vector<3, float> color,
-                     plasma::Vector<3, float> lightColor, int kind, Zone *zone);
+                     plasma::Vector<3, float> lightColor, int kind, Zone *zone,
+                     wollay::WildForm habitat=wollay::WildForm::None);
     // How far a column lies from a river or a paved road, in falloff units the generator uses 1 - 50 *
     // distance.
     float riverDistance(int x, int y, Zone *zone);
@@ -532,7 +536,7 @@ public:
     // Starts a named world from its seed, draws random parameters, unloads and saves old regions,
     // opens Save/world_<name>.db and restores its saved time.
     void setup(int seed, const std::string &name, LayoutSource layout = LayoutSource::LocalSave,
-               const std::vector<int> &hostTownDepths = {});
+               const std::vector<int> &hostTownDepths = {}, const std::vector<int> &hostFrontier = {});
     bool usesLegacyTownDepths(int cx, int cy) const;
 
     // A 0..1 factor for tinting a block at the position green.
@@ -749,6 +753,7 @@ public:
     bool shownWorld() const { return !m_name.empty() || m_showcase; }
     // Sorted scenery record IDs with saved six-floor content. A lone -1 protects an unreadable history.
     std::vector<int> m_legacyTownDepthRecords;
+    std::vector<int> m_legacyFrontierRegions;
     void saveClock(bool final);
     std::unique_ptr<WorldClockSave> m_clockWriter;
     unsigned char m_marketTerritories=0; // 1 seats, 2 supporting markets, 3 trading villages, 4 folded upland gorges,
@@ -760,6 +765,7 @@ public:
     std::shared_ptr<journey::ConcordBook> m_concordBook;
     std::shared_ptr<spirits::Ledger> m_spiritLedger;
     std::shared_ptr<vigil::State> m_vigil;
+    std::shared_ptr<wick::State> m_wick;
     std::shared_ptr<wollay::abyss::Party> m_abyssParty;
     std::shared_ptr<town_depths::Refrains> m_refrains;
     std::shared_ptr<country::CompanyBook> m_countryBook;

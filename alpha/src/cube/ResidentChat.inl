@@ -310,6 +310,12 @@ std::wstring chatGossip(const World &w,const Creature &speaker,const ChatVoice &
         const unsigned pick=((v.key>>9)+turn)&1u;
         return std::wstring(told[seen.species][pick])+ways[legends::bearing(seen.dx,seen.dy)]+tail[seen.species][pick];
     }
+    if (news.empty() && w.m_livingGeography && w.m_marketTerritories >= 7 &&
+        (v.work==WorkRoad || v.work==WorkInn || v.work==WorkStable || v.work==WorkSmith)) {
+        auto tale=crown_trail::hearsay(int(at[0]),int(at[1]),v.key^unsigned(w.m_generationSeed),turn,
+                                      w.m_day,w.m_time/World::MillisecondsPerHour);
+        if(!tale.empty())return tale;
+    }
     // 2.2.39: what folk have heard of the old peoples' doors and ruins, a vague way off (AncientLayers.h).
     if(news.empty()?((v.key>>11)+turn)%2u==0u:turn%3u==2u) {
         auto heard=ancients::hearsay(w,int(at[0]),int(at[1]),v.key,turn);

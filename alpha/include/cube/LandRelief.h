@@ -148,7 +148,8 @@ inline float grove(int seed,int x,int y,float density)
 // Height added to the base terrain. biome/boundary come from wollay::landAt.
 // `ground` is the terrain before this relief; valleys bite only on high land so
 // no new sea or lake opens.
-inline float lift(int seed,int x,int y,float ground,int biome,int boundary)
+inline float lift(int seed,int x,int y,float ground,int biome,int boundary,
+                  wollay::WildForm habitat=wollay::WildForm::None)
 {
     const Salt s=salt(seed);
     const float c=character(s,x,y);
@@ -179,6 +180,53 @@ inline float lift(int seed,int x,int y,float ground,int biome,int boundary)
     case wollay::Mushroom:
         knoll*=mix(1.7f);ridge*=mix(.7f);break;
     default:break;
+    }
+    // Stay within the native relief pass so bank, road, coast and settlement
+    // falloff still apply. Both shapes approach zero with zero slope at a seam.
+    if(habitat!=wollay::WildForm::None) {
+        const auto &look=wollay::wildLook(habitat);
+        // A neighbouring scenery record may own a town or monument. Reach
+        // our original height and gradient before that record can take over.
+        constexpr int last=BlocksPerSceneryRecord-1;
+        const int u=x%BlocksPerSceneryRecord,w=y%BlocksPerSceneryRecord;
+        const float edge=smooth(inland)*smooth((std::min)({u,w,last-u,last-w})/128.f);
+        const float cut=smooth((ground-9.f)/23.f);
+        if(look.kind==wollay::Frostbloom) {
+            // Broad ice-scoured bowls with low, wind-packed shoulders. Two
+            // rounded shelves follow the valley, leaving a gently rolling floor.
+            const float floor=1.f-smooth(v/.25f);
+            const float lip=smooth((v-.15f)/.12f)*(1.f-smooth((v-.31f)/.14f));
+            ridge*=1.f-.28f*floor*edge;
+            knoll*=1.f-.48f*floor*edge;
+            valley+=edge*(4.f*lip-5.f*floor*cut);
+        } else {
+            // Thin ribs of dark stone poke through the pine hills. Break the
+            // ridgelines with passes following the low-frequency mesa field.
+            const float shoulder=smooth((r-.46f)/.46f);
+            const float pass=smooth((std::fabs(m)-.04f)/.27f);
+            ridge+=edge*pass*broken*(3.f+10.f*shoulder);
+            knoll*=1.f+.22f*edge;
+        }
+        switch(look.form) {
+        case wollay::Aspect::Basin:
+            valley-=edge*cut*6.f*(1.f-smooth(v/.42f));
+            mesa*=1.f-.55f*edge;
+            break;
+        case wollay::Aspect::Steps: {
+            const float shelf=(m+1.f)*3.f;
+            const float tread=shelf-std::floor(shelf);
+            mesa+=edge*5.f*(smooth((tread-.25f)*2.f)-tread);
+            break;
+        }
+        case wollay::Aspect::Ridge:
+            ridge+=edge*broken*9.f*smooth((r-.19f)/.68f);
+            break;
+        case wollay::Aspect::Crags:
+            ridge+=edge*broken*16.f*smooth((r-.48f)/.49f);
+            valley-=edge*cut*3.f*(1.f-smooth(v/.26f));
+            break;
+        default:break;
+        }
     }
     return ridge+knoll+valley+mesa+rolling;
 }

@@ -3,6 +3,7 @@
 #pragma once
 #include "plasma/Vector.h"
 #include "cube/Fixed.h"
+#include "cube/FrontierDuty.h"
 
 namespace cube {
 namespace foe {
@@ -11,6 +12,7 @@ struct Mind {
     int chargeAbility = 0, chargeTime = 0;
     float lastCharge = 0.f;
     bool chargeFlashed = false;
+    frontier::Duty frontierDuty = frontier::Duty::Native; // host only, in the padding before poseGesture
     int poseGesture = 0, poseLead = 0, poseArt = 0; // client-only scripted body animation
     float poseForce = 1.f;
     long long poseStart = 0;

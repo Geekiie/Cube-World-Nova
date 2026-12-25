@@ -2,21 +2,23 @@
 // visitor record, current district and life state. There is no ally target.
 if(q.homeRevision==Drink||(q.homeRevision>=Spend&&q.homeRevision<Spend+goods::Total)) {
     auto &body=p.m_entityData;
-    const int n=q.homeRevision==Drink?int(goods::Estus):q.homeRevision-Spend;
+    const int n=q.homeRevision==Drink?int(goods::Cordial):q.homeRevision-Spend;
     if(q.type!=InteractionUseObject||s->drinking>0||body.stunTime>0||
        body.currentAbility==AbilityEat||body.currentAbility==AbilityDrink||
        !goods::usable(n)||(q.homeRevision!=Drink&&q.pickupKey!=b.bag.action))return;
-    const bool blue=n==goods::Ashen;
-    const bool flask=blue||n==goods::Estus;
+    const bool blue=n==goods::Azure;
+    const bool flask=blue||n==goods::Cordial;
     const bool spear=n==goods::DivineSpear||n==goods::RitualSpear;
     const bool bone=n==goods::Bone||n==goods::Fragment;
     if(!flask&&!b.bag.quantity[n])return;
     if(flask) {
+        if(!(b.finds&bit(31)))return;
         if(!b.left(blue)){tell(Dry);return;}
         if(blue?body.mp>=.999f:body.hp>=p.maxHP()){tell(Sated,n);return;}
         if(blue)--b.bag.blue;else --b.charges;
     } else {
-        if((bone&&fighting(w))||(spear&&s->boost[goods::DivineSpear])||
+        if(bone&&!lit(r,b.checkpoint)){tell(Rejected);return;}
+        if((bone&&fighting(w,i,b.checkpoint%Count))||(spear&&s->boost[goods::DivineSpear])||
             (n==goods::Shiv&&body.mp<.09f)||(n==goods::Ember&&s->ember)||
             (n==goods::Hidden&&body.mp>=.999f)){tell(Rejected);return;}
         if(n>=goods::Rouge&&n<=goods::PineRot) {
@@ -35,7 +37,7 @@ if(q.homeRevision==Drink||(q.homeRevision>=Spend&&q.homeRevision<Spend+goods::To
     s->drinking=flask?1250:n==goods::Knife||n==goods::Shiv||n==goods::ToxicKnife?380:775;
     if(bone) {
         const int home=int(b.checkpoint);
-        move(w,p,out,lit(r,home)?arrival(home):grave(),home%Count,Travelled);return;
+        move(w,p,out,arrival(home),home%Count,Travelled);return;
     }
     if(flask) {
         shine(out,body.position,blue?0x55cfff:0xffac32,.13f,12,1.4f);

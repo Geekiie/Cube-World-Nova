@@ -2,6 +2,7 @@
 #pragma once
 #include <vector>
 #include "cube/Creature.h"
+#include "cube/FrontierDuty.h"
 
 namespace cube {
 
@@ -36,7 +37,7 @@ struct Spawn {
     int speechExpression;             // EntityData::speechExpression (a byte there)
     plasma::Vector<3, int> questZone; // EntityData::questZone
     int unused06c;                    // -1 from the constructor; nothing reads it
-    int unused070;                    // 0 from the constructor; nothing reads it
+    alignas(int) frontier::Duty frontierDuty; // former unused070, no save or wire field
     Creature::Appearance appearance;
     Equipment equipment;
     Creature::StatMultipliers multipliers;

@@ -72,7 +72,12 @@ static void groundSample(GameController &g,const Region *region,int zx,int zy,in
             const float road=(std::clamp)(g.m_world.roadDistance(x,y,nullptr)*3.f,0.f,1.f);
             const float wet=(std::clamp)(g.m_world.riverDistance(x,y,nullptr)*9.f,0.f,1.f);
             const float cover=(land.biome==wollay::DeadLands?.12f:.64f)*inside*inside*road*wet*(.6f+.4f*humidity);
-            for(int k=0;k<3;++k)color[k]=static_cast<unsigned char>(color[k]+cover*(crowns[land.biome][k]-color[k]));
+            const auto &look=wollay::wildLook(land.mixWild[0]);
+            for(int k=0;k<3;++k) {
+                const float leaf=look.kind==wollay::NoWildBiome?float(crowns[land.biome][k]):
+                    .55f*wollay::wildChannel(look.shade,k)+.45f*wollay::wildChannel(look.tips,k);
+                color[k]=static_cast<unsigned char>(color[k]+cover*(leaf-color[k]));
+            }
         }
     }
 }

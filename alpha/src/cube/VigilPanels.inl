@@ -19,7 +19,7 @@ struct Destinations {
     }
 };
 constexpr int VisibleRows=9;
-constexpr int Confirm=-1,Leave=-2,Objects=-3,Up=-4,Down=-5,MoreEstus=-6,MoreAshen=-7;
+constexpr int Confirm=-1,Leave=-2,Objects=-3,Up=-4,Down=-5,MoreCordial=-6,MoreAzure=-7;
 void leavePanel(GameController &g) {
     auto &s=*g.m_world.m_vigil;
     if(s.fromFire&&g.m_player&&g.m_player->m_entityData.currentAbility==AbilitySit)g.m_player->stopActions();
@@ -27,14 +27,14 @@ void leavePanel(GameController &g) {
 }
 Creature *allotmentSmith(GameController &g,const State &s) {
     auto *smith=g.m_world.creatureByID(s.allotSmith);
-    if(!smith||smith->m_entityData.questZone[2]!=tag(1,Andre)||smith->m_entityData.hp<=0||
-       !g.m_player||g.m_player->m_entityData.hp<=0||s.localScene==5)return nullptr;
+    if(!smith||smith->m_entityData.questZone[2]!=tag(1,Borin)||smith->m_entityData.hp<=0||
+       !g.m_player||g.m_player->m_entityData.hp<=0)return nullptr;
     const plasma::Vector<3,float> delta(smith->m_entityData.position-g.m_player->m_entityData.position);
     return delta.squaredLength()<=64.f?smith:nullptr;
 }
 void allotmentKey(GameController &g,State &s,unsigned char key) {
     if(!g.m_player||g.m_player->m_entityData.hp<=0){leavePanel(g);return;}
-    if(s.allotPendingMs||!s.carried.ashen||!s.personalReady)return;
+    if(s.allotPendingMs||!s.carried.azure||!s.personalReady)return;
     const int total=int(s.carried.capacity());
     const int old=s.allot;
     switch(key) {
@@ -108,7 +108,7 @@ void switchPage(State &s) {
     s.row=back?Destinations(s).selected(s):0;s.top=0;s.buttons.clear();
 }
 bool arriving(const State &s) {
-    return s.fromFire&&(s.seated<365||(s.localScene==6&&s.age>0&&s.localSite==1));
+    return s.fromFire&&s.seated<365;
 }
 void depart(GameController &g) {
     auto &s=*g.m_world.m_vigil;
@@ -131,9 +131,6 @@ void panelOpen(GameController &g) {
     s.seatedAt=g.m_player->m_entityData.position;
     s.panel=State::TravelList;s.row=s.top=0;s.buttons.clear();s.fromFire=true;s.seated=0;
     Destinations places(s);
-    // The first journey out of Firelink and the last one both start here.
-    if(s.offeredFire==1)for(int n=0;n<places.count;++n)
-        if(places.list[n]==(s.record.story&Crown?20:2))chooseRow(s,n,places.count);
     s.choice=places.count?places.list[s.row]:-1;
 }
 bool panelKey(GameController &g,unsigned char key) {
@@ -177,8 +174,8 @@ bool panelClick(GameController &g,bool left) {
         if(s.panel==State::Closed)return false;
         if(hit.action==Leave)return panelKey(g,VK_ESCAPE);
         if(hit.action==Up||hit.action==Down)return panelKey(g,hit.action==Up?VK_PRIOR:VK_NEXT);
-        if(hit.action==MoreEstus||hit.action==MoreAshen)
-            return panelKey(g,hit.action==MoreEstus?VK_LEFT:VK_RIGHT);
+        if(hit.action==MoreCordial||hit.action==MoreAzure)
+            return panelKey(g,hit.action==MoreCordial?VK_LEFT:VK_RIGHT);
         if(hit.action==Confirm)return panelKey(g,VK_RETURN);
         if(hit.action>=0) {
             if(s.panel==State::TravelList) {
@@ -209,7 +206,7 @@ void panelDraw(GameController &g) {
     if(s.fromFire) {
         s.seated+=ms;
         const plasma::Vector<3,float> diff(g.m_player->m_entityData.position-s.seatedAt);
-        if(diff.squaredLength()>9.f||s.localScene==5){leavePanel(g);return;}
+        if(diff.squaredLength()>9.f){leavePanel(g);return;}
         if(arriving(s))return;
     } else if(!bagVisible(g)&&s.panel==State::KeyItems)leavePanel(g);
     if(s.panel==State::Closed&&!bagVisible(g)&&!s.flash)return;
@@ -265,8 +262,8 @@ void panelDraw(GameController &g) {
     if(s.panel==State::Allotment) {
         const int total=int(s.carried.capacity());
         const int blue=std::clamp(s.allot,0,total),warm=total-blue;
-        const bool ready=s.personalReady&&s.carried.ashen,waiting=s.allotPendingMs>0;
-        const auto amber=skin::rgba(1.f,.69f,.28f),azure=skin::rgba(.44f,.8f,1.f);
+        const bool ready=s.personalReady&&s.carried.azure,waiting=s.allotPendingMs>0;
+        const auto amber=skin::rgba(1.f,.69f,.28f),azureColor=skin::rgba(.44f,.8f,1.f);
         const auto iron=skin::rgba(.08f,.08f,.096f,.99f);
         const auto brass=skin::rgba(.78f,.58f,.32f,.76f);
         const float x=std::floor((sw-614*k)*.5f),y=std::floor((sh-394*k)*.5f);
@@ -283,18 +280,18 @@ void panelDraw(GameController &g) {
 
         // Press the side receiving a charge. Give the whole flask the
         // same target as its arrow, and omit exhausted directions.
-        auto side=[&](bool ashen) {
-            const float start=ashen?316.f:24.f,arrow=ashen?555.f:59.f;
-            const auto color=ashen?azure:amber;
-            const bool enabled=ready&&!waiting&&(ashen?warm:blue)>0;
+        auto side=[&](bool azure) {
+            const float start=azure?316.f:24.f,arrow=azure?555.f:59.f;
+            const auto color=azure?azureColor:amber;
+            const bool enabled=ready&&!waiting&&(azure?warm:blue)>0;
             const auto pt=g.m_engine->getPointer();
             const bool hot=enabled&&pt[0]>=X(start)&&pt[0]<X(start+274)&&pt[1]>=Y(63)&&pt[1]<Y(238);
-            if(enabled)s.buttons.push_back({X(start),Y(63),274*k,175*k,ashen?MoreAshen:MoreEstus});
+            if(enabled)s.buttons.push_back({X(start),Y(63),274*k,175*k,azure?MoreAzure:MoreCordial});
             skin::quad(X(start),Y(63),274*k,175*k,skin::alpha(color,hot?.21f:.066f),
                        skin::rgba(.02f,.02f,.03f,.52f));
             if(hot)rect(start,63,274,2,color);
             for(int i=-4;i<=4;++i) {
-                const float u=arrow+(ashen?1.f:-1.f)*(6.f-3.f*std::abs(i));
+                const float u=arrow+(azure?1.f:-1.f)*(6.f-3.f*std::abs(i));
                 rect(u-2,148+i*3,5,4,skin::alpha(color,!enabled?.18f:hot?1.f:.72f));
             }
         };
@@ -302,31 +299,31 @@ void panelDraw(GameController &g) {
         // One cell per flask charge. The boundary moves with the draft.
         const float pitch=540.f/total;
         for(int j=0;j<total;++j) {
-            const auto color=j<warm?amber:azure;
+            const auto color=j<warm?amber:azureColor;
             skin::quad(X(39+j*pitch),Y(254),(pitch-4)*k,12*k,color,skin::lift(color,.6f));
         }
         rect(22,326,570,1,skin::alpha(brass,.65f));
         if(ready&&!waiting)btn(X(139),Y(342),162,34,Confirm,true);
         btn(X(ready&&!waiting?313:226),Y(342),162,34,Leave);
         skin::flush(true,true);
-        text(L"Allot Estus",X(26),Y(34),335,17,gold);
+        text(L"Split charges",X(26),Y(34),335,17,gold);
         text(std::to_wstring(total)+L" charges",X(588),Y(33),205,12,ink,2);
-        text(L"Estus Flask",X(177),Y(87),206,13,amber,1);
-        text(L"Ashen Estus Flask",X(437),Y(87),206,13,azure,1);
+        text(L"Amber Flask",X(177),Y(87),206,13,amber,1);
+        text(L"Azure Flask",X(437),Y(87),206,13,azureColor,1);
         text(std::to_wstring(warm),X(177),Y(211),145,24,ink,1);
         text(std::to_wstring(blue),X(437),Y(211),145,24,ink,1);
         text(L"Health",X(177),Y(230),160,10,amber,1);
-        text(L"Mana",X(437),Y(230),160,10,azure,1);
+        text(L"Mana",X(437),Y(230),160,10,azureColor,1);
         const wchar_t *hint=waiting?L"Saving allotment...":!s.personalReady?L"Checking flask charges...":
-            !ready?L"Find the Ashen Estus Flask to split your charges.":
+            !ready?L"Find the Azure Flask to split your charges.":
             s.allotFailed?L"Could not confirm the split. Try again.":
             L"Select a flask or use Left and Right to move one charge.";
         text(hint,X(307),Y(291),555,11,s.allotFailed?skin::pal::bad:ink,1);
-        text(L"Rest at a bonfire to refill both flasks.",X(307),Y(311),550,10,muted,1);
+        text(L"Rest at a campfire to refill both flasks.",X(307),Y(311),550,10,muted,1);
         if(ready&&!waiting)text(L"Confirm   Enter",X(220),Y(364),148,11,ink,1);
         text(ready&&!waiting?L"Cancel   Esc":L"Close   Esc",X(ready&&!waiting?394:307),Y(364),148,11,ink,1);
-        preview(Relic::Estus,X(177),Y(137),98);
-        preview(s.carried.ashen?Relic::Ashen:Relic::EmptyFlask,X(437),Y(137),98);
+        preview(Relic::Cordial,X(177),Y(137),98);
+        preview(s.carried.azure?Relic::Azure:Relic::EmptyFlask,X(437),Y(137),98);
         st.alpha=oldAlpha;st.k=oldK;return;
     }
     const bool items=s.panel==State::KeyItems;
@@ -358,7 +355,7 @@ void panelDraw(GameController &g) {
         if(items&&ring.items[n].count>1)label+=L"  x"+std::to_wstring(ring.items[n].count);
         text(label,X(26),Y(66+34*j),278,11,n==s.row?gold:ink);
     }
-    if(!total)text(L"No other bonfires lit",X(165),Y(100),272,11,muted,1);
+    if(!total)text(L"No other campfires lit",X(165),Y(100),272,11,muted,1);
     text(items&&s.fromFire?L"Back   Esc":s.fromFire?L"Leave   Esc":L"Close   Esc",X(533),Y(383),116,10,ink,1);
     const auto &book=s.carried;
     const auto flask=std::to_wstring(book.charges)+L" / "+std::to_wstring(book.capacity());
@@ -378,16 +375,16 @@ void panelDraw(GameController &g) {
             words.erase(0,n);if(!words.empty()&&words[0]==L' ')words.erase(0,1);
             base+=18.f;
         }
-        text(item.model==Relic::Estus?L"Charges  "+flask:L"Held  "+std::to_wstring(item.count),X(464),Y(327),242,11,gold,1);
+        text(item.model==Relic::Cordial?L"Charges  "+flask:L"Held  "+std::to_wstring(item.count),X(464),Y(327),242,11,gold,1);
         preview(item.model,X(464),Y(157),125);
     } else {
         if(total>0)text(L"Travel   Enter",X(374),Y(383),152,11,ink,1);
         const int to=total?places.list[s.row]:s.offeredFire;
         text(fireName(to%Count),X(464),Y(79),246,12,gold,1);
         if(to>=Count)text(fireName(to),X(464),Y(105),242,10,muted,1);
-        text(L"Estus Flask   "+flask,X(464),Y(293),246,11,ink,1);
-        text(L"Estus Shards   "+std::to_wstring(book.loose()),X(464),Y(322),246,10,gold,1);
-        preview(Relic::Estus,X(464),Y(195),116);
+        text(L"Amber Flask   "+flask,X(464),Y(293),246,11,ink,1);
+        text(L"Amber Shards   "+std::to_wstring(book.loose()),X(464),Y(322),246,10,gold,1);
+        preview(Relic::Cordial,X(464),Y(195),116);
     }
     st.alpha=oldAlpha;st.k=oldK;
 }

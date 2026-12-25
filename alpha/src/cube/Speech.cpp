@@ -367,6 +367,8 @@ std::wstring Speech::landscapeName(World *world, int x, int y)
         return L"";
     if (region->height >= 0 && !region->firelands) {
         wollay::Land land = wollay::landAt(world->m_generationSeed,x,y,world->m_compactSettlements,world->m_livingGeography);
+        if (const auto wild = wollay::wildBiome(land); wild != wollay::NoWildBiome)
+            return world->randomName(int(land.country & 0x3fffffffu), -1) + L" " + wollay::wildLook(land.mixWild[0]).name;
         std::wstring name = world->randomName(int(land.key & 0x3fffffffu), -1);
         if (land.biome != wollay::Native) return name + L" " + wollay::biomeName(land.biome);
         float local=world->m_compactSettlements ? world->terrainTemperature(x,y,nullptr) : region->temperature;

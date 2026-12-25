@@ -1,4 +1,4 @@
-// Thirty connected precincts. All coordinates in the builders are relative
+// Thirty independent landmarks. All coordinates in the builders are relative
 // to the site's standing plane. Use absolute integer blocks only at the boundary:
 // a float at this distance from (0,0) cannot name the centre of a voxel.
 #include "cube/VigilLand.h"
@@ -6,6 +6,8 @@
 #include "cube/World.h"
 #include "cube/WorldDimensions.h"
 #include "cube/Field.h"
+#include "cube/WollayDifficulty.h"
+#include "cube/SeaCountry.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -16,16 +18,76 @@
 #include "cube/VigilLandWatch.h"
 
 namespace cube::vigil {
+int siteLevel(int i) {
+    if(!valid(i))return 1;
+    const Site &s=sites[i];
+    return wollay::encounterLevel(0,s.x(),s.y(),i+1,true,true);
+}
+namespace {
+std::atomic<unsigned> placements{0};
+bool drySite(int seed,int site,int x,int y);
+}
+
+// Shift both ends of a cable together. Freeze the whole placement map
+// before streaming, so no bank can belong to a different placement pass.
+void placeSites(int seed) {
+    placements.store(0,std::memory_order_release);
+    for(auto &d:detours)d.store(0);
+    unsigned accepted=0;
+    for(int i=0;i<Count;++i) {
+        int other=i;
+        for(int n=0;n<Roads;++n)if(elevator(n)) {
+            if(links[n].a==i)other=links[n].b;
+            if(links[n].b==i)other=links[n].a;
+        }
+        if(other<i)continue;
+        unsigned h=unsigned(seed)^((i+1)*0x9e3779b9u);
+        auto pick=[&](int span){h=h*1664525u+1013904223u;return int((h>>8)%(2*span+1))-span;};
+        // Search locally first. A large historical atlas or deep ocean
+        // can require a wider ring. Never default to an untested origin.
+        for(int t=0;t<1024;++t) {
+            const int span=t==0?2:6+t/6;
+            const int dx=pick(span),dy=pick(span);
+            bool free=true;
+            for(int n=0;n<(i==other?1:2) && free;++n) {
+                const int k=n?other:i;
+                const Site &s=sites[k];
+                const int x=wollay::StarterX-1024+256*s.east+2048*dx;
+                const int y=wollay::StarterY-1024+256*s.south+2048*dy;
+                if(!frontier::available(x,y)|| (std::abs(x-wollay::StarterX)<6500 && std::abs(y-wollay::StarterY)<6500)
+                   || (std::abs(x-wollay::WorldMidpoint)<5500 && std::abs(y-wollay::WorldMidpoint)<5500)) {
+                    free=false;break;
+                }
+                for(int j=0;j<Count;++j)if(j!=i && j!=other &&
+                    std::abs(sites[j].x()-x)<2048 && std::abs(sites[j].y()-y)<2048){free=false;break;}
+                if(free && !drySite(seed,k,x,y))free=false;
+            }
+            if(!free)continue;
+            const unsigned chosen=(unsigned(dy)<<16)|(unsigned(dx)&65535u);
+            for(int k:{i,other}) {
+                detours[sites[k].col+5+16*(sites[k].row+5)].store(int(chosen));
+                accepted|=1u<<k;
+            }
+            break;
+        }
+    }
+    placements.store(accepted,std::memory_order_release);
+}
 int district(int zx,int zy) {
-    // Each streamed sector belongs to exactly one site. Origin is the
-    // middle block of a full sector, including in the negative branches.
-    static constexpr auto map=[]() constexpr {
-        std::array<unsigned char,16*16> tab{};
-        for(int i=0;i<Count;++i)tab[(5+sites[i].col)+16*(5+sites[i].row)]=static_cast<unsigned char>(i+1);
-        return tab;
-    }();
-    const unsigned x=unsigned(zx-Origin/256+16)/3,y=unsigned(zy-Origin/256+16)/3;
-    return x<16 && y<16?int(map[x+y*16])-1:-1;
+    const unsigned live=placements.load(std::memory_order_acquire);
+    if(!live)return -1;
+    for(int i=0;i<Count;++i) {
+        if(!(live&(1u<<i)))continue;
+        const Site &s=sites[i];
+        if(unsigned(zx-s.x()/256+1)>2u || unsigned(zy-s.y()/256+1)>2u)continue;
+        if(!frontier::available(s.x(),s.y()))return -1;
+        for(int n:{3,10,14,27}) {
+            int j=links[n].a==i?links[n].b:links[n].b==i?links[n].a:-1;
+            if(j>=0&&!frontier::available(sites[j].x(),sites[j].y()))return -1;
+        }
+        return i;
+    }
+    return -1;
 }
 
 namespace {
@@ -38,19 +100,19 @@ constexpr RGB timber=0x674032, oak=0x94593d, iron=0x343541, bone=0xdfc899, brass
     candle=0xffd376, wax=0xffecc2, ruby=0xae4137, slate=0x383545, ash=0x948b8b;
 struct Colors { RGB rock,ground,wall,edge,inlay,banner; };
 constexpr Colors palettes[]={
-// Ash cliffs, shrine, High Wall, settlement, Crucifixion Woods
+// Ash cliffs, shrine, Rookwall, settlement, Stiltwood
     {0x414557,0x72737a,0x817e7b,0xc9beb1,0xe4ba80,0x82503e},
     {0x382f39,0x68574f,0x745b53,0xcdab86,0xffca65,0x883b34},
     {0x383d49,0x847d72,0x69696a,0xc1af90,0xeeb556,0x803737},
     {0x493e3d,0x826853,0x775548,0xd5ae7c,0xffaa43,0x983b25},
     {0x383d37,0x816344,0x727562,0xc9b68d,0xa997d7,0x704575},
-// Cathedral, Farron, Carthus, lake, Irithyll
+// Abbey, Reedwatch, Chalk, lake, Shivergate
     {0x3c3236,0x766357,0x88776e,0xd7b590,0xffc775,0x762e38},
     {0x343730,0x65614a,0x696956,0xb29e75,0xf1954c,0x77342d},
     {0x403740,0x786861,0x70605a,0xcdad8e,0xffb965,0x6c4644},
     {0x381e24,0x6e4943,0x74443b,0xc87c53,0xff7f32,0x9f3b26},
     {0x404465,0x939db8,0x687697,0xe3f1ff,0x92eaff,0x37396d},
-// Anor Londo, dungeon, capital, chapel, castle
+// Starwell, dungeon, capital, chapel, castle
     {0x444058,0x9aa4b4,0x828092,0xece6d6,0xf4b963,0x445476},
     {0x30343f,0x625c5a,0x5a5458,0xa99586,0xf0aa57,0x593c37},
     {0x3a343c,0x6b5b53,0x6f6159,0xcbb292,0xffae54,0x863734},
@@ -103,8 +165,8 @@ bool stairwell(int x,int y) {
            (x>=38 && x<=44 && y>=-61 && y< -25);
 }
 int vaultDepth(int x,int y) {
-    if(pit(x,y))return GreatwoodDrop;
-    return stairwell(x,y)?min(GreatwoodDrop,-25-y):0;
+    if(pit(x,y))return OrchardDrop;
+    return stairwell(x,y)?min(OrchardDrop,-25-y):0;
 }
 bool outlet(int x,int y) {
     return (x>=38 && x<=44 && y>=-32 && y<=-19) ||
@@ -160,6 +222,37 @@ struct Ways {
     const Road &at(int x,int y) const {return d[abs(x)>abs(y)?(x>0):2+(y>0)];}
 };
 bool lift(const Road &r) { return elevator(r.number); }
+// Use the same stair geometry for the seed survey and the final voxels.
+// A dry centre alone says nothing about a route descending into a bay.
+constexpr int StairRun=288;
+struct Entrance { int side,edge,x,y; };
+Entrance entrance(int i,int k,const Ways &roads) {
+    const Road &r=roads.d[k];
+    int side,edge=354;
+    if(r.id>=0 && !lift(r))side=seam(r.number);
+    else if(i==20 && k==3){side=-200;edge=284;}
+    else if(i==3 && k==0){side=271;edge=313;}
+    else return {};
+    const int tip=side+(side<0?StairRun:-StairRun),rim=(k&1)?Reach:-Reach-1;
+    return {side,edge,k<2?rim:tip,k<2?tip:rim};
+}
+bool drySite(int seed,int i,int x,int y) {
+    auto dry=[&](int u,int v) {
+        auto c=sea::column(seed,u,v);
+        float height=0.f,share=sea::alphaLandShare(seed,u,v);
+        sea::home(c,height,share);
+        return c.c>sea::Line+.08f;
+    };
+    if(!dry(x,y))return false;
+    const Ways roads(i);
+    for(int k=0;k<4;++k) {
+        const auto ramp=entrance(i,k,roads);
+        if(!ramp.edge)continue;
+        const int dx=k<2?((k&1)?1:-1):0,dy=k<2?0:((k&1)?1:-1);
+        if(!dry(x+ramp.x,y+ramp.y) || !dry(x+ramp.x+dx*96,y+ramp.y+dy*96))return false;
+    }
+    return true;
+}
 bool bent(const Road &r,int z) { return lift(r) || abs(sites[r.id].z-z)>48; }
 // Short crossings use straight steps. The long ones make two right-angle
 // returns, so even the 59-block descent never asks for a two-block jump.
@@ -348,7 +441,7 @@ struct Plan {
     void sanctuary();
     void dragonWall();
     void curtain();
-    void vordtHall();
+    void tundraHall();
     void ley(int x,int y,int s=1);
     void campDetails();
     void monument(int x,int y,int r,int h,int style=0);
@@ -360,7 +453,7 @@ struct Plan {
     void landmarks();
     void shrines();
     void undercroft();
-    void lothric();
+    void pell();
     void farLands();
     void sideRoutes();
     void relics();
@@ -401,7 +494,7 @@ Pad routePoint(int i,int n) {
 bool onFootpath(int i,int x,int y) {return valid(i)&&alley(i,x,y);}
 int ground(int x,int y) {
     const int i=district(x/256,y/256);
-    if(i<0) return hinterland(x,y);
+    if(i<0)return 1;
     return height(i,Ways(i),x-sites[i].x(),y-sites[i].y());
 }
 bool hazard(int i,int x,int y) {
@@ -640,7 +733,7 @@ void Plan::draw() {
         const Trace t=map.read(x,y);
         const int f=max(abs(x),abs(y));
         int base=h-2,open=0,roof=0;
-        if(i==3 && (sq(x)+sq(y+48)<=sq(39) || (x>=25&&x<=46&&y>=-69&&y<=-24)))base=site.z-GreatwoodDrop-2;
+        if(i==3 && (sq(x)+sq(y+48)<=sq(39) || (x>=25&&x<=46&&y>=-69&&y<=-24)))base=site.z-OrchardDrop-2;
         if(covered(t.kind)&&t.edge<=2 && f<342 && f>(i==11||i==7?48:74)) {
             int radius=t.kind==Crypt?12:17;
             const int clear=radius+clamp(-int(t.edge),0,8);
@@ -713,7 +806,7 @@ void Plan::draw() {
     for(std::size_t n=0;n<masonry;++n)install(runs[n]);
     // Clear the actual walking surface. Open a vault through a supporting
     // wall rather than deleting a whole facade. Avoid erasing the upper
-    // wyvern ledge and the return steps at the broken Greatwood floor.
+    // wyvern ledge and the return steps at the broken Orchard Blight floor.
     for(int y=north;y<north+256;++y)for(int x=west;x<west+256;++x) {
         int d=max(abs(x),abs(y));
         const auto t=map.read(x,y);
@@ -731,7 +824,7 @@ void Plan::draw() {
         int clearance=ring?25:shaft?39:landing?15:passage?9:t.edge< -3?12:10;
         if(passage&&side<=4&&abs(d-360)<=3&&door(r.number)&&links[r.number].a==i)
             clearance=lift(r)?46:26;
-        if(i==2&&abs(y-vordtDoor().y)<=2&&abs(x)<=6)clearance=46;
+        if(i==2&&abs(y-tundraDoor().y)<=2&&abs(x)<=6)clearance=46;
         auto &f=zone.m_fields[cell(x,y)];
         const int start=f.m_groundZ+1;
         int limit=min(f.m_baseZ+f.m_size,start+clearance);
@@ -802,15 +895,15 @@ void Plan::draw() {
 #include "VigilLandSupport.inl"
 } // namespace
 
-unsigned greatwoodRevision() {return vaultRevision.load(std::memory_order_acquire);}
+unsigned orchardRevision() {return vaultRevision.load(std::memory_order_acquire);}
 
-bool setGreatwoodCourt(World &w,bool broken) {
+bool setOrchardCourt(World &w,bool broken) {
     if(!active(w))return false;
     w.enterZones();
     struct Guard {World &w;~Guard(){w.leaveZones();}} guard{w};
     const auto &s=sites[3];
     Zone *z=w.zone(s.x()/256,s.y()/256);
-    if(!z || !z->m_fields || z->m_fields[128+80*256].m_groundZ==s.z-1-(broken?GreatwoodDrop:0))
+    if(!z || !z->m_fields || z->m_fields[128+80*256].m_groundZ==s.z-1-(broken?OrchardDrop:0))
         return false;
     // Do not consume a pending change or publish a partial floor if the
     // loader has not yet installed a complete set of vault columns.
@@ -848,24 +941,110 @@ bool setGreatwoodCourt(World &w,bool broken) {
     return true;
 }
 
-void landscape(World &,Zone &zone) {
+// Feather the outskirts into the actual hills instead of continuing the
+// old backdrop into the next land. The inner courts, paths, and post pads
+// stay at their authored heights. A shared lift has no exterior bank.
+static void verge(World &w, Zone &zone, int i) {
+    const Site &s=sites[i];
+    const int x0=zone.m_position[0]*256,y0=zone.m_position[1]*256;
+    if(s.x()/256==zone.m_position[0] && s.y()/256==zone.m_position[1])return;
+    const Ways roads(i);
+    // A bridle stair runs along the face of each former through-road.
+    // This gives the climb enough run even on a very high mountain.
+    struct Landing {int side,edge,base,run,to;};
+    Landing ways[4]{};
+    for(int k=0;k<4;++k) {
+        const auto ramp=entrance(i,k,roads);
+        if(!ramp.edge)continue;
+        const int side=ramp.side,edge=ramp.edge;
+        const int dir=(k&1)?1:-1;
+        const int cx=k<2?edge*dir:side,cy=k<2?side:edge*dir;
+        const int base=ground(s.x()+cx,s.y()+cy)-1;
+        const int wx=s.x()+ramp.x,wy=s.y()+ramp.y;
+        int end=max(0,int(w.wildSurfaceAt(wx,wy)));
+        ways[k]={side,edge,base,StairRun,end};
+    }
+    // The road survey includes the final native hill profile. Look it
+    // up lazily every fourth voxel in the transition and at every voxel
+    // on its outermost edge. Never fetch or generate a neighbouring zone.
+    std::array<float,65*65> hills{};
+    auto sample=[&](int a,int b) {
+        float &z=hills[a+65*b];
+        if(z==0)z=max(1.f,w.wildSurfaceAt(x0+4*a,y0+4*b)+1.f);
+        return z-1;
+    };
+    const auto &p=palettes[i];
+    for(int v=0;v<256;++v)for(int u=0;u<256;++u) {
+        const int x=x0+u-s.x(),y=y0+v-s.y();
+        const int wx=x0+u,wy=y0+v;
+        int east=abs(x+(x<0)),south=abs(y+(y<0));
+        if(lift(roads.d[x>0]))east=0;
+        if(lift(roads.d[2+(y>0)]))south=0;
+        const int edge=max(east,south);
+        if(edge<315 && i!=3 && i!=20)continue;
+        const int k=east>south?int(x>0):2+int(y>0);
+        const auto &q=ways[k];
+        const int across=(k<2?y:x),out=abs(k<2?x:y);
+        const int along=(across-q.side)*(q.side<0?1:-1);
+        int widthToPath=999,step=0;
+        if(q.run) {
+            // Preserve the old approach and the station at its end.
+            if(out<=q.edge && abs(along)<=8)continue;
+            const int in=max(abs(along),max(q.edge-out,out-364));
+            const int turn=max(abs(out-364),max(-along,along-q.run));
+            const int exit=max(abs(along-q.run),364-out);
+            widthToPath=min(in,min(turn,exit));
+            if(in==widthToPath)step=0;
+            else if(exit==widthToPath)step=q.run;
+            else step=clamp(along-4,0,q.run-8);
+        }
+        if(edge<315&&widthToPath>8)continue;
+        // The last block meets the first native column on the other
+        // side, including when the hill is steeper than a single step.
+        int width=clamp(56+fold(wx,wy,55,31)/4,42,68);
+        float t=clamp((edge+width-382.f)/width,0.f,1.f);
+        if(t<=0&&widthToPath>8)continue;
+        t=t*t*(3-2*t);
+        float h;
+        if(edge==383) {
+            const int nx=wx+(k<2?(x>0?1:-1):0);
+            const int ny=wy+(k<2?0:(y>0?1:-1));
+            h=float(max(0,int(w.wildSurfaceAt(nx,ny))));
+        } else {
+            const int a=u/4,b=v/4;
+            const float fx=(u%4)*.25f,fy=(v%4)*.25f;
+            h=(1-fy)*((1-fx)*sample(a,b)+fx*sample(a+1,b))+
+                  fy*((1-fx)*sample(a,b+1)+fx*sample(a+1,b+1));
+        }
+        Field &f=zone.m_fields[u+256*v];
+        int z=int((1-t)*f.m_groundZ+t*h+.45f);
+        if(widthToPath<=8) {
+            const int mix=clamp(widthToPath-3,0,5);
+            int level=q.base+(q.to-q.base)*min(step,q.run-8)/(q.run-8);
+            z=(z*mix+(5-mix)*level)/5;
+        } else if(t<.12f && z==f.m_groundZ)continue;
+        f.m_baseZ=z-10;
+        f.m_groundZ=z;
+        f.resize(11,0);
+        for(int j=0;j<10;++j)
+            f.m_blocks[j]=tint(p.rock,int(grain(wx/3,wy/3,(z+j)/3)%15)-7,BlockRock);
+        const auto rgb=w.groundColor(wx,wy,z,nullptr);
+        unsigned native=0;
+        for(int j=0;j<3;++j)native=(native<<8)|unsigned(clamp(int(rgb[j]),0,255));
+        const int fleck=int(grain(wx,wy,3)%11)-5;
+        if(widthToPath<=3) {
+            const auto stone=widthToPath==3?p.edge:glaze(p.rock,p.ground,2);
+            f.m_blocks[10]=tint(stone,fleck+((wx/3+wy/3)%2)*5,BlockRock);
+        } else f.m_blocks[10]=tint(glaze(p.ground,native,unsigned(clamp(int(t*4.5f),0,4))),fleck,
+            z>1&&t>.63f?BlockGrass:BlockRock);
+    }
+}
+
+void landscape(World &w,Zone &zone) {
     int i=district(zone.m_position[0],zone.m_position[1]);
     if(i>=0) {
         Plan(zone,i).draw();
-        return;
-    }
-    // Continue the rock and sediment beyond the playable routes. No
-    // ordinary world spawns, flora, or open-water border around a district.
-    const int west=zone.m_position[0]*256,north=zone.m_position[1]*256;
-    for(int y=north;y<north+256;++y)for(int x=west;x<west+256;++x) {
-        int h=hinterland(x,y);
-        Field &f=zone.m_fields[x-west+256*(y-north)];
-        f.humidity=.32f;
-        f.temperature=.39f;
-        f.m_groundZ=h-1;
-        f.m_baseZ=h-5;
-        f.resize(5,0);
-        for(int k=0;k<5;++k)f.m_blocks[k]=tint(k<4?0x413e46:0x514f56,int(grain(x/4,y/4,k/2)%17)-8,BlockRock);
+        verge(w,zone,i);
     }
 }
 } // namespace cube::vigil

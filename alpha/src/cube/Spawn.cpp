@@ -28,7 +28,7 @@ Spawn::Spawn()
       speechExpression(0),
       questZone(-1, -1, 0),
       unused06c(-1),
-      unused070(0),
+      frontierDuty(frontier::Duty::Native),
       m_behavior(0),
       summonAppearanceMode(SummonSelectedRace),
       unused10c8(-1),

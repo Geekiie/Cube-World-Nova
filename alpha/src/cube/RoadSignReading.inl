@@ -58,6 +58,14 @@ inline std::wstring words(World &w, const Post &post)
         if (!text.empty()) text += L" ";
         text += name + L", " + blocks(arm.distance) + L" blocks " + compass[arm.direction & 7] + L".";
     }
+    const Landmark nearby = landmark(w, post);
+    if (nearby.site >= 0) {
+        if (!text.empty()) text += L" ";
+        text += L"Red pennant for " + nearby.name() + L", about " + blocks(nearby.distance) +
+                L" blocks " + compass[nearby.compass] + L".";
+    }
+    if (!post.guild && crown_trail::marked(unsigned(w.m_generationSeed), post.x, post.y))
+        text += crown_trail::inscription(post.x, post.y, w.m_time / World::MillisecondsPerHour);
     return text;
 }
 }

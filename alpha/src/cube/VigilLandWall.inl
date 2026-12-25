@@ -250,7 +250,7 @@ void Plan::curtain() {
 // Dark nave from threshold to the paired doors. Tie the crossing ribs
 // into a continuous barrel vault. The ribs do not stop in open air, and
 // there are no detached roof corners to intersect a rotating camera.
-void Plan::vordtHall() {
+void Plan::tundraHall() {
     const RGB ashlar=glaze(p.wall,0x747c90,2),blue=0x63718b;
     const RGB shadow=glaze(p.rock,0x212633,2),trim=glaze(p.edge,0x788797,2);
     if(contains(0,-49,96)) {
@@ -314,7 +314,7 @@ void Plan::vordtHall() {
             }
         }
         // Near threshold. The first sightline leads to the actual end
-        // door. An empty dark opening behind the visitor admits Vordt.
+        // door. An empty dark opening behind the visitor admits Tundra Maw.
         for(int x=-32;x<=32;++x) {
             int a=abs(x),h=50-a/4;
             int low=a<=12?24-a/2:0;
@@ -343,7 +343,7 @@ void Plan::vordtHall() {
         }
         // Dedicated hollow slot. The two leaves/gate occupy y=-84.
         // The cap is built above full travel, never through the mesh.
-        const int doorY=vordtDoor().y;
+        const int doorY=tundraDoor().y;
         for(int x=-32;x<=32;++x) {
             int a=abs(x);
             for(int j=-5;j<=4;++j) {

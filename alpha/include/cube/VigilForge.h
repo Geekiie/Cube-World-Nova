@@ -69,11 +69,11 @@ inline int charge(int recipe,const Work &w) {
 }
 inline bool available(unsigned gifts,int recipe) {
     if(recipe<4||recipe==16)return true;
-    constexpr int seals[]={goods::Farron,goods::Sage,goods::Anor,goods::Profaned};
+    constexpr int seals[]={goods::Reedwatch,goods::Sage,goods::Starwell,goods::Glasskiln};
     return recipe<=15&&(gifts&goods::giftBit(seals[(recipe-4)/3]));
 }
 inline std::wstring lockedBy(int recipe) {
-    constexpr int seals[]={goods::Farron,goods::Sage,goods::Anor,goods::Profaned};
+    constexpr int seals[]={goods::Reedwatch,goods::Sage,goods::Starwell,goods::Glasskiln};
     return std::wstring(L"Requires ")+goods::book[seals[(recipe-4)/3]].name;
 }
 inline Quote plan(const Passport &b,const Record &r,const Item &original,int recipe) {

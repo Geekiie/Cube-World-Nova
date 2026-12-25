@@ -9,6 +9,7 @@
 #include "cube/TravelerIdentity.h"
 #include "cube/VigilMail.h"
 #include "cube/VigilLand.h"
+#include "cube/Wick.h"
 #include "cube/VigilRoster.h"
 #include "cube/Spawn.h"
 #include "cube/World.h"
@@ -35,12 +36,6 @@ struct Log {
         if(!good)++errors;
     }
 };
-
-inline Zone *generate(World &w,int i) {
-    int x=sites[i].x()/256,y=sites[i].y()/256;
-    if(!w.zone(x,y))w.generateZone(x,y);
-    return w.zone(x,y);
-}
 
 constexpr int Side=Reach*2,Cells=Side*Side;
 inline Zone* sector(World &w,int i,int x,int y) {
@@ -222,7 +217,7 @@ inline void arrivals(World &w,const std::vector<Zone *> &all,int i,const Walk &d
     }
     if(i==18)goals.push_back(index(41,-48));
     for(int j=0;j<Roads;++j) {
-        if(warp(j))continue;
+        if(warp(j)||!joined(j))continue;
         const int to=links[j].a==i?links[j].b:links[j].b==i?links[j].a:-1;
         if(!valid(to))continue;
         const int dx=sites[to].col-site.col,dy=sites[to].row-site.row;
@@ -329,104 +324,63 @@ inline void cables(World &w,Log &log) {
     }
 }
 
-// With the gate down visit each accessible approach. Release it and
-// test the complete causeway from both sides. No live save is touched.
-inline void shoulders(World &w,Log &log) {
-    auto previous=w.m_vigil;
-    w.m_vigil=std::make_shared<State>();
-    auto &v=*w.m_vigil;
-    v.writable=true;
-    for(int i=0;i<Count;++i)if(hasBoss(i))v.record.bosses|=bit(i);
-    v.record.fires=(1u<<Count)-1;
-    v.record.story=Drawn|Kindled|Banner|Basin|Flames|Chalice|Vows|Bell|Return|Bridge;
-    std::vector<std::pair<Zone::Object *,int>> gates;
-    for(int j=0;j<Roads;++j)if(!warp(j))for(int i:{links[j].a,links[j].b}) {
-        const Pad p=axis(i,j,360);
-        auto *z=sector(w,i,p.x,p.y);
-        for(auto &o:z->m_objects)if(fixture(o.unused38) && slot(o.unused38)>=Gate && slot(o.unused38)<Gate+Roads)
-            gates.emplace_back(&o,int(o.active));
+// The path flood reaches the edge from the camp. The landing must
+// still be walkable on the opposite side. Check the native survey at
+// every landmark and load one full neighbour for each approach type.
+inline void mainland(World &w,int i,const Walk &dry,Log &log) {
+    const auto &s=sites[i];
+    struct Crossing {int x,y,dx,dy,z;};
+    std::map<std::pair<int,int>,std::vector<Crossing>> edges;
+    int high=0;
+    for(int side=0;side<4;++side)for(int u=1;u<Side-1;++u) {
+        const int dir=(side&1)?1:-1,last=dir<0?0:Side-1;
+        const int a=side<2?last:u,b=side<2?u:last,n=a+b*Side;
+        if(dry.z[n]>=3)++high;
+        if(!dry.reached[n])continue;
+        const int x=s.x()+a-Reach,y=s.y()+b-Reach;
+        const int dx=side<2?dir:0,dy=side<2?0:dir;
+        const int zx=(x+dx)/256,zy=(y+dy)/256;
+        if(district(zx,zy)>=0 || wick::district(zx,zy)>=0)continue;
+        edges[{zx,zy}].push_back({x,y,dx,dy,dry.z[n]});
     }
-    long long visitor=319;
-    while(w.m_creatures.count(visitor))++visitor;
-    auto p=std::make_unique<Creature>(visitor);
-    p->m_legacySeal.fill(37);
-    auto &body=p->m_entityData;
-    body.hostilityType=HostilityPlayer;body.hp=20;body.appearance.size={.92f,.92f,2.2f};
-    w.m_creatures.emplace(p->m_id,p.get());
-    std::list<Creature *> party{p.get()};
-    auto &s=v.party[p->m_id];
-    s.loaded=true;s.seal=p->m_legacySeal;s.retry=-1;
-    std::set<Zone *> changed;
-    ServerUpdates out;
-    for(int j=0;j<Roads;++j)if(!warp(j))for(bool lock:{true,false}) {
-        if(lock&&!door(j))continue;
-        v.record.gates=((1u<<Roads)-1) & ~(lock?bit(j):0u);
-        for(auto &g:gates)g.first->active=lock && slot(g.first->unused38)==Gate+j;
-        const Link &link=links[j];
-        for(int i:{link.a,link.b}) {
-            const int other=i==link.a?link.b:link.a;
-            const auto &a=sites[i],&b=sites[other];
-            int dx=b.col-a.col,dy=b.row-a.row;
-            if(lock && !accessible(v.record,i))continue;
-            bool pass=accessible(v.record,i)&&(lock||accessible(v.record,other));
-            s.book.checkpoint=i;
-            for(int f:{354,363,365,370,381})for(int t:{-2,0,2}) {
-                const bool turn=(elevator(j)||std::abs(a.z-b.z)>48)&&f>363&&f<380;
-                const int side=turn?(t>0?15+t:-15+t):t;
-                const auto atPad=axis(i,j,f);
-                int x=a.x()+atPad.x-dy*side,y=a.y()+atPad.y+dx*side;
-                Point at{Fixed(x)+.5f,Fixed(y)+.5f,Fixed(ground(x,y))+1.15f};
-                bool walk=!w.isBlocked(at,body.appearance.size,true)&&w.isOnGround(at,body.appearance.size);
-                body.position=at;
-                v.beat=0;out.scarPassages.clear();
-                tick(w,party,25,out,changed);
-                bool sealed=false;
-                for(const auto &e:out.scarPassages)sealed|=e.player==p->m_id&&e.reply==Receipt+Sealed;
-                const bool recall=lock&&f>=365;
-                const bool position=recall?
-                    int(body.position[0])==a.x()+axis(i,j,350).x && int(body.position[1])==a.y()+axis(i,j,350).y :
-                    int(body.position[0])==x && int(body.position[1])==y;
-                bool dry=true;
-                if(recall) {
-                    Point place=body.position;place[2]+=Fixed(.05f);
-                    dry=where(place)==i && !w.isBlocked(place,body.appearance.size,true) &&
-                        w.isOnGround(place,body.appearance.size);
-                }
-                if(!walk || !position || !dry || sealed!=recall) {
-                    pass=false;
-                    log.out<<"ROAD test="<<j<<" from="<<i<<" f="<<f<<" side="<<side
-                           <<" walk="<<walk<<" sealed="<<sealed<<" recalled="<<recall
-                           <<" position="<<position<<" return_safe="<<dry<<std::endl;
-                }
-            }
-            log.check(pass,i,lock?"closed approach guard":"open road through shoulders",j);
+    const bool cableOnly=i==15 || i==28;
+    int exits=0,matched=0;
+    auto best=edges.end();
+    for(auto it=edges.begin();it!=edges.end();++it) {
+        const auto &lane=it->second;
+        exits+=int(lane.size());
+        if(best==edges.end() || best->second.size()<lane.size())best=it;
+        for(size_t k=0;k<lane.size();k+=1+lane.size()/8) {
+            const auto p=lane[k];
+            const int grade=1+int(w.wildSurfaceAt(p.x+p.dx,p.y+p.dy));
+            if(grade>=3 && std::abs(grade-p.z)<=1)++matched;
         }
     }
-    for(auto &g:gates)g.first->active=g.second;
-    w.m_creatures.erase(p->m_id);
-    w.m_vigil=previous;
+    log.out<<"SHORE site="<<i<<" dry="<<high<<" reached="<<exits<<" matching="<<matched<<std::endl;
+    log.check(exits>0||cableOnly,i,"walking approach from open land or paired lift",exits);
+    log.check(matched>0||cableOnly,i,"reachable edge meets native relief",matched);
+    if(best==edges.end() || (i!=0 && i!=3 && i!=20))return;
+    const int zx=best->first.first,zy=best->first.second;
+    const bool loaded=w.zone(zx,zy)!=nullptr;
+    if(!loaded)w.generateZone(zx,zy);
+    const plasma::Vector<3,float> body(.92f,.92f,2.2f);
+    int joined=0;
+    if(w.zone(zx,zy))for(const auto p:best->second) {
+        Point at{Fixed(p.x)+.5f,Fixed(p.y)+.5f,Fixed(p.z)+1.15f};
+        if(w.isBlocked(at,body,true)||!w.isOnGround(at,body))continue;
+        at[0]=Fixed(p.x+p.dx)+.5f;at[1]=Fixed(p.y+p.dy)+.5f;
+        for(int rise:{0,1,-1}) {
+            at[2]=Fixed(p.z+rise)+1.15f;
+            if(!w.isBlocked(at,body,true) && w.isOnGround(at,body)){++joined;break;}
+        }
+    }
+    log.check(joined>0,i,"walk into neighbouring native zone",joined);
+    if(!loaded)w.removeZone(zx,zy);
 }
 
 inline void terrain(World &w,Log &log) {
     {
         State shadow;
-        for(int n=0;n<4;++n) {
-            const int t=tag(1,n==3?Throne4:Throne+n);
-            constexpr int bearers[]={6,10,12,15};
-            log.check(absent(shadow,t),1,"unearned cinders hidden",n);
-            shadow.record.bosses|=bit(bearers[n]);
-            log.check(!absent(shadow,t)&&!represented(1,slot(t)),1,"earned cinders prompt only",n);
-            shadow.record.quests|=bit(28+n);
-            log.check(absent(shadow,t),1,"used cinders hidden",n);
-        }
-        for(int j:{2,25}) {
-            const int t=tag(links[j].a,Passage+j);
-            log.check(absent(shadow,t),area(t),"cliff has no early prompt",j);
-            shadow.record.story|=j==2?Banner:Envoy;
-            log.check(absent(shadow,t),area(t),"cliff still requires victory",j);
-            shadow.record.bosses|=bit(links[j].a);
-            log.check(!absent(shadow,t)&&!represented(area(t),slot(t)),area(t),"cliff prompt only",j);
-        }
         for(int j=0;j<Roads;++j)if(elevator(j)) {
             for(int i:{links[j].a,links[j].b}) {
                 shadow.record.gates&=~bit(j);
@@ -436,28 +390,20 @@ inline void terrain(World &w,Log &log) {
                 log.check(!absent(shadow,t)&&!represented(i,Lift+j),i,"operational lift prompt",j);
             }
         }
-        for(const auto entry:std::array<std::pair<int,unsigned>,4>{{
-            {11,Path},{21,Contraption},{13,Basin},{27,bit(27)}
-        }}) {
-            const int i=entry.first;
-            const auto t=tag(i,i==11||i==21?Wheel:Ritual);
-            log.check(absent(shadow,t),i,"locked action silent");
-            if(i==27)shadow.record.bosses|=entry.second;
-            else shadow.record.story|=entry.second;
-            log.check(!absent(shadow,t),i,"unlocked action offered");
-        }
-        log.check(!absent(shadow,tag(0,Ritual))&&!represented(0,Ritual),0,"sword only on actor");
-        shadow.record.story|=Drawn;
-        log.check(absent(shadow,tag(0,Ritual)),0,"sword no longer offered");
-        log.check(absent(shadow,tag(11,Shard)),11,"hidden while guarded");
-        shadow.record.story|=Mimic;
-        log.check(!absent(shadow,tag(11,Shard)),11,"eligible when free");
+        log.check(w.m_livingGeography && w.m_marketTerritories>=7 && w.m_vigil->record.gates==bit(Roads)-1,
+                  -1,"standard overworld with independent landmarks");
+        log.check(district(wollay::StarterX/256,wollay::StarterY/256)<0 &&
+                  district(wollay::WorldMidpoint/256,wollay::WorldMidpoint/256)<0,-1,"home and capital preserved");
     }
     std::set<long long> identities;
     int ends[Roads]={};
     for(int i=0;i<Count;++i) {
         const Site &s=sites[i];
         auto before=std::chrono::steady_clock::now();
+        log.out<<"LANDMARK site="<<i<<" x="<<s.x()<<" y="<<s.y()<<" level="<<siteLevel(i)<<std::endl;
+        const bool assigned=district(s.x()/256,s.y()/256)==i;
+        log.check(assigned,i,"owned central zone");
+        if(!assigned)continue;
         // Profile the same region neighbourhood that generateZone requests.
         // Do this before zone timing to distinguish cold records from geometry.
         for(int dx=-1;dx<=1;++dx)
@@ -468,7 +414,7 @@ inline void terrain(World &w,Log &log) {
                <<std::chrono::duration_cast<std::chrono::microseconds>(ready-before).count()<<std::endl;
         before=std::chrono::steady_clock::now();
         if(i==3 && !w.zone(s.x()/256,s.y()/256))
-            log.check(!setGreatwoodCourt(w,true)&&!w.zone(s.x()/256,s.y()/256),
+            log.check(!setOrchardCourt(w,true)&&!w.zone(s.x()/256,s.y()/256),
                       i,"deferred floor change does not load absent zone");
         const auto all=loadSite(w,i);
         Zone *zone=all[4];
@@ -488,6 +434,16 @@ inline void terrain(World &w,Log &log) {
             log.check(z&&verifyVigilLight(w,z),i,"light propagation matches all native voxels");
         Walk field(all,i,false),dry(all,i,true);
         arrivals(w,all,i,dry,log);
+        {
+            log.check(frontier::available(s.x(),s.y()),i,"clear of reserved regions");
+            mainland(w,i,dry,log);
+            for(auto *plot:all)if(plot) {
+                bool tuned=plot->cell.level==siteLevel(i);
+                for(auto *post:plot->m_spawns)if(foe(post->questZone[2]))
+                    tuned&=post->level==siteLevel(i)+int(slot(post->questZone[2])==Boss);
+                log.check(tuned,i,"regional encounter band");
+            }
+        }
         if(i==9) {
             // Two paths occupy the same columns. The flood sees one of
             // them. Sweep real bodies along each of the two independent levels.
@@ -503,8 +459,8 @@ inline void terrain(World &w,Log &log) {
             bool top=true,below=true;
             for(int y=166;y<=277;++y)top&=fits(-51,y,y>=222?80:y>=195?81:82);
             for(int x=-68;x<=-34;++x)below&=fits(x,239+(x+53)/5,50);
-            log.check(top,i,"Irithyll continuous upper bridge");
-            log.check(below,i,"Irithyll dry crossing beneath the arches");
+            log.check(top,i,"Shivergate continuous upper bridge");
+            log.check(below,i,"Shivergate dry crossing beneath the arches");
         }
         unsigned hazards=0,obstructions=0,blocks=0;
         for(int y=-128;y<=127;++y)for(int x=-128;x<=127;++x) {
@@ -532,9 +488,9 @@ inline void terrain(World &w,Log &log) {
         if(i==3) {
             // Run once with the original slab, then exercise the same live
             // toggle that receives a host receipt or a late zone install.
-            const int floor=s.z-GreatwoodDrop;
+            const int floor=s.z-OrchardDrop;
             const auto *storage=zone->m_fields[128+80*256].m_blocks;
-            log.check(setGreatwoodCourt(w,true)&&!setGreatwoodCourt(w,true),i,"pit opens once");
+            log.check(setOrchardCourt(w,true)&&!setOrchardCourt(w,true),i,"pit opens once");
             Walk below(all,i,true);
             arrivals(w,all,i,below,log,true);
             bool supported=true;
@@ -553,10 +509,10 @@ inline void terrain(World &w,Log &log) {
                 log.check(below.path(int(o.position[0])-s.x(),int(o.position[1])-s.y(),int(o.position[2])),
                           i,"fixture dry path",Trophy);
             bool treads=below.path(30,-64,floor)&&below.path(41,-64,floor)&&below.path(60,-23,s.z);
-            for(int j=0;j<=GreatwoodDrop;++j)for(int x=40;x<=42;++x)
+            for(int j=0;j<=OrchardDrop;++j)for(int x=40;x<=42;++x)
                 treads&=below.path(x,-61+j,floor+j);
             log.check(treads,i,"continuous east return stair");
-            log.check(setGreatwoodCourt(w,false)&&!setGreatwoodCourt(w,false)&&
+            log.check(setOrchardCourt(w,false)&&!setOrchardCourt(w,false)&&
                       zone->m_fields[128+80*256].m_blocks==storage&&Walk(all,i,true).path(0,-48,s.z),
                       i,"intact court restored in place");
         }
@@ -600,7 +556,7 @@ inline void terrain(World &w,Log &log) {
         }
         }
         for(int j=0;j<Roads;++j) {
-            if(warp(j))continue;
+            if(warp(j)||!joined(j))continue;
             const int q=links[j].a==i?links[j].b:links[j].b==i?links[j].a:-1;
             if(!valid(q))continue;
             const int dx=sites[q].col-s.col,dy=sites[q].row-s.row;
@@ -614,14 +570,10 @@ inline void terrain(World &w,Log &log) {
         }
         releaseSite(w,i);
     }
-    for(int j=0;j<Roads;++j)if(!warp(j))log.check(ends[j]==2,-1,"both directions",j);
+    for(int j=0;j<Roads;++j)if(!warp(j)&&joined(j))log.check(ends[j]==2,-1,"both directions",j);
     cables(w,log);
-    shoulders(w,log);
-    const int zx=Origin/256-7,zy=Origin/256-8;
-    w.generateZone(zx,zy);
-    auto *z=w.zone(zx,zy);
-    log.check(z && !z->m_travelCampBase && z->m_spawns.empty() && z->m_objects.empty() && !z->cell.kind,-1,"outer sea remains empty");
 }
+#include "VigilSupplySurvey.inl"
 #include "VigilSurveyStory.inl"
 } // namespace survey_detail
 
@@ -633,16 +585,37 @@ inline int survey(World &w,const std::string &mode,std::ostream &out) {
        <<' '<<sizeof(Interaction)<<' '<<sizeof(HitPacket)<<' '<<sizeof(ServerUpdates::ZoneObjectPacket)
        <<' '<<sizeof(ServerUpdates::BlockPacket)<<' '<<sizeof(BulletPacket)<<' '<<sizeof(ServerUpdates::ParticlePacket)
        <<' '<<sizeof(Zone::ZoneItem)<<' '<<sizeof(ServerUpdates::ItemPickupPacket)<<' '<<sizeof(Zone::Building)<<std::endl;
-    if(mode=="ordinary") {
-        log.check(!active(w),-1,"ordinary generator");
+    if(mode=="retired") {
+        log.check(!w.m_vigil && !w.m_wick && !w.m_database.isOpen(),-1,"retired atlas held closed");
         return log.errors!=0;
     }
-    if(!active(w) || !w.m_vigil->writable || w.getSeed()!=CatalogSeed)return 6;
+    if(mode=="ordinary") {
+        log.check(!wick::standalone() && w.m_livingGeography && district(wollay::StarterX/256,wollay::StarterY/256)<0,
+                  -1,"ordinary generator");
+        return log.errors!=0;
+    }
+    if(!active(w) || !w.m_vigil->writable)return 6;
     w.prepareArrival();
-    if(mode=="terrain") terrain(w,log);
+    if(mode=="wild"||mode=="resume") {
+        auto &r=w.m_vigil->record;
+        log.check(!w.m_client,-1,"normal save authority");
+        if(mode=="wild") {
+            log.check(!r.bosses && !r.fires,-1,"no initial marks");
+            localRoutes(log);
+            supplies(log);
+            terrain(w,log);
+            if(!log.errors) {
+                r.bosses|=bit(12);light(r,12);r.dead[2]|=bit(3);
+                log.check(w.m_database.write("nova/ranges/1",reinterpret_cast<const char *>(&r),sizeof(r)),-1,"store field progress");
+            }
+        } else {
+            log.check(r.bosses==bit(12) && lit(r,12) && (r.dead[2]&bit(3)) && !lit(r,1),12,"reopened progress");
+            log.check(slain(w,tag(12,Boss)) && !slain(w,tag(2,Boss)),12,"permanent local victory");
+            for(int i=0;i<Count;++i)out<<"LANDMARK site="<<i<<" x="<<sites[i].x()<<" y="<<sites[i].y()<<" level="<<siteLevel(i)<<std::endl;
+        }
+    }
+    else if(mode=="terrain") terrain(w,log);
     else if(mode=="fight")return fightSurvey(w,out);
-    else if(mode=="left" || mode=="right" || mode=="reload-left" || mode=="reload-right")
-        story(w,log,mode.find("right")!=std::string::npos,mode.find("reload")!=std::string::npos);
     else return 7;
     out<<"RESULT "<<mode<<" failures="<<log.errors<<std::endl;
     return log.errors!=0;

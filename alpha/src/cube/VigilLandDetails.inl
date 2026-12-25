@@ -128,7 +128,7 @@ void Plan::handwork() {
             dot(-149+t,96,1,brass);
         }
         box(-149,96,11,10,1,3,timber);
-        // Greirat's short wall hook stands on the southern return.
+        // Pip's short wall hook stands on the southern return.
         post(-146,106,-4,0,iron);dot(-146,106,0,brass);
         light(-146,106,1);
         beam(-146,106,-2,-144,106,0,iron);

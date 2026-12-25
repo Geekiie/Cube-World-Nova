@@ -1,6 +1,6 @@
 // Inside the world pass, ahead of Nova's existing temporal light smoothing.
 // Horizon, zenith and bounce keep the silhouettes readable even beneath the vaults.
-if(m_world.m_vigil&&!m_drawPlayerOnly&&!underwater) {
+if(m_world.m_vigil&&!m_drawPlayerOnly&&!underwater&&vigil::inside(m_world,viewer)) {
     const int district=vigil::where(viewer);
     const auto &v=*m_world.m_vigil;
     struct Wash {unsigned horizon,zenith,key,ground;};
@@ -69,8 +69,6 @@ if(m_world.m_vigil&&!m_drawPlayerOnly&&!underwater) {
         Wash tint=grade[i];
         if(i==0)tint=mix(tint,{0xb6bcc7,0x565e72,0xdaddec,0x929db1},stream);
         if(i==1)tint=mix(grade[0],tint,shrine);
-        if((i==2||i==3||i==13)&&vigil::has(v.record.bosses,vigil::Lords))
-            tint={0xce7652,0x713c42,0xf6ac77,0x756478};
         if(i==9)tint=mix(tint,{0x647f9e,0x17223d,0xabbce8,0x637595},smooth((-z-1.f)/14.f));
         if(i==6)tint=mix(tint,{0x88874f,0x354038,0xb9ae69,0x68745a},smooth((12.f-z)/14.f));
         if(i==4)tint=mix(tint,{0xc3b38f,0x667277,0xeee8ce,0x9ca496},.62f);
@@ -90,7 +88,7 @@ if(m_world.m_vigil&&!m_drawPlayerOnly&&!underwater) {
     if(vigil::valid(district)&&(std::max)(std::abs(u),std::abs(vpos))>292.f) {
         for(int n=0;n<vigil::Roads;++n) {
             const auto edge=vigil::links[n];
-            if(vigil::warp(n)||(district!=edge.a&&district!=edge.b))continue;
+            if(!vigil::joined(n)||vigil::warp(n)||(district!=edge.a&&district!=edge.b))continue;
             int j=district==edge.a?edge.b:edge.a;
             auto &b=vigil::sites[j];
             int dx=b.col-anchor.col,dy=b.row-anchor.row;
@@ -107,6 +105,25 @@ if(m_world.m_vigil&&!m_drawPlayerOnly&&!underwater) {
             air.roof+=(other.roof-air.roof)*t;
         }
     }
+    // Keep the surrounding biome's dawn, weather and moonlight on the
+    // approaches. Paired stations already blend their own environments.
+    float reach=(std::max)(std::abs(u),std::abs(vpos));
+    for(int n:{3,10,14,27}) {
+        const auto edge=vigil::links[n];
+        if(current!=edge.a&&current!=edge.b)continue;
+        const auto &b=vigil::sites[edge.a==current?edge.b:edge.a];
+        if((b.col-anchor.col)*u+(b.row-anchor.row)*vpos>0)
+            reach=b.col!=anchor.col?std::abs(vpos):std::abs(u);
+    }
+    const float border=smooth((reach-253.f)/130.f);
+    const auto skyA=skyColor0,skyB=skyColor1,skyC=skyColor2;
+    const auto sunBefore=lightDirection;
+    const auto moonBefore=moonBounce;
+    const float fillBefore[4]={roomFill[0],roomFill[1],roomFill[2],roomFill[3]};
+    const auto keyBefore=frontLight;
+    const auto rearBefore=backLight;
+    const auto mistBefore=fogColor;
+    const auto ambientBefore=terrainAmbient;
     const Wash q=air.tint;
     const float deep=air.shade,hollow=air.stream,rooftop=air.roof;
     lightDirection=air.direction*(1.f/(std::max)(.01f,air.direction.length()));
@@ -117,10 +134,6 @@ if(m_world.m_vigil&&!m_drawPlayerOnly&&!underwater) {
     const bool pit=district==3 && vigil::brokenCourt(v);
     const float depth=pit?std::clamp((float(vigil::sites[3].z)-float(viewer[2]))/29.f,0.f,1.f):0.f;
     const float dusk=.94f-.27f*deep+.052f*rooftop;
-    const float ending=v.localScene==5?std::clamp(1.f-v.age/30000.f,0.f,1.f):1.f;
-    const bool released=(v.record.story&vigil::Release)!=0;
-    const float dawn=(district==20&&(v.record.story&vigil::End))?ending:0.f;
-    const float blackout=1.f-(released?(v.localScene==5?.95f:.35f):.18f)*dawn;
     const float frost=district==23&&vigil::phase(v.viewPhases,23)==2?.29f:0.f;
     const auto stormTime=m_world.getClock()%7231;
     const bool tempest=district==19 && vigil::phase(v.viewPhases,19)!=0;
@@ -131,23 +144,20 @@ if(m_world.m_vigil&&!m_drawPlayerOnly&&!underwater) {
     for(int c=0;c<3;++c) {
         auto channel=[&](unsigned rgb){return float((rgb>>(16-8*c))&255)/255.f;};
         auto horizon=channel(q.horizon);
-        horizon+=(channel(released?0x171321:0xee9145)-horizon)*dawn;
         auto sky=channel(q.zenith);
-        sky+=(channel(released?0x090817:0x4b374b)-sky)*dawn;
         skyColor0[c]=horizon*dusk+bloom;
         skyColor1[c]=(.38f*horizon+.62f*sky)*dusk;
         skyColor2[c]=sky*dusk;
-        frontLight[c]=channel(q.key)*(.72f+.18f*dawn)+bloom;
+        frontLight[c]=channel(q.key)*.72f+bloom;
         backLight[c]=.17f*sky+.25f*channel(q.ground);
         fogColor[c]=(.56f*horizon+.44f*sky)*dusk;
-        terrainAmbient[c]=channel(q.ground)*(.72f+.15f*dusk)+dawn*.09f;
-        skyColor0[c]=(skyColor0[c]+fork+frost*(c==0?1.f:.18f))*blackout;
-        skyColor1[c]=(skyColor1[c]+fork)*blackout;
-        skyColor2[c]=(skyColor2[c]+fork)*blackout;
-        fogColor[c]=(fogColor[c]+.6f*fork)*blackout;
-        terrainAmbient[c]=(terrainAmbient[c]+.5f*fork)*blackout;
-        frontLight[c]=(frontLight[c]+fork+frost*(c==0?1.f:.1f))*blackout;
-        backLight[c]*=blackout;
+        terrainAmbient[c]=channel(q.ground)*(.72f+.15f*dusk);
+        skyColor0[c]=(skyColor0[c]+fork+frost*(c==0?1.f:.18f));
+        skyColor1[c]=(skyColor1[c]+fork);
+        skyColor2[c]=(skyColor2[c]+fork);
+        fogColor[c]=(fogColor[c]+.6f*fork);
+        terrainAmbient[c]=(terrainAmbient[c]+.5f*fork);
+        frontLight[c]=(frontLight[c]+fork+frost*(c==0?1.f:.1f));
         // Separate skylight and bounce from localized warm practical lamps.
         terrainAmbient[c]*=.95f-.11f*deep+.05f*rooftop+.11f*hollow;
         frontLight[c]*=.93f-.20f*deep+.09f*rooftop;
@@ -171,5 +181,13 @@ if(m_world.m_vigil&&!m_drawPlayerOnly&&!underwater) {
             backLight[c]+=(channel(0x353a4b)-backLight[c])*depth;
             fogColor[c]+=(channel(0x242939)-fogColor[c])*depth;
         }
+    }
+    if(border>0.f) {
+        auto blend=[&](auto &a,const auto &b){a+=(b-a)*border;};
+        blend(skyColor0,skyA);blend(skyColor1,skyB);blend(skyColor2,skyC);
+        blend(lightDirection,sunBefore);blend(moonBounce,moonBefore);
+        for(int n=0;n<4;++n)blend(roomFill[n],fillBefore[n]);
+        blend(frontLight,keyBefore);blend(backLight,rearBefore);
+        blend(fogColor,mistBefore);blend(terrainAmbient,ambientBefore);
     }
 }

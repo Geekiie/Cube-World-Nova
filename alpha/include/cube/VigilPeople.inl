@@ -35,7 +35,7 @@ inline void braid(Clay &g,int x,int y,int start,int end,Ink hair,Ink ribbon) {
 // The forward rim of these three hoods is level with the native lashes.
 // Slip the irises in by one cell and expose the cheek below each lock.
 inline void elderPortrait(Clay &g,Friend who,Ink skin,Ink hair,Ink lining) {
-    const bool chapel=who==Friend::Emma,merchant=who==Friend::Handmaid;
+    const bool chapel=who==Friend::Elsa,merchant=who==Friend::Handmaid;
     const Ink iris=chapel?0x5986ad:merchant?0x985532:0x75885c;
     for(int s:{-1,1}) {
         const int x=side(s,3),temple=x+2*s;
@@ -139,7 +139,7 @@ inline Piece keepsake(Friend f,IDirect3DDevice9 *device,Ink trim) {
         g.bevel(0,0,4,2,2,2,trim);g.block(-1,-1,6,1,1,6,0x973044);
         g.put(1,0,5,pearl);
         break;
-    case Friend::Emma:
+    case Friend::Elsa:
         g.block(-2,2,-3,2,3,3,bone);
         for(int y:{1,4})g.block(-2,y,-3,2,y,3,0x633846);
         g.block(-3,1,-3,-3,4,3,0x7a4f36);
@@ -154,7 +154,7 @@ inline Piece keepsake(Friend f,IDirect3DDevice9 *device,Ink trim) {
         g.put(0,0,12,trim);g.put(0,0,-8,iron);
         g.block(-1,0,7,0,0,9,trim);
         break;
-    case Friend::Ludleth:
+    case Friend::Orrin:
         for(int s:{-1,1}) {
             g.stroke(s,0,-3,0,0,3,iron);
             g.stroke(0,0,3,2*s,0,7,steel);
@@ -190,14 +190,14 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
     static_assert(sizeof(cloth)/sizeof(*cloth)==int(Friend::Hag)+1);
     const auto [coat,lining,trim,hair]=cloth[int(f)];
     const bool knight=f==Friend::Knight,smith=f==Friend::Smith;
-    const bool plate=knight||f==Friend::Anri||f==Friend::Horace||f==Friend::Lapp;
-    const bool pale=f==Friend::Keeper||f==Friend::Painter||f==Friend::Shira;
-    const bool elder=f==Friend::Emma||f==Friend::Handmaid||f==Friend::Hag;
-    const bool dark=f==Friend::Thief||f==Friend::Corvian||f==Friend::Pilgrim;
+    const bool plate=knight||f==Friend::Skye||f==Friend::Wynn||f==Friend::Reeve;
+    const bool pale=f==Friend::Keeper||f==Friend::Painter||f==Friend::Nella;
+    const bool elder=f==Friend::Elsa||f==Friend::Handmaid||f==Friend::Hag;
+    const bool dark=f==Friend::Thief||f==Friend::Jackdaw||f==Friend::Pilgrim;
     Clay face(24,26,26),body(24,28,26),hand(9,10,8),boot(9,12,8);
     const Ink skin=dark?0x453943:smith?0xe6a27a:elder?0xd5a080:pale?0xffdbbd:
-                   f==Friend::Ludleth?0xd6ac99:0xfac29c;
-    const bool bare=smith||f==Friend::Painter||f==Friend::Patches||f==Friend::Ludleth;
+                   f==Friend::Orrin?0xd6ac99:0xfac29c;
+    const bool bare=smith||f==Friend::Painter||f==Friend::Buckle||f==Friend::Orrin;
     bootsAndHands(hand,boot,sprites,bare?SpriteHand2:plate?SpriteIronHand1:
         pale?SpriteSilkHand1:SpriteWoolHand1,plate?SpriteIronFoot1:smith?SpriteBoot:
         pale?SpriteSilkFoot1:SpriteWoolFoot1,plate?coat:skin,lining,
@@ -210,9 +210,9 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
     body.block(-1,4,-2,0,4,-2,trim);
     if(plate) {
         // Fit the facial plane inside the recessed visor. Later plates hide
-        // all except Anri's eyes, laid a voxel behind the nose guard.
-        portrait(face,sprites,f==Friend::Anri?SpriteHumanHeadF04:SpriteHumanHeadM06,
-                 -1,f==Friend::Anri?skin:shadow,hair);
+        // all except Skye's eyes, laid a voxel behind the nose guard.
+        portrait(face,sprites,f==Friend::Skye?SpriteHumanHeadF04:SpriteHumanHeadM06,
+                 -1,f==Friend::Skye?skin:shadow,hair);
         for(int z=-5;z<=6;++z) {
             const int w=7-(z>3?z-3:z< -2?-2-z:0);
             const int depth=knight?6-std::abs(z)/3:5-(z>3?z-3:0);
@@ -225,7 +225,7 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
                 if(z>=-1 || z<=-5 || rim<1)face.block(x,-d,z,x,d,z,c);
                 else {
                     face.put(x,-d,z,c);
-                    if(f!=Friend::Anri)face.put(x,d,z,shadow);
+                    if(f!=Friend::Skye)face.put(x,d,z,shadow);
                 }
                 if(z==-1)face.put(x,d+1,z,trim);
             }
@@ -238,15 +238,15 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
             face.stroke(side(s,6),3,-2,side(s,4),4,-5,lining);
         }
     } else {
-        const int head=smith?SpriteDwarfHeadM01:f==Friend::Ludleth?SpriteOldHead:
-            elder?SpriteHumanHeadF05:f==Friend::Shira?SpriteHumanHeadF04:
-            pale?SpriteHumanHeadF01:f==Friend::Patches?SpriteHumanHeadM02:SpriteHumanHeadM06;
+        const int head=smith?SpriteDwarfHeadM01:f==Friend::Orrin?SpriteOldHead:
+            elder?SpriteHumanHeadF05:f==Friend::Nella?SpriteHumanHeadF04:
+            pale?SpriteHumanHeadF01:f==Friend::Buckle?SpriteHumanHeadM02:SpriteHumanHeadM06;
         const int mane=smith?SpriteDwarfHairM02:f==Friend::Keeper?SpriteHumanHairF03:
-            f==Friend::Painter?SpriteHumanHairF07:f==Friend::Shira?SpriteHumanHairF05:-1;
+            f==Friend::Painter?SpriteHumanHairF07:f==Friend::Nella?SpriteHumanHairF05:-1;
         portrait(face,sprites,head,mane,skin,hair);
-        if(elder || f==Friend::Pilgrim || f==Friend::Gael || f==Friend::Thief) {
-            veil(face,coat,f==Friend::Emma?trim:shade(coat,140),
-                 f==Friend::Thief?8:f==Friend::Gael?7:5,f==Friend::Thief?-4:f==Friend::Gael?3:-1);
+        if(elder || f==Friend::Pilgrim || f==Friend::Fenric || f==Friend::Thief) {
+            veil(face,coat,f==Friend::Elsa?trim:shade(coat,140),
+                 f==Friend::Thief?8:f==Friend::Fenric?7:5,f==Friend::Thief?-4:f==Friend::Fenric?3:-1);
             for(int s:{-1,1}) {
                 const int x=side(s,5);
                 face.block(x,3,-2,x,4,1,hair);
@@ -364,7 +364,7 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
         pouch(body,3,-2,lining,trim);
         hand.put(-1,2,0,trim);
         break;
-    case Friend::Ludleth:
+    case Friend::Orrin:
         for(int x=-5;x<5;++x) {
             int y=x< -3 || x>2?3:4;
             face.block(x,y,1,x,y,2,trim);
@@ -404,7 +404,7 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
             body.put(side(s,4),5,1,trim);
         }
         break;
-    case Friend::Anri:
+    case Friend::Skye:
         mantle(body,4,5,0xd7ceba,0x98908c,2);
         face.block(-1,5,-5,0,5,5,trim);
         face.stroke(-1,5,4,-1,1,7,lining);
@@ -420,7 +420,7 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
         }
         body.put(-1,5,0,pearl);body.put(0,5,0,trim);
         break;
-    case Friend::Horace:
+    case Friend::Wynn:
         for(int x=-4;x<=4;x+=2)face.stroke(x,6,-4,x,6,-1,lining);
         face.stroke(-4,6,-4,4,6,-4,trim);
         face.stroke(0,3,6,0,-4,7,coat,1);
@@ -430,7 +430,7 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
             for(int z:{-1,1,3})body.put(side(s,3),4,z,trim);
         }
         break;
-    case Friend::Gael:
+    case Friend::Fenric:
         face.stroke(3,0,6,4,-4,5,coat,1);
         face.stroke(4,-4,5,3,-7,3,shade(coat,82));
         for(int s:{-1,1}) {
@@ -442,7 +442,7 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
         shawl(body,coat,trim,false);
         body.stroke(4,5,3,-3,4,-2,lining);pouch(body,-3,-2,lining,trim);
         break;
-    case Friend::Patches:
+    case Friend::Buckle:
         // A bald dome should not read as the missing hair of a player.
         face.bevel(-1,-1,2,4,3,2,shade(skin,104));
         face.stroke(-4,4,0,-3,4,-1,hair);face.block(2,4,-1,3,4,-1,hair);
@@ -463,7 +463,7 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
         }
         face.stroke(-3,5,-4,2,5,-4,shade(lining,77));body.put(-2,5,0,trim);
         break;
-    case Friend::Emma:
+    case Friend::Elsa:
         braid(face,-5,3,-2,-7,hair,trim);
         for(int s:{-1,1}) {
             face.stroke(side(s,5),4,3,side(s,3),4,4,trim);
@@ -484,7 +484,7 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
         body.stroke(1,5,-4,1,5,-3,0x384582);body.put(2,5,0,0x548bab);
         hand.put(-1,2,1,0x515d92);
         break;
-    case Friend::Corvian:
+    case Friend::Jackdaw:
         for(int s:{-1,1}) {
             for(int n=1;n<=5;++n) {
                 int x=side(s,n);
@@ -498,7 +498,7 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
         face.put(0,8,-6,shadow);
         mantle(body,4,5,coat,lining,3);
         break;
-    case Friend::Lapp:
+    case Friend::Reeve:
         face.block(-4,6,-2,3,6,-2,shadow);
         for(int s:{-1,1}) {
             face.stroke(side(s,5),5,-3,side(s,2),5,-4,lining);
@@ -509,7 +509,7 @@ inline const Body *visitor(int t,IDirect3DDevice9 *device,SpriteManager *sprites
         luggage(body,0x563e36,0x986943,4);pouch(body,-3,-2,coat,trim);
         boot.stroke(-2,2,0,2,2,0,trim);
         break;
-    case Friend::Shira:
+    case Friend::Nella:
         braid(face,5,3,-2,-9,hair,trim);
         for(int s:{-1,1}) {
             face.stroke(side(s,5),4,2,side(s,1),5,0,trim);

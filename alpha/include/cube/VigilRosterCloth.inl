@@ -24,28 +24,28 @@ inline void skullFace(Clay &g,Ink c,Ink eye) {
 }
 inline bool clothed(Form f) {
     switch(f) {
-    case Form::Sage:case Form::Deacon:case Form::Watcher:case Form::Pontiff:
-    case Form::Aldrich:case Form::Dancer:case Form::Lorian:case Form::King:
-    case Form::Gravetender:case Form::Friede:case Form::Halflight:case Form::Gael:
+    case Form::Sage:case Form::Deacon:case Form::Watcher:case Form::Vey:
+    case Form::Orra:case Form::Dancer:case Form::Tovin:case Form::King:
+    case Form::Trapper:case Form::Sella:case Form::Sunlance:case Form::Fenric:
     case Form::Hood:case Form::Wild:case Form::Soldier:case Form::Knight:case Form::Winged:
     case Form::Peasant:case Form::Evangelist:case Form::Carrier:case Form::Thrall:
     case Form::Outrider:case Form::Crucified:case Form::Mercenary:case Form::BlackKnight:
     case Form::Scholar:case Form::Warden:case Form::Husk:case Form::Giant:case Form::Cathedral:
-    case Form::Vilhelm:case Form::PontiffKnight:case Form::Witch:case Form::Slave:
+    case Form::Lars:case Form::GlassGuard:case Form::Witch:case Form::Slave:
     case Form::Silver:case Form::Jailer:case Form::Priest:case Form::Wax:case Form::Hunter:
-    case Form::Havel:case Form::Follower:case Form::Millwood:case Form::Murk:case Form::Pilgrim:
-    case Form::Ringed:case Form::Judicator:case Form::PrinceChild:case Form::Ariandel:
-    case Form::Guardian:case Form::Horace:case Form::Cinder:case Form::Gundyr:
-    case Form::Slayer:case Form::Yhorm:return true;
+    case Form::Flint:case Form::Follower:case Form::MillGuard:case Form::Murk:case Form::Pilgrim:
+    case Form::Ringed:case Form::Judicator:case Form::PrinceChild:case Form::Olav:
+    case Form::Guardian:case Form::Wynn:case Form::Cinder:case Form::Rusk:
+    case Form::Slayer:case Form::Brann:return true;
     default:return false;
     }
 }
 inline bool cladInSteel(Form f) {
     switch(f) {
-    case Form::Gundyr:case Form::Horace:case Form::Slayer:case Form::Lorian:case Form::Knight:
+    case Form::Rusk:case Form::Wynn:case Form::Slayer:case Form::Tovin:case Form::Knight:
     case Form::Silver:case Form::Cathedral:case Form::Cinder:case Form::Dancer:case Form::BlackKnight:
-    case Form::Soldier:case Form::Havel:case Form::Winged:case Form::Outrider:case Form::Vilhelm:
-    case Form::PontiffKnight:case Form::Millwood:case Form::Ringed:case Form::Yhorm:return true;
+    case Form::Soldier:case Form::Flint:case Form::Winged:case Form::Outrider:case Form::Lars:
+    case Form::GlassGuard:case Form::MillGuard:case Form::Ringed:case Form::Brann:return true;
     default:return false;
     }
 }
@@ -53,7 +53,7 @@ inline bool cladInSteel(Form f) {
 // meet between -1 and 0. Keep the opening clear of the upright eyes.
 inline void wornCowl(Clay &g,int k,Pigment p) {
     const Form f=castList[k].form;
-    const bool red=f==Form::Gael,grave=f==Form::Hood;
+    const bool red=f==Form::Fenric,grave=f==Form::Hood;
     const Ink cloth=p.cloth, fold=shade(cloth,74);
     const Ink raised=red?0xa34146:grave?shade(p.metal,109):shade(cloth,124);
     const int lean=red?-1:(k&1)?1:-1;
@@ -98,7 +98,7 @@ inline void wornCowl(Clay &g,int k,Pigment p) {
         }
     }
     if(red) {
-        // Gael's bent peak is pulled back with his cape.
+        // Fenric's bent peak is pulled back with his cape.
         g.bevel(-1,-2,6,3,3,2,cloth);
         g.stroke(-2,-2,7,-4,-6,8,cloth,1);
         g.stroke(-4,-6,8,-6,-8,6,raised,1);
@@ -112,23 +112,23 @@ inline void enemyFace(Clay &g,SpriteManager *sprites,int k,Pigment p) {
     const Form f=castList[k].form;
     const bool hollow=f==Form::Hood||f==Form::Husk||f==Form::Slave||f==Form::Peasant||
         f==Form::Carrier||f==Form::Thrall||f==Form::Murk||f==Form::Pilgrim;
-    const bool ashen=f==Form::King||f==Form::Aldrich||f==Form::PrinceChild||f==Form::Friede;
-    const bool female=f==Form::Friede||f==Form::Evangelist||k==70||k==181||k==186||k==192;
-    const bool hood=f==Form::Hood||f==Form::Friede||f==Form::Gael||f==Form::Slave||
+    const bool azure=f==Form::King||f==Form::Orra||f==Form::PrinceChild||f==Form::Sella;
+    const bool female=f==Form::Sella||f==Form::Evangelist||k==70||k==181||k==186||k==192;
+    const bool hood=f==Form::Hood||f==Form::Sella||f==Form::Fenric||f==Form::Slave||
         f==Form::Warden||f==Form::Pilgrim||f==Form::Murk||f==Form::Scholar||f==Form::Thrall;
-    const Ink skin=hollow?0x98695a:ashen?0xe8d8cc:f==Form::Gael?0xa77562:
+    const Ink skin=hollow?0x98695a:azure?0xe8d8cc:f==Form::Fenric?0xa77562:
         f==Form::Giant?0x926853:f==Form::Deacon?0xc79981:0xeeb691;
-    const Ink locks=ashen?0xe8e3da:f==Form::Gael||f==Form::Deacon||f==Form::Priest?0xdad1c4:
-        f==Form::Halflight?0x353141:hollow?shade(p.cloth,79):0x724b38;
+    const Ink locks=azure?0xe8e3da:f==Form::Fenric||f==Form::Deacon||f==Form::Priest?0xdad1c4:
+        f==Form::Sunlance?0x353141:hollow?shade(p.cloth,79):0x724b38;
     const int mane=hood||f==Form::Giant||f==Form::Deacon||f==Form::Priest||
         f==Form::Evangelist||f==Form::Peasant||f==Form::Carrier?-1:
         female?SpriteHumanHairF04:f==Form::Wild?SpriteHumanHairM05:
-        f==Form::PrinceChild||f==Form::Aldrich?SpriteHumanHairM09:SpriteHumanHairM14;
+        f==Form::PrinceChild||f==Form::Orra?SpriteHumanHairM09:SpriteHumanHairM14;
     const int head=(female?SpriteHumanHeadF01:SpriteHumanHeadM01)+k%6;
     // The native forehead is short. Let the headcloth wrap the back of the
     // skull rather than painting a large rectangular face over the front.
     portrait(g,sprites,head,mane,skin,locks,2,1);
-    if(f==Form::Gael || f==Form::Hood || f==Form::Friede) {
+    if(f==Form::Fenric || f==Form::Hood || f==Form::Sella) {
         wornCowl(g,k,p);
     } else if(hood) {
         for(int z=-4;z<=6;++z) {
@@ -208,19 +208,19 @@ inline void giantHead(Clay &g,int k,Pigment p) {
 inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullptr) {
     const auto [cloth,metal,edge,fire]=p;
     const Form f=castList[k].form;
-    const Ink eye=k==167 || f==Form::Deacon || f==Form::Yhorm || (k==17 && phase>1)?0xff4032:fire;
-    const bool visor=f==Form::Horace || f==Form::Gundyr || f==Form::Slayer || f==Form::Lorian ||
+    const Ink eye=k==167 || f==Form::Deacon || f==Form::Brann || (k==17 && phase>1)?0xff4032:fire;
+    const bool visor=f==Form::Wynn || f==Form::Rusk || f==Form::Slayer || f==Form::Tovin ||
         f==Form::Knight || f==Form::Silver || f==Form::Cathedral || f==Form::Cinder ||
         f==Form::Dancer || f==Form::BlackKnight || f==Form::Soldier || f==Form::Witch ||
-        f==Form::Havel || f==Form::Winged || f==Form::Outrider || f==Form::Vilhelm ||
-        f==Form::Gravetender || f==Form::PontiffKnight;
+        f==Form::Flint || f==Form::Winged || f==Form::Outrider || f==Form::Lars ||
+        f==Form::Trapper || f==Form::GlassGuard;
     const bool face=f==Form::Wild || f==Form::Deacon || f==Form::Peasant ||
-        f==Form::Friede || f==Form::Halflight || f==Form::Aldrich || f==Form::PrinceChild ||
+        f==Form::Sella || f==Form::Sunlance || f==Form::Orra || f==Form::PrinceChild ||
         f==Form::Carrier || f==Form::Husk || f==Form::Giant || f==Form::King || f==Form::Evangelist ||
         f==Form::Hood || f==Form::Slave || f==Form::Warden || f==Form::Scholar ||
-        f==Form::Gael || f==Form::Priest || f==Form::Pilgrim || f==Form::Thrall ||
+        f==Form::Fenric || f==Form::Priest || f==Form::Pilgrim || f==Form::Thrall ||
         f==Form::Murk || f==Form::Mercenary || f==Form::Hunter;
-    if(f==Form::Harald) {
+    if(f==Form::ClayLegion) {
         // The space above the collar stays open. The fork on the left
         // catches the ash light while the shorter root curls into the rim.
         for(int s:{-1,1}) {
@@ -267,13 +267,13 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
         }
     }
     switch(f) {
-    case Form::Horace:
+    case Form::Wynn:
         g.bevel(0,0,4,6,5,2,metal);
         g.block(-5,6,1,5,6,2,edge);
         for(int x=-4;x<=4;x+=2)g.block(x,7,-4,x,7,0,metal);
         g.block(-3,7,-5,3,7,-4,cloth);g.stroke(-3,7,4,2,7,-2,blood);
         break;
-    case Form::Gundyr:
+    case Form::Rusk:
         // Tower helm with a fluted brow, divided lower mask and an open crest.
         g.bevel(0,0,5,5,4,2,metal);
         for(int s:{-1,1}) {
@@ -391,9 +391,9 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
             for(int s:{-1,1})g.stroke(5*s,2,4,s,0,8,edge);
         }
         break;
-    case Form::Wolnir: case Form::Skeleton: case Form::Carthus: case Form::Wraith:
+    case Form::Marrowbinder: case Form::Skeleton: case Form::Chalk: case Form::Wraith:
         skullFace(g,f==Form::Wraith?steel:bone,eye);
-        if(f==Form::Wolnir) {
+        if(f==Form::Marrowbinder) {
             circlet(g,4,10,gold,pearl);
             for(int s:{-1,1}) {
                 // A broken cheek arch and the temple behind it remain
@@ -423,18 +423,18 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
             g.stroke(0,6,5,-1,6,3,0x927357);
             g.put(-2,6,3,0xaa906d);
         }
-        if(f==Form::Carthus) {
+        if(f==Form::Chalk) {
             g.bevel(0,0,4,6,5,2,metal);g.block(-4,6,2,4,6,2,cloth);
             g.stroke(-6,0,3,-8,-5,-4,blood,1);
         }
         if(f==Form::Wraith)for(int s:{-1,1})barb(g,s*4,0,4,s*7,-4,10,cloth,edge);
         break;
-    case Form::Demon: case Form::Goat: case Form::Millwood: case Form::Birch:
+    case Form::Demon: case Form::Goat: case Form::MillGuard: case Form::Birch:
         for(int s:{-1,1}) {
             const Ink tip=f==Form::Demon && (phase>1 || k==61)?ember:edge;
             g.stroke(5*s,1,2,9*s,-2,5,metal,1);
             barb(g,9*s,-2,5,6*s,-4,10,metal,tip);
-            if(f==Form::Millwood || k==8 || f==Form::Birch) {
+            if(f==Form::MillGuard || k==8 || f==Form::Birch) {
                 g.stroke(8*s,-2,7,10*s,-1,10,edge);
                 g.stroke(6*s,0,4,5*s,2,8,tip);
             }
@@ -451,11 +451,11 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
         }
         if(f==Form::Birch)for(int i=-4;i<=4;i+=2)barb(g,i,-1,4,i*2,-2,11,metal,edge);
         break;
-    case Form::Pontiff: case Form::Aldrich: case Form::Lorian: case Form::PrinceChild:
+    case Form::Vey: case Form::Orra: case Form::Tovin: case Form::PrinceChild:
     case Form::King: case Form::Witch: case Form::Judicator:
-        if(f!=Form::Lorian)for(int s:{-1,1})for(int n=0;n<4;++n) {
+        if(f!=Form::Tovin)for(int s:{-1,1})for(int n=0;n<4;++n) {
             const bool storm=f==Form::King;
-            const Ink hair=storm || f==Form::PrinceChild || f==Form::Aldrich?0xe0dada:metal;
+            const Ink hair=storm || f==Form::PrinceChild || f==Form::Orra?0xe0dada:metal;
             barb(g,s*(4+n%2),2-n*2,3,s*(storm?7+n:5+n),-6-n,
                  storm?11-n:-7-n,hair,n%2?hair:edge);
         }
@@ -463,17 +463,17 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
             for(int i=-4;i<=4;++i)barb(g,i,0,4,i*2,-5,11-std::abs(i%3),pearl,steel);
             g.block(-4,6,1,4,6,1,shadow);
         }
-        if(f==Form::Pontiff)g.bevel(0,0,5,5,4,3,metal);
-        circlet(g,3,f==Form::Lorian?8:10,f==Form::Witch?edge:gold,fire);
+        if(f==Form::Vey)g.bevel(0,0,5,5,4,3,metal);
+        circlet(g,3,f==Form::Tovin?8:10,f==Form::Witch?edge:gold,fire);
         if(f==Form::Judicator)for(int n=-4;n<=4;n+=2)
             g.stroke(n,6,-2,n,4,-8+std::abs(n)/2,edge,1);
         break;
     case Form::Hood:break;
-    case Form::Friede:
+    case Form::Sella:
         g.stroke(-4,6,2,-4,6,-6,0xb9ab94);
         g.stroke(4,6,1,4,6,-4,bone);
         break;
-    case Form::Gael:
+    case Form::Fenric:
         for(int s:{-1,1}) {
             const int x=s<0?-4:3;
             g.stroke(x,4,-3,x-s,5,-5,0xc9baaa,1);
@@ -484,9 +484,9 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
         g.stroke(0,5,-4,-1,5,-7,0x695950);
         g.stroke(1,6,-5,0,6,-8,0xb0a091);
         break;
-    case Form::Yhorm:
+    case Form::Brann:
     case Form::Slave: case Form::Murk: case Form::Pilgrim: case Form::Warden:
-    case Form::Ringed: case Form::Ariandel: case Form::Scholar: case Form::Thrall:
+    case Form::Ringed: case Form::Olav: case Form::Scholar: case Form::Thrall:
         for(int s:{-1,1}) {
             g.stroke(0,6,4,5*s,5,1,cloth,1);
             g.stroke(5*s,5,1,5*s,4,-4,cloth,1);
@@ -494,7 +494,7 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
         }
         if(f==Form::Thrall || f==Form::Scholar)
             barb(g,0,0,5,-3,-6,10,cloth,metal);
-        if(f==Form::Ariandel) {
+        if(f==Form::Olav) {
             // Uneven locks fall across the bowl, beneath a crooked beak.
             // Keep the deepest strands dark enough to expose the fork.
             g.bevel(0,5,-3,4,2,2,0x5f5360);
@@ -518,7 +518,7 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
             g.stroke(0,8,-4,1,8,-7,0x8f8084);
             g.stroke(-1,9,-5,-2,9,-10,0xccc0ac);
         }
-        if(f==Form::Yhorm || f==Form::Ringed) {
+        if(f==Form::Brann || f==Form::Ringed) {
             g.block(-3,6,-4,3,6,-1,shadow);
             for(int s:{-1,1})g.stroke(4*s,6,-1,s*5,6,-4,edge);
         }
@@ -527,7 +527,7 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
             for(int x=-3;x<=3;x+=2)g.put(x,6,-2,shadow);
         }
         break;
-    case Form::Dancer: case Form::PontiffKnight: case Form::Outrider:
+    case Form::Dancer: case Form::GlassGuard: case Form::Outrider:
         for(int s:{-1,1}) {
             g.stroke(0,7,-4,5*s,6,1,edge);
             g.stroke(2*s,6,2,6*s,-1,6,edge,1);
@@ -558,7 +558,7 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
             g.stroke(0,2,9,0,-6,8,f==Form::Knight?blood:bone);
         }
         break;
-    case Form::Wild: case Form::Halflight: case Form::Guardian:
+    case Form::Wild: case Form::Sunlance: case Form::Guardian:
         for(int x=-5;x<=5;++x)g.stroke(x,3,4,x,-5,5-std::abs(x%3),metal,1);
         if(f==Form::Guardian) {
             g.bevel(0,0,1,6,6,5,edge);
@@ -602,20 +602,20 @@ inline void helm(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites=nullpt
         break;
     case Form::Mimic: case Form::Cage: case Form::Serpent:
     case Form::Worm: case Form::Grub: case Form::Orb: case Form::Wheel:
-    case Form::Boulder: case Form::Angel: case Form::Butterfly:case Form::Greatwood:
+    case Form::Boulder: case Form::Angel: case Form::Butterfly:case Form::OldRoot:
         break; // independent meshes
     default:
         if(f==Form::Peasant || f==Form::Carrier) {
             g.bevel(0,0,3,8,7,1,metal);
             g.bevel(0,0,5,5,4,2,cloth);
             g.block(-5,6,4,5,6,4,edge);
-        } else if(f==Form::Cathedral || f==Form::Havel || f==Form::Vilhelm) {
+        } else if(f==Form::Cathedral || f==Form::Flint || f==Form::Lars) {
             g.bevel(0,0,3,6,6,3,metal);
             g.block(-5,6,0,5,7,1,shadow);
             g.block(-4,7,2,4,7,2,edge);
             for(int x=-3;x<=3;x+=2)g.block(x,6,-3,x,6,-2,shadow);
             if(f==Form::Cathedral)g.block(0,6,-4,0,7,6,gold);
-            if(f==Form::Vilhelm)g.stroke(0,4,6,0,-5,7,edge);
+            if(f==Form::Lars)g.stroke(0,4,6,0,-5,7,edge);
         } else {
             g.bevel(0,0,4,6,5,2,metal);
             g.block(-4,6,3,4,6,3,edge);
@@ -649,14 +649,14 @@ inline void robe(Clay &g,int w,int length,Ink main,Ink border) {
 inline void chest(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites) {
     const auto [cloth,metal,edge,fire]=p;
     const auto &a=castList[k]; const auto f=a.form;
-    const bool heavy=f==Form::Horace || f==Form::Gundyr || f==Form::Knight || f==Form::Slayer || f==Form::Lorian ||
-        f==Form::BlackKnight || f==Form::Havel || f==Form::Silver || f==Form::Yhorm ||
-        f==Form::Cathedral || f==Form::Winged || f==Form::Vilhelm || f==Form::Ringed ||
-        f==Form::Millwood || f==Form::Cinder || f==Form::Gael || f==Form::Harald;
+    const bool heavy=f==Form::Wynn || f==Form::Rusk || f==Form::Knight || f==Form::Slayer || f==Form::Tovin ||
+        f==Form::BlackKnight || f==Form::Flint || f==Form::Silver || f==Form::Brann ||
+        f==Form::Cathedral || f==Form::Winged || f==Form::Lars || f==Form::Ringed ||
+        f==Form::MillGuard || f==Form::Cinder || f==Form::Fenric || f==Form::ClayLegion;
     const bool cleric=f==Form::Deacon || f==Form::Evangelist || f==Form::Priest ||
-        f==Form::Sage || f==Form::Friede || f==Form::Pontiff || f==Form::Witch ||
+        f==Form::Sage || f==Form::Sella || f==Form::Vey || f==Form::Witch ||
         f==Form::Scholar || f==Form::Wax || f==Form::Jailer || f==Form::Judicator;
-    const bool stout=f==Form::Winged || f==Form::Harald || f==Form::Evangelist || k==165;
+    const bool stout=f==Form::Winged || f==Form::ClayLegion || f==Form::Evangelist || k==165;
     if(stout || !clothed(f) || !piece(g,sprites,heavy?SpriteIronChest1:
         cleric?SpriteSilkChest1:f==Form::Hood?SpriteWoolChest1:SpriteLinenChest1,
         Cut::Cloth,heavy?metal:cloth,heavy?cloth:shade(cloth,74)))
@@ -689,7 +689,7 @@ inline void chest(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites) {
         g.put(0,5,1,fire);
     }
     switch(f) {
-    case Form::Gundyr:
+    case Form::Rusk:
         g.bevel(-7,0,4,4,5,3,metal);
         for(int i=0;i<=3;++i)g.stroke(-10+i,4,5,-7+i,5,2,edge);
         for(int x=-4;x<=4;x+=2)g.block(x,4,-6,x,4,-4,edge);
@@ -715,8 +715,8 @@ inline void chest(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites) {
         g.stroke(-5,-4,4,-8,-7,-4,0x883a34,1);
         if(k==6 && phase>1)fracture(g,1,4,4,gold);
         break;
-    case Form::Wolnir: case Form::Carthus: case Form::Skeleton: case Form::Wraith: {
-        const bool lord=f==Form::Wolnir;
+    case Form::Marrowbinder: case Form::Chalk: case Form::Skeleton: case Form::Wraith: {
+        const bool lord=f==Form::Marrowbinder;
         const Ink ribs=f==Form::Wraith?steel:bone;
         const int w=lord?8:5;
         g.block(-6,-4,-4,6,5,5,0);
@@ -772,7 +772,7 @@ inline void chest(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites) {
         }
         if(f==Form::Birch)for(int x=-4;x<=4;x+=2)g.stroke(x,1,0,x*2,2,-8,metal,1);
         break;
-    case Form::Pontiff: case Form::Witch: case Form::Dancer: case Form::PontiffKnight:
+    case Form::Vey: case Form::Witch: case Form::Dancer: case Form::GlassGuard:
     case Form::Outrider:
         mantle(g,4,8,f==Form::Dancer?0x8ca7cf:metal,edge,4);
         for(int s:{-1,1}) {
@@ -785,9 +785,9 @@ inline void chest(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites) {
                 g.stroke(x+s*2,-11,-4+i,x+s,-13,-6+i,edge);
             }
         }
-        if(f==Form::Pontiff)g.block(0,5,-6,0,5,2,gold);
+        if(f==Form::Vey)g.block(0,5,-6,0,5,2,gold);
         break;
-    case Form::Aldrich:
+    case Form::Orra:
         g.bevel(0,-2,-5,9,8,4,coal);
         for(int x=-8;x<=8;x+=2) {
             const int u=(x+10)/2;
@@ -802,9 +802,9 @@ inline void chest(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites) {
         }
         g.stroke(-5,3,4,3,4,-1,bone,1);
         break;
-    case Form::Yhorm: case Form::Gael: case Form::Cinder: case Form::King:
-        mantle(g,5,8,cloth,f==Form::Gael?0xb64045:metal,6);
-        if(f==Form::Gael) {
+    case Form::Brann: case Form::Fenric: case Form::Cinder: case Form::King:
+        mantle(g,5,8,cloth,f==Form::Fenric?0xb64045:metal,6);
+        if(f==Form::Fenric) {
             g.bevel(0,-1,5,7,5,2,0x8d2832);
             for(int i=-4;i<=4;++i) {
                 g.stroke(i,-5,4,i*2,-10,-4+i%3,0x8b2b36,1);
@@ -819,26 +819,26 @@ inline void chest(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites) {
         }
         if(phase>1 || f==Form::Cinder)for(int s:{-1,1})fracture(g,s,5,3,gold);
         break;
-    case Form::Slayer: case Form::Lorian: case Form::Silver: case Form::Knight:
-    case Form::Horace: case Form::Cathedral: case Form::BlackKnight: case Form::Vilhelm:
+    case Form::Slayer: case Form::Tovin: case Form::Silver: case Form::Knight:
+    case Form::Wynn: case Form::Cathedral: case Form::BlackKnight: case Form::Lars:
         mantle(g,4,6,cloth,metal,f==Form::Slayer?5:2);
         for(int s:{-1,1}) {
             g.stroke(0,5,2,s*4,4,4,gold);
             g.stroke(0,5,-1,s*3,4,2,edge);
-            if(f==Form::Slayer || f==Form::Lorian)barb(g,s*7,0,4,s*10,-3,7,metal,edge);
+            if(f==Form::Slayer || f==Form::Tovin)barb(g,s*7,0,4,s*10,-3,7,metal,edge);
         }
-        if(f==Form::Horace)g.stroke(-4,5,4,3,5,-3,blood);
-        if(f==Form::Lorian)fracture(g,-1,5,3,ember);
+        if(f==Form::Wynn)g.stroke(-4,5,4,3,5,-3,blood);
+        if(f==Form::Tovin)fracture(g,-1,5,3,ember);
         break;
-    case Form::Winged: case Form::Harald: case Form::Havel: case Form::Millwood:
+    case Form::Winged: case Form::ClayLegion: case Form::Flint: case Form::MillGuard:
         g.bevel(0,1,0,7,5,5,metal);
         for(int z=-3;z<=4;z+=3)g.block(-6,6,z,6,6,z,cloth);
         for(int s:{-1,1}) {
             g.stroke(2*s,6,-4,5*s,6,4,edge);
-            if(f==Form::Harald || f==Form::Millwood)
+            if(f==Form::ClayLegion || f==Form::MillGuard)
                 for(int i=0;i<4;++i)barb(g,6*s,i,4,(7+i)*s,i,-1-i,cloth,edge);
         }
-        if(f==Form::Harald) {
+        if(f==Form::ClayLegion) {
             g.bevel(0,2,5,5,4,2,shadow);
             g.block(-3,0,5,3,4,8,0);
             g.block(-3,0,4,3,4,4,0x1f1520);
@@ -857,12 +857,12 @@ inline void chest(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites) {
         g.block(-1,5,0,1,5,2,shadow);
         g.put(-2,5,3,gold);g.put(2,5,-1,gold);mantle(g,4,8,cloth,ember,6);
         break;
-    case Form::Ariandel: case Form::Crucified:
+    case Form::Olav: case Form::Crucified:
         g.block(-1,-5,-7,1,-4,11,0x674534);
         g.block(-10,-5,2,10,-4,4,0x845b3a);
         for(int s:{-1,1}) {
             g.stroke(6*s,-4,3,0,5,-3,steel);
-            if(f==Form::Ariandel) {
+            if(f==Form::Olav) {
                 g.block(s*5,-5,-6,s*6,-4,9,metal);
                 g.stroke(s*5,-4,8,0,-4,11,gold);
                 // A ragged mantle hangs over both shoulders and the chair.
@@ -880,7 +880,7 @@ inline void chest(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites) {
         for(int i=-4;i<=4;i+=2)g.block(i,-10,-4,i,-9,10,cloth);
         for(int i=-4;i<=10;i+=4)g.block(-6,-10,i,6,-9,i,edge);
         break;
-    case Form::Giant: case Form::Husk: case Form::Wild: case Form::Gravetender:
+    case Form::Giant: case Form::Husk: case Form::Wild: case Form::Trapper:
         g.bevel(0,1,1,5,3,4,k==22?0xc7a680:0x997867);
         for(int s:{-1,1})for(int z=-1;z<=3;z+=2)g.stroke(s,4,z,s*4,4,z+1,cloth);
         g.block(-5,4,-3,5,4,-2,metal);
@@ -902,7 +902,7 @@ inline void chest(Clay &g,int k,Pigment p,int phase,SpriteManager *sprites) {
         break;
     default:
         if(f==Form::Raven || f==Form::Snake || f==Form::Peasant || f==Form::Guardian ||
-           f==Form::PrinceChild || f==Form::Halflight)mantle(g,4,6,cloth,metal,4);
+           f==Form::PrinceChild || f==Form::Sunlance)mantle(g,4,6,cloth,metal,4);
         if(a.style==Role::Archer) {
             g.stroke(-3,-4,-4,4,-5,4,cloth,1);
             for(int x=1;x<=4;++x)g.stroke(x,-6,0,x+4,-6,8,x%2?edge:metal);

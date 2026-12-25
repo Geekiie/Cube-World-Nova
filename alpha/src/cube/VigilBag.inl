@@ -9,7 +9,7 @@ bool settle(GameController &g) {
     auto &p=*g.m_player;
     Interaction signedIn;
     if(!wollay::signHomeAction(g,signedIn))return false;
-    const std::string key=traveler::key("nova/ash/2/counter/",signedIn.homeOwner)+"/"+
+    const std::string key=traveler::key("nova/ranges/1/counter/",signedIn.homeOwner)+"/"+
         std::to_string(account.account);
     BytesIO bytes;bool found=false;
     if(!g.m_charactersDatabase.readOptional(key,bytes,found))return false;
@@ -50,6 +50,7 @@ void syncBag(GameController &g) {
     if(inv.m_inventoryTabs.size()<InventoryTabCount)inv.m_inventoryTabs.resize(InventoryTabCount);
     int wanted[goods::Total]={};
     const KeyRing keys(s);
+    if((s.carried.finds&bit(31)) || s.carried.shards || s.carried.chests || s.carried.azure || s.carried.finds)
     for(int i=0;i<keys.size;++i)wanted[int(keys.items[i].model)]=int(keys.items[i].count);
     for(int i=goods::Small;i<goods::Total;++i)
         if(!(s.record.gifts&goods::giftBit(i)))wanted[i]=s.carried.bag.quantity[i];

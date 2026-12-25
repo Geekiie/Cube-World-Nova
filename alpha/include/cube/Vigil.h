@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <atomic>
+#include "cube/Frontier.h"
 namespace cube {
 class World;
 class Zone;
@@ -8,58 +10,54 @@ class Creature;
 struct ServerUpdates;
 namespace vigil {
 struct State;
-// Neither a positive numeric seed nor the text fallback hash can produce this catalog value.
-constexpr int CatalogSeed=-1454382919;
-// Keep the text out of the distributed header and string table. Compare
-// every code unit, including case and spacing, before any normalization.
-template<class Char> inline bool chosen(const std::basic_string<Char> &word) {
-    constexpr signed char steps[]={84,20,-3,-69,38,35,9,-13,-69,38,27,3,1,14};
-    if(word.size()!=sizeof(steps))return false;
-    int last=0;
-    for(std::size_t n=0;n<sizeof(steps);++n) {
-        const int now=int(word[n]);
-        if(now-last!=steps[n])return false;
-        last=now;
-    }
-    return true;
-}
-int cap(const World &);
 void fixtures(World &,Zone &);
 void enter(World &);
-constexpr int Origin=8396928, Count=30;
+constexpr int Count=30;
 constexpr int SiteRadius=384;
-struct Site { const char *name; int col,row,z,level; constexpr int x() const {return Origin+768*col;} constexpr int y() const {return Origin+768*row;} };
+// Landmark centres are on the wild corners of the land grid, away from
+// the settlement at the middle. Four local pairs share a cable crossing.
+// The first two coordinates still orient the masonry in its own space.
+int siteLevel(int);
+void placeSites(int seed);
+inline std::atomic<int> detours[256]{};
+struct Site {
+    const char *name;
+    int col,row,z,level,east,south;
+    int offset() const {return detours[(col+5)+16*(row+5)].load(std::memory_order_relaxed);}
+    int x() const {return wollay::StarterX-1024+256*east+2048*int(short(offset()&65535));}
+    int y() const {return wollay::StarterY-1024+256*south+2048*(offset()>>16);}
+};
 constexpr Site sites[Count]={
- {"Cemetery of Ash",0,1,109,1},
- {"Firelink Shrine",0,0,132,3},
- {"High Wall of Lothric",-3,1,117,4},
- {"Undead Settlement",-1,5,124,7},
- {"Road of Sacrifices",0,5,70,10},
- {"Cathedral of the Deep",0,4,106,12},
- {"Farron Keep",1,5,56,14},
- {"Catacombs of Carthus",2,5,36,17},
- {"Smouldering Lake",2,6,19,19},
- {"Irithyll of the Boreal Valley",2,4,80,20},
- {"Anor Londo",2,3,124,23},
- {"Irithyll Dungeon",3,4,30,23},
- {"Profaned Capital",4,4,21,25},
- {"Chapel of the High Wall",-3,0,130,27},
- {"Lothric Castle",-3,-1,155,30},
- {"Grand Archives",-3,-2,202,34},
- {"Consumed King's Garden",-4,0,107,28},
- {"Untended Graves",-5,0,85,31},
- {"Archdragon Peak",5,0,169,33},
- {"Great Belfry",5,-1,194,37},
- {"Kiln of the First Flame",3,-3,103,40},
- {"Painted World of Ariandel",0,-4,104,30},
- {"Depths of the Painting",-1,-4,67,33},
- {"Ariandel Chapel",0,-5,134,36},
- {"The Dreg Heap",6,-4,119,38},
- {"Earthen Peak Ruins",7,-4,76,41},
- {"Mausoleum Lookout",9,2,126,42},
- {"Ringed Inner Wall",9,1,142,44},
- {"Chasm of the Abyss",10,1,83,47},
- {"Filianore's Rest",9,0,147,48}
+ {"Quiet Barrows",0,1,109,1,-48,32},
+ {"Hearthstead",0,0,132,3,40,-72},
+ {"Rookwall",-3,1,117,4,104,56},
+ {"Ciderfall",-1,5,124,7,-98,144},
+ {"Lantern Fen",0,5,70,10,-95,144},
+ {"Saltglass Abbey",0,4,106,12,16,232},
+ {"Reedwatch",1,5,56,14,-280,-48},
+ {"Chalk Warrens",2,5,36,17,-216,-288},
+ {"Copperlake",2,6,19,19,432,-136},
+ {"Shivergate",2,4,80,20,294,-456},
+ {"Starwell",2,3,124,23,-608,64},
+ {"Sluice Prison",3,4,30,23,297,-456},
+ {"Copperdeep",4,4,21,25,-584,496},
+ {"Rook Chapel",-3,0,130,27,856,312},
+ {"Redspire",-3,-1,155,30,176,1185},
+ {"Cloud Library",-3,-2,202,34,176,1182},
+ {"Glasshouse",-4,0,107,28,-1272,-344},
+ {"Gloam Hollow",-5,0,85,31,992,-1240},
+ {"Kite Ridge",5,0,169,33,1728,-648},
+ {"Thunder Roost",5,-1,194,37,-1888,752},
+ {"Sunforge",3,-3,103,40,4096,-5312},
+ {"Frostleaf Vale",0,-4,104,30,-560,2160},
+ {"Snowmelt Basin",-1,-4,67,33,-2328,-672},
+ {"Winter Mill",0,-5,134,36,1536,2264},
+ {"Tumbledown",6,-4,119,38,-2800,1304},
+ {"Claypit",7,-4,76,41,1680,-3040},
+ {"Cairn Rise",9,2,126,42,3088,2544},
+ {"Gilded Arcade",9,1,142,44,-4082,-1856},
+ {"Inkstone Rift",10,1,83,47,-4079,-1856},
+ {"Sundial Court",9,0,147,48,360,5472}
 };
 struct Link {int a,b;};
 constexpr Link links[]={{0,1},{1,2},{2,3},{3,4},{4,5},{4,6},{6,7},{7,8},{7,9},{9,10},{9,11},{11,12},{2,13},{13,14},{14,15},{13,16},{16,17},{11,18},{18,19},{1,20},{5,21},{21,22},{21,23},{20,24},{24,25},{25,26},{26,27},{27,28},{27,29},{23,24},{13,15}};
@@ -67,6 +65,8 @@ constexpr int Roads=sizeof(links)/sizeof(Link);
 constexpr bool warp(int n){return n==1||n==2||n==17||n==19||n==20||n==23||n==25||n==29||n==30;}
 constexpr bool door(int n){return n==0||n==6||n==8||n==13||n==14||n==22||n==27||n==28;}
 constexpr bool elevator(int n){return n==3||n==10||n==14||n==27;}
+// Only the local lifts still join their two banks on the open map.
+constexpr bool joined(int n){return elevator(n);}
 static_assert(Count<=32 && Roads<=32);
 constexpr int Actor=0x56470000;
 inline bool marked(int tag){return (tag & 0xffff0000)==Actor;}

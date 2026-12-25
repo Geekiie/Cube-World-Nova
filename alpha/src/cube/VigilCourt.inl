@@ -2,7 +2,7 @@
 // an unused phase bit and carries the falling party by the existing lift
 // receipts. Only the feet move. Equipment, threat, damage and entity IDs stay.
 namespace {
-static_assert(GreatwoodDrop==36 && sites[3].z==124);
+static_assert(OrchardDrop==36 && sites[3].z==124);
 float courtRadius(const Point &point) {
     return std::hypot(float(point[0]-Fixed(sites[3].x()))-.5f,
                       float(point[1]-Fixed(sites[3].y()-48))-.5f);
@@ -10,11 +10,11 @@ float courtRadius(const Point &point) {
 void courtTick(World &w,State &v,const std::list<Creature *> &party,int ms,
                ServerUpdates &out,bool refresh) {
     const auto &site=sites[3];
-    const int low=site.z-GreatwoodDrop;
+    const int low=site.z-OrchardDrop;
     const bool lower=brokenCourt(v);
     const bool edge=lower!=v.courtApplied;
     if(edge || (lower && refresh)) {
-        setGreatwoodCourt(w,lower);
+        setOrchardCourt(w,lower);
         v.courtApplied=lower;
     }
     if(!lower) {
@@ -39,7 +39,7 @@ void courtTick(World &w,State &v,const std::list<Creature *> &party,int ms,
     const int remaining=v.director[3];
     const bool landing=v.scene[3]==2 && remaining<=300 && remaining+ms>300;
     const float t=inMotion?std::clamp((1300-remaining)*.001f,0.f,1.f):1.f;
-    const float floorZ=float(site.z)-float(GreatwoodDrop)*t*t;
+    const float floorZ=float(site.z)-float(OrchardDrop)*t*t;
     if(edge && v.scene[3]==2) {
         const auto overSlab=[](const BulletPacket &b) {
             return courtRadius(b.position)<=33 && float(b.position[2])>sites[3].z-3;

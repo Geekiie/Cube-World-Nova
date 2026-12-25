@@ -897,6 +897,21 @@ void resolve(Creature &c)
     Mind &m = c.m_foe;
     m.family = familyOf(c);
     m.style = styleIdOf(c, m.family);
+    // Distant patrols borrow Nova's existing footwork and readable specials.
+    // Keep the normal reaction, area cooldown, rig and art checks below.
+    if (m.family != None && m.frontierDuty != frontier::Duty::Native) {
+        switch (m.frontierDuty) {
+        case frontier::Duty::Lurk:  m.style = SAmbusher; break;
+        case frontier::Duty::Flank: m.style = SSkirmisher; break;
+        case frontier::Duty::Rally: m.style = SSwarmer; break;
+        case frontier::Duty::Guard: m.style = SBulwark; break;
+        case frontier::Duty::Press: m.style = SBerserker; break;
+        case frontier::Duty::Duel:  m.style = SChampion; break;
+        case frontier::Duty::Kite:  m.style = SLobber; break;
+        case frontier::Duty::Hex:   m.style = SHexer; break;
+        default: break;
+        }
+    }
     if (flock::frenzied(c)) // patch 714: roused before it had ever fought
         m.style = SFlock;
     // 2.2.19: a roster kind fights in its duty's style (its special from that style, below, unless its body names one).

@@ -40,6 +40,7 @@ public:
         return openWorld(path,hasMarketWard,compactSettlements);
     }
     bool loadLegacyTownDepths(std::vector<int> &records);
+    bool loadFrontierRegions(const std::string &chart,int seed,int generationSeed,std::vector<int> &regions);
     // Allocates a copy with new[]; the caller owns it.
     bool read(const std::string &key, unsigned char *&data, int &size);
     bool read(const std::string &key, BytesIO &value);

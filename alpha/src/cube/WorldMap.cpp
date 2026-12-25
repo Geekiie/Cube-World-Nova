@@ -343,7 +343,7 @@ bool WorldMap::seenOnChart(int x,int y){
     return (chartInk(zx,zy,wasVisited(zx,zy))&(1ull<<cell))!=0;
 }
 void WorldMap::surveyHorizon(Creature &traveler,float visible,const country_view::View *country) {
-    if(!m_world->m_livingGeography || m_world->m_vigil)return;
+    if(!m_world->m_livingGeography || wick::standalone())return;
     const auto eye=traveler.sightPosition();
     const int x=int(eye[0]),y=int(eye[1]),z=int(eye[2]);
     if(x<0 || y<0 || x>=BlocksPerWorld || y>=BlocksPerWorld)return;
@@ -808,7 +808,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     const bool living=m_world->m_livingGeography;
     // The authored districts have no undiscovered continent under them.
     // Only chart real relief, never the blue out-of-bounds sea.
-    const bool authored=bool(m_world->m_vigil);
+    const bool authored=wick::standalone();
     const auto shapes=living&&!authored?land_shape::current(*this):nullptr;
     // The survey also covers the country around a panned chart's centre (LandShape.inl).
     if(terrain && full && living && !authored && int(center[0])>=0 && int(center[1])>=0)
@@ -992,7 +992,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                 int y = zoneY + j;
                 if (x < 0 || y < 0 || x >= 0x10000 || y >= 0x10000)
                     continue;
-                if (authored && vigil::district(x,y)<0)continue;
+                if (authored && wick::district(x,y)<0)continue;
                 if (beyondReach(x * 256.0, y * 256.0, 256.0)) continue; // 2.2.18: the minimap's square footprint
                 EnterCriticalSection(&m_zoneLock);
                 ZoneTile *tile = getZoneTile(x, y);
@@ -1992,7 +1992,7 @@ void surveyColumn(World &world,Zone &zone,int x,int y,SurfaceMean (&group)[Surfa
     const auto kind=type==BlockRoad?Paving:type==BlockBuilding?Roof:
                     type==BlockWater || type==BlockWet?Water:Land;
     MapColor color=block.color;
-    if(kind==Water) color=world.m_vigil?MapColor(41,51,70):MapColor(80,100,255);
+    if(kind==Water) color=(wick::standalone())?MapColor(41,51,70):MapColor(80,100,255);
     else if(type==BlockSolid) color=MapColor(world.rockColor(zone.m_position[0]*256+x,zone.m_position[1]*256+y,height,&zone));
     group[kind].add(height,color);
     if(kind==Water) return;
@@ -2018,7 +2018,8 @@ void surveyZone(World &world,Zone &zone,Sprite &sprite,int &datum,std::list<plas
     // The authored sky bridges end high above the outer sea. Show the
     // playable relief down to the bottom of the court, without a full-height
     // artificial rock column reaching the ocean beneath each precipice.
-    const int bottomOfRelief=district<0?0:(std::max)(1,(vigil::sites[district].z-48)/8);
+    const int valleySite=world.m_wick?wick::district(zone.m_position[0],zone.m_position[1]):-1;
+    const int bottomOfRelief=valleySite>=0?(std::max)(1,(wick::sites[valleySite].z-48)/8):district<0?0:(std::max)(1,(vigil::sites[district].z-48)/8);
     int low=1000000,high=0;
     for(int j=0;j<TileColumns;++j) for(int i=0;i<TileColumns;++i) {
         SurfaceMean group[SurfaceKinds];
@@ -2048,7 +2049,7 @@ void surveyZone(World &world,Zone &zone,Sprite &sprite,int &datum,std::list<plas
         if(c.color==MapColor(0,0,0) || c.color==MapColor(255,0,0) || c.color==MapColor(0,255,0) || c.color==MapColor(0,0,255))
             c.color[0]=(unsigned char)(c.color[0]==255?254:c.color[0]+1);
         low=(std::min)(low,c.ground>=0?c.ground:c.top); high=(std::max)(high,c.top);
-        if(world.m_vigil || i%8 || j%8) continue;
+        if(district>=0 || i%8 || j%8) continue;
         const int x=zone.m_position[0]*256+i*SurfaceStride,y=zone.m_position[1]*256+j*SurfaceStride;
         auto land=[&](int bx,int by){return wollay::landAt(world.m_generationSeed,bx,by,world.m_compactSettlements,true);};
         const auto a=land(x,y),b=land(x+32,y),n=land(x,y+32);
@@ -2626,8 +2627,24 @@ void WorldMap::drawRumorSites(const plasma::Vector<3, Fixed> &center,float zoom,
     {
         std::lock_guard<std::mutex> hold(guildSitesMutex);
         auto it=rumorSites.find(this);
-        if(it==rumorSites.end() || it->second.at.empty())return;
-        sites=it->second.at;
+        if(it!=rumorSites.end())sites=it->second.at;
+    }
+    // Nearby waymarks use the ordinary mission sign. Panning into fog
+    // never reveals a place across the world. Saved chart hints are left
+    // alone so opening a different world cannot import a landmark.
+    if(m_world->m_vigil && m_world->m_localPlayer) {
+        const auto &pos=m_world->m_localPlayer->m_entityData.position;
+        if(m_world->m_wick && wick::placed()) {
+            const auto &orchard=wick::sites[0];
+            const float dx=float(Fixed(orchard.x())-pos[0]),dy=float(Fixed(orchard.y())-pos[1]);
+            if(dx*dx+dy*dy<4096.f*4096.f)sites.push_back({orchard.x(),orchard.y(),orchard.z,4});
+        }
+        for(int i=0;i<vigil::Count;++i) {
+            const auto &s=vigil::sites[i];
+            const float x=float(Fixed(s.x())-pos[0]),y=float(Fixed(s.y())-pos[1]);
+            if(x*x+y*y>4096.f*4096.f || vigil::district(s.x()/256,s.y()/256)!=i)continue;
+            sites.push_back({s.x(),s.y(),s.z,i==1?3:4});
+        }
     }
     const float reach=s_miniReach>0.f?s_miniReach*0.8862269f:zoom<0.35f?2600.f:float((radius<1?1:radius)*256+128); // patch 715: as drawGuildSites
     for(const auto &s:sites) {

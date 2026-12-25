@@ -1,24 +1,8 @@
 #pragma once
-// 2.2.6 (recipe-discovery): how a traveler comes to know Nova's recipes.
-//
-// The player (2.2.5): "I don't get why there's crafting recipes for a bunch of random fancy things that I
-// should have no knowledge about yet." Before this pass Savanna Hash, Glowcap Broth, Vigor Tonic,
-// Focus Draught, the Restored Artifact and the Glow Paste bait were known by every character from
-// the first refresh of the crafting window, and every guild pattern up to the character's level was
-// known outright (a level-9 character "knew" the Veilweave coat without ever seeing a vesper veil).
-//
-// Now a new character knows only Alpha's own starting formulas (GameController::learnFormulas:
-// pineapple slice, ginseng soup, life potion, filled flask, the class yarn, the four cubes and one
-// armour piece and one weapon of the class, more of Alpha's at each level). Every Nova recipe is
-// learnt by holding its key ingredient for the first time (this table, the guild trophy, the field
-// specimen part, the star relic part, the catch), or by reading a bought Formula (Alpha's own
-// formula item, sold by the cook and the apothecary in SettlementCounters.inl). Learning is silent
-// (2.2.9: the traveler no longer says what can be made); the newly learnt recipe gets a warm
-// outline on its name in the crafting list until the player points at it (InventoryWidget.cpp).
-//
-// Known recipes are the character's own knownFormulas list (saved per character, Serializer.cpp);
-// nothing here is removed from an existing character, so a saved traveler keeps every recipe it
-// has known or crafted.
+// Discovery lives in the character's serialized knownFormulas. Equipment,
+// remedies and materials use their existing lessons and key items. Meals
+// are remembered from a complete batch, including before reaching its level.
+// Only the list of recently discovered rows is session-local.
 #include "cube/Creature.h"
 #include "cube/Item.h"
 #include "cube/ItemIds.h"
@@ -26,12 +10,61 @@
 #include "cube/ClassKin.h"
 #include "cube/StarterKit.h"
 #include "cube/ElixirItems.h"
+#include "cube/WollayAngling.h"
+#include <iterator>
 #include <vector>
 
 namespace cube { namespace recipe_lore {
 
+// The native cooking schedule repeats every five levels. Store the first
+// eligible level even on a low-level character, just as for regional meals.
+struct Staple { unsigned char id, first; };
+constexpr Staple staples[] = {
+    {ConsumableGinsengSoup, 1}, {ConsumablePineappleSlice, 1},
+    {ConsumablePumpkinMuffin, 2}, {ConsumableMushroomSpit, 3}, {ConsumableSnowBerryMash, 4}
+};
+inline bool food(const Item &i)
+{
+    if (i.category == ItemCategoryPetFood) return true;
+    if (i.category != ItemCategoryConsumable) return false;
+    for (auto meal : staples) if (meal.id == i.id) return true;
+    return i.id == ConsumableSavannaHash || i.id == ConsumableGlowcapBroth || angling::dishId(i.id);
+}
+
+// Regional teachers append candidate patterns when they see a key material.
+// Check only this refresh's additions against the *same* normalized bill as
+// the crafting button. Never prune a saved recipe when the last stack is spent.
+template<class Character, class HasBatch>
+void discoverFood(Character &c, size_t previous, HasBatch hasBatch)
+{
+    auto &book = c.m_playerData->knownFormulas;
+    if (book.size() > previous) {
+        auto entry = book.begin();
+        std::advance(entry, previous);
+        while (entry != book.end()) {
+            if (food(*entry) && !hasBatch(*entry)) entry = book.erase(entry);
+            else ++entry;
+        }
+    }
+    for (auto meal : staples) {
+        Item key;
+        key.category = ItemCategoryConsumable;
+        key.id = meal.id;
+        key.level = meal.first;
+        if (!c.knowsFormula(key)) {
+            if (!hasBatch(key)) continue;
+            book.push_back(key);
+        }
+        const int age = int(c.m_entityData.level) - meal.first;
+        if (age >= 5) {
+            key.level = static_cast<short>(meal.first + 5 * (age / 5));
+            if (!c.knowsFormula(key)) book.push_back(key);
+        }
+    }
+}
+
 struct Lesson { unsigned char category, id, firstKey, lastKey; };
-// The recipe, then the range of material ids whose first holding teaches it.
+// The first material identifies a candidate. Food still requires the full batch.
 constexpr Lesson lessons[] = {
     {ItemCategoryConsumable, ConsumableSavannaHash, MaterialItemOnionSlice, MaterialItemOnionSlice},
     {ItemCategoryConsumable, ConsumableGlowcapBroth, MaterialItemShimmerMushroom, MaterialItemShimmerMushroom},

@@ -23,24 +23,24 @@ inline bool boss(int t) { return principal(t)||subordinate(t); }
 namespace art {
 // Native friendly joints. Each returning visitor reuses the same set of
 // neutral pieces in the shrine, in the field, and on the other side of a gate.
-enum class Friend { Keeper, Smith, Thief, Knight, Anri, Horace, Gael, Patches, Pilgrim,
-                    Emma, Painter, Corvian, Lapp, Shira, Handmaid, Ludleth, Hag };
+enum class Friend { Keeper, Smith, Thief, Knight, Skye, Wynn, Fenric, Buckle, Pilgrim,
+                    Elsa, Painter, Jackdaw, Reeve, Nella, Handmaid, Orrin, Hag };
 inline Friend traveler(int t) {
     int i=area(t),k=slot(t)-FirstNPC;
     switch(i) {
-    case 1:return k==1?Friend::Smith:k==2||k==6?Friend::Thief:k==4?Friend::Handmaid:k==5?Friend::Ludleth:Friend::Keeper;
+    case 1:return k==1?Friend::Smith:k==2||k==6?Friend::Thief:k==4?Friend::Handmaid:k==5?Friend::Orrin:Friend::Keeper;
     case 2:return Friend::Thief;
     case 3:case 11:case 12:return Friend::Knight;
-    case 4:return k?Friend::Horace:Friend::Anri;
-    case 5:return k==3?Friend::Patches:k==2?Friend::Knight:Friend::Gael;
-    case 7:return Friend::Anri;
-    case 9:return k==3?Friend::Pilgrim:k==2?Friend::Knight:Friend::Anri;
-    case 13:return Friend::Emma;
+    case 4:return k?Friend::Wynn:Friend::Skye;
+    case 5:return k==3?Friend::Buckle:k==2?Friend::Knight:Friend::Fenric;
+    case 7:return Friend::Skye;
+    case 9:return k==3?Friend::Pilgrim:k==2?Friend::Knight:Friend::Skye;
+    case 13:return Friend::Elsa;
     case 20:return Friend::Keeper;
-    case 21:case 23:return k?Friend::Corvian:Friend::Painter;
-    case 22:return Friend::Corvian;
-    case 24:case 26:return k?Friend::Hag:Friend::Lapp;
-    default:return k?Friend::Lapp:Friend::Shira;
+    case 21:case 23:return k?Friend::Jackdaw:Friend::Painter;
+    case 22:return Friend::Jackdaw;
+    case 24:case 26:return k?Friend::Hag:Friend::Reeve;
+    default:return k?Friend::Reeve:Friend::Nella;
     }
 }
 }

@@ -153,7 +153,7 @@ void incoming(World &w,Creature &victim,Creature &actor,float &damage) {
     else if(m==Pierce || m==Arrow || m==Draw || m==Volley || m==Bite)type=Type::Thrust;
     else if(m==Slash || m==Backcut || m==Hook || m==Talons || m==Flail)type=Type::Slash;
     else if(m==Crush || m==Sunder || m==Hammerfall || m==Kick || m==Uppercut)type=Type::Strike;
-    // A Duel Charm strips the attacker's weapon coating. A physical
+    // A Null Charm strips the attacker's weapon coating. A physical
     // swing keeps its native impact, while a spell keeps its element.
     const bool stripped=w.m_vigil->dispel.count(actor.m_id)!=0;
     if(stripped && !spell(Move(m))) {

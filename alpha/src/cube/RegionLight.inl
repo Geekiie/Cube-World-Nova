@@ -660,6 +660,8 @@ static void spawnMotes(GameController &g,float daylight,Zone *viewerZone,int min
     rates[palette::Marsh]=share(palette::Marsh)*smooth01((n-.4f)/.3f);
     rates[palette::Mushroom]=share(palette::Mushroom)*(n>.5f?1.f:.25f);
     rates[palette::Ash]=share(palette::Ash);
+    rates[palette::BloomVale]=share(palette::BloomVale)*dry*glow*(morning?1.f:.33f);
+    rates[palette::PineReach]=share(palette::PineReach)*dry*glow*(morning?.25f:1.f);
     const int feyIndex=palette::FamilyCount,siteIndex=feyIndex+1,shoreIndex=feyIndex+2;
     rates[feyIndex]=air.fey*.5f*smooth01((n-.4f)/.3f)*dry;
     rates[siteIndex]=f.aura.strength*(.5f+.5f*n)*1.2f;
@@ -671,6 +673,28 @@ static void spawnMotes(GameController &g,float daylight,Zone *viewerZone,int min
     float pick=dice.unit()*total;
     int source=0;
     for(;source<int(sizeof(rates)/sizeof(rates[0]))-1;++source){if(pick<rates[source])break;pick-=rates[source];}
+    // At dawn the pale blooms shed petals. The russet woods shed winged
+    // seeds at sunset. Always release from a real canopy, never empty sky.
+    if(source==palette::BloomVale || source==palette::PineReach) {
+        const bool bloom=source==palette::BloomVale;
+        for(int attempt=0;attempt<3;++attempt) {
+            const int x=px+int(14.f*dice.signedUnit()),y=py+int(14.f*dice.signedUnit());
+            if(!w.getField(x,y))continue;
+            for(int z=feet+3;z<=feet+21;++z) {
+                const auto block=w.getBlock(x,y,z,nullptr).blockType();
+                if(block==BlockAir)continue;
+                if(block==BlockLeaves && w.getBlock(x,y,z-1,nullptr).blockType()==BlockAir) {
+                    const auto wind=ecology::prevailing(f.seed,x,y);
+                    const auto tint=bloom?plasma::Vector<4,float>{.94f,.79f,.97f,.32f}:
+                                          plasma::Vector<4,float>{.98f,.57f,.22f,.24f};
+                    emit(g,x+.5,y+.5,z-.3f,{wind.x*.68f,wind.y*.68f,bloom?-.42f:-.82f},tint,.085f,3600);
+                    return;
+                }
+                break;
+            }
+        }
+        return;
+    }
     // Wisps haunt a fixed spot in one 48-block cell of five, renewed each night.
     if(source==palette::Marsh) {
         const int night=w.m_day-(morning?1:0);

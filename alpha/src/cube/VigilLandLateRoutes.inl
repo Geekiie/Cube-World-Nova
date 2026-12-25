@@ -3,7 +3,7 @@
 // and a drop has a longer stair back. Keep the far road joins unmodified.
 switch(i) {
 case 11:
-    // Irithyll. Half-open cells opposite the hanging cages lead to a
+    // Shivergate. Half-open cells opposite the hanging cages lead to a
     // second long gallery. A low drain passes the giant on the far side.
     line(Crypt,4,{{-259,206,15},{-292,174,20},{-291,138,22},{-253,137,22},{A,23}});
     line(Stone,4,{{-214,40,14},{-216,3,12},{-210,-45,13},{-164,-53,11},{-123,-72,10}});
@@ -26,7 +26,7 @@ case 12:
     break;
 case 13:
     // The receiving yard, statue court, and transepts are reached from
-    // either side. Keep the return behind Emma beyond the rear stairs.
+    // either side. Keep the return behind Elsa beyond the rear stairs.
     line(Stone,5,{{87,244,14},{56,244,16},{38,213,20},{44,173,23},{87,166,28},{125,133,32}});
     line(Stone,5,{{118,198,23},{132,177,29},{176,159,31}});
     line(Risers,4,{{87,166,28},{72,127,24},{82,83,21},{76,38,18}});

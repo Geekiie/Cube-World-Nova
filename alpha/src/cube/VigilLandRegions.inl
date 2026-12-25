@@ -258,7 +258,7 @@ void Plan::frontiers() {
             if(j%3==0)ridge(x+6,y+4,9,22,-4);
         }
         chapel(32,-126,22,23,29);
-        // The broken south feeder of the Old Wolf's viaduct.
+        // The broken south feeder of the Old Pine Wolf's viaduct.
         for(int j=0;j<6;++j) {
             int x=-217+j*32,y=197+7*j;
             if(!contains(x,y,28))continue;

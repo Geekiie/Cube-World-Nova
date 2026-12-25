@@ -5,7 +5,7 @@
 void Plan::landmarks() {
     if(i<=6 || i==17)shrines();
     else if(i<=12)undercroft();
-    else if(i<=19)lothric();
+    else if(i<=19)pell();
     else farLands();
 }
 
@@ -321,7 +321,7 @@ void Plan::undercroft() {
         break;
     }
     case 12: {
-        // Lord of Cinder's hall, leaning piers, flames and broad throne.
+        // Coalheart's hall, leaning piers, flames and broad throne.
         for(int s:{-1,1}) {
             spire(s*35,20,9,33,s*12);
             colonnade(s*34,-48,7,5,19,true);
@@ -349,7 +349,7 @@ void Plan::undercroft() {
     }
 }
 
-void Plan::lothric() {
+void Plan::pell() {
     switch(i) {
     case 13:
         galleryHall(35,36,30,5,12);
@@ -512,7 +512,7 @@ void Plan::lothric() {
 void Plan::farLands() {
     switch(i) {
     case 20: {
-        // The final incline sheds its paving until a single ashen summit
+        // The final incline sheds its paving until a single azure summit
         // remains. The sword field carries all the way down the shoulders.
         for(int n=0;n<16;++n) {
             int s=n%2?1:-1,x=s*(36+int(grain(n,3)%35)),y=37-8*n;
@@ -537,7 +537,7 @@ void Plan::farLands() {
         break;
     }
     case 21: {
-        // Snowfield above the Corvian village. The wolf route winds high
+        // Snowfield above the Jackdaw village. The wolf route winds high
         // on the left. The other door enters the painter's library.
         tower(46,34,13,37,false);
         bridge(-5,8,16,43,3,true);
@@ -722,7 +722,7 @@ void Plan::farLands() {
     }
     case 28: {
         // Jagged ceiling mouths and offset walls sell the volume behind
-        // Midir. Cool practicals pick out the edge of the wet floor.
+        // Nightfin. Cool practicals pick out the edge of the wet floor.
         for(int s:{-1,1}) {
             for(int j=0;j<11;++j) {
                 int x=s*(41+int(grain(s,j)%8)),y=-81+j*12;
@@ -864,7 +864,7 @@ void Plan::sideRoutes() {
         nest(64,-66,0);
         break;
     case 21:
-        // Covered return below the Corvian roofs.
+        // Covered return below the Jackdaw roofs.
         for(int d=0;d<29;++d) {
             int x=-52+d;
             box(x,-36,9,0,5,1,d%4?timber:oak);

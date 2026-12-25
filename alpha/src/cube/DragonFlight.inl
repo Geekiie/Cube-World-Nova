@@ -79,7 +79,7 @@ bool drawRidgeDragon(GameController &g,Creature &c,const plasma::Matrix<float> &
                      const plasma::Vector<4,float> &light,bool hideHead) {
     // A roost encounter has separate wing, jaw and tail joints driven by
     // the shared attack clock in AnimationState, including for faded actors.
-    if(c.m_entityData.race!=RaceDragon || vigil::marked(c.m_entityData.questZone[2]) ||
+    if(c.m_entityData.race!=RaceDragon || wick::marked(c.m_entityData.questZone[2]) || vigil::marked(c.m_entityData.questZone[2]) ||
        legacy::memorial(c)==legacy::Dead)return false;
     const auto &e=c.m_entityData;
     const bool wyrm=e.questZone[2]==(legends::Tag|legends::Dragon);

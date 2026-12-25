@@ -1,5 +1,6 @@
 // Included after the guild journal in GameControllerRender.cpp.
 #include "cube/VigilCombatPlan.h"
+#include "cube/WickCombatPlan.h"
 namespace cube::compass {
 namespace {
 using skin::Color;
@@ -117,6 +118,10 @@ void gauge(GameController &g,Creature &boss,float top,float scale) {
     const float maximum=boss.maxHP();
     auto hp=layers(boss.m_entityData.hp,maximum);
     const int key=boss.m_entityData.questZone[2];
+    if(wick::active(g.m_world) && wick::marked(key) && wick::slot(key)==wick::Boss) {
+        const auto stage=wick::fight::health(wick::area(key),boss.m_entityData.hp,maximum);
+        hp={stage.total,stage.left,stage.fill};
+    }
     if(vigil::active(g.m_world) && vigil::marked(key) && vigil::slot(key)==vigil::Boss) {
         const auto stage=vigil::fight::health(vigil::area(key),boss.m_entityData.hp,maximum);
         hp={stage.total,stage.left,stage.fill};
@@ -137,20 +142,20 @@ void gauge(GameController &g,Creature &boss,float top,float scale) {
     if(vigil::active(g.m_world) && vigil::principal(key)) {
         const int stage=boss.m_entityData.speechExpression;
         switch(vigil::area(key)) {
-        case 15:if(stage==2)title=L"Lorian and Lothric";break;
-        case 19:if(stage==1)title=L"King of the Storm";break;
+        case 15:if(stage==2)title=L"Tovin and Pell";break;
+        case 19:if(stage==1)title=L"Rainwing";break;
         case 22:
             if(stage==2) {
-                title=L"Champion's Gravetender and Gravetender Greatwolf";
-                if(skin::textWidth(title,9.f)>length)title=L"Champion's Gravetender and Greatwolf";
-                if(skin::textWidth(title,9.f)>length)title=L"Gravetender & Greatwolf";
+                title=L"Icebound Trapper and Snowfang";
+                if(skin::textWidth(title,9.f)>length)title=L"Trapper and Snowfang";
+                if(skin::textWidth(title,9.f)>length)title=L"Trapper & Wolf";
             }
             break;
         case 23:
-            if(stage==2)title=L"Father Ariandel and Friede";
-            if(stage==3)title=L"Blackflame Friede";
+            if(stage==2)title=L"Olav and Sella";
+            if(stage==3)title=L"Sella Unmasked";
             break;
-        case 25:title=stage==1?L"Demon in Pain and Demon from Below":L"Demon Prince";break;
+        case 25:title=stage==1?L"Pitch Larva and Clay Larva":L"Magma Moth";break;
         default:break;
         }
     }

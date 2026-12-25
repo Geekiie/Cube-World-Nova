@@ -1,12 +1,19 @@
 #include "cube/SessionClock.h"
+#include "cube/CrownTrail.h"
+#include "cube/RoadLandmark.h"
 #include "cube/VigilRuntime.h"
 #include "cube/VigilInventory.h"
 #include "cube/VigilLand.h"
 #include "cube/VigilPresence.h"
 #include "cube/VigilCombat.h"
+#include "cube/WickRuntime.h"
+#include "cube/WickSeed.h"
+#include "cube/WickCombat.h"
+#include "cube/WickRoster.h"
 #include "cube/VigilReceive.h"
 #include "cube/VigilRoster.h"
 #include "cube/VigilMail.h"
+#include "cube/WickMail.h"
 #include "cube/MarketProduceDisplay.h"
 #include "cube/ShopWares.h"
 #include "cube/ZoneSurvey.h"
@@ -16,6 +23,7 @@
 #include "cube/ServerAddress.h"
 #include "cube/Hosting.h"
 #include "cube/DedicatedWorld.h"
+#include "cube/WorldCatalog.h"
 #include "cube/PackIdentity.h"
 #include "cube/ReefResidents.h"
 #include "cube/KeeperNames.h"
@@ -199,6 +207,7 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/widgets/SkillWidget.h"
 #include "cube/SkillTreeView.h"  // 2.2.18 the skill book (SkillTreeView.inl)
 #include "cube/KillExperience.h" // 2.2.20 kill_xp::scaled (missions, catches: the world's difficulty)
+#include "cube/Frontier.h"
 #include "cube/WorldDifficulty.h" // 2.2.20 the world difficulty (creation selector, catalog, seed packet)
 #include "cube/ContinentPreview.h" // 2.2.20 the world list's continent preview
 #include "cube/SkillTreeWorld.h" // 2.2.18 skill trees: techniques, prices, received hits
@@ -404,6 +413,44 @@ static void adoptCatalogRows(GameController &g)
         g.loadWorldInfo(i, world);
         g.m_worlds.push_back(world);
     }
+}
+// Save/world_<name>.db is case-insensitive on Windows. A console world or a
+// save without a catalog row must not be rebound to a different generator.
+static const wchar_t *worldNameConflict(const GameController &g,const std::string &name,bool committing=false)
+{
+    if(name.empty())return nullptr;
+    if(!_strnicmp(name.c_str(),"online_",7))
+        return L"Names starting with online_ are reserved for servers.";
+    if(!_stricmp(name.c_str(),("server_"+std::to_string(wick::CatalogSeed)).c_str()))
+        return L"That name is reserved for an earlier server world.";
+    constexpr auto taken=L"There is already a world with that name.";
+    for(const auto *world:g.m_worlds)
+        if(!_stricmp(world->m_name.c_str(),name.c_str()))return taken;
+    // Do not query the filesystem every frame while the menu is open.
+    // Recheck unconditionally at creation, after adopting any new console rows.
+    static std::string checked;
+    static bool exists=false;
+    static ULONGLONG until=0;
+    const auto now=GetTickCount64();
+    if(committing || checked!=name || now>=until) {
+        checked=name;
+        exists=world_catalog::saved(name);
+        until=now+1000;
+    }
+    return exists?taken:nullptr;
+}
+
+// A remote guest records positions and charts by seed and name. Separate
+// hosts whose protected regions move landmarks, while retaining the original
+// online_<seed> key for fresh worlds. Never replace a conflicting reservation.
+static bool rememberGuestFrontier(Database &db,const std::string &worldName,const std::vector<int> &old)
+{
+    const auto key="nova/frontier/guest/v1/"+worldName;
+    BytesIO bytes,stored;
+    frontier::writeRegions(bytes,old);
+    bool found=false;
+    return db.insertIfMissing(key,bytes.data(),bytes.size()) &&
+           db.readOptional(key,stored,found) && found && bytes.m_data==stored.m_data;
 }
 // This game is a guest of the NovaServer running on this PC, in the world that server holds: the world
 // keeps its own name here (the same place to stand and the same map as alone), and leaving it never
@@ -2121,7 +2168,7 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                     // NovaServer console does not open the same save beside the game (DedicatedWorld.h).
                     const HANDLE aloneMark = dedicated::claim(m_requestedLayout==LayoutSource::LocalSave ? m_worldName : std::string());
                     if(m_world.m_vigil&&m_player)vigil::detach(*m_player);
-                    m_world.setup(m_seed, m_worldName, m_requestedLayout, m_requestedTownDepths);
+                    m_world.setup(m_seed, m_worldName, m_requestedLayout, m_requestedTownDepths, m_requestedFrontierRegions);
                     dedicated::settle(aloneMark);
                     menu_backdrop::live().store(menu_backdrop::active(m_world));
                     if (m_requestedLayout!=LayoutSource::LocalSave) m_world.m_archivalStories=m_requestedArchival;
@@ -2844,7 +2891,8 @@ void GameController::clearChatForEntry()
 namespace { namespace fireside { void reset(); } namespace travel_ui { void reset(); } }
 void GameController::changeWorld(int seed, const std::string &name, LayoutSource layout,
                                  const std::vector<int> &hostTownDepths,
-                                 const plasma::Vector<3,Fixed> &hostArrival, int obstructedLegacyRoad)
+                                 const plasma::Vector<3,Fixed> &hostArrival, int obstructedLegacyRoad,
+                                 const std::vector<int> &hostFrontier)
 {
     if (seed!=m_world.getSeed() || name!=m_world.getName()) { fireside::reset(); travel_ui::reset(); }
     if (layout == LayoutSource::LocalSave) clearChatForEntry();
@@ -2856,6 +2904,19 @@ void GameController::changeWorld(int seed, const std::string &name, LayoutSource
     m_world.m_projectiles.remove_if([](const BulletPacket &shot){return shot.projectileType==ProjectileBoomerang;});
     m_projectiles.remove_if([](const BulletPacket &shot){return shot.projectileType==ProjectileBoomerang;});
     m_serverUpdates.projectiles.remove_if([](const BulletPacket &shot){return shot.projectileType==ProjectileBoomerang;});
+    // The previous socket can have queued a parcel immediately before it
+    // closed. Only its host can settle the receipt. It will resend on rejoin.
+    m_serverUpdates.pickedUpItems.remove_if([](const auto &packet) {
+        return vigil::ticket(packet.item).valid() || wick::ticket(packet.item).valid();
+    });
+    m_serverUpdates.scarPassages.remove_if([](const auto &event) {
+        const unsigned family=event.reply&0xffff0000u;
+        return family==vigil::Receipt || family==wick::Receipt;
+    });
+    m_player->m_interactions.remove_if([](const auto &action) {
+        const unsigned family=action.homeRevision&0xffff0000u;
+        return family==vigil::Request || family==wick::Request;
+    });
     m_player->m_boomerangFlight=0;
     // 2.2.10: the menu world hands back the clock it found (MenuBackdrop.h holds its own sky).
     if (menu_backdrop::clock().held) {
@@ -2896,6 +2957,10 @@ void GameController::changeWorld(int seed, const std::string &name, LayoutSource
     m_requestedLayout = layout;
     m_requestedArrival = hostArrival;
     m_requestedLegacyRoad = obstructedLegacyRoad;
+    if (m_requestedFrontierRegions != hostFrontier) {
+        m_requestedFrontierRegions = hostFrontier;
+        m_refreshTownDepths.store(true);
+    }
     if (m_requestedTownDepths != hostTownDepths) {
         m_requestedTownDepths = hostTownDepths;
         m_refreshTownDepths.store(true);
@@ -3208,11 +3273,29 @@ void GameController::connect(const std::string &address)
                         disconnected=true;
                         break;
                     }
-                    if (archivalStories==2 && seed==vigil::CatalogSeed) { layout=LayoutSource::VigilHost; m_requestedArchival=false; }
+                    // Host coordinates are authoritative, including when joining from
+                    // a machine with a local chart of this seed under another name.
+                    std::vector<int> old;
+                    auto readPacket=[&](void *data,int size) {
+                        return receiveAll(m_socket,static_cast<char *>(data),size,0)==size;
+                    };
+                    if(layout==LayoutSource::PolishHost && !frontier::readRegions(readPacket,old)) {
+                        disconnected=true;
+                        break;
+                    }
+                    if (archivalStories==3) { layout=LayoutSource::WickHost; m_requestedArchival=false; }
+                    else if (archivalStories!=0 && archivalStories!=1) { disconnected=true; break; }
                     m_requestedDifficulty=difficulty::clampLevel(worldDifficulty);
-                    std::stringstream name;
-                    name << "online_" << seed;
-                    std::string worldName = name.str();
+                    std::string worldName="online_"+std::to_string(seed);
+                    const bool reserved=layout==LayoutSource::PolishHost && !old.empty();
+                    if(layout==LayoutSource::WickHost)worldName+="_valley";
+                    else if(reserved) {
+                        unsigned hash=~unsigned(old.size());
+                        for(int id:old)hash=(hash^unsigned(id))*16777619u;
+                        worldName+='_';
+                        for(int shift=28;shift>=0;shift-=4)
+                            worldName+="0123456789abcdef"[(hash>>shift)&15u];
+                    }
                     // Patch 724: the host's own world, opened online from the world list, is the world
                     // they play alone: the same name, so the same place to stand and the same map.
                     if (m_hostingOwn.load() && hosting::session().seed == seed && !hosting::session().world.empty())
@@ -3227,11 +3310,17 @@ void GameController::connect(const std::string &address)
                             heldHere = true;
                         }
                     }
+                    if(reserved && !heldHere && !m_hostingOwn.load() &&
+                       !rememberGuestFrontier(m_worldsDatabase,worldName,old)) {
+                        disconnected=true;
+                        break;
+                    }
                     m_world.enterRegions();
                     if (heldHere) m_chartEndpoint.clear(); // the map it has when played alone (WorldMap::open)
                     joinedHeldWorld().store(heldHere);
                     bool switchWorld = !receivedMapWorld || seed != m_seed || m_worldName != worldName ||
-                                       m_requestedLayout != layout || m_requestedTownDepths != depths;
+                                       m_requestedLayout != layout || m_requestedTownDepths != depths ||
+                                       m_requestedFrontierRegions != old;
                     if (!receivedMapWorld) {
                         m_refreshTownDepths.store(true);
                         receivedMapWorld=true;
@@ -3240,7 +3329,7 @@ void GameController::connect(const std::string &address)
                         m_remoteLayoutReady=true;
                         m_remoteClockReady=false;
                         m_remoteArrivalPending=livingHost(layout);
-                        changeWorld(seed, worldName, layout, depths, arrival, legacyRoad);
+                        changeWorld(seed, worldName, layout, depths, arrival, legacyRoad, old);
                     }
                     m_world.leaveRegions();
                     if (switchWorld) {
@@ -3654,7 +3743,7 @@ void GameController::connect(const std::string &address)
                 long long id = m_player->m_id;
                 Creature::EntityData entityData(m_player->m_entityData);
                 if (full) {
-                    entityData.binaryToggles.beltGlass=m_player->m_playerData?belt::bottle(m_player->m_inventory,m_player->m_entityData.level,(m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice)):0;
+                    entityData.binaryToggles.beltGlass=m_player->m_playerData?belt::bottle(m_player->m_inventory,m_player->m_entityData.level,m_player->m_playerData->quickChoice):0;
                     m_player->m_entityData.binaryToggles.beltGlass=entityData.binaryToggles.beltGlass;
                 }
                 m_world.leaveRegions();
@@ -5129,7 +5218,7 @@ void GameController::handleButtonDown(int button)
             if(vigil::goods::personal(used.item)) {
                 if(m_world.m_vigil&&!m_tradePanel->isVisible()&&!m_voxelPanel->isVisible()&&
                    used.item.category==ItemCategoryConsumable) {
-                    m_world.m_vigil->beltChoice=used.item;
+                    if(m_player->m_playerData)m_player->m_playerData->quickChoice=used.item;
                     if(button==plasma::MOUSE_BUTTON_RIGHT)useItem(&used);
                 }
                 return;
@@ -5505,7 +5594,7 @@ void GameController::handleKeyDown(unsigned char key)
         static plasma::Vector<3, int> unused(0, 0, 0); // never read
         switch (key) {
         case VK_ESCAPE:
-            if(m_world.m_vigil&&m_voxelPanel->isVisible()&&m_inventoryNode->isVisible()) {
+            if(m_world.m_vigil&&m_player&&vigil::smithAt(m_player->m_entityData.position)&&m_voxelPanel->isVisible()&&m_inventoryNode->isVisible()) {
                 toggleInventoryWidget();
                 break;
             }
@@ -5518,7 +5607,7 @@ void GameController::handleKeyDown(unsigned char key)
         case VK_TAB:
             if(!m_ringMenuOpen && m_player && m_player->m_playerData) {
                 const auto slots=collectUsableItems();
-                const auto current=belt::find(m_player->m_inventory,m_player->m_entityData.level,(m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice));
+                const auto current=belt::find(m_player->m_inventory,m_player->m_entityData.level,m_player->m_playerData->quickChoice);
                 const auto at=std::find(slots.begin(),slots.end(),current);
                 m_ringMenuSelection=at==slots.end()?0:int(at-slots.begin());
             }
@@ -5794,7 +5883,8 @@ bool GameController::hasHoveredTradeItem()
            m_player->m_inventory.m_inventoryTabs[getHoveredSlot()[0]][getHoveredSlot()[1]].quantity != 0;
 }
 
-// Learns formulas at a level: consumables selected by the level modulo four and five, the class's yarn and basic materials at level one, then a random armor formula for the class material and a weapon formula for the class. New characters and level changes call this function.
+// New characters and level changes grant the four-level potion rotation,
+// class materials, armor and weapons. Cooking is learned in updateFormulas.
 void GameController::learnFormulas(int level)
 {
     Item item;
@@ -5813,34 +5903,7 @@ void GameController::learnFormulas(int level)
         if (!m_player->knowsFormula(item))
             m_player->m_playerData->knownFormulas.push_back(item);
     }
-    if (level % 5 == 1) {
-        item.category = ItemCategoryConsumable;
-        item.id = ConsumableGinsengSoup;
-        if (!m_player->knowsFormula(item))
-            m_player->m_playerData->knownFormulas.push_back(item);
-        item.category = ItemCategoryConsumable;
-        item.id = ConsumablePineappleSlice;
-        if (!m_player->knowsFormula(item))
-            m_player->m_playerData->knownFormulas.push_back(item);
-    }
-    if (level % 5 == 2) {
-        item.category = ItemCategoryConsumable;
-        item.id = ConsumablePumpkinMuffin;
-        if (!m_player->knowsFormula(item))
-            m_player->m_playerData->knownFormulas.push_back(item);
-    }
-    if (level % 5 == 3) {
-        item.category = ItemCategoryConsumable;
-        item.id = ConsumableMushroomSpit;
-        if (!m_player->knowsFormula(item))
-            m_player->m_playerData->knownFormulas.push_back(item);
-    }
-    if (level % 5 == 4) {
-        item.category = ItemCategoryConsumable;
-        item.id = ConsumableSnowBerryMash;
-        if (!m_player->knowsFormula(item))
-            m_player->m_playerData->knownFormulas.push_back(item);
-    }
+    // Cooking rows come from the bag, including their later five-level tiers.
     if (level == 1) {
         item.level = level;
         item.category = ItemCategoryMaterial;
@@ -6256,8 +6319,10 @@ void GameController::onDeleteWorld()
     startMenuJob([this,index,count,name,shared] {
         if (!m_worldsDatabase.deleteWorldSlot(index,count)) return false;
         if (!shared) {
-            DeleteFileA(("Save/world_"+name+".db").c_str());
+            const bool gone=DeleteFileA(("Save/world_"+name+".db").c_str()) || GetLastError()==ERROR_FILE_NOT_FOUND;
             DeleteFileA(("Save/map_"+name+".db").c_str());
+            if(gone && name.compare(0,7,"online_")==0)
+                m_worldsDatabase.erase("nova/frontier/guest/v1/"+name);
         }
         return true;
     },[this,doomed](bool ok) {
@@ -6352,12 +6417,18 @@ void GameController::onDoneCharacter()
 void GameController::onDoneWorld()
 {
     if (menuJobBusy()) return; // 2.2.18 (FREEZE K): a menu's catalog write is in flight
+    adoptCatalogRows(*this); // after any row NovaServer's console added meanwhile
+    const auto name=narrowString(m_worldNameNode->getText(L"edit", true));
+    if(const auto *fault=worldNameConflict(*this,name,true)) {
+        m_nameError->setText(fault);
+        m_nameError->setVisible(true);
+        return;
+    }
     m_worldCreationScreen->setVisible(false);
     m_cameraDistance = CreationCameraDistance;
     m_targetCameraDistance = CreationCameraDistance;
     m_targetCameraRotation = plasma::Vector<3, float>(CreationCameraPitch, 0.0f, WorldCreationCameraYaw);
     m_cameraRotation = m_targetCameraRotation;
-    std::wstring name = m_worldNameNode->getText(L"edit", true);
     std::wstring seed = m_worldSeedNode->getText(L"edit", true);
     WorldInfo *world = new WorldInfo;
     // 2.2.20: a seed past 2147483647 failed the stream and became 2147483647 itself, so every long seed made the
@@ -6373,7 +6444,7 @@ void GameController::onDoneWorld()
         }
         long long value=0; bool fits=!seed.empty() && seed.size()<=10;
         for (wchar_t c : seed) { if (c<L'0' || c>L'9') { fits=false; break; } if (fits) value=value*10+(c-L'0'); }
-        if (vigil::chosen(seed)) world->m_seed=vigil::CatalogSeed;
+        if(wick::chosen(seed))world->m_seed=wick::CatalogSeed;
         else if (fits && value<=2147483647LL) world->m_seed=int(value);
         else {
             unsigned h=2166136261u;
@@ -6381,10 +6452,9 @@ void GameController::onDoneWorld()
             world->m_seed=int(h&0x7fffffffu);
         }
     }
-    world->m_name = narrowString(name);
+    world->m_name = name;
     world->m_difficulty = difficulty::clampLevel(m_newWorldDifficulty);
     difficulty::creating().store(world->m_difficulty); // the new world's first setup keeps it (WorldDifficulty.h)
-    adoptCatalogRows(*this); // patch 743: after any row NovaServer's console added meanwhile
     if (!addWorldInfo(world)) {
         delete world;
         m_worldCreationScreen->setVisible(true);
@@ -8352,7 +8422,7 @@ void GameController::toggleCraftingWidget()
 void GameController::toggleInventoryWidget()
 {
     m_inventoryNode->setVisible(!m_inventoryNode->isVisible());
-    if(m_world.m_vigil&&!m_inventoryNode->isVisible()&&m_voxelPanel->isVisible()) {
+    if(m_world.m_vigil&&m_player&&vigil::smithAt(m_player->m_entityData.position)&&!m_inventoryNode->isVisible()&&m_voxelPanel->isVisible()) {
         m_voxelWidget->cancelUpgrade();
         m_voxelPanel->setVisible(false);
     }
@@ -8490,7 +8560,7 @@ void GameController::update(int elapsed)
                        <<std::fixed<<std::setprecision(3)<<'\t'<<e.position[0].raw/65536.<<'\t'<<e.position[1].raw/65536.
                        <<'\t'<<e.position[2].raw/65536.<<'\t'<<block(feet-1)<<'\t'<<block(feet)<<'\t'<<block(z+2)
                        <<'\t'<<land.x<<'\t'<<land.y<<'\t'<<land.biome<<'\t'<<land.boundary<<'\t'<<e.level<<'\t'
-                       <<(vigil::active(m_world)?vigil::cap(m_world):m_player->m_playerData->explorationCap())<<'\t'<<count<<'\t'<<nearestName<<'\t'<<zone->m_objects.size()<<'\n';
+                       <<(wick::standalone()?wick::cap(m_world):m_player->m_playerData->explorationCap())<<'\t'<<count<<'\t'<<nearestName<<'\t'<<zone->m_objects.size()<<'\n';
                     out.flush();
                     playtest::observeScene(*this,surveyPath,now);
                     for(const auto &entry:m_world.m_airships) {
@@ -8737,9 +8807,6 @@ void GameController::update(int elapsed)
     // A new world: a name of two characters or more that no saved world has, and a seed of digits.
     if (m_worldCreationScreen->isVisible()) {
         std::wstring name = m_worldNameNode->getText(L"edit", true);
-        // The code walks the name's characters without effect.
-        for (std::wstring::iterator it = name.begin(); it != name.end(); ++it) {
-        }
         std::wstring seed = m_worldSeedNode->getText(L"edit", true);
         bool badSeed = false;
         for (std::wstring::iterator it = seed.begin(); it != seed.end(); ++it) {
@@ -8747,18 +8814,13 @@ void GameController::update(int elapsed)
                 badSeed = true;
         }
         bool valid;
-        std::vector<WorldInfo *>::iterator it;
-        for (it = m_worlds.begin(); it != m_worlds.end(); ++it) {
-            if (widenString((*it)->m_name) == name)
-                break;
-        }
-        if (it != m_worlds.end()) {
+        if(const auto *fault=worldNameConflict(*this,narrowString(name))) {
             m_nameError->setVisible(true);
-            m_nameError->setText(L"There is already a world with that name.");
+            m_nameError->setText(fault);
             valid = false;
         } else {
             // 2.2.222g (the player: "if you leave the seed empty, it just makes a random seed"): an empty seed will do.
-            valid = (!badSeed || vigil::chosen(seed)) && name.size() > 1;
+            valid = (!badSeed || wick::chosen(seed)) && name.size() > 1;
         }
         // 2.2.222g: always there, greyed (and deaf) until the entries will do, like Create Character.
         m_createWorldButton->setVisible(true);
@@ -9454,13 +9516,13 @@ void GameController::update(int elapsed)
         element_arts::tick(m_world, *m_player, milliseconds, updates);
     std::unique_ptr<ServerUpdates> vigilGuestHits;
     if (m_localServer) {
-        if(m_world.m_vigil && !m_world.m_client) {
+        if((m_world.m_vigil || m_world.m_wick) && !m_world.m_client) {
             // Local-host requests go through the same authority and damage
             // limits as dedicated hosting. Consume them once, on the first step.
             std::list<HitPacket> requests;
             m_localServer->takeHits(requests);
             for(const auto &request:requests) {
-                if(vigil::contact(m_world,request)) {
+                if((vigil::contact(m_world,request) || wick::contact(m_world,request))) {
                     if(!vigilGuestHits)vigilGuestHits=std::make_unique<ServerUpdates>();
                     vigilGuestHits->hits.push_back(request);
                 } else updates.hits.push_back(request);
@@ -9474,7 +9536,7 @@ void GameController::update(int elapsed)
             m_inventoryWidget->m_inventory = &m_player->m_inventory;
             const unsigned clock=unsigned(m_world.getClock());
             if (clock<200 || clock/200!=(clock+unsigned(milliseconds))/200)
-                m_player->m_entityData.binaryToggles.beltGlass=m_player->m_playerData?belt::bottle(m_player->m_inventory,m_player->m_entityData.level,(m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice)):0;
+                m_player->m_entityData.binaryToggles.beltGlass=m_player->m_playerData?belt::bottle(m_player->m_inventory,m_player->m_entityData.level,m_player->m_playerData->quickChoice):0;
         }
         NOVA_SCOPE(WorldUpdate);
         int step = milliseconds;
@@ -10224,15 +10286,15 @@ void GameController::update(int elapsed)
     // A host can already have a pending parcel for this returning visitor.
     // While the old world is still current never add it as ordinary loot.
     // Leave it unacknowledged so the host will redeliver after entry.
-    if(m_connected && m_requestedLayout==LayoutSource::VigilHost &&
-       !m_serverUpdates.pickedUpItems.empty() && (!m_world.m_vigil || worldChangePending()))
-        m_serverUpdates.pickedUpItems.remove_if([](const auto &item){return vigil::ticket(item.item).valid();});
+    if(m_connected && (m_requestedLayout==LayoutSource::WickHost || m_requestedLayout==LayoutSource::PolishHost) &&
+       !m_serverUpdates.pickedUpItems.empty() && ((!m_world.m_vigil && !m_world.m_wick) || worldChangePending()))
+        m_serverUpdates.pickedUpItems.remove_if([](const auto &item){return vigil::ticket(item.item).valid() || wick::ticket(item.item).valid();});
     if (!m_serverUpdates.pickedUpItems.empty()) {
         for (std::list<ServerUpdates::ItemPickupPacket>::iterator it = m_serverUpdates.pickedUpItems.begin();
              it != m_serverUpdates.pickedUpItems.end(); it++) {
             Creature *creature = m_world.creatureByID(it->creatureId);
             if (creature && creature == m_player && it->item.category != ItemCategoryManaCube) {
-                if(m_world.m_vigil && vigil::ticket(it->item).valid())continue;
+                if((m_world.m_vigil && vigil::ticket(it->item).valid()) || (m_world.m_wick && wick::ticket(it->item).valid()))continue;
                 creature->m_inventory.add(it->item);
                 m_inventoryWidget->updateRows();
                 m_inventoryWidget->updateScrollButton();
@@ -10251,10 +10313,11 @@ void GameController::update(int elapsed)
                 m_world.m_vigil->record.gates=unsigned(std::uint64_t(e.deepest)>>32);
     // A solo hero and a guest commit a gift at the same point. Discard
     // duplicate transmissions before the normal pickup banner and effects.
-    if(m_world.m_vigil && m_player) {
+    if((m_world.m_vigil || m_world.m_wick) && m_player) {
         for(auto it=updates.pickedUpItems.begin();it!=updates.pickedUpItems.end();) {
-            if(!vigil::ticket(it->item).valid()){++it;continue;}
-            if(it->creatureId!=m_player->m_id || !vigil::deliver(*this,it->item)) {
+            const bool valley=m_world.m_wick && wick::ticket(it->item).valid();
+            if(!valley && (!m_world.m_vigil || !vigil::ticket(it->item).valid())){++it;continue;}
+            if(it->creatureId!=m_player->m_id || !(valley?wick::deliver(*this,it->item):vigil::deliver(*this,it->item))) {
                 it=updates.pickedUpItems.erase(it);continue;
             }
             m_inventoryWidget->updateRows();
@@ -10313,7 +10376,7 @@ void GameController::update(int elapsed)
             // (nothing at the exploration cap, where the xp is not kept).
             Creature *fallen = m_world.creatureByID(it->targetId);
             const bool capped = m_world.m_livingGeography && m_player->m_playerData &&
-                                m_player->m_entityData.level >= (vigil::active(m_world)?vigil::cap(m_world):m_player->m_playerData->explorationCap());
+                                m_player->m_entityData.level >= (wick::standalone()?wick::cap(m_world):m_player->m_playerData->explorationCap());
             if (it->killerId == m_player->m_id && it->xp > 0 && fallen && !capped &&
                 fallen->m_entityData.hostilityType == HostilityEnemy) {
                 TextFX gain;
@@ -10533,7 +10596,7 @@ void GameController::update(int elapsed)
     std::list<HitPacket> shownHeals;
     std::list<HitPacket> confirmedVigil;
     for (std::list<HitPacket>::iterator it = m_serverUpdates.hits.begin(); it != m_serverUpdates.hits.end(); it++) {
-        if(m_world.m_client && it->attackerId==m_player->m_id && vigil::contact(m_world,*it))
+        if(m_world.m_client && it->attackerId==m_player->m_id && (vigil::contact(m_world,*it) || wick::contact(m_world,*it)))
             confirmedVigil.push_back(*it);
         if (it->attackerId == m_player->m_id && m_world.m_client && streamHealsShown > 0 && it->damage < 0.0f &&
             it->hitType == HitTypeDamage)
@@ -10659,6 +10722,7 @@ void GameController::update(int elapsed)
     for (const auto &e:updates.scarPassages) if (e.player==m_player->m_id && e.worldSeed==m_world.getSeed()) {
         // 2.2.39: an old people's inscription, altar, puzzle station or reliquary answered (AncientLayers.h).
         if(m_world.m_vigil && (e.reply&0xffff0000)==vigil::Receipt){vigil::receive(*this,e);continue;}
+        if(m_world.m_wick && (e.reply&0xffff0000)==wick::Receipt){wick::receive(*this,e);continue;}
         if(arena::page(e.reply)){arena_view::reply(*this,e);continue;}   // patch 740: the colosseum's bouts and duels
         if(e.reply==cottage_card::Page){cottage_card::reply(*this,e);continue;}
         if(e.reply==grateful::Reply){grateful::hear(*this,e);continue;}   // 2.2.225: thanks over a helped adventurer
@@ -11648,7 +11712,7 @@ void GameController::update(int elapsed)
     // the map or any card); only Q waits for the pointer to hide.
     if(m_player->m_playerData) {
         auto &bag=m_player->m_inventory;
-        auto &choice=(m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice);
+        auto &choice=m_player->m_playerData->quickChoice;
         int count=0;
         auto slot=belt::find(bag,m_player->m_entityData.level,choice,&count);
         // 2.2.222g (the player: "i accidentally press the button twice and waste a potion"): while the
@@ -11673,8 +11737,8 @@ void GameController::update(int elapsed)
             m_quickItemWidget->m_item=&m_quickDisplay;
             quickQuantity=std::to_wstring(count);
             const auto id=vigil::goods::identify(m_quickDisplay);
-            if(m_world.m_vigil&&(id==vigil::goods::Estus||id==vigil::goods::Ashen)) {
-                const bool blue=id==vigil::goods::Ashen;
+            if(m_world.m_vigil&&(id==vigil::goods::Cordial||id==vigil::goods::Azure)) {
+                const bool blue=id==vigil::goods::Azure;
                 const auto &b=m_world.m_vigil->carried;
                 quickQuantity=std::to_wstring(b.left(blue))+L"/"+std::to_wstring(b.maximum(blue));
             }
@@ -11722,7 +11786,7 @@ void GameController::update(int elapsed)
     if (m_crosshair) {
         // 2.2.16: hidden by Alpha's Shift walk only (the dash moved onto Shift in 2.2.15, but the
         // crosshair still went away whenever Shift was held).
-        m_crosshair->setVisible(!watchingParty && !(m_world.m_vigil && m_world.m_vigil->localScene==5) && !isCursorVisible() && !(m_player->m_entityData.binaryToggles.sneaking) &&
+        m_crosshair->setVisible(!watchingParty && !(m_world.m_wick && m_world.m_wick->localScene==5) && !isCursorVisible() && !(m_player->m_entityData.binaryToggles.sneaking) &&
                                 !(m_inputs[InputKeyShift] && controls::binding("dash") != VK_SHIFT));
         plasma::Transformation *transformation = m_crosshair->transformation();
         transformation->m_translation =
@@ -11731,7 +11795,7 @@ void GameController::update(int elapsed)
         m_crosshair->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
     }
     if (m_zoomCrosshair) {
-        m_zoomCrosshair->setVisible(!watchingParty && !(m_world.m_vigil && m_world.m_vigil->localScene==5) && !isCursorVisible() && (m_player->m_entityData.binaryToggles.sneaking));
+        m_zoomCrosshair->setVisible(!watchingParty && !(m_world.m_wick && m_world.m_wick->localScene==5) && !isCursorVisible() && (m_player->m_entityData.binaryToggles.sneaking));
         plasma::Transformation *transformation = m_zoomCrosshair->transformation();
         transformation->m_translation =
             plasma::Vector<2, float>((float)(m_windowWidth / 2), (float)(m_windowHeight / 2)) -
@@ -11973,15 +12037,23 @@ void GameController::update(int elapsed)
             if(atCouncil){shownPlace=wollay::courtPlace(site);shownDetail=wollay::courtRank(stage);}
         }
     }
-    if(m_world.m_vigil) {
+    if(m_world.m_wick && wick::valid(wick::where(player.position))) {
+        const int i=wick::where(player.position);
+        const auto &record=m_world.m_wick->record;
+        shownPlace=widenString(wick::sites[i].name);
+        if(i==1)shownDetail=L"Chandler Hall";
+        else if(i==13)shownDetail=wick::has(record.bosses,wick::Both)?L"The tallies agree":L"The empty scales";
+        else if(i==12&&(record.story&wick::End))shownDetail=(record.story&wick::Release)?L"First morning":L"A year borrowed";
+        else if(wick::defeated(m_world,i))shownDetail=L"At peace";
+        else shownDetail=L"Level "+std::to_wstring(wick::siteLevel(i));
+    } else if(vigil::inside(m_world,player.position)) {
         const int i=vigil::where(player.position);
         if(vigil::valid(i)) {
             shownPlace=widenString(vigil::sites[i].name);
             const auto &record=m_world.m_vigil->record;
             if(i==1)shownDetail=L"Sanctuary";
-            else if(i==20&&(record.story&vigil::End))shownDetail=(record.story&vigil::Release)?L"The End of Fire":L"To Link the First Flame";
             else if(vigil::defeated(m_world,i))shownDetail=L"Boss defeated";
-            else shownDetail=L"Level "+std::to_wstring(vigil::sites[i].level);
+            else shownDetail=L"Level "+std::to_wstring(vigil::siteLevel(i));
         } else shownPlace=L"The outer dark";
     } else if(m_world.m_livingGeography && impactRoom!=sky::fracture::Room::Outside) {
         shownPlace=L"The Glass Fracture";shownDetail=sky::fracture::roomName(impactRoom);
@@ -12043,7 +12115,7 @@ void GameController::update(int elapsed)
     const auto corner=wollay::roofLabel(m_windowWidth,m_windowHeight);
     plasma::Vector<2,float> label(float(m_windowWidth-260),90.f);
     float scale=1.f;
-    if(m_world.m_vigil || (m_world.m_livingGeography && wollay::underRoof(m_world,int(player.position[0]),int(player.position[1]),int(std::floor(double(player.position[2].raw)/65536.))))) {
+    if(vigil::inside(m_world,player.position) || (m_world.m_livingGeography && wollay::underRoof(m_world,int(player.position[0]),int(player.position[1]),int(std::floor(double(player.position[2].raw)/65536.))))) {
         // Fit both native text faces, including long district names, before
         // placing them in the band between the compass and the mapped floor.
         plasma::Vector<2,float> lo{},hi{};
@@ -12212,7 +12284,7 @@ void GameController::update(int elapsed)
     for (std::list<HitPacket>::iterator it = updates.hits.begin(); it != updates.hits.end(); it++) {
         if(it==firstConfirmed)confirmedStrike=true;
         if(!confirmedStrike && m_world.m_client && m_player && it->attackerId==m_player->m_id &&
-           vigil::contact(m_world,*it))continue;
+           (vigil::contact(m_world,*it) || wick::contact(m_world,*it)))continue;
         if (!m_world.creatureByID(it->targetId))
             continue;
         // 2.2.16: a client's parry notice is for the host only; a landed parry flashes its parrier
@@ -12227,7 +12299,7 @@ void GameController::update(int elapsed)
         impact::onHit(m_world,m_player,*it,m_particles,m_screenShake,
             [&](int sound,const plasma::Vector<3,Fixed> &at,float volume,float pitch){playSound(sound,at,volume,pitch);});
         if (m_world.creatureByID(it->attackerId) && it->damage > 0.0f &&
-            (!m_world.m_vigil || it->hitType==HitTypeDamage)) {
+            ((!m_world.m_vigil && !m_world.m_wick) || it->hitType==HitTypeDamage)) {
             boss_hud::hit(*this,it->attackerId,it->targetId);
             float damage = it->damage;
             m_world.creatureByID(it->attackerId)->m_damageDealt += damage;
@@ -12292,7 +12364,7 @@ void GameController::update(int elapsed)
     NOVA_SPAN_END(UpdHud);
     if (NOVA_ON(RainDrops) && m_player && !m_startScreen->isVisible()) {
         NOVA_SCOPE(RainDrops);
-        if(!m_world.m_vigil || !vigil::vault(vigil::where(m_player->m_entityData.position)))
+        if((!m_world.m_vigil || !vigil::vault(vigil::where(m_player->m_entityData.position))) && (!m_world.m_wick || wick::where(m_player->m_entityData.position)!=6))
             wollay::wardRaindrops(m_world,*m_player,milliseconds,updates);
     }
     if (NOVA_ON(Atmosphere) && m_player && !m_startScreen->isVisible() && m_world.m_hasMarketWard) {
@@ -12828,8 +12900,9 @@ void GameController::update(int elapsed)
     // The camera's turn, distance and zoom follow their targets; the turn's rate comes from the camera
     // smoothness option.
     if(m_world.m_vigil)vigil::view(*this,milliseconds);
+    if(m_world.m_wick)wick::view(*this,milliseconds);
     blend(m_cameraRotation, m_targetCameraRotation, milliseconds, pow(0.005f, m_options.cameraSmoothness * 0.01f));
-    const float boom=m_cameraDistance;
+    const float boom=m_cameraDistance+(m_world.m_wick?m_world.m_wick->zoomOffset:0.f);
     blend(m_targetCameraDistance, boom, milliseconds, 0.004f);
     blend(m_mapZoom, m_targetMapZoom, milliseconds, 0.004f);
 
@@ -13174,9 +13247,11 @@ void GameController::update(int elapsed)
         !shopping::takingCover(*partner) && cook_give::canOffer(*this,*partner);
     // A choice can close the strip during this frame. Consume its key
     // until next frame so it cannot also open a default trade or analyzer.
-    const bool vigilDialogFrame=m_world.m_vigil && rumors::talkOpen();
-    const bool vigilUse=m_world.m_vigil && !vigilDialogFrame && !cursorShown && !downedInput && !m_mapOpen && !m_ringMenuOpen &&
-        vigil::input(*this,partner,campObject,m_inputs[InputKeyR],interactWasDown,m_inputs[InputKeyE]&&!pickUpWasDown,milliseconds);
+    const bool vigilDialogFrame=(m_world.m_vigil||m_world.m_wick) && rumors::talkOpen();
+    const bool vigilUse=(m_world.m_vigil||m_world.m_wick) && !vigilDialogFrame && !cursorShown && !downedInput && !m_mapOpen && !m_ringMenuOpen &&
+        ((m_world.m_wick && wick::valid(wick::where(m_player->m_entityData.position))) ?
+         wick::input(*this,partner,campObject,m_inputs[InputKeyR],interactWasDown,milliseconds) :
+         m_world.m_vigil && vigil::input(*this,partner,campObject,m_inputs[InputKeyR],interactWasDown,m_inputs[InputKeyE]&&!pickUpWasDown,milliseconds));
     if(vigilPanel) {
         // This campfire already owns the pointer. Never offer the
         // underlying cooking station while seated or inspecting the bag.
@@ -13694,12 +13769,16 @@ void GameController::update(int elapsed)
             const int lost = death_toll::toll(m_player->m_inventory.m_copperBalance, m_player->m_entityData.level);
             m_player->m_inventory.m_copperBalance -= lost;
             // The nearest angel statue (SurfaceShrines.h revival; a town's depths wake in that town).
-            m_player->m_entityData.position = m_world.m_vigil ?
-                (vigil::lit(m_world.m_vigil->record,m_world.m_vigil->checkpoint) ?
-                 vigil::arrival(m_world.m_vigil->checkpoint) : vigil::grave()) :
+            const int restSite=m_world.m_vigil?vigil::where(m_player->m_entityData.position):-1;
+            const bool atWick=wick::standalone() && m_world.m_wick;
+            const bool atHearth=atWick || (restSite>=0 &&
+                m_world.m_vigil->checkpoint%vigil::Count==restSite &&
+                vigil::lit(m_world.m_vigil->record,m_world.m_vigil->checkpoint));
+            m_player->m_entityData.position = atWick ? wick::camp(m_world.m_wick->checkpoint) : atHearth ?
+                vigil::arrival(m_world.m_vigil->checkpoint) :
                 m_world.respawnPosition(m_player->m_entityData.position);
-            if(m_world.m_vigil)m_player->m_entityData.position[2]+=Fixed(.5f*m_player->m_entityData.appearance.size[2]);
-            if(m_world.m_vigil) {
+            if(atHearth)m_player->m_entityData.position[2]+=Fixed(.5f*m_player->m_entityData.appearance.size[2]);
+            if(atHearth) {
                 auto &body=m_player->m_entityData;
                 m_cameraFocus=body.position;m_player->m_drawnPosition=body.position;
                 body.velocity=body.acceleration=body.retreat={0,0,0};
@@ -13990,14 +14069,14 @@ void GameController::update(int elapsed)
         if (!menuItems.empty()) {
             const auto slot=menuItems[belt::ring(m_ringMenuSelection,int(menuItems.size()))];
             if(beforeSelection!=m_ringMenuSelection && m_player->m_playerData)
-                (m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice)=m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]].item;
+                m_player->m_playerData->quickChoice=m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]].item;
             std::wstringstream text;
             int stocked=0;
             belt::find(m_player->m_inventory,m_player->m_entityData.level,m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]].item,&stocked);
             const auto kind=vigil::goods::identify(m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]].item);
-            if(m_world.m_vigil&&(kind==vigil::goods::Estus||kind==vigil::goods::Ashen)) {
+            if(m_world.m_vigil&&(kind==vigil::goods::Cordial||kind==vigil::goods::Azure)) {
                 const auto &flasks=m_world.m_vigil->carried;
-                text<<flasks.left(kind==vigil::goods::Ashen)<<L"/"<<flasks.maximum(kind==vigil::goods::Ashen);
+                text<<flasks.left(kind==vigil::goods::Azure)<<L"/"<<flasks.maximum(kind==vigil::goods::Azure);
             } else text << stocked;
             m_selector->setText(L"count", text.str(), true);
             text.str(L"");
@@ -14008,7 +14087,7 @@ void GameController::update(int elapsed)
                 // Patch 752: food and potions are taken at any level (Alpha refused one above the traveler's).
                 {
                     auto &stack=m_player->m_inventory.m_inventoryTabs[slot[0]][slot[1]];
-                    if(m_player->m_playerData)(m_world.m_vigil?m_world.m_vigil->beltChoice:m_player->m_playerData->quickChoice)=stack.item;
+                    if(m_player->m_playerData)m_player->m_playerData->quickChoice=stack.item;
                     useItem(&stack);
                     m_ringMenuOpen = false;
                 }
@@ -14600,7 +14679,7 @@ void GameController::update(int elapsed)
     // The plate itself and the 2.2.5 level colours are unchanged.
     std::vector<unsigned char> plateMode(nearby.size(), 0); // 0 none, 1 name only, 2 name and bar
     std::vector<float> plateFade(nearby.size(), 1.f);
-    if (!(m_world.m_vigil && m_mapOpen)) {
+    if (!(wick::standalone() && m_mapOpen)) {
         static std::map<long long, std::pair<bool, unsigned long long>> plateSight;
         const unsigned long long plateNow = GetTickCount64();
         if (plateSight.size() > 1024) plateSight.clear();
@@ -14718,8 +14797,13 @@ void GameController::update(int elapsed)
         if (legacy::memorial(*it->creature)==legacy::Dead)
             continue;
         const int wildlifeTag=it->creature->m_entityData.questZone[2];
+        if(m_world.m_wick && wick::marked(wildlifeTag)) {
+            if(m_world.m_wick->localScene==5)continue;
+            if(wick::slot(wildlifeTag)==wick::Boss && !m_showAllLifeBars &&
+               boss_hud::fight(*this).shown==it->creature->m_id)continue;
+        }
         if(m_world.m_vigil && vigil::marked(wildlifeTag)) {
-            if(m_world.m_vigil->localScene==5 || vigil::concealed(*it->creature))continue;
+            if(vigil::concealed(*it->creature))continue;
             const int rider=vigil::kind(wildlifeTag);
             if(rider==169 || rider==170)continue;
             if(vigil::slot(wildlifeTag)==vigil::Boss && !m_showAllLifeBars &&
@@ -14801,7 +14885,7 @@ void GameController::update(int elapsed)
             m_world.m_livingGeography && m_world.m_marketTerritories>=7;
         const auto fauna=ecology::role(tag);
         std::wstring given;
-        if(boss || (subject.name[0] && ((m_world.m_vigil && vigil::marked(tag)) || reef::kind(tag)>=0 || person || depthBeast || fauna==ecology::Fawn ||
+        if(boss || (subject.name[0] && ((m_world.m_wick && wick::marked(tag)) || (m_world.m_vigil && vigil::marked(tag)) || reef::kind(tag)>=0 || person || depthBeast || fauna==ecology::Fawn ||
            ecology::roostSpirit(fauna) || subject.hostilityType==HostilityPet)))
             given=boss_hud::name(m_world,*it->creature,boss);
             if ((tag & ~0xff) == town_depths::SummonMark && !std::strncmp(subject.name, "Puffball Roller", 15))
@@ -15421,11 +15505,6 @@ void GameController::update(int elapsed)
         float factor = 0.0f;
         blend(factor, 1.0f, milliseconds, 0.025f);
         auto target=followBody;
-        if(const auto *v=m_world.m_vigil.get();v&&v->camera&&v->localScene==5&&!m_mapOpen) {
-            target[0]+=Fixed(v->ceremonyX);
-            target[1]+=Fixed(v->ceremonyY);
-            target[2]+=Fixed(v->ceremonyZ);
-        }
         m_cameraFocus[0] += Fixed(factor) * (target[0] - m_cameraFocus[0]);
         m_cameraFocus[1] += Fixed(factor) * (target[1] - m_cameraFocus[1]);
         Fixed height = target[2] - Fixed(focusPlayer->m_stepOffset);
@@ -15700,7 +15779,7 @@ void GameController::updateChunk(int x, int y)
     const auto &yard=vigil::sites[3];
     const bool watchesCourt=std::abs(x0-yard.x())<=112 &&
                             std::abs(y0-yard.y()+48)<=112;
-    const unsigned courtStamp=watchesCourt?vigil::greatwoodRevision():0;
+    const unsigned courtStamp=watchesCourt?vigil::orchardRevision():0;
     // 2.2.14 (the player: "the game freezes a lot more often now"): the mesh is built under the zone lock,
     // which the frame needs too (received blocks, and the regions behind a streaming eviction). At
     // below-normal priority a busy desktop could leave this thread holding it for seconds, so it
@@ -16194,7 +16273,7 @@ void GameController::updateChunk(int x, int y)
     // The worker can lend out the zone lock mid-scan. An old mesh must
     // never clear a newer floor invalidation on its way to the renderer.
     // Keeping the old front and dirty flag also preserves grouped upload.
-    if(watchesCourt && courtStamp!=vigil::greatwoodRevision()) {
+    if(watchesCourt && courtStamp!=vigil::orchardRevision()) {
         LeaveCriticalSection(&chunk->lock);
         for(ChunkBuffer *buffer:built)delete buffer;
         return;
@@ -16264,10 +16343,15 @@ void GameController::updateFormulas()
             if (!m_player->knowsFormula(recipe)) m_player->m_playerData->knownFormulas.push_back(recipe);
         }
     }
-    // Savanna Hash, Glowcap Broth, Vigor Tonic, Focus Draught and the Restored Artifact were known
-    // by every character from the first refresh; each now waits for its key ingredient.
     if (m_player) {recipe_lore::learnHeld(*m_player);glade::teach(*m_player);}
     if (m_player && m_player->m_playerData) {
+        // Discover while ingredients are present, even if we cannot display
+        // the row yet. The list below checks the pattern and output levels.
+        recipe_lore::discoverFood(*m_player,knownBefore,[&](const Item &key) {
+            Formula f;
+            return m_world.findFormula(key,f) &&
+                   wollay::batchesInBag(m_player->m_inventory,wollay::recipeForBook(f))>0;
+        });
         // Holding the materials for a found pattern is enough, even before reading its scroll.
         for (const auto &tab : m_player->m_inventory.m_inventoryTabs) for (const auto &stack : tab) {
             if (stack.quantity <= 0 || stack.item.category != ItemCategoryFormula) continue;
@@ -16339,6 +16423,18 @@ void GameController::updateFormulas()
                     potions.push_back(formula);
                     break;
                 default:
+                    // Higher tiers of a staple cost exactly the same. Keep
+                    // older entries in the save but show one current row.
+                    if (recipe_lore::food(*item) && !item->modifier && item->rarity==ItemRarityWhite) {
+                        auto row=std::find_if(food.begin(),food.end(),[&](const Formula &other) {
+                            return other.result.rarity==ItemRarityWhite &&
+                                   recipe_lore::sameRecipe(other.result,formula.result);
+                        });
+                        if (row!=food.end()) {
+                            if (formula.result.level>row->result.level) *row=formula;
+                            break;
+                        }
+                    }
                     food.push_back(formula);
                     break;
                 }
@@ -16506,7 +16602,7 @@ void GameController::updateVendor()
             for(int n=vigil::goods::Small;n<=vigil::goods::Shrink;++n)add(n);
             // Keep the same gear between openings, at tiers the shrine has unlocked.
             for(int tier=0;tier<=3;++tier) {
-                constexpr int unlocks[]={0,vigil::goods::Dreamchaser,vigil::goods::Easterner,vigil::goods::DragonChaser};
+                constexpr int unlocks[]={0,vigil::goods::DreamerDust,vigil::goods::CaravanDust,vigil::goods::KiteHunterDust};
                 if(tier&&!(r.gifts&vigil::goods::giftBit(unlocks[tier])))continue;
                 for(int n=0;n<8;++n) {
                     Item x;
@@ -16652,10 +16748,10 @@ void GameController::writeItemInfo(
     position[1] += scale * 30.0f;
 
     if(const auto id=vigil::goods::identify(*item);id!=vigil::goods::None) {
-        if(m_world.m_vigil&&(id==vigil::goods::Estus||id==vigil::goods::Ashen)) {
+        if(m_world.m_vigil&&(id==vigil::goods::Cordial||id==vigil::goods::Azure)) {
             const auto &b=m_world.m_vigil->carried;
-            const bool mana=id==vigil::goods::Ashen;
-            if(!mana||b.ashen)text<<b.left(mana)<<L"/"<<b.maximum(mana)<<L"   ";
+            const bool mana=id==vigil::goods::Azure;
+            if(!mana||b.azure)text<<b.left(mana)<<L"/"<<b.maximum(mana)<<L"   ";
         }
         text<<vigil::goods::book[id].tip;
         const plasma::Vector<4,float> pale(.86f,.92f,1.f,1.f),ink(0,0,0,1),none(0,0,0,0);
@@ -17304,9 +17400,9 @@ void GameController::writeSkillInfo(int skill, int level, int x, int y, float sc
             dialogs.push_back(before);
         }
         if(m_world.m_livingGeography && m_player->m_playerData &&
-           m_player->m_entityData.level>=(vigil::active(m_world)?vigil::cap(m_world):m_player->m_playerData->explorationCap())) {
+           m_player->m_entityData.level>=(wick::standalone()?wick::cap(m_world):m_player->m_playerData->explorationCap())) {
             Dialog route;
-            std::wistringstream tip(m_world.m_vigil?L"Open a route to a higher-level area to raise your limit.":L"Your present lands are known. Walk deep into a new region to raise this limit by four.");
+            std::wistringstream tip(wick::standalone()?L"Defeat a guardian to raise your limit.":L"Your present lands are known. Walk deep into a new region to raise this limit by four.");
             while(tip>>word)route.write(word,ink);
             dialogs.push_back(route);
         }

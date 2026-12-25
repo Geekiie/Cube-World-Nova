@@ -16,8 +16,8 @@ inline bool flask(const Item &item,bool blue) {
 // twice and a cancelled swallow cannot be resumed with another item.
 inline bool advanceSip(const Creature::EntityData &e,int &remaining,int id,int &before) {
     if(remaining<=0)return false;
-    const bool blue=id==goods::Ashen;
-    if((!blue && id!=goods::Estus) || e.hp<=0 || e.stunTime>0 || e.rollTime>0 ||
+    const bool blue=id==goods::Azure;
+    if((!blue && id!=goods::Cordial) || e.hp<=0 || e.stunTime>0 || e.rollTime>0 ||
        e.currentAbility!=AbilityDrink || !flask(e.actionItem,blue)) {
         remaining=0;
         return false;
@@ -32,7 +32,7 @@ inline bool advanceSip(const Creature::EntityData &e,int &remaining,int id,int &
     return true;
 }
 // Whole-bottle totals, before the normal potion bonuses and 200 ms shares.
-// Ashen replaces the mana potion's dose and must not grant its extra HP.
+// Azure replaces the mana potion's dose and must not grant its extra HP.
 struct FlaskDose { float hp,mp; };
 inline FlaskDose flaskDose(bool blue,unsigned strength,float maxHP) {
     strength=(std::min)(10u,strength);

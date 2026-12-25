@@ -35,7 +35,7 @@ void VoxelWidget::applyTemper() {
     // Only a returned order can project the new work. Drop the old slot
     // reference so a double click cannot charge the next rank as well.
     clearPiece();
-    notice(L"Order sent to Andre.",false);
+    notice(L"Order sent to Borin.",false);
 }
 void VoxelWidget::pressTemper(const plasma::Vector<2,float> &p) {
     m_turning=false;
@@ -88,13 +88,13 @@ void VoxelWidget::drawTemper(float k,const plasma::Vector<2,float> &origin,const
     skin::rounded({4*k,30*k,W-8*k,H-34*k},skin::kr(4),skin::rgba(.082f,.099f,.145f,1.f),
                   skin::rgba(.046f,.055f,.080f,1.f));
     if(m_benchTag!=bench::Tag) {
-        fitted(L"Speak with Andre to work on a weapon.",11*k,58*k,10,muted,W-22*k);
+        fitted(L"Speak with Borin to work on a weapon.",11*k,58*k,10,muted,W-22*k);
         return;
     }
     if(!m_item) {
         skin::section(L"WEAPON",11*k,56*k,W-22*k,false);
         wrapped(L"Choose a weapon from Equipped or In Bag.",11*k,88*k,11,ink,W-22*k);
-        wrapped(L"Use titanite to reinforce it, a gem to change its infusion or a Shriving Stone to remove it.",
+        wrapped(L"Use sunsteel to reinforce it, a gem to change its infusion or a Clearstone to remove it.",
                 11*k,126*k,10,muted,W-22*k);
         if(GetTickCount64()<m_noticeUntil)
             fitted(m_notice,11*k,202*k,10,m_noticeWarn?bad:good,W-22*k);
@@ -153,7 +153,7 @@ void VoxelWidget::drawTemper(float k,const plasma::Vector<2,float> &origin,const
 
     // Seventeen recipes in two rows. The final stone occupies a double
     // cell, separate from the fifteen replacement gems and the next ore.
-    skin::section(L"TITANITE AND INFUSIONS",11*k,286*k,W-22*k,false);
+    skin::section(L"SUNSTEEL AND INFUSIONS",11*k,286*k,W-22*k,false);
     m_tray={10*k,294*k,W-20*k,110*k};
     const float pitch=m_tray.w/9.f,side=(std::min)(39*k,pitch-4*k);
     struct Icon {Item cost;int owned,need;bool live;};

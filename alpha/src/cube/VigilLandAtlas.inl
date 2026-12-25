@@ -49,7 +49,7 @@ int shrineGrade(int x,int y) {
         if(k==4&&!d)return 10;
         n=max(n,rise-max(0,d-3));
     }
-    // The lowest court is broadest about the coiled sword. The two
+    // The lowest court is broadest around the campfire. The two
     // opposing galleries rise above the retaining courses before meeting
     // the plinths. A walkway skirts the upper level behind the thrones.
     int rim=clamp((dx-16)/3,0,7);
@@ -337,7 +337,7 @@ struct Chart {
             flat({-90,136},8,z+27);
             flat({-106,139},8,z+27);
             flat({-18,80},5,z+1);
-            flat(vordtDoor(),6,z);
+            flat(tundraDoor(),6,z);
         }
         if(i==18)flat({39,-48},7,z+8);
         for(int k=0;k<outposts(i);++k)flat(outpost(i,k),9);
@@ -345,7 +345,7 @@ struct Chart {
             auto q=npc(i,k);
             if(at(q.x,q.y).edge<=2)flat(q,i==12&&q.x==88?8:4);
         }
-        // Shoulder rooms at the cell, the Carthus chest and the
+        // Shoulder rooms at the cell, the Chalk chest and the
         // mourner. Keep the cell's lamp just outside the new cut.
         if(i==2||i==7) {
             auto recess=[&](Pad q,int half) {

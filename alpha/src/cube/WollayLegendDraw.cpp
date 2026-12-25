@@ -1,4 +1,5 @@
 #include "cube/GameController.h"
+#include "cube/CrownTrail.h"
 #include "cube/CubeShader.h"
 #include "cube/WollayLegends.h"
 #include "cube/CoilSpine.h"

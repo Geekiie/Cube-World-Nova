@@ -14,7 +14,7 @@ void Chart::survey(int i) {
             {-98,66,45},{-71,92,39},{-26,88,18},{-15,58},{-24,27},{-12,0},{0,-18}});
         // The first pool, not the base of the distant cliff, is the
         // fork. The right bank bends behind the tilted marker and down
-        // into the blind crystal bed before the path to the Ashen flask.
+        // into the blind crystal bed before the path to the Azure flask.
         line(Silt,8,{{-229,303,12},{-215,294,13},{-195,291,12},{-177,288,9},
             {-154,298,7},{-136,315,4},{-112,314,4},{-97,311,4},{B,6}});
         line(Grave,5,{{-182,256,15},{-171,271,13},{-177,288,9}});
@@ -51,7 +51,7 @@ void Chart::survey(int i) {
         line(Stone,5,{{C},{-4,39}});
         break;
     case 2:
-        // High Wall. Down past the kneeling hollows, around the dragon
+        // Rookwall. Down past the kneeling hollows, around the dragon
         // wall to the tower. The lower cells wrap under its outer stair.
         line(Wall,8,{{-212,322,59},{C,51},{-168,279,50},{-124,252,35},{-136,221,34},{A,33}});
         line(Wall,6,{{-168,279,50},{-115,301,42},{-63,306,29},{-26,280,18},{-48,235,19}});
@@ -81,7 +81,7 @@ void Chart::survey(int i) {
         line(Risers,6,{{-36,26},{-20,34,2},{14,38,4},{18,26}});
         line(Risers,5,{{120,3,28},{157,-5,32},{178,-33,34},{208,-81,38}});
         // Door and fractured banner bridge lie on the same axis.
-        line(Stone,6,{{0,-71},{vordtDoor()},{0,-98},{R}});
+        line(Stone,6,{{0,-71},{tundraDoor()},{0,-98},{R}});
         break;
     case 3:
         line(Earth,9,{{-313,271,24},{C,15},{-226,233,15},{-167,230,10},{F,4}});
@@ -138,7 +138,7 @@ void Chart::survey(int i) {
         line(Hall,6,{{101,69,-5},{75,116},{7,141,13},{V,13}});
         line(Span,4,{{-201,6,63},{-152,7,52},{-143,54,36},{-120,85,21},{A,13}});
         // Ashes in the low recess before the hound stair. From
-        // Cleansing Chapel the broken well and eaves both lead back in.
+        // Salt Chapel the broken well and eaves both lead back in.
         line(Grave,4,{{C,7},{-150,301,3},{-183,292,1},{-191,273,6},{-177,256,13}});
         line(Grave,5,{{-177,256,13},{-211,239,16},{-223,213,18},{-214,187,20},{-188,137,28}});
         line(Risers,4,{{-188,137,28},{-176,99,34},{-152,87,28},{-120,85,21}});

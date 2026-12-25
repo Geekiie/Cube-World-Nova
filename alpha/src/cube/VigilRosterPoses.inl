@@ -15,7 +15,7 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
     const auto &a=vigil::atelier::castList[k];
     const auto shape=a.form;
     const bool beast=role==R::Beast && (k!=43 || d.speechExpression>1);
-    const bool drake=shape==F::Wyvern || shape==F::Prince || shape==F::Oceiros;
+    const bool drake=shape==F::Wyvern || shape==F::Prince || shape==F::Briarback;
     const auto pose=static_cast<P>(d.buildingModel);
     const M move=unsigned(d.xp)<M::MoveCount?M(d.xp):M::Wait;
     const int tag=d.questZone[2],stage=int(d.speechExpression);
@@ -680,6 +680,11 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
         case 8:
             bodyRotation[2]+=16.f*load;bodyOffset[2]-=1.3f*load;
             rightHandRotation[2]+=49.f*recoil;leftFootSwing-=23.f*load;
+            // Pull a breath into the throat before the blow, then open
+            // the jaw. Leave the hammer and its collision clock alone.
+            chestScale*=1.f+.043f*load;
+            jawGape+=14.f*hit;
+            headRotation[0]+=6.f*load-4.f*hit;
             // Keep the hot cheek of the hammer at grade. During Hammerfall
             // the whole body drops, while Sunder adds another 16 degrees of
             // forward pitch and brings the wrist three units lower.
@@ -695,7 +700,8 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
             leftHandRotation[1]-=43.f*hit;vigilWing-=23.f*load;break;
         case 10:
             leftHandOffset+=V(-1.6f,0,7.f)*load;bodyOffset[2]+=1.9f*load;
-            tailRotation[2]+=33.f*hit;rightHandRotation[2]+=57.f*recoil;break;
+            tailRotation[2]+=33.f*hit;rightHandRotation[2]+=57.f*recoil;
+            jawGape+=17.f*draw;headRotation[1]-=13.f*recoil;break;
         case 12:
             bodyRotation[1]+=13.f*load;rightHandRotation[1]-=49.f*draw;
             headRotation[1]-=17.f*active;leftHandOffset[2]+=5.f*hit;break;
@@ -801,7 +807,7 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
                 bodyRotation[1]+=19.f*recoil;headOffset[2]+=2.6f*load;bodyOffset[1]+=1.9f*hit;break;
             case F::Raven: case F::Angel: case F::Fly: case F::Gargoyle: case F::Winged:
                 vigilWing-=37.f*draw;leftFootSwing-=23.f*load;headRotation[1]-=17.f*hit;break;
-            case F::Giant: case F::Judicator: case F::Harald: case F::Havel:
+            case F::Giant: case F::Judicator: case F::ClayLegion: case F::Flint:
                 rightHandOffset[2]+=4.f*load;bodyOffset[2]-=1.7f*hit;break;
             default:
                 if(a.left==G::Tower || a.left==G::Kite)leftHandOffset+=V(3.f,3.f,4.f)*draw;
@@ -816,7 +822,7 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
     // anticipation but retain crouching, riding and slithering through contact.
     const float ready=1.f-anchor;
     switch(shape) {
-    case F::Gundyr:
+    case F::Rusk:
         rightHandRotation[1]-=68.f*ready;leftHandOffset[1]+=2.8f*ready;
         rightHandOffset+=V(1.f,1.2f,-1.f)*ready;
         if(k==0 && d.speechExpression>1)bodyRotation[1]+=11.f;
@@ -826,9 +832,10 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
         rightHandRotation[1]+=19.f*ready;headRotation[0]-=6.f*ready;
         if(d.speechExpression>1)headOffset[2]-=.7f;
         break;
-    case F::Greatwood:
+    case F::OldRoot:
         rightHandOffset+=V(2.f,3.f,-3.f)*ready;leftHandOffset+=V(-2.f,3.f,-3.f)*ready;
-        headRotation[1]+=5.f*breath;break;
+        headRotation[1]+=5.f*breath;
+        bodyRotation[1]-=3.f*breath*ready;break;
     case F::Sage:
         rightHandRotation[1]+=34.f*ready;leftHandRotation[1]-=29.f*ready;
         rightHandOffset[2]+=4.2f*ready;bodyRotation[2]-=10.f*ready;break;
@@ -836,37 +843,44 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
         rightHandRotation[1]+=57.f*ready;rightHandOffset+=V(2.8f,-2.f,1.f)*ready;
         leftHandOffset[1]+=3.f*ready;leftHandRotation[1]-=106.f*ready;
         bodyRotation[0]-=13.f*ready;break;
-    case F::Wolnir:
+    case F::Marrowbinder:
         bodyOffset[2]-=.85f;leftHandOffset+=V(-3.f,4.f,2.f)*ready;
         rightHandOffset+=V(3.f,5.f,1.f)*ready;headRotation[1]-=7.f*ready;break;
     case F::Demon:
         bodyRotation[0]-=16.f*ready;rightHandRotation[1]+=31.f*ready;
-        leftHandOffset+=V(-1.f,3.f,-3.f)*ready;break;
-    case F::Pontiff: case F::Dancer: case F::PontiffKnight: case F::Outrider:
+        leftHandOffset+=V(-1.f,3.f,-3.f)*ready;
+        if(k==8) {
+            jawGape+=(5.f+3.f*breath)*ready;
+            chestScale*=1.f+.027f*breath*ready;
+        }
+        break;
+    case F::Vey: case F::Dancer: case F::GlassGuard: case F::Outrider:
         rightHandRotation[1]+=48.f*ready;leftHandRotation[1]-=51.f*ready;
-        if(shape==F::Pontiff)rightHandOffset[2]+=5.f*ready;
+        if(shape==F::Vey)rightHandOffset[2]+=5.f*ready;
         else {
             bodyRotation[0]-=(shape==F::Dancer?28.f:14.f)*ready;
             bodyRotation[1]+=9.f*breath*ready;leftHandOffset[1]+=4.f*ready;
             headOffset[2]-=1.1f*ready;
         }
         break;
-    case F::Aldrich:
+    case F::Orra:
         bodyOffset[2]+=.5f*breath;tailRotation[2]+=19.f*breath;
+        headRotation[2]-=7.f*breath*ready;
+        jawGape+=(5.f+3.f*breath)*ready;
         rightHandRotation[1]+=33.f*ready;rightHandOffset[2]+=3.2f*ready;break;
-    case F::Yhorm: case F::Harald:
+    case F::Brann: case F::ClayLegion:
         rightHandRotation[1]+=46.f*ready;rightHandRotation[0]-=49.f*ready;
         leftHandOffset[2]-=1.9f*ready;bodyRotation[0]-=12.f*ready;break;
     case F::Slayer:
         rightHandRotation[0]-=57.f*ready;rightHandRotation[1]+=39.f*ready;
         leftHandOffset+=V(2.f,5.f,3.f)*ready;break;
-    case F::Lorian:
+    case F::Tovin:
         leftHandOffset+=V(1.7f,3.f,-4.f)*ready;bodyRotation[0]-=15.f;
         rightHandRotation[1]+=51.f*ready;bodyOffset[2]-=1.8f;
         leftFootSwing=leftFootSwing*.2f-35.f;rightFootSwing=rightFootSwing*.2f-35.f;break;
     case F::PrinceChild:
         leftHandOffset+=V(2.f,4.f,1.f);rightHandOffset+=V(-2.f,4.f,1.f);bodyRotation[0]-=13.f;break;
-    case F::Oceiros:
+    case F::Briarback:
         if(d.speechExpression<2) {
             bodyRotation[0]+=19.f;leftHandOffset+=V(3.f,4.f,6.f)*ready;
             rightHandOffset[2]+=4.2f*ready;rightHandRotation[1]+=37.f*ready;
@@ -895,17 +909,27 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
             }
         }
         break;
+    case F::Prince:
+        if(k==25 && stage>1) {
+            // Four beats per respiratory cycle. The alar stroke leads
+            // the thorax, which settles on the upstroke.
+            const float beat=float(now%2100)*(8.f*pi/2100.f);
+            vigilWing+=std::sin(beat)*24.f*ready;
+            bodyOffset[2]-=.51f*std::cos(beat)*ready;
+            headRotation[1]+=4.f*breath*ready;
+        }
+        break;
     case F::Cinder:
         rightHandRotation[1]+=51.f*ready;bodyRotation[0]-=13.f*ready;
         if(d.speechExpression>1)leftHandOffset[2]+=3.5f*ready;
         break;
-    case F::Friede:
+    case F::Sella:
         bodyRotation[2]+=11.f*ready;rightHandRotation[1]+=35.f*ready;
         leftHandRotation[1]-=37.f*ready;headRotation[0]-=12.f*ready;
         rightHandOffset+=V(2.f,1.f,3.f)*ready;leftHandOffset+=V(-2.f,0,1.f)*ready;
         rightWeaponScale*=1.15f;leftWeaponScale*=1.12f;
         break;
-    case F::Gael:
+    case F::Fenric:
         if(d.speechExpression<2) {
             bodyRotation[0]-=31.f*ready;headOffset[2]-=2.2f*ready;
             leftHandOffset+=V(2.f,5.f,-4.f)*ready;rightHandRotation[0]-=59.f*ready;
@@ -930,7 +954,7 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
             leftHandOffset+=V(3.f,0,-4.f);rightHandOffset+=V(-3.f,0,-4.f);
         } else jawGape+=7.f*breath;
         break;
-    case F::Ariandel: {
+    case F::Olav: {
         // Two rigid handles. Share the pitch and travel of the rim even
         // during the walk cycle. Pour the embers forward only for Flame.
         const bool pour=attack && d.xp==M::Flame;
@@ -947,10 +971,10 @@ if(vigilBody && vigil::foe(m_creature->m_entityData.questZone[2]) && m_creature-
             .4f*breath+hoist*up+(pour?5.f-breath:-1.1f)*contact);
         break;
     }
-    case F::Horace:
+    case F::Wynn:
         headRotation[1]+=14.f*ready;bodyRotation[0]-=11.f*ready;
         leftHandOffset[2]-=2.f*ready;rightHandRotation[1]+=44.f*ready;break;
-    case F::Vilhelm:
+    case F::Lars:
         rightHandRotation[1]-=26.f*ready;leftHandOffset+=V(1.f,1.f,3.f)*ready;break;
     case F::Worm: case F::Grub: case F::Slug:
         headRotation[1]+=16.f*breath;bodyRotation[1]-=11.f*breath;break;
@@ -1070,12 +1094,12 @@ if(vigilBody && vigil::marked(m_creature->m_entityData.questZone[2]) &&
         rightHandOffset+=V(-1.f,1.f,-.5f+.45f*air)*quiet;
         leftHandOffset+=V(2.9f,3.4f,1.7f+2.f*offer)*quiet;
         headRotation[2]+=11.f*glance*quiet;break;
-    case Visitor::Emma:
+    case Visitor::Elsa:
         rightHandOffset+=V(-5.3f,5.6f,1.8f+.34f*air)*quiet;
         leftHandOffset+=V(4.7f,5.4f,1.4f+.34f*air+1.3f*offer)*quiet;
         rightHandRotation[0]-=47.f*quiet;
         headRotation[0]-=(13.f-9.f*offer)*quiet;break;
-    case Visitor::Ludleth:
+    case Visitor::Orrin:
         bodyRotation[0]-=10.f*quiet;
         rightHandOffset+=V(-3.7f,5.4f,1.9f+2.2f*offer)*quiet;
         rightHandRotation[0]-=(51.f+14.f*offer)*quiet;
@@ -1086,19 +1110,19 @@ if(vigilBody && vigil::marked(m_creature->m_entityData.questZone[2]) &&
         rightHandRotation[1]+=9.f*quiet;
         leftHandOffset+=V(3.7f,2.2f+4.f*offer,1.7f+2.1f*offer)*quiet;
         leftHandRotation[0]-=41.f*offer*quiet;break;
-    case Visitor::Anri:case Visitor::Shira:
+    case Visitor::Skye:case Visitor::Nella:
         rightHandOffset+=V(-4.f,4.1f,3.5f+.32f*air)*quiet;
         bodyRotation[2]+=9.f*quiet;headRotation[0]-=7.f*offer*quiet;break;
-    case Visitor::Horace:case Visitor::Lapp:
+    case Visitor::Wynn:case Visitor::Reeve:
         bodyRotation[1]+=3.f*glance*quiet;
         leftHandOffset+=V(2.f,4.f,2.5f+.4f*air)*quiet;
         rightHandOffset[1]+=2.f*quiet;break;
-    case Visitor::Gael:case Visitor::Corvian:case Visitor::Hag:
+    case Visitor::Fenric:case Visitor::Jackdaw:case Visitor::Hag:
         bodyRotation[0]-=(17.f+2.8f*air)*quiet;
         leftHandOffset+=V(3.f,4.2f,1.f+.6f*air)*quiet;
         rightHandOffset+=V(-2.7f,2.5f+3.f*offer,.62f+3.f*offer)*quiet;
         headRotation[0]+=11.f*offer*quiet;break;
-    case Visitor::Patches:
+    case Visitor::Buckle:
         bodyRotation[2]+=15.f*quiet;headRotation[1]+=9.f*offer*quiet;
         leftHandOffset+=V(2.5f,2.f+5.f*offer,.3f+5.f*offer)*quiet;
         leftHandRotation[0]-=64.f*offer*quiet;break;

@@ -1,6 +1,6 @@
 #pragma once
 #include <cstdlib>
-#include "cube/WorldDimensions.h"
+#include "cube/WildHabitat.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -15,13 +15,7 @@
 namespace cube {
 namespace wollay {
 
-constexpr int WorldMidpoint = worldBlockCoordinate(0);
-constexpr int CrownApproach = 24 * BlocksPerSceneryRecord;
-constexpr int StarterX = WorldMidpoint - CrownApproach + 1152;
-constexpr int StarterY = WorldMidpoint + 1152;
-
 enum Biome { Native, Savanna, DeadLands, Swamp, Mushroom };
-
 struct Land {
     int x, y;
     int centerX, centerY;
@@ -32,6 +26,7 @@ struct Land {
     // The biome country at this column (BiomeCountries.inl; revision 7 living worlds). In older
     // worlds these repeat the square land: country==key, edge==boundary, one mix entry.
     bool organic = false;
+    WildForm mixWild[3] = {}; // same order and border weights as mixBiome
     unsigned country = 0;   // key of the country underfoot: its climate, ash beds, moods, lamps
     int edge = 0;           // blocks to the nearest country of another biome kind
     int mixCount = 1;       // the nearest countries within biome_country::Reach of their border
@@ -100,6 +95,8 @@ inline float meadowClimate(float value, float weight, bool heat)
 
 #include "BiomeCountries.inl"
 
+inline WildBiome wildBiome(const Land &land) { return wildLook(land.mixWild[0]).kind; }
+
 // The share of each mixed country at this column over a belt of `half` blocks either side
 // of a border (normalised; the nearest country has the largest share). Returns the count.
 inline int countryWeights(const Land &land, float half, float w[3])
@@ -115,14 +112,18 @@ inline int countryWeights(const Land &land, float half, float w[3])
     return land.mixCount;
 }
 // A biome kind drawn by share inside the border belt (trees, plants): 0..1023 picks.
-inline Biome scatterBiome(const Land &land, unsigned pick, float half = 120.f)
+inline int scatterCountry(const Land &land, unsigned pick, float half = 120.f)
 {
-    if (!land.organic || land.mixCount < 2) return land.biome;
+    if (!land.organic || land.mixCount < 2) return 0;
     float w[3];
     countryWeights(land, half, w);
     float r = float(pick & 1023u) / 1024.f;
-    for (int i = 0; i < land.mixCount; ++i) { if (r < w[i]) return land.mixBiome[i]; r -= w[i]; }
-    return land.biome;
+    for (int i = 0; i < land.mixCount; ++i) { if (r < w[i]) return i; r -= w[i]; }
+    return 0;
+}
+inline Biome scatterBiome(const Land &land, unsigned pick, float half = 120.f)
+{
+    return land.organic ? land.mixBiome[scatterCountry(land,pick,half)] : land.biome;
 }
 // The share of one biome kind at this column over a belt of `half` blocks.
 inline float biomeShare(const Land &land, Biome kind, float half)
@@ -182,7 +183,9 @@ inline Land landAt(int seed, int blockX, int blockY, bool compact = false, bool 
         land.edge = 1 << 16;
         for (int i = 0; i < n.count; ++i) {
             land.mixBiome[i] = n.biome[i]; land.mixKey[i] = n.key[i]; land.mixGap[i] = n.gap[i];
-            if (i && n.biome[i] != n.biome[0] && n.gap[i] < land.edge) land.edge = n.gap[i];
+            land.mixWild[i] = n.wild[i];
+            if (i && (n.biome[i] != n.biome[0] || n.wild[i] != n.wild[0]) && n.gap[i] < land.edge)
+                land.edge = n.gap[i];
         }
     }
     return land;

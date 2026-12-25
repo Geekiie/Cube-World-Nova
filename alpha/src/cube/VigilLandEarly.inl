@@ -1,4 +1,4 @@
-// Route-scale spaces beyond the High Wall. Actual passage width comes
+// Route-scale spaces beyond Rookwall. Actual passage width comes
 // from the walk surface, so the interior is cut through these masses
 // even at a turn or change of elevation.
 void Plan::earlyDistricts() {
@@ -134,7 +134,7 @@ void Plan::earlyDistricts() {
             ridge(x,y,12,17+n%4*3,4);
             if(n==3||n==7)oakTree(x+7,y-6,21,0x92512e);
         }
-        // Collapsed school and the Black Knight's keep. Through broken
+        // Collapsed school and the Soot Knight's keep. Through broken
         // faces one sees a second corridor rather than a dead-end wall.
         bulk(158,-5,227,1,-2,12,21,11);
         bulk(227,1,227,51,-5,21,18,11);
@@ -222,7 +222,7 @@ void Plan::earlyDistricts() {
         break;
     }
     case 6: {
-        // Drowned store and the perched gallery behind the Old Wolf.
+        // Drowned store and the perched gallery behind the Old Pine Wolf.
         bulk(-290,39,-289,78,-12,11,14,9);
         bulk(-289,78,-266,78,-12,14,13,8);
         bulk(-290,39,-266,39,-12,11,8,10);

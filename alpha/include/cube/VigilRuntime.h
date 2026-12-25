@@ -13,10 +13,6 @@
 namespace cube {
 class GameController;
 namespace vigil {
-// The legacy dedicated configuration accepts signed integers, including
-// the reserved catalog number. A numeric configuration always stays ordinary.
-// Only the setup thread reads this flag, before any listeners start.
-inline thread_local bool numericConfiguration=false;
 using Point=plasma::Vector<3,Fixed>;
 enum Fixture { Flame=128, Coffer, Stone, Wheel, Shard, Trophy, Trail, Trail2, Ritual, Find,
                Beacon, Beacon2, Beacon3, Throne, Throne2, Throne3, Gate=144, Lift=176, Passage=208, Throne4=240, BasinDoor=241, Cache=242, CacheEnd=255 };
@@ -26,7 +22,7 @@ enum Notice { Sync, Rested, Travelled, Spoken, Read, Locked, Busy, Granted, Empt
               Found, Invoked, Missing, Pouch, Smith, Dry, Sated, Observer, Stores, Used, Handed, Purchased, Prepared, Tempered, Rejected, Changed };
 constexpr int Spend=Request+0x8000,Order=Request+0x9000,Forge=Request+0xa000;
 constexpr int Drink=Request+0xfffd,Pocket=Request+0xfffc;
-constexpr int Andre=FirstNPC+1,Secondary=FirstNPC+2,Tertiary=FirstNPC+3;
+constexpr int Borin=FirstNPC+1,Secondary=FirstNPC+2,Tertiary=FirstNPC+3;
 constexpr bool pickup(int k){return k==Find||k==Shard||k==Coffer||(k>=Cache&&k<=CacheEnd);}
 // Physics and signed interaction addresses never need a stand-in mesh.
 // Only named scenery that actually occupies the location gets a model.
@@ -66,7 +62,7 @@ struct Session {
     long long spectatorTarget=0;
     bool deathDecided=false;
     int blocked=0, transit=0, road=-1, destination=-1;
-    bool loaded=false,relocate=false;
+    bool loaded=false;
     Point from{},to{};
 };
 struct Flight {
@@ -114,7 +110,7 @@ struct State {
     int checkpoint=0,localScene=0,localSite=-1,age=0;
     std::uint64_t viewPhases=0;
     Passport carried;
-    Item beltChoice=goods::stack(goods::Estus),preview;
+    Item beltChoice=goods::stack(goods::Cordial),preview;
     bool inventoryDirty=true,personalReady=true;
     unsigned inventoryStamp=0,settled=0;
     // The draft is local to this player. Only a host receipt changes carried.
@@ -138,7 +134,6 @@ struct State {
     bool camera=false;
     int conversationMs=0;
     bool showingReply=false;
-    float ceremonyX=0,ceremonyY=0,ceremonyZ=0;
     float turnYaw=0,turnPitch=0,shiftYaw=0,shiftPitch=0;
     int giant=-1;
     float zoomOffset=0, zoomAnchor=0;
@@ -163,9 +158,9 @@ inline int phase(std::uint64_t bits,int i){return valid(i)?int((bits>>(2*i))&3):
 inline int where(const Point &p) {
     return district(int(p[0])/256,int(p[1])/256);
 }
-inline Point grave() {
-    const int x=sites[0].x()-238,y=sites[0].y()+320;
-    return {Fixed(x)+.5f,Fixed(y)+.5f,Fixed(ground(x,y))+.1f};
+inline bool smithAt(const Point &p){return where(p)==1;}
+inline bool inside(const World &w,const Point &p) {
+    return active(w)&&valid(where(p));
 }
 inline Point camp(int i) {
     if(!valid(i))i=0;

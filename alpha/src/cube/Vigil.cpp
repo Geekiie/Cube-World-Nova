@@ -25,7 +25,7 @@
 
 namespace cube::vigil {
 namespace {
-constexpr char Ledger[]="nova/ash/2";
+const char *ledger(){return "nova/ranges/1";}
 template<class T> bool load(World &w,const std::string &key,T &value) {
     BytesIO in; bool present=false;
     if(!w.m_database.readOptional(key,in,present))return false;
@@ -35,7 +35,7 @@ template<class T> bool load(World &w,const std::string &key,T &value) {
     if constexpr(std::is_same_v<T,Passport>) {
         if(in.size()==offsetof(Passport,bag)) {
             value=Passport{};in.read(&value,in.size());
-            if(value.ashen){value.bag.allotted=1;if(value.charges){--value.charges;value.bag.blue=1;}}
+            if(value.azure){value.bag.allotted=1;if(value.charges){--value.charges;value.bag.blue=1;}}
             return value.version==2;
         }
     } else if constexpr(std::is_same_v<T,Record>) {
@@ -61,7 +61,7 @@ struct Parcel {
         items[count++]=item;return true;
     }
 };
-std::string address(const Session &s){return traveler::key("nova/ash/2/gifts/",s.seal.data());}
+std::string address(const Session &s){return traveler::key("nova/ranges/1/gifts/",s.seal.data());}
 bool pending(World &w,const Session &s,Parcel &box) {
     return load(w,address(s),box) && box.count<=3*Count;
 }
@@ -92,7 +92,7 @@ void redeliver(World &w,Creature &p,Session &s,ServerUpdates &out) {
 bool commit(World &w,const Record &r,Session *s=nullptr,const Passport *book=nullptr,const Parcel *box=nullptr) {
     auto &v=*w.m_vigil;
     if(!v.writable || !w.m_database.writeAtomically([&]{
-        return save(w,Ledger,r)&&(!s||save(w,s->key,*book))&&(!box||save(w,address(*s),*box));
+        return save(w,ledger(),r)&&(!s||save(w,s->key,*book))&&(!box||save(w,address(*s),*box));
     }))return false;
     v.record=r;v.dirty=false;v.beat=0;
     if(s)s->book=*book;
@@ -104,28 +104,9 @@ Session *session(World &w,Creature &p) {
     auto &s=v.party[p.m_id];
     if(s.loaded && s.seal!=p.m_legacySeal)s=Session{};
     if(!s.loaded) {
-        s.key=traveler::key("nova/ash/2/visitors/",p.m_legacySeal.data());
+        s.key=traveler::key("nova/ranges/1/visitors/",p.m_legacySeal.data());
         if(!load(w,s.key,s.book)||!s.book.sane())return nullptr;
         s.seal=p.m_legacySeal;s.loaded=true;
-        // Old saves kept exact coordinates in the one-zone plan. Keep their
-        // progression and checkpoint, but never stand them inside new solids.
-        BytesIO marker,prior;bool marked=false,existing=false;
-        const auto key=traveler::key("nova/ash/terrain3/arrived/",s.seal.data());
-        if(w.m_database.readOptional(key,marker,marked)&&!marked&&
-           w.m_database.readOptional(s.key,prior,existing)) {
-            s.relocate=existing;
-            const char layout=3;
-            w.m_database.write(key,&layout,1);
-        }
-        // The former open exit could leave a returning character beyond the
-        // new portcullis. Recover just that entrance position via the normal
-        // checkpoint receipt, even if the old terrain migration already ran.
-        const auto &at=p.m_entityData.position;
-        const auto &wall=sites[2];
-        const int y=int(at[1])-wall.y();
-        if(!(v.record.bosses&bit(2)) && std::abs(int(at[0])-wall.x())<=14 &&
-           y<=vordtDoor().y && y>=portal(2).y-6 && std::abs(int(at[2])-wall.z)<=5)
-            s.relocate=true;
     }
     return &s;
 }
@@ -215,7 +196,7 @@ void send(World &w,Creature &p,ServerUpdates &out,Notice action=Sync,int site=-1
         k.depth=static_cast<long long>((std::uint64_t(r.quests)<<32)|r.embers);
         k.deepest=static_cast<long long>((std::uint64_t(r.paths[1])<<32)|r.paths[0]);
         k.discoveries=b.shards;k.move=int(b.chests);k.layer=int(b.honors);
-        k.archiveDone=b.charges|(b.upgrades<<8)|(b.ashen<<16);
+        k.archiveDone=b.charges|(b.upgrades<<8)|(b.azure<<16);
         k.anchor=b.finds;
         out.scarPassages.push_back(k);
     }
@@ -233,18 +214,19 @@ void notify(World &w,ServerUpdates &out,int i) {
             send(w,*p,out,Sync,i);
     }
 }
-// Keep a short shared shot on the receiving side of a crossing. A later
-// passenger may enter the shot in progress. Never restart a boss scene.
-void crossing(World &w,ServerUpdates &out,int i,int reel) {
-    auto &v=*w.m_vigil;
-    if(!reel||v.director[i]>0||phase(v.phases,i)||(v.record.story&End&&i==20))return;
-    v.scene[i]=reel;v.director[i]=reel==8?5600:3200;notify(w,out,i);
-}
-bool fighting(World &w) {
-    if(w.m_vigil->phases)return true;
-    for(const auto &r:w.m_vigil->party)if(r.second.transit)return true;
+bool fighting(World &w,int here,int destination=-1) {
+    const auto busy=[&](int i){return valid(i)&&phase(w.m_vigil->phases,i);};
+    const auto affected=[&](const Creature *p) {
+        if(!p)return false;
+        const int at=where(p->m_entityData.position);
+        return at==here || (valid(destination)&&at==destination);
+    };
+    if(busy(here)||busy(destination))return true;
+    for(const auto &r:w.m_vigil->party)
+        if(r.second.transit&&affected(w.creatureByID(r.first)))return true;
     for(const auto &entry:w.m_creatures) {
         const auto *c=entry.second;
+        if(!affected(c))continue;
         if(c&&c->m_entityData.hostilityType==HostilityPlayer&&downed::holds(*c))return true;
         if(!c || c->m_entityData.hp<=0 || !foe(c->m_entityData.questZone[2]))continue;
         auto nearby=[&](long long id) {
@@ -259,7 +241,7 @@ bool fighting(World &w) {
     return false;
 }
 void doors(World &w,ServerUpdates &out,std::set<Zone *> &changed) {
-    // The gate to the banner ledge opens with Vordt, without a lever.
+    // The gate to the banner ledge opens with Tundra Maw, without a lever.
     const int gx=sites[2].x()/256,gy=(sites[2].y()-84)/256;
     if(auto *z=w.zone(gx,gy))for(int k=0;k<int(z->m_objects.size());++k) {
         auto &o=z->m_objects[k];
@@ -272,7 +254,7 @@ void doors(World &w,ServerUpdates &out,std::set<Zone *> &changed) {
         break;
     }
     for(int n=0;n<Roads;++n) {
-        if(!door(n))continue;
+        if(!joined(n)||!door(n))continue;
         const auto at=pad(links[n].a,links[n].b);
         const int x=int(at[0])/256,y=int(at[1])/256;
         auto *z=w.zone(x,y);if(!z)continue;
@@ -289,7 +271,7 @@ void doors(World &w,ServerUpdates &out,std::set<Zone *> &changed) {
     }
 }
 Item grant(World &w,Creature &p,int i,bool bossReward) {
-    const int level=(std::max)(sites[i].level,p.m_entityData.level);
+    const int level=(std::max)(siteLevel(i),p.m_entityData.level);
     const auto quality=bossReward?(i==20||i==29||i==23?ItemRarityYellow:ItemRarityPurple):ItemRarityBlue;
     return ((i%2!=0)==bossReward)?w.randomWeapon(level,quality,p.m_entityData.classType):
                                 w.randomArmor(level,quality,p.m_entityData.classType);
@@ -310,22 +292,19 @@ bool active(const World &w){return bool(w.m_vigil);}
 void enter(World &w) {
     w.m_vigil=std::make_shared<State>();
     auto &v=*w.m_vigil;
-    v.personalReady=w.m_layoutSource!=LayoutSource::VigilHost && !w.m_client;
-    w.m_hasMarketWard=w.m_livingGeography=w.m_compactSettlements=true;
-    w.m_marketTerritories=7;w.m_archivalStories=false;
+    v.personalReady=!w.m_client && w.m_layoutSource==LayoutSource::LocalSave;
     if(!w.m_client && w.m_layoutSource==LayoutSource::LocalSave) {
         Record r;
-        v.writable=load(w,Ledger,r) && !(r.bosses>>Count) && !(r.fires>>Count) && !(r.gates>>Roads);
+        v.writable=load(w,ledger(),r) && !(r.bosses>>Count) && !(r.fires>>Count) && !(r.gates>>Roads);
         if(v.writable) {
-            // Existing kindled shrines must gain the first destination as well.
-            if(r.story&Kindled){unlock(r,1);light(r,2);}
-            if(r.story&Crown){unlock(r,19);light(r,20);}
-            vordtArrival(r,false);
+            tundraArrival(r,false);
+            // Open country has no inter-district locks. Only visited
+            // hearths belong on a travel list. Local puzzles remain live.
+            r.gates=bit(Roads)-1;
             v.record=r;
         }
     }
 }
-int cap(const World &w){return active(w)?ceiling(w.m_vigil->record):0;}
 bool defeated(const World &w,int i){return active(w)&&valid(i)&&(w.m_vigil->record.bosses&bit(i));}
 bool slain(const World &w,int t) {
     if(!active(w)||!marked(t)||!valid(area(t)))return false;
@@ -336,7 +315,7 @@ bool slain(const World &w,int t) {
     if(t==tag(21,21)&&(r.story&Contraption))return true;
     if(t==tag(11,10)&&(r.story&Mimic))return true;
     if(t==tag(27,19)&&(r.story&Bridge))return true;
-    if(t==tag(8,21)&&(r.quests&Horace))return true;
+    if(t==tag(8,21)&&(r.quests&Wynn))return true;
     if(t==tag(20,FirstNPC))return !has(r.bosses,bit(20))||!(r.story&Sight);
     if(t==tag(12,FirstNPC))return !(r.quests&PromiseKept);
     if(t==tag(1,Secondary))return !(r.quests&Freed)||(r.quests&(Sent|Lost|Saved));
@@ -349,14 +328,11 @@ bool slain(const World &w,int t) {
     return slot(t)<32&&(r.dead[area(t)]&bit(slot(t)));
 }
 int experience(World &w,int t,Creature &p) {
-    if(!foe(t)||subordinate(t)||slain(w,t)||p.m_entityData.level>=cap(w))return 0;
-    const int ahead=p.m_entityData.level-sites[area(t)].level;
+    if(!foe(t)||subordinate(t)||slain(w,t))return 0;
+    const int ahead=p.m_entityData.level-siteLevel(area(t));
     if(ahead>5)return 0;
     const float pace=ahead>2?.25f:ahead>0?.72f:ahead<0?1.55f:1.f;
-    // Skipping both expansions and the optional sanctuaries leaves a long
-    // jump from the Archives to the Kiln. Pay it on the final two victories,
-    // using the same level-gap falloff and the ordinary class XP system.
-    const float share=slot(t)!=Boss?.105f:area(t)==14?1.8f:area(t)==15?4.f:.81f;
+    const float share=slot(t)==Boss?.36f:.028f;
     return int(p.maxExperience()*share*pace+.5f);
 }
 Point arrival(int fire) {
@@ -365,12 +341,12 @@ Point arrival(int fire) {
     if(fire<Count)return camp(i);
     const Pad q=fire<2*Count?bossFire(i):outpost(i,fire/Count-2);
     const int x=sites[i].x()+q.x+4, y=sites[i].y()+q.y;
-    return {Fixed(x)+.5f,Fixed(y)+.5f,Fixed(fire<2*Count?sites[i].z-(i==3?GreatwoodDrop:0):ground(x,y))+.1f};
+    return {Fixed(x)+.5f,Fixed(y)+.5f,Fixed(fire<2*Count?sites[i].z-(i==3?OrchardDrop:0):ground(x,y))+.1f};
 }
 void engage(World &w,int i,int stage,ServerUpdates &out) {
     if(!active(w)||w.m_client||!valid(i)||unsigned(stage)>3||defeated(w,i))return;
     auto &v=*w.m_vigil;
-    if(i==2&&!stage)vordtArrival(v.record,false);
+    if(i==2&&!stage)tundraArrival(v.record,false);
     if(phase(v.phases,i)==stage)return;
     if(!stage)for(auto it=v.fallen.begin();it!=v.fallen.end();) {
         if(it->second==i)it=v.fallen.erase(it);else ++it;
@@ -385,18 +361,18 @@ void kill(World &w,int t,ServerUpdates &out) {
     if(slot(t)==Boss) {
         v.phases&=~(std::uint64_t(3)<<(2*i));v.record.bosses|=bit(i);
         v.director[i]=(i==20||i==29)?8200:3600;v.scene[i]=4;
-        if(i==2)vordtArrival(v.record,false);
+        if(i==2)tundraArrival(v.record,false);
         if(i==0)v.record.story|=Sword;
         if(i==5)v.record.story|=Doll;
         if(i==29)v.record.story|=Blood;
         if(i==9 && (v.record.quests&Sent))
-            v.record.quests|=(v.record.quests&(Armour|Patches))?Saved:Lost;
+            v.record.quests|=(v.record.quests&(Armour|Buckle))?Saved:Lost;
         if(i==10&&has(v.record.quests,Safe|Quiet))v.record.quests|=Vengeance;
     } else v.record.dead[i]|=bit(slot(t))|invasion(t);
     if(t==tag(21,21))v.record.story|=Contraption;
     if(t==tag(11,10))v.record.story|=Mimic;
     if(t==tag(27,19))v.record.story|=Bridge;
-    if(t==tag(8,21))v.record.quests|=Horace;
+    if(t==tag(8,21))v.record.quests|=Wynn;
     v.dirty=true;
     commit(w,v.record);
     if(slot(t)==Boss) {
@@ -428,7 +404,7 @@ void fixtures(World &w,Zone &z) {
     put(Coffer,StaticObjectChest,surface(coffer(i)),2.8f,1.8f,1.8f);
     if(hasBoss(i)) {
         auto fire=here(bossFire(i).x,bossFire(i).y);
-        if(i==3)fire[2]-=Fixed(GreatwoodDrop);
+        if(i==3)fire[2]-=Fixed(OrchardDrop);
         put(Trophy,StaticObjectCampfire,fire,2.2f,2.2f,.45f);
     }
     for(int n=0;n<outposts(i);++n)put(Trail+n,StaticObjectCampfire,surface(outpost(i,n)),2.2f,2.2f,.45f);
@@ -445,18 +421,13 @@ void fixtures(World &w,Zone &z) {
         for(int k:{Throne,Throne2,Throne3,Throne4})
             put(k,StaticObjectLever,surface(throne(n++)),1.5f,1.2f,3.5f);
     }
-    if(i==0||i==7||i==13||i==19||i==20||i==27)
+    if(i==0||i==7||i==13||i==19||i==27)
         put(Ritual,StaticObjectLever,here(0,i==0?-45:-18),1.4f,1.f,1.7f);
     if(i==11||i==15||i==21||i==23)
         put(Wheel,StaticObjectLever,surface(lever(i)),1.3f,1.3f,2);
     for(int n=0;n<Roads;++n) {
         const int a=links[n].a,b=links[n].b;
-        if(warp(n)) {
-            if(n!=1&&n!=19&&(i==a||(n==shortcut&&i==b))) {
-                put(Passage+n,StaticObjectLever,surface(portal(i)),1.6f,1.2f,3.5f);
-            }
-            continue;
-        }
+        if(!joined(n))continue;
         if(i==a&&door(n))put(Gate+n,StaticObjectGate,pad(i,b),9,.8f,n==14||n==27?22:12,sites[i].col!=sites[b].col?1:0);
         if(elevator(n)&&(i==a||i==b)) {
             const int j=i==a?b:a;Point at=pad(i,j,351);
@@ -469,17 +440,17 @@ void fixtures(World &w,Zone &z) {
         if(int(pos[0])/256!=z.m_position[0]||int(pos[1])/256!=z.m_position[1])return;
         auto *a=new Spawn;
         a->hostilityType=HostilityFriendlyNpc;a->position=pos;
-        a->setName(name);a->spawnRadius=72;a->level=s.level;
+        a->setName(name);a->spawnRadius=72;a->level=siteLevel(i);
         a->questZone={s.x(),s.y(),tag(i,k)};
         a->creatureId=0x5647000000000000LL|tag(i,k);
         a->race=race;a->classType=static_cast<unsigned char>(job);a->rotation=std::atan2(float(Fixed(s.x())-pos[0]),float(pos[1]-Fixed(s.y())))*57.2957795f;
-        if(i==1&&(k==FirstNPC+4||k==FirstNPC+5||k==Andre))a->rotation=k==Andre?30.f:0.f;
+        if(i==1&&(k==FirstNPC+4||k==FirstNPC+5||k==Borin))a->rotation=k==Borin?30.f:0.f;
         fillAppearance(a->race,a->appearance,nullptr);
         w.equip(a,false);
         if(k==FirstNPC) {
             auto &coat=a->equipment.chest;
             coat.category=ItemCategoryChest;coat.id=static_cast<unsigned char>(2+i%5);
-            coat.material=ItemMaterialClothing;coat.level=short(s.level);coat.modifier=1783+151*i;
+            coat.material=ItemMaterialClothing;coat.level=short(siteLevel(i));coat.modifier=1783+151*i;
             if(i==12)a->appearance.size*=.82f;
         }
         speakerRig(*a);
@@ -489,26 +460,26 @@ void fixtures(World &w,Zone &z) {
         z.m_spawns.push_back(a);
     };
     constexpr const char *speakers[Count]={
-        nullptr,"Fire Keeper","Greirat","Siegward","Anri","Gael",nullptr,"Anri",nullptr,"Anri",
-        nullptr,"Siegward","Siegward","Emma",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,
-        "Fire Keeper","Painter","Corvian","Painter","Lapp",nullptr,"Lapp","Shira",nullptr,nullptr};
+        nullptr,"Lamplighter Nia","Pip","Otto","Skye","Fenric",nullptr,"Skye",nullptr,"Skye",
+        nullptr,"Otto","Otto","Elsa",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,
+        "Lamplighter Nia","Painter","Jackdaw","Painter","Reeve",nullptr,"Reeve","Nella",nullptr,nullptr};
     if(speakers[i])spawnSpeaker(FirstNPC,speakers[i],i==1||i==4||i==7||i==9||i==13||i==20||i==21||i==23||i==27?
         RaceHumanFemale:RaceHumanMale,ClassAnalyzer);
     auto second=[&](const char *name){spawnSpeaker(Secondary,name,RaceHumanMale,ClassAnalyzer);};
     switch(i) {
     case 1:
-        spawnSpeaker(Andre,"Andre",RaceDwarfMale,ClassAnalyzer);
-        second("Greirat");
-        spawnSpeaker(FirstNPC+4,"Shrine Handmaid",RaceHumanFemale,ClassItemVendor);
-        spawnSpeaker(FirstNPC+5,"Ludleth",RaceDwarfMale,ClassArmorVendor);
-        spawnSpeaker(FirstNPC+6,"Greirat",RaceHumanMale,ClassWeaponVendor);
+        spawnSpeaker(Borin,"Borin",RaceDwarfMale,ClassAnalyzer);
+        second("Pip");
+        spawnSpeaker(FirstNPC+4,"Dust Merchant",RaceHumanFemale,ClassItemVendor);
+        spawnSpeaker(FirstNPC+5,"Orrin",RaceDwarfMale,ClassArmorVendor);
+        spawnSpeaker(FirstNPC+6,"Pip",RaceHumanMale,ClassWeaponVendor);
         break;
-    case 4:second("Horace");break;
-    case 5:second("Siegward");spawnSpeaker(Tertiary,"Patches",RaceHumanMale,ClassAnalyzer);break;
-    case 9:second("Siegward");spawnSpeaker(Tertiary,"Pilgrim",RaceHumanMale,ClassAnalyzer);break;
-    case 21:second("Corvian");break;
-    case 24:spawnSpeaker(FirstNPC+4,"Stone-humped Hag",RaceHumanFemale,ClassItemVendor);break;
-    case 27:second("Lapp");break;
+    case 4:second("Wynn");break;
+    case 5:second("Otto");spawnSpeaker(Tertiary,"Buckle",RaceHumanMale,ClassAnalyzer);break;
+    case 9:second("Otto");spawnSpeaker(Tertiary,"Pilgrim",RaceHumanMale,ClassAnalyzer);break;
+    case 21:second("Jackdaw");break;
+    case 24:spawnSpeaker(FirstNPC+4,"Shale Peddler",RaceHumanFemale,ClassItemVendor);break;
+    case 27:second("Reeve");break;
     }
 }
 
@@ -519,7 +490,7 @@ void fixtures(World &w,Zone &z) {
 // Red and blue can both be partially spent. Reconfirming the same split
 // must leave both counts alone, even after a lost acknowledgement.
 static bool allotFlasks(Passport &b,unsigned blue,unsigned action) {
-    if(!b.ashen||action!=b.bag.action||blue>b.capacity())return false;
+    if(!b.azure||action!=b.bag.action||blue>b.capacity())return false;
     const unsigned filled=b.charges+b.bag.blue;
     const unsigned red=b.capacity()-blue;
     const unsigned overflow=filled>red?filled-red:0;
@@ -543,7 +514,11 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
     const auto id=q.position;
     const int i=district(id[0],id[1]),choice=q.homeRevision&65535;
     auto &v=*w.m_vigil;
-    if(!valid(i)||!accessible(v.record,i)||id[2]<0)return;
+    const bool supply=q.type==InteractionUseObject &&
+        (q.homeRevision==Drink||(q.homeRevision>=Spend&&q.homeRevision<Spend+goods::Total));
+    if(id[2]<0 || (!supply&&!accessible(v.record,i)))return;
+    if(supply && (id[0]!=int(p.m_entityData.position[0])/256 ||
+                  id[1]!=int(p.m_entityData.position[1])/256))return;
     auto *z=w.zone(id[0],id[1]);if(!z)return;
     auto *s=session(w,p);
     auto tell=[&](Notice n,long long who=0){send(w,p,out,n,i,who);};
@@ -563,13 +538,13 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         if(allot)tell(Rejected);
         return;
     }
-    if((i==20 && v.scene[i]==5) || (i==3 && courtFalling(v))){tell(Busy);return;}
+    if(i==3 && courtFalling(v)){tell(Busy);return;}
     if(q.type==InteractionUseObject&&q.homeRevision>=Forge&&q.homeRevision<Forge+Recipes) {
         if(i!=1)return;
         bool close=false;
         for(auto &entry:w.m_creatures) {
             auto *smith=entry.second;
-            if(smith&&smith->m_entityData.questZone[2]==tag(1,Andre)&&
+            if(smith&&smith->m_entityData.questZone[2]==tag(1,Borin)&&
                 distance2(smith->m_entityData.position,p.m_entityData.position)<=64)close=true;
         }
         if(!close||!smith::forge(b,r,q)){tell(Rejected);return;}
@@ -600,7 +575,7 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
             if(allot)tell(Rejected);
             return;
         }
-        if(allot&&(i!=1||a->questZone[2]!=tag(1,Andre)||c->m_entityData.questZone[2]!=tag(1,Andre)||
+        if(allot&&(i!=1||a->questZone[2]!=tag(1,Borin)||c->m_entityData.questZone[2]!=tag(1,Borin)||
                    !allotFlasks(b,choice-100,q.pickupKey))) {
             tell(Rejected);return;
         }
@@ -613,7 +588,7 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
             int n=choice-200;
             const unsigned gift=goods::giftBit(n);
             if(!gift||(r.gifts&gift)||!b.bag.quantity[n]||
-               k!=(n<goods::Captain?Andre:FirstNPC+4))return;
+               k!=(n<goods::Captain?Borin:FirstNPC+4))return;
             r.gifts|=gift;--b.bag.quantity[n];
             if(!commit(w,r,s,&b)){tell(Failed);return;}
             pickupSound(out,p);
@@ -625,7 +600,7 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
             tell(Prepared,c->m_id);return;
         }
         if(choice>1||k>Tertiary)return;
-        if(i==1&&k==Andre) {
+        if(i==1&&k==Borin) {
             if(!choice){tell(Smith,c->m_id);return;}
             if(!b.loose()||b.upgrades>=11){tell(Missing,Shard);return;}
             ++b.upgrades;++b.charges;
@@ -634,10 +609,9 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         }
         const bool newly=converse(r,i,k,choice);
         const bool received=(r.story&~v.record.story&(Banner|Basin|Scrap)) ||
-                            (r.quests&~v.record.quests&Patches);
-        if(newly&&(r.story&Crown)&&!(v.record.story&Crown)){unlock(r,19);light(r,20);}
-        // Multiple residents can share a district. Patches cannot make
-        // Shira's handoff, or forgive himself on account of Midir's death.
+                            (r.quests&~v.record.quests&Buckle);
+        // Multiple residents can share a district. Buckle cannot make
+        // Nella's handoff, or forgive himself on account of Nightfin's death.
         const bool keeperOfGift=(i==1?k==Secondary:k==FirstNPC);
         const bool prize=keeperOfGift&&!(b.memories&bit(i))&&
             ((i==12&&(r.quests&PromiseKept)&&(r.bosses&bit(12)))||
@@ -648,7 +622,6 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
             tell(Failed);return;
         }
         if(received&&!prize)pickupSound(out,p);
-        if(newly&&i==20)finale(w,out);
         tell(Spoken,c->m_id);return;
     }
     if(q.type!=InteractionUseObject||id[2]>=int(z->m_objects.size()))return;
@@ -660,14 +633,7 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
     if(hearth(k)) {
         const int current=fireId(i,k);
         if(k==Trophy&&!(r.bosses&bit(i))){tell(Locked,-1);return;}
-        if(fighting(w)){tell(Busy);return;}
-        const bool shrine=i==1&&!(r.story&Kindled);
-        if(shrine) {
-            if(!(r.story&Sword)){tell(Missing,Flame);return;}
-            if(choice)return;
-            r.story|=Kindled;
-            unlock(r,1);light(r,2);
-        }
+        if(fighting(w,i,choice?(choice-1)%Count:-1)){tell(Busy);return;}
         if(choice) {
             if(!travel(r,current,choice-1)){tell(Locked,-1);return;}
             b.checkpoint=choice-1;
@@ -676,18 +642,18 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
             fx(out,p.m_entityData.position,SoundMagic02,30);
             p.m_entityData.hp=p.maxHP();
             move(w,p,out,arrival(choice-1),(choice-1)%Count,Travelled);
-            out.scarPassages.back().anchor=1; // Bonfire journey also restores the receiving client's HP.
-            if(choice-1==20&&i==1)crossing(w,out,20,8);
+            out.scarPassages.back().anchor=1; // Campfire journey also restores the receiving client's HP.
             return;
         }
-        light(r,current);b.checkpoint=current;b.refill();
-        for(auto &mask:r.dead)mask&=bit(25)|bit(26);
+        light(r,current);b.checkpoint=current;
+        b.finds|=bit(31); // Flask learned personally, even on a shared hearth.
+        b.refill();
+        r.dead[i]&=bit(25)|bit(26);
         if(v.cooldown<=0)++r.rests;
         if(!commit(w,r,s,&b)){tell(Failed);return;}
         v.cooldown=1750;
         p.m_entityData.hp=p.maxHP();p.m_entityData.currentAbility=AbilitySit;
         p.m_entityData.timeSinceAbility=0;
-        if(shrine)crossing(w,out,i,6);
         fx(out,o.position,SoundMagic02,20);tell(Rested);return;
     }
     if(k>=Cache&&k<=CacheEnd) {
@@ -732,20 +698,6 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         if(!prize)pickupSound(out,p); // award already signals a boss prize
         tell(prize?Remember:Granted);return;
     }
-    if(k>=Passage&&k<Passage+Roads) {
-        const int road=k-Passage;
-        if(!warp(road))return;
-        if(fighting(w)){tell(Busy);return;}
-        if(!unlock(r,road)){tell(Locked,road);return;}
-        const int target=links[road].a==i?links[road].b:links[road].a;
-        const bool first=!(v.record.gates&bit(road));
-        if(!commit(w,r)){tell(Failed);return;}
-        fx(out,o.position,SoundMagic02,24);
-        move(w,p,out,camp(target),target,Travelled);
-        if(first)crossing(w,out,target,road==2||road==25?7:road==19?8:
-            road==17?9:road==20?10:road==23||road==29?11:0);
-        return;
-    }
     if(k==Ritual||k==Wheel||(k>=Beacon&&k<=Throne3)||k==Throne4) {
         bool success=true;
         if(k==Ritual)success=ritual(r,i);
@@ -758,12 +710,11 @@ void interact(World &w,Creature &p,const Interaction &q,ServerUpdates &out,std::
         }
         if(!success){tell(Missing,k);return;}
         if(!commit(w,r)){tell(Failed);return;}
-        if(k==Ritual&&i==20)finale(w,out);
-        else if(k==Wheel&&i==23)crossing(w,out,i,12);
         fx(out,o.position,SoundGate,24);tell(Invoked,k);return;
     } else if(k>=Gate&&k<Gate+Roads) {
         int road=k-Gate;
-        if(!unlock(r,road)){tell(Locked,road);return;}
+        if(!joined(road)||!door(road))return;
+        r.gates|=bit(road);
     } else if(elevator(k-Lift)) {
         int road=k-Lift;
         if(!(r.gates&bit(road))){tell(Locked,road);return;}
@@ -789,7 +740,7 @@ static bool onBossFloor(const State &v,const Creature &player,int i) {
     const float feet=float(e.position[2])-.5f*e.appearance.size[2]+.13f;
     // The slab switches floors before the party reaches the lower arena.
     if(i==3 && (courtFalling(v)||(v.localSite==3&&v.localScene==2&&v.age<=1300)))
-        return feet>site.z-GreatwoodDrop-18.f && feet<site.z+18.f;
+        return feet>site.z-OrchardDrop-18.f && feet<site.z+18.f;
     return std::abs(feet-courtBase(v,i))<18.f;
 }
 bool spectatorCandidate(const State &v,const Creature &player,int i) {
@@ -838,7 +789,7 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
         const int i=where(other->m_entityData.position);
         if(!phase(v.phases,i)||!spectatorCandidate(v,*other,i))continue;
         const auto *record=session(w,*other);
-        if(!record || record->relocate || record->transit || record->dead)continue;
+        if(!record || record->transit || record->dead)continue;
         if(!live[i]||other->m_id<live[i]->m_id)live[i]=other;
     }
     // The boss retains its ordinary leash grace. Spectators do not have
@@ -850,7 +801,7 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
     unsigned occupied=0;
     for(auto *p:party) {
         auto &body=p->m_entityData;
-        // Hold private supplies, relocation and pending equipment together.
+        // Hold private supplies and pending equipment together.
         // A joining guest must not consume a delivery while still loading.
         if(p->m_awaitingField) {
             if(refresh)send(w,*p,out,Sync,where(body.position));
@@ -883,12 +834,6 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
                 send(w,*p,out,Observer,s->spectator,0);
                 s->spectator=-1;s->spectatorTarget=0;
             }
-            if(s->relocate&&body.hp>0) {
-                s->relocate=false;
-                const int home=int(s->book.checkpoint);
-                const bool known=lit(v.record,home);
-                move(w,*p,out,known?arrival(home):grave(),known?home%Count:0,Arrival);
-            }
             s->blocked=(std::max)(0,s->blocked-ms);
             s->drinking=(std::max)(0,s->drinking-ms);
             for(auto &clock:s->boost)clock=(std::max)(0,clock-ms);
@@ -897,22 +842,8 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
                 s->ember=0;
                 for(auto &clock:s->boost)clock=0;
             }
-            // Zero health can arrive a tick before the host decides whether
-            // the ally can still be raised. Cancel a provisional death on
-            // that verdict so revival never teleports or refills the belt.
-            if(downed::holds(*p))s->dead=false;
-            else if(body.hp<=0)s->dead=true;
-            if(s->dead&&body.hp>0&&!downed::holds(*p)) {
-                // A second socket can have claimed loot between the fall and
-                // the respawn. Refill the last committed inventory.
-                Passport b;
-                if(load(w,s->key,b)&&b.sane()) {
-                    b.refill();
-                    if(!commit(w,v.record,s,&b))continue;
-                    s->dead=false;
-                    move(w,*p,out,lit(v.record,int(b.checkpoint))?arrival(int(b.checkpoint)):grave(),int(b.checkpoint)%Count,Arrival);
-                }
-            }
+            // Downed companions may still be revived by the party.
+            s->dead=body.hp<=0 && !downed::holds(*p);
         }
         if(s && s->retry>=0 && (s->retry-=ms)<=0)redeliver(w,*p,*s,out);
         if(s&&s->transit>0) {
@@ -939,50 +870,18 @@ void tick(World &w,const std::list<Creature *> &party,int ms,ServerUpdates &out,
             continue;
         }
         int i=where(body.position);
-        if(refresh&&s&&body.hp>0&&(!accessible(v.record,i)||int(body.position[2])<4)) {
-            int home=int(s->book.checkpoint);
-            if(!lit(v.record,home))home=0;
-            move(w,*p,out,lit(v.record,home)?arrival(home):grave(),home%Count,Sealed);i=home%Count;
-        } else if(s&&body.hp>0&&valid(i)) {
-            // Open continuous paths as a party reaches the approach. Physical
-            // locks belong only to specific architectural doors. Check the far
-            // side as well when a second entrance is already available.
-            const auto &a=sites[i];
-            for(int road=0;road<Roads;++road) {
-                if(warp(road)||(v.record.gates&bit(road)))continue;
-                const auto link=links[road];
-                if(i!=link.a && i!=link.b)continue;
-                const int j=i==link.a?link.b:link.a;
-                const auto &other=sites[j];
-                const int dx=int(body.position[0])-a.x(),dy=int(body.position[1])-a.y();
-                const int span=dx*(other.col-a.col)+dy*(other.row-a.row);
-                if(span<326)continue;
-                const int across=(a.col==other.col?dx:dy)-seam(road);
-                if(!door(road)&&std::abs(across)<=42) {
-                    Record r=v.record;
-                    if(unlock(r,road)&&commit(w,r)) {
-                        notify(w,out,i);notify(w,out,j);
-                        continue;
-                    }
-                }
-                if(span>=365&&std::abs(across)<=42) {
-                    move(w,*p,out,pad(i,j,350),i,Sealed);
-                    break;
-                }
-            }
-        }
         if(i==2&&s&&!s->transit&&body.hp>0&&!downed::holds(*p)&&accessible(v.record,2)&&
            !awakened(v.record,2)&&!phase(v.phases,2)) {
             const auto &wall=sites[2];
             const int depth=wall.y()-int(body.position[1]);
             if(std::abs(int(body.position[0])-wall.x())<=8 && depth>=70 && depth<=80 &&
                std::abs(int(body.position[2])-wall.z)<=5) {
-                vordtArrival(v.record,true);
+                tundraArrival(v.record,true);
                 notify(w,out,2);
             }
         }
         if(valid(i)&&live[i])occupied|=bit(i);
-        if(refresh)send(w,*p,out,Sync,i);
+        if(refresh && (valid(i)||(s&&(s->full||s->book.finds||s->book.chests||s->book.shards||s->book.bag.action))))send(w,*p,out,Sync,i);
     }
     for(int i=0;i<Count;++i) {
         if(!phase(v.phases,i))continue;

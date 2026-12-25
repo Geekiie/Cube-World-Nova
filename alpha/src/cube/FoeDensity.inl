@@ -98,6 +98,7 @@ void populate(World &w, Zone &z, bool compact, bool townZone, const std::list<pl
         if (std::abs(crown.cx / elites::ZoneBlocks - zx) <= 2 && std::abs(crown.cy / elites::ZoneBlocks - zy) <= 2)
             return;
     }
+    frontier::dressNight(z, unsigned(w.m_generationSeed));
     const unsigned seed = unsigned(w.m_generationSeed) ^ 0x726f616du; // "roam"
     const std::size_t first = z.m_spawns.size();
     // A zone's creature ids are its spawn index under 256 (generationKey): never run past it.
@@ -130,9 +131,13 @@ void populate(World &w, Zone &z, bool compact, bool townZone, const std::list<pl
         Field *column = w.getField(px, py, &z);
         if (!column) continue;
         const bool starter = bands::starterSafe(px, py);
+        const auto land = starter ? wollay::Land{} :
+            wollay::landAt(w.m_generationSeed, px, py, w.m_compactSettlements, true);
         const night::Country country = starter ? night::Starter :
-            night::countryOf(wollay::landAt(w.m_generationSeed, px, py, w.m_compactSettlements, true).biome,
-                             w.terrainTemperature(px, py, &z), w.terrainHumidity(px, py, &z), column->firelands);
+            night::countryOf(land.biome, w.terrainTemperature(px, py, &z), w.terrainHumidity(px, py, &z), column->firelands);
+        const auto trip = starter ? frontier::Passage{} :
+            frontier::passage(unsigned(w.m_generationSeed), px, py, key, false);
+        const auto *trail = trip.mixed ? &frontier::trail(country, wollay::wildBiome(land), trip.path) : nullptr;
         int members = 1;
         const Kind &kind = dayPick(country, key >> 5, members);
         const int level = (std::max)(1, wollay::encounterLevel(w.m_generationSeed, px, py, key >> 3,
@@ -149,26 +154,22 @@ void populate(World &w, Zone &z, bool compact, bool townZone, const std::list<pl
             }
             Spawn *s = new Spawn;
             s->position = plasma::Vector<3, Fixed>(Fixed(fx) + Fixed(.5f), Fixed(fy) + Fixed(.5f), Fixed(fz));
-            s->race = kind.race;
+            s->race = trail ? frontier::memberRace(*trail, trip, m) : kind.race;
             s->level = level;
             s->hostilityType = HostilityEnemy;
             s->rotation = float((key >> (7 + m)) % 360u);
             s->activeFrom = night::DayFrom;
             s->activeUntil = night::DayUntil;
+            s->creatureId = generationKey(zx, zy, int(z.m_spawns.size()));
+            fillAppearance(s->race, s->appearance, &style);
+            elites::kit(*s);
+            frontier::dressDay(*s, trip, trail, m);
             z.m_spawns.push_back(s);
         }
     }
     if (z.m_spawns.size() > first) {
         z.m_roamFirst = int(first);
         z.m_roamCount = int(z.m_spawns.size() - first);
-    }
-    for (std::size_t i = first; i < z.m_spawns.size(); ++i) {
-        Spawn *s = z.m_spawns[i];
-        s->creatureId = generationKey(zx, zy, int(i));
-        int race = s->race;
-        fillAppearance(race, s->appearance, &style);
-        s->race = race;
-        elites::kit(*s);
     }
 }
 

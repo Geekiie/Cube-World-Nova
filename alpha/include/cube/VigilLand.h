@@ -8,14 +8,14 @@ bool hazard(int site, int worldX, int worldY);
 int district(int zoneX, int zoneY);
 // The host and each drawing client apply the same surface choice on the
 // simulation thread, including after a late zone install. No actor is created.
-constexpr int GreatwoodDrop=36;
-bool setGreatwoodCourt(World &,bool broken);
-unsigned greatwoodRevision();
+constexpr int OrchardDrop=36;
+bool setOrchardCourt(World &,bool broken);
+unsigned orchardRevision();
 // A district spans nine streamed native zones. Landmarks, routes and
 // stations are measured from the middle of the central zone in blocks.
 struct Pad {int x,y;};
 constexpr int Reach=384;
-constexpr bool core(int i,int zx,int zy) {
+inline bool core(int i,int zx,int zy) {
     return unsigned(i)<Count&&zx==sites[i].x()/256&&zy==sites[i].y()/256;
 }
 // Positive lateral coordinates always face east or south, independently
@@ -133,7 +133,7 @@ constexpr int throneRise(int n) {
     constexpr int step[]={7,10,8,14};
     return step[n];
 }
-constexpr Pad vordtDoor() {return {0,-84};}
+constexpr Pad tundraDoor() {return {0,-84};}
 constexpr Pad bossFire(int i) {
     constexpr Pad hearths[]={
         {0,-47},{0,-46},{-5,-57},{6,-52},{-9,-43},

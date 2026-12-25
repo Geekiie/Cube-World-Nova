@@ -102,7 +102,7 @@ Item equipWeapon(const Spawn &s,int k,int id) {
 void rig(Spawn &s,int k,const ActorSpec &spec) {
     const auto f=spec.form;
     using V=plasma::Vector<3,float>;
-    const bool drake=f==Form::Wyvern || f==Form::Oceiros;
+    const bool drake=f==Form::Wyvern || f==Form::Briarback;
     s.race=drake?RaceDragon:k==13 || k==23 || k==54 || k==70 || k==105 || k==146 || k==181 || k==186 || k==192?
            RaceHumanFemale:RaceHumanMale;
     fillAppearance(s.race,s.appearance,nullptr);
@@ -126,33 +126,33 @@ void rig(Spawn &s,int k,const ActorSpec &spec) {
         a.feetPosition={4.1f,-5.f,compactBody?-3.85f:-4.5f};
         a.handsPosition={4.6f,3.5f,compactBody?-3.85f:-4.5f};
         if(f==Form::Crab)a.handsPosition={6.3f,5.f,-1.1f};
-        if(f==Form::Frostwolf || f==Form::Oceiros)a.weaponScale=.78f;
-    } else if(f==Form::Wolnir || f==Form::Greatwood) {
+        if(f==Form::Frostwolf || f==Form::Briarback)a.weaponScale=.78f;
+    } else if(f==Form::Marrowbinder || f==Form::OldRoot) {
         a.size={1.35f,1.35f,2.16f};
         a.chestPosition={0,-1.f,-2.2f};a.headPosition={0,1.f,5.4f};
         a.handsPosition={10.f,4.5f,-2.f};
         a.feetPosition={5.f,2.f,-6.4f};
         a.headScale=.85f;a.handsScale=1.13f;a.chestScale=.89f;
-    } else if(f==Form::Lorian) {
+    } else if(f==Form::Tovin) {
         a.feetPosition={4.f,-2.9f,-10.4f};a.headPosition={0,1.9f,4.4f};
-    } else if(f==Form::Aldrich) {
+    } else if(f==Form::Orra) {
         a.chestPosition={0,0,-2.5f};a.headScale=.74f;a.chestScale=.83f;
-    } else if(f==Form::Giant || f==Form::Yhorm || f==Form::Judicator) {
+    } else if(f==Form::Giant || f==Form::Brann || f==Form::Judicator) {
         a.headScale=.84f;a.handsScale=1.18f;a.chestScale=1.09f;
-    } else if(f==Form::Dancer || f==Form::PontiffKnight || f==Form::Witch) {
+    } else if(f==Form::Dancer || f==Form::GlassGuard || f==Form::Witch) {
         a.chestScale=.88f;a.headScale=.83f;a.handsScale=.84f;
         a.headPosition={0,2.f,5.f};
     }
     if(longTail(f)) {
         a.tailPosition=crawler(f)?V(0,-5.8f,-.25f):V(0,-3.2f,-4.7f);
-        a.tailScale=f==Form::Rat?.67f:f==Form::Aldrich?1.18f:1.f;
+        a.tailScale=f==Form::Rat?.67f:f==Form::Orra?1.18f:1.f;
         a.tailRotation=0;
     }
     if(winged(f)) {
         a.wingsPosition=crawler(f)?V(3.f,-2.f,2.2f):V(3.5f,-2.5f,-1.6f);
         a.wingScale=drake?.72f:f==Form::Butterfly || f==Form::Angel?1.15f:
                     k==123?.67f:f==Form::Winged || f==Form::Fly?.39f:.62f;
-        a.wingsRotation=f==Form::Pontiff?31.f:17.f;
+        a.wingsRotation=f==Form::Vey?31.f:17.f;
     }
     a.size*=spec.scale;
     s.classType=spec.style==Role::Mage?ClassMage:spec.style==Role::Archer?ClassRanger:
@@ -225,7 +225,7 @@ void populate(World &w,Zone &zone) {
         const auto &spec=castList[k];
         auto s=std::make_unique<Spawn>();
         s->setName(spec.name);
-        s->level=site.level+(n==Boss?1:0);
+        s->level=siteLevel(i)+(n==Boss?1:0);
         s->rarity=n==Boss?((i==20 || i==23 || i>=25)?ItemRarityPurple:ItemRarityBlue):
             spec.scale>=1.5f?ItemRarityGreen:ItemRarityWhite;
         s->questZone={site.x(),site.y(),tag(i,n)};

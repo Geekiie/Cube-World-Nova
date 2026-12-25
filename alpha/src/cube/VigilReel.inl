@@ -82,7 +82,7 @@ void motes(GameController &g,const State &v,int i,int ms) {
             Particle fragment{};
             fragment.type=ParticleLitCube;
             fragment.position={Fixed(site.x())+Fixed(radius*x),Fixed(site.y()-48)+Fixed(radius*y),
-                Fixed(site.z+1)-Fixed(GreatwoodDrop*t*t*.78f)};
+                Fixed(site.z+1)-Fixed(OrchardDrop*t*t*.78f)};
             fragment.startPosition=fragment.position;fragment.lifetime=650+45*n;
             fragment.velocity={x*4.f,y*4.f,2.f-23.f*t};fragment.spin={2.f,1.8f,3.f};
             fragment.size=.12f+float((n+beat)%6)*.088f;

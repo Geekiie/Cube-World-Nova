@@ -12,6 +12,7 @@
 #include "cube/CreatureIds.h"
 #include "ExpeditionSurvey.h"
 #include "VigilSurvey.h"
+#include "WickSurvey.h"
 #include "Thread.h"
 #include "cube/ZoneSurvey.h"
 #include <fstream>
@@ -117,16 +118,14 @@ int main()
     } else {
         std::ifstream configIn("server.cfg");
         if (configIn.good()) {
-            std::string raw;
-            std::getline(configIn,raw);
-            if (vigil::chosen(raw) && configIn.peek()==std::char_traits<char>::eof()) {
-                seed=vigil::CatalogSeed;
-                // Longer than the maximum catalog name, so a hand-named
-                // ordinary world cannot collide with this standalone save.
+            std::string line;
+            std::getline(configIn,line);
+            if(wick::chosen(line) && configIn.peek()==std::char_traits<char>::eof()) {
+                seed=wick::CatalogSeed;
                 name<<"server_"<<seed<<"_dedicated_config";
             } else {
-                vigil::numericConfiguration=true;
-                configIn.clear(); configIn.seekg(0); configIn >> seed;
+                wick::numericConfig=true;
+                configIn.clear();configIn.seekg(0);configIn>>seed;
             }
         } else {
             std::ofstream configOut("server.cfg");
@@ -135,7 +134,7 @@ int main()
         if (name.str().empty()) name << "server_" << seed;
     }
     world->setup(seed, name.str());
-    vigil::numericConfiguration=false;
+    wick::numericConfig=false;
     world->m_spriteManager.loadSprites("");
     if (const wchar_t *request=_wgetenv(L"NOVA_EXPEDITION_SURVEY")) {
         if (const char *mode=std::getenv("NOVA_VIGIL_SURVEY")) {
@@ -144,7 +143,8 @@ int main()
             int result=5;
             if (hostName.empty() && std::ifstream(".vigil-qa").good()) {
                 std::ofstream results("vigil-results.txt");
-                if(results) result=vigil::survey(*world,mode,results);
+                if(results)result=std::string(mode).rfind("wick-",0)==0?
+                    wick::survey(*world,mode,results):vigil::survey(*world,mode,results);
             }
             delete world;
             WSACleanup();

@@ -28,53 +28,6 @@ inline std::string flat(std::wstring s) {
     for(auto c:s)out.push_back(c<32 || c>126?'?':char(c));
     return out;
 }
-// This camera route is distinct from the actual host progression survey.
-// Permit only a fixed set of setup steps in a marked, standalone QA world.
-// Never invoke this on a connected player, or in the ordinary desktop.
-inline int assist(GameController &g) {
-    static int last=-1;
-    static const bool camera=GetEnvironmentVariableW(L"NOVA_VIGIL_CAMERA_ROUTE",nullptr,0)>0 && isolated();
-    auto &w=g.m_world;
-    if(!camera || g.m_connected || w.m_client || !g.m_player || !g.m_gameScreen->isVisible() ||
-       !w.m_vigil || !w.m_vigil->writable || w.getSeed()!=CatalogSeed)return -1;
-    int step=-1;
-    std::ifstream in("qa-camera-step.txt");
-    if(!(in>>step) || step==last || !isolated())return last;
-    auto &r=w.m_vigil->record;
-    switch(step) {
-    case 1:
-        if(g.m_player->m_entityData.hp<=0)return last;
-        g.m_player->m_entityData.hp=g.m_player->maxHP()*.52f;
-        break;
-    case 2:
-        r.gates=(bit(Roads)-1);
-        r.quests|=Meeting|Tower|Armour|Soup|OldCell|PromiseKept|Trust|Delivered;
-        r.story|=Sword;
-        break;
-    case 3:r.story|=Flames;break;
-    case 4:r.story|=Chalice;break;
-    case 5:r.story|=Basin|Vows;break;
-    case 6:r.story|=Bell;break;
-    case 7:r.story|=Winch;break;
-    case 8:r.story|=Bridge;break;
-    case 9:r.story|=Crown|Sight;break;
-    case 10:r.story|=Drawn;break;
-    // Arm single first-crossing shots in the camera world. Only the
-    // ordinary interaction and host receipt can start the actual reel.
-    case 11:r.gates&=~bit(2);break;
-    case 12:r.gates&=~bit(17);r.story|=Meditation;break;
-    case 13:r.gates&=~bit(20);break;
-    case 14:r.gates&=~bit(29);break;
-    case 15:r.gates|=bit(19);r.story|=Crown;light(r,20);break;
-    case 16:
-        // Leave the actual inventory and flask charges entirely to live input.
-        if(g.m_player->m_entityData.hp<=0)return last;
-        g.m_player->m_entityData.mp=.05f;
-        break;
-    default:return last;
-    }
-    return last=step;
-}
 inline void sample(GameController &g) {
     static unsigned long long last=0;
     const auto now=GetTickCount64();
@@ -98,7 +51,8 @@ inline void sample(GameController &g) {
     if(now-last<95)return;
     last=now;
     const bool form=g.m_worldCreationScreen && g.m_worldCreationScreen->isVisible();
-    const int setup=assist(g);
+    // Read-only camera checks, also available during ordinary exploration.
+    const int setup=isolated() && GetEnvironmentVariableW(L"NOVA_VIGIL_CAMERA_ROUTE",nullptr,0)>0?2:-1;
     const auto *v=g.m_world.m_vigil.get();
     std::ostringstream text;
     text<<"tick\tactive\tentry\tenabled\tprompt\tnpc\tobject\tx\ty\tz\tsize\tyaw\tpitch\tzoom\tclass\tlevel\tright\tleft\titems\tability\tcheckpoint\tscene\tphases\tboom\tspeaker\tline\tfoes\thp\tboss_hp\tassist\tcharges\tcapacity\tmax_hp\tstory\tbosses\tgates\tquests\tfires\trests\tage\tlower\tposts\tmesh\tcamera\tinside\tavatar\tvisible\tpanel\trow\tseated\theld\tbench\tloose\tchartMode\tchartSeen\tchartPainted\troof\tchartZoom\tmapOpen\tgoods\tbag\tbelt\tredLeft\tredMax\tblueLeft\tblueMax\tworkR\tworkL\tpreview\tpreviewWork\tbagOpen\ttab\ttabs\tcells\tdrinks\tpreviewOrd\tpreviewTab\tpreviewSlot\tmp\tquick\tordinary\tring\tringIndex\tcopper\tgifts\toffer\tcooldown\ttrade\tvendor\twares\ttalk\ttalkId\tkit\tmodel\tvoxel\tforgeOpen\tspeechDone\tairborne\tworldPlates\tworldText\tpersonalReady\tloadingOffers\n";

@@ -2,7 +2,7 @@
 // Regional light character for the open country and the town depths. The
 // renderer grades Alpha's climate sky (World::lighting) toward a palette for
 // the land family under the traveler: frosted highland, dunes, jungle, coast,
-// woodland and the four Nova lands. Each land cell also has a quiet mood of
+// woodland and the Nova lands. Each land cell also has a quiet mood of
 // its own (golden, silver, misted or rose) and about one land in 40 is a fey
 // country with a teal-violet night. The values are multipliers near 1 and
 // small offsets: an ordinary meadow keeps Alpha's sky exactly. The land
@@ -15,7 +15,7 @@
 #include <cmath>
 
 namespace cube::palette {
-enum Family { Meadow, Woodland, Frost, Dunes, Jungle, Coast, Savanna, Marsh, Mushroom, Ash, FamilyCount };
+enum Family { Meadow, Woodland, Frost, Dunes, Jungle, Coast, Savanna, Marsh, Mushroom, Ash, BloomVale, PineReach, FamilyCount };
 enum Mood { Plain, Golden, Silver, Misted, Rose, Fey };
 
 // All fields are floats so the blend can treat an Air as a flat array.
@@ -69,6 +69,13 @@ inline const Air &family(int f) {
          {1.03f,.92f,1.08f},{1.06f,.92f,1.12f},{1.f,.97f,1.03f},.86f,.20f,.80f},
         // Ash: the ash-country branch of render owns this sky; only drifting flakes here.
         {{1,1,1},{0,0,0},{0,0,0},{1,1,1},{1,1,1},{1,1,1},{1,1,1},{1,1,1},{1,1,1},1.f,0.f,.25f},
+        // Frostbloom: pink light on high snow, blue shadows and soft fog
+        // returning a little moonlight underneath the frosted boughs.
+        {{.94f,.99f,1.07f},{.05f,.06f,.11f},{.12f,.025f,.09f},{.92f,1.01f,1.14f},
+         {1.02f,.98f,1.04f},{.88f,1.f,1.13f},{.96f,1.f,1.09f},{.98f,1.08f,1.18f},{.98f,.99f,1.045f},.90f,.07f,.82f},
+        // Emberpine: honey-coloured rim, warm soil and blue-green shade.
+        {{1.015f,.98f,.95f},{.085f,.025f,-.025f},{.15f,.035f,-.025f},{.97f,.985f,1.075f},
+         {1.07f,.99f,.91f},{.96f,.97f,1.015f},{1.07f,.965f,.92f},{1.035f,.97f,1.015f},{1.035f,.99f,.955f},.92f,.04f,.68f},
     };
     return table[(std::max)(0,(std::min)(FamilyCount-1,f))];
 }
@@ -77,6 +84,8 @@ struct Tone { float r,g,b; };
 inline Tone floraTone(int f,unsigned pick) {
     switch(f) {
     case Mushroom: return (pick&1)?Tone{.78f,.52f,1.f}:Tone{.42f,.95f,.92f};
+    case BloomVale: return pick&1?Tone{.62f,.89f,1.f}:Tone{.98f,.72f,.88f};
+    case PineReach: return pick&1?Tone{1.f,.61f,.26f}:Tone{1.f,.86f,.46f};
     case Marsh: return {.62f,.98f,.66f};
     case Jungle: return (pick&1)?Tone{.48f,1.f,.78f}:Tone{.92f,.98f,.52f};
     default: return {.60f,.95f,.82f};
@@ -158,6 +167,7 @@ inline Cells cellsAt(int seed,int x,int y,bool compact,bool living) {
             if(w[i]<=0.f)continue;
             wollay::Land l=here;
             l.biome=here.mixBiome[i];l.key=here.mixKey[i];l.country=here.mixKey[i];
+            l.mixWild[0]=here.mixWild[i];
             out.land[out.count]=l;out.weight[out.count++]=w[i];
         }
         if(!out.count){out.land[0]=here;out.land[0].key=here.country;out.weight[0]=1.f;out.count=1;}
@@ -213,6 +223,14 @@ inline Grade at(int seed,int x,int y,bool compact,const Climate &climate) {
             for(int i=0;i<AirFloats;++i)sum[i]+=from[i]*share;
             g.share[f]+=share;
         };
+        if(wollay::wildBiome(land)!=wollay::NoWildBiome) {
+            const int f=wollay::wildBiome(land)==wollay::Frostbloom?BloomVale:PineReach;
+            // An open sea or the native volcanic veil keeps its own light.
+            const float keep=(std::clamp)((1.f-climate.ocean)*(1.f-climate.fire),0.f,1.f);
+            accumulate(f,w*keep);
+            for(int k=Meadow;k<=Coast;++k)accumulate(k,w*(1.f-keep)*climateShare[k]);
+            continue;
+        }
         switch(land.biome) {
         case wollay::Savanna: accumulate(Savanna,w);break;
         case wollay::Swamp: accumulate(Marsh,w);break;

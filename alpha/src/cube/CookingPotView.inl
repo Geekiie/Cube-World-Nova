@@ -167,10 +167,13 @@ bool kettleClassic(GameController &g, Formula &out, int &servings) {
 bool classicRecipe(GameController &g, Formula &out, int &servings) {
     servings = 1;
     if (!panel.used || !g.m_player || !g.m_player->m_playerData) return false;
+    const int level = g.m_player->m_entityData.level;
+    bool matched = false;
     for (const auto &known : g.m_player->m_playerData->knownFormulas) {
-        if (known.category != ItemCategoryConsumable || cooking::isDish(known)) continue;
+        if (known.level > level || known.category != ItemCategoryConsumable || cooking::isDish(known)) continue;
         Formula f;
-        if (!g.m_world.findFormula(known, f) || f.ingredients.empty()) continue;
+        if (!g.m_world.findFormula(known, f) || f.ingredients.empty() || f.result.level > level) continue;
+        if (matched && f.result.level <= out.result.level) continue;
         if (f.workstationRequired != WorkstationCampfire && f.workstationRequired != WorkstationNone) continue;
         std::vector<Item> units;
         for (const auto &line : f.ingredients) for (int q = 0; q < line.quantity && units.size() <= Slots; ++q) units.push_back(line.item);
@@ -188,9 +191,9 @@ bool classicRecipe(GameController &g, Formula &out, int &servings) {
         exact.result = f.result;
         exact.workstationRequired = f.workstationRequired;
         out = exact;
-        return true;
+        matched = true;
     }
-    return kettleClassic(g, out, servings);
+    return matched || kettleClassic(g, out, servings);
 }
 void refreshPreview(GameController &g) {
     auto &p = panel.preview;
@@ -329,6 +332,8 @@ void open(GameController &g, const plasma::Vector<3, int> &address) {
     panel.open = true; panel.address = address; panel.spot = o->position; panel.player = g.m_player->m_id;
     panel.seed = g.m_world.getSeed(); panel.openedAt = GetTickCount64();
     if (g.m_craftingNode) g.m_craftingNode->setVisible(false);
+    // A traveler can open a kettle before ever visiting the crafting tab.
+    g.updateFormulas();
     readBag(g);
 }
 void close() { panel.open = false; }

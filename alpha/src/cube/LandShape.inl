@@ -202,6 +202,9 @@ inline plasma::Vector<3, unsigned char> ground(World &w, const wollay::Land &lan
             if (t < .2f) leaf = lerp(leaf, V(220.f, 232.f, 250.f), std::clamp((.2f - t) / .1f, 0.f, 1.f));
             break;
         }
+        const auto &look=wollay::wildLook(land.mixWild[0]);
+        if(look.kind!=wollay::NoWildBiome)
+            for(int k=0;k<3;++k)leaf[k]=.55f*wollay::wildChannel(look.shade,k)+.45f*wollay::wildChannel(look.tips,k);
         const float share = land.biome == wollay::Savanna ? .15f : land.biome == wollay::DeadLands ? .1f : .5f;
         out = lerp(out, leaf, std::clamp(c.wood, 0.f, 1.f) * share);
     }

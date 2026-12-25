@@ -263,7 +263,7 @@ void Plan::ley(int x,int y,int sign) {
     }
 }
 void Plan::dragonWall() {
-    // Look over parapets into the converging High Wall and the nearer
+    // Look over parapets into the converging Rookwall and the nearer
     // cathedral. Each terrace backs onto a lower route plus its skyline.
     for(int j=0;j<8;++j) {
         int u=j==1?-184:-271+j*55,v=j==1?342:328-j*9;
@@ -286,7 +286,7 @@ void Plan::dragonWall() {
     monument(148,70,21,84,2);
     monument(106,-43,16,52,1);monument(201,-11,23,78,1);
     curtain();
-    vordtHall();
+    tundraHall();
     for(int s:{-1,1}) {
         monument(s*56,-124,s<0?14:17,s<0?61:96,s<0?0:1);
         monument(s*55,-228,s<0?17:15,s<0?104:74,s<0?1:2);

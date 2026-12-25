@@ -51,7 +51,7 @@ static void tintSquare(Block &block, const Land &land, int x, int y, int z)
 // little, so two countries of one kind do not look alike. Ordinary country keeps Alpha's own
 // grass and adds only gentle drifts to its snow, sand and bare rock.
 struct Ground { float c[3]; int type; };
-static Ground groundOf(Biome biome, unsigned scheme, int x, int y, int z, const Block &alpha)
+static Ground groundOf(Biome biome, WildForm habitat, unsigned scheme, int x, int y, int z, const Block &alpha)
 {
     using biome_country::valueNoise;
     auto clamp01=[](float v){return v<0.f?0.f:v>1.f?1.f:v;};
@@ -66,6 +66,26 @@ static Ground groundOf(Biome biome, unsigned scheme, int x, int y, int z, const 
     const int turn=int(scheme%3u);
     const float hue[3]={float(int((scheme>>3)%13)-6),float(int((scheme>>7)%13)-6),float(int((scheme>>11)%13)-6)};
     float t[3]={0,0,0};
+    // Leave the original material intact for footsteps, ground plants and
+    // gathering. Large fields of snow-veiled heather or rust-coloured needles
+    // are broken up by patches of exposed stone and fine grain.
+    if(habitat!=WildForm::None) {
+        const auto &look=wildLook(habitat);
+        if(look.kind==Frostbloom) {
+            const float violet[3]={143,136,180},drift[3]={208,231,240},moss[3]={96,166,166};
+            const float ice=clamp01(slow*.86f+lift*.62f+(g.type==BlockSnow?.16f:0.f));
+            mix3(violet,drift,moss,ice,patch*(1.f-lift)*.76f,t);
+        } else {
+            const float heath[3]={164,97,52},fern[3]={99,112,64},rock[3]={74,67,77};
+            mix3(heath,fern,rock,slow,clamp01(.28f*lift+patch*.68f+(g.type==BlockRock?.36f:0.f)),t);
+        }
+        const float cover=clamp01(float(z-3)*.16f)*(g.type==BlockSand?.32f:.72f);
+        for(int k=0;k<3;++k) {
+            const float mixed=.63f*t[k]+.37f*wildChannel(look.turf,k);
+            g.c[k]+=(mixed+hue[k]+grain-g.c[k])*cover;
+        }
+        return g;
+    }
     switch(biome) {
     case Savanna: {
         const float straw[3]={207,172,55},olive[3]={150,148,62},pale[3]={226,204,124},dust[3]={172,128,70};
@@ -126,7 +146,7 @@ void tintSurface(Block &block, const Land &land, int x, int y, int z, float fire
     int type = block.type & BlockTypeMask;
     for (int i = 0; i < land.mixCount; ++i) {
         if (w[i] <= 0.f) continue;
-        const Ground g = groundOf(land.mixBiome[i], land.mixKey[i], x, y, z, block);
+        const Ground g = groundOf(land.mixBiome[i], land.mixWild[i], land.mixKey[i], x, y, z, block);
         for (int k = 0; k < 3; ++k) c[k] += g.c[k] * w[i];
         if (i == 0) type = g.type;
     }

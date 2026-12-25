@@ -28,9 +28,8 @@ static Sprite *objectModel(IDirect3DDevice9 *device,Relic id) {
     };
     #include "VigilGoodsArt.inl"
     switch(id) {
-    #include "VigilHearth.inl"
-    case Relic::Estus:case Relic::EmptyFlask:case Relic::Ashen: {
-        const bool frost=id==Relic::Ashen,empty=id==Relic::EmptyFlask;
+    case Relic::Cordial:case Relic::EmptyFlask:case Relic::Azure: {
+        const bool frost=id==Relic::Azure,empty=id==Relic::EmptyFlask;
         const unsigned amber=empty?0x64563e:frost?0x317bde:0xff8b10;
         const unsigned glint=empty?0x857862:frost?0x91efff:0xffe337;
         constexpr int r[]={4,5,6,7,7,7,7,7,6,6,5,4,3,3,3,4,4,3,3,3};
@@ -125,7 +124,7 @@ static Sprite *objectModel(IDirect3DDevice9 *device,Relic id) {
         m.block(-1,-1,-10,1,1,1,metal);m.block(-2,-1,0,2,1,1,brass);
         m.block(2,0,-9,5+n,1,-8,metal);m.block(2,0,-6,4-n,1,-5,metal);break;
     }
-    case Relic::Watchers:case Relic::Aldrich:case Relic::Yhorm:case Relic::Princes:case Relic::Ash: {
+    case Relic::Watchers:case Relic::Orra:case Relic::Brann:case Relic::Princes:case Relic::Ash: {
         if(id==Relic::Ash) {
             for(int z=-8;z<-4;++z)band(z,7-(z+8),z==-6?0x935036:coal);
             break;
@@ -174,10 +173,7 @@ static Sprite *objectModel(IDirect3DDevice9 *device,Relic id) {
 }
 Sprite *supplySprite(IDirect3DDevice9 *device,int n){return objectModel(device,objectId(n));}
 Sprite *model(GameController &g,Relic id) {return objectModel(g.m_device,id);}
-Sprite *heldEmber(Sprite *source) {
-    return drawingCampaign&&endingMs>0&&source?objectModel(source->m_device,Relic::Wisp):nullptr;
-}
-Sprite *heldEstus(Sprite *ordinary,bool ashen) {
-    return drawingCampaign&&ordinary?objectModel(ordinary->m_device,ashen?Relic::Ashen:Relic::Estus):ordinary;
+Sprite *heldCordial(Sprite *ordinary,bool azure) {
+    return drawingCampaign&&ordinary?objectModel(ordinary->m_device,azure?Relic::Azure:Relic::Cordial):ordinary;
 }
 }

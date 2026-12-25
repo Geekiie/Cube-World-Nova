@@ -175,7 +175,7 @@ void stockTrade(World &w,Spawn &s,int trade,int tierValue,int landValue,bool col
     case Herbalist:
         shelf.goods(C,ConsumableGinsengSoup,0,shelf.pile(2),shelf.level);
         shelf.goods(C,ConsumableLifePotion,0,shelf.pile(2),shelf.level);
-        shelf.lesson(C,ConsumableGinsengSoup);
+        shelf.goods(M,MaterialItemGinsengRoot,0,1);
         if(cold || tier>=TownTier)shelf.lesson(C,ConsumableVigorTonic);
         if(land==Swamp || land==Mushroom)shelf.goods(C,ConsumableGlowcapBroth,0,shelf.pile(1),shelf.level);
         // 2.2.39: the land's own camp tea (TravelCamp.h; the regions of TravelCamp.cpp teaRegion).
@@ -278,10 +278,10 @@ void stockTrade(World &w,Spawn &s,int trade,int tierValue,int landValue,bool col
         shelf.goods(C,local[land],0,shelf.pile(1),shelf.level);
         if(cold)shelf.goods(C,ConsumableSnowBerryMash,0,shelf.pile(1),shelf.level);
         if(tier>=TownTier)shelf.goods(C,land==Savanna || (shelf.next()&1u)?ConsumableSavannaHash:ConsumableMushroomSpit,0,1,shelf.level);
-        // The cook's written lessons (RecipeLore.h): the hash in a town, the glowcap broth in a city
-        // or under the mushroom caps.
-        if(tier>=TownTier)shelf.lesson(C,ConsumableSavannaHash);
-        if(tier>=CityTier || land==Mushroom)shelf.lesson(C,ConsumableGlowcapBroth);
+        // Sell ingredients for the local dishes. Holding a complete batch
+        // teaches the dish and preserves it in the traveler's cookbook.
+        if(tier>=TownTier)shelf.goods(M,MaterialItemOnionSlice,0,1);
+        if(tier>=CityTier || land==Mushroom)shelf.goods(M,MaterialItemShimmerMushroom,0,1);
         break;
     }
     case StockStable: {

@@ -23,7 +23,7 @@ struct Flock {
     double x=0,y=0;
     float ground=0,height=60,heading=0,turn=0,speed=6,age=0;
     bool groundKnown=false;
-    int kind=0,count=0;
+    int kind=0,count=0,formation=0;
     bool circling=false; float change=30;
     Bird birds[7];
 };
@@ -33,7 +33,7 @@ struct Sky {
     long long tick=0;
     unsigned seed=0x9E3779B9u;
     float next=4;
-    unsigned world=0; bool menu=false;
+    unsigned world=0,lastPassage=0; bool menu=false;
 };
 inline Sky &sky() { static Sky s; return s; }
 inline float roll(Sky &s) { // 0..1
@@ -53,6 +53,31 @@ inline bool top(World &w,int x,int y,int &z,int &type) {
 }
 inline double blocks(const Fixed &f) { return double(f.raw)/65536.0; }
 inline void where(const Flock &f,const Bird &b,double out[3]) {
+    if(f.formation) {
+        // The closest country sees pairs following a lead bird. Longer
+        // journeys can turn up a slant, a streamer, two wings or a braid.
+        const int i=int(&b-f.birds);
+        const float side=(i%2==1?1.f:-1.f),rank=float((i+1)/2);
+        float along=-3.4f*rank, across=side*rank*3.1f;
+        float rise=1.5f*std::sin(f.age*.84f-i*.4f);
+        switch(f.formation) {
+        case 2: along=-2.6f*i; across=2.5f*(i-2); break;
+        case 3: along=-3.4f*i; across=5.f*std::sin(.65f*f.age-i*.7f); break;
+        case 4: across=side*(2.f+rank*(2.f+1.4f*std::cos(f.age*.7f))); break;
+        case 5: {
+            const float wave=f.age*.52f-rank*.62f;
+            along=-4.6f*rank;
+            across=i?side*6.f*std::cos(wave):0.f;
+            rise+=i?side*3.5f*std::sin(wave):0.f;
+            break;
+        }
+        }
+        const float dx=std::cos(f.heading),dy=std::sin(f.heading);
+        out[0]=f.x+double(dx*along-dy*across);
+        out[1]=f.y+double(dy*along+dx*across);
+        out[2]=double(f.ground+f.height+rise+.4f*std::sin(f.age+b.phase));
+        return;
+    }
     const float t=f.age*b.rate;
     out[0]=f.x+double(std::cos(t+b.phase)*b.radius);
     out[1]=f.y+double(std::sin(t*.83f+b.phase2)*b.radius*.8f);
@@ -78,6 +103,29 @@ inline void launch(Sky &s,Flock &f,double cx,double cy,bool menu) {
         b.radius=between(s,4,13); b.rate=between(s,.35f,.7f)*(roll(s)<.5f?-1.f:1.f); b.flap=between(s,12,17);
     }
 }
+// Use a normal flock slot and the same height tracking as local songbirds.
+// The crossing is a visual event only, without a creature or simulation tick.
+inline void passage(const World &w,Sky &s,Flock &f,double cx,double cy) {
+    if(!w.m_livingGeography || w.m_marketTerritories<7)return;
+    const auto flight=crown_trail::passage(unsigned(w.m_generationSeed),int(cx),int(cy),w.m_day,w.m_time);
+    if(!flight.formation || flight.window==s.lastPassage)return;
+    s.lastPassage=flight.window;
+    f.formation=flight.formation;
+    f.heading=float(crown_trail::heading(int(cx),int(cy)));
+    const double dx=std::cos(f.heading),dy=std::sin(f.heading);
+    const double beside=(roll(s)<.5f?-1.:1.)*between(s,24,48);
+    f.x=cx-155.*dx-beside*dy;
+    f.y=cy-155.*dy+beside*dx;
+    f.speed=between(s,7,10);
+    f.height=between(s,30,45);
+    f.kind=0;
+    f.count=flight.count;
+    for(int i=0;i<f.count;++i) {
+        f.birds[i].phase=between(s,0,6.2831853f);
+        f.birds[i].phase2=between(s,0,6.2831853f);
+        f.birds[i].flap=between(s,16,21);
+    }
+}
 inline void step(GameController &g,Sky &s,float dt,double cx,double cy,bool menu,bool day) {
     World &w=g.m_world;
     int living=0;
@@ -88,14 +136,14 @@ inline void step(GameController &g,Sky &s,float dt,double cx,double cy,bool menu
         ++living;
         f.age+=dt;
         f.change-=dt;
-        if(f.change<=0) {
+        if(!f.formation && f.change<=0) {
             // A flock only settles to circle by day, over land the zone holds.
             f.circling=!f.circling && day && f.groundKnown && away<(menu?150.f:120.f);
             f.change=f.circling?between(s,28,50):between(s,25,60);
         }
         if(!day)f.circling=false;
         f.turn+=between(s,-.5f,.5f)*dt; f.turn=std::clamp(f.turn,-.18f,.18f);
-        float turn=f.turn;
+        float turn=f.formation?0.f:f.turn;
         if(menu && away>150.f) { // the title's flocks stay about the lookout
             const float home=std::atan2(-dy,-dx);
             float d=home-f.heading; while(d>3.14159265f)d-=6.2831853f; while(d<-3.14159265f)d+=6.2831853f;
@@ -153,7 +201,11 @@ inline void step(GameController &g,Sky &s,float dt,double cx,double cy,bool menu
     s.next-=dt;
     const int wanted=menu?3:2;
     if(day && living<wanted && s.next<=0) {
-        for(Flock &f:s.flocks) if(!f.alive) { launch(s,f,cx,cy,menu); break; }
+        for(Flock &f:s.flocks) if(!f.alive) {
+            launch(s,f,cx,cy,menu);
+            if(!menu)passage(w,s,f,cx,cy);
+            break;
+        }
         s.next=menu?between(s,3,10):between(s,15,50);
     }
 }
@@ -172,6 +224,7 @@ inline void draw(GameController &g,const Matrix &view) {
     s.tick=tick;
     if(s.world!=unsigned(w.m_generationSeed) || s.menu!=menu || dt>3.f) { // another world, or a long pause
         for(Flock &f:s.flocks)f.alive=false;
+        if(s.world!=unsigned(w.m_generationSeed) || s.menu!=menu)s.lastPassage=0;
         s.world=unsigned(w.m_generationSeed); s.menu=menu; s.next=menu?1.5f:between(s,6,20); dt=0;
     }
     dt=(std::min)(dt,.1f);
@@ -186,8 +239,8 @@ inline void draw(GameController &g,const Matrix &view) {
         if(!f.alive)continue;
         const int sprite=f.kind==1?crow:gull;
         // A gull, a crow, and a brown songbird in the gull's shape.
-        const Color feather=f.kind==0?Color(1.f,1.f,1.f,1.f):f.kind==1?Color(.5f,.5f,.56f,1.f):Color(.62f,.47f,.33f,1.f);
-        const float size=f.kind==2?.75f:1.f;
+        const Color feather=f.formation?Color(.28f,.39f,.51f,1.f):f.kind==0?Color(1.f,1.f,1.f,1.f):f.kind==1?Color(.5f,.5f,.56f,1.f):Color(.62f,.47f,.33f,1.f);
+        const float size=f.formation?.91f:f.kind==2?.75f:1.f;
         for(int i=0;i<f.count;++i) {
             Bird &b=f.birds[i];
             double fly[3]; where(f,b,fly);
@@ -228,7 +281,11 @@ inline void draw(GameController &g,const Matrix &view) {
             const float span=.52f*n*(std::min)(1.f,e*4.f);
             form.part(sprite,-.1f*n,.04f*n,.2f*n,span,.26f*n,.05f*n,feather,-angle,0,1.f,.5f);
             form.part(sprite,.1f*n,.04f*n,.2f*n,span,.26f*n,.05f*n,feather,angle,0,0.f,.5f);
-            if(apart<90.f*90.f)form.part(sprite,0,-.4f*n,.16f*n,.18f*n,.26f*n,.05f*n,feather); // the tail
+            if(f.formation && apart<90.f*90.f) {
+                form.part(sprite,0,.16f*n,.08f*n,.21f*n,.21f*n,.12f*n,Color(.88f,.57f,.24f,1.f));
+                for(int side:{-1,1})
+                    form.part(sprite,side*.11f*n,-.42f*n,.16f*n,.08f*n,.4f*n,.05f*n,feather);
+            } else if(apart<90.f*90.f)form.part(sprite,0,-.4f*n,.16f*n,.18f*n,.26f*n,.05f*n,feather); // the tail
         }
     }
     g.m_shader->setMaterialColor(Color(1.f,1.f,1.f,1.f));

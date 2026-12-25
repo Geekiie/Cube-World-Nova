@@ -23,7 +23,7 @@ void Plan::undercourt() {
     // A central puddle, broken tomb flags, two recessed crypt walls, tree
     // roots trailing from the rim, and lines of offerings round the pit.
     // No interior flags on these voxels. They must be visible from the lip.
-    constexpr int bottom=-GreatwoodDrop;
+    constexpr int bottom=-OrchardDrop;
     auto write=[&](int x,int y,int h,Block block) {
         auto &f=zone.m_fields[x+128+(y+128)*256];
         const int idx=h+site.z-f.m_baseZ;
@@ -85,7 +85,7 @@ void Plan::undercourt() {
                 write(u,y,h,tint(n%2?0x39282c:0x533d3c,h%4,BlockTree));
         }
     }
-    for(int step=0;step<GreatwoodDrop;step+=6) {
+    for(int step=0;step<OrchardDrop;step+=6) {
         int y=-61+step,x=step%12?37:45;
         for(int n=0;n<5;++n)write(x,y,bottom+step+n,tint(n==3?brass:oak,0,BlockBuilding));
         light(x==37?38:44,y,bottom+step+3);

@@ -1,6 +1,7 @@
 #include <thread>
 #include "cube/SurfaceShrines.h"
 #include "cube/VigilRuntime.h"
+#include "cube/WickRuntime.h"
 #include "cube/SmithStock.h"
 #include "cube/CavernWorksites.h"
 #include "cube/HouseDoors.h"
@@ -47,6 +48,7 @@
 #include "cube/WollayFauna.h"
 #include "cube/WanderingBands.h"
 #include "cube/NightRoster.h"
+#include "cube/FrontierEncounters.h"
 #include "cube/FoeSpawns.h" // 2.2.222: the drawn creature range (refreshZonePopulation)
 #include "cube/LateSpawns.h" // patch 723: the works' people and stock outlive the refresh
 #include "cube/FoeRest.h"   // 2.2.222: a sealed rest survives the dawn's rebuild
@@ -536,8 +538,8 @@ float World::surveyedTerrainHeight(int x, int y, Zone *zone, float *wildRelief)
 float World::terrainProfile(int x,int y,Zone *zone,float *wildRelief,bool sampleGorge)
 // Broad hill and detail noise frequencies.
 {
-    if (vigil::active(*this)) {
-        const float floor = float(vigil::ground(x,y)-1);
+    if (wick::standalone()) {
+        const float floor = float(wick::ground(x,y)-1);
         if (wildRelief) *wildRelief = floor;
         return floor;
     }
@@ -694,7 +696,12 @@ float World::terrainProfile(int x,int y,Zone *zone,float *wildRelief,bool sample
         }
         if (calm > 0.f) {
             NOVA_GEN_SPAN(DRelief);
-            height += calm * relief::lift(m_generationSeed, x, y, height, country.biome, country.edge);
+            // Never move a city, its surveyed Crown seat or a landmark
+            // because country artwork changed in the next unvisited region.
+            auto habitat=country.mixWild[0];
+            if(!square || (square->kind!=Region::Record::SceneryForest && square->kind!=Region::Record::SceneryNone))
+                habitat=wollay::WildForm::None;
+            height += calm * relief::lift(m_generationSeed, x, y, height, country.biome, country.edge, habitat);
         }
     }
 
@@ -3742,7 +3749,8 @@ void folkAbroad(const World &w, Spawn &s, const Creature::Appearance &bare)
 // players' level range; days is added to the zone's m_populationDays.
 void World::populateZone(Zone *zone, int days)
 {
-    if (vigil::active(*this)) return;
+    if (wick::standalone() || (zone && ((m_vigil && vigil::district(zone->m_position[0],zone->m_position[1])>=0) ||
+                                         (m_wick && wick::district(zone->m_position[0],zone->m_position[1])>=0)))) return;
     Region::Cell *cell = getCell(zone->m_position[0], zone->m_position[1]);
     if (!cell || cell->kind)
         return;
@@ -3965,12 +3973,12 @@ World::RegionRecord *World::generateRegionRecord(int x, int y)
     if (m_regionRecords[x][y])
         // Region RNG seed mixes the region coordinates with multiplier 3 and salt 4234.
         return m_regionRecords[x][y];
-    if (vigil::active(*this)) {
+    if (wick::standalone()) {
         auto *r=new RegionRecord{};
         r->seed=y*RegionsPerWorld+x+m_generationSeed;
         r->column={x*BlocksPerRegion+BlocksPerRegion/2,y*BlocksPerRegion+BlocksPerRegion/2};
         r->humidity=.47f;r->temperature=.49f;
-        r->height=vigil::ground(r->column[0],r->column[1])-1;
+        r->height=wick::ground(r->column[0],r->column[1])-1;
         m_regionRecords[x][y]=r;
         return r;
     }
@@ -4062,8 +4070,9 @@ enum {
 // destructible type 8 blocks; interior blocks are kept. Foliage of kind 4 trees now and then drops
 // a hanging vine below a block.
 void World::growFoliage(int x, int y, int z, float radius, float height, plasma::Vector<3, float> color,
-                        plasma::Vector<3, float> lightColor, int kind, Zone *zone)
+                        plasma::Vector<3, float> lightColor, int kind, Zone *zone, wollay::WildForm habitat)
 {
+    const auto &look=wollay::wildLook(habitat);
     double centerX = x + 0.5;
     double centerY = y + 0.5;
     double centerZ = z + 0.5;
@@ -4076,6 +4085,16 @@ void World::growFoliage(int x, int y, int z, float radius, float height, plasma:
                                  noise(i * 0.1 + seedX, j * 0.1 + seedY) * 0.3f);
             double across = ((j - centerY) / radius) * ((j - centerY) / radius) +
                             ((i - centerX) / radius) * ((i - centerX) / radius);
+            // At a forest edge, low pendant clusters alternate with broad
+            // sprays of spring flowers. Leave the native vine draw count alone.
+            const unsigned patch=habitat==wollay::WildForm::None?0u:
+                wollay::landHash(unsigned(seedX),i/3,j/3);
+            if(kind!=4) {
+                if(look.kind==wollay::Frostbloom)
+                    bump+=float(across)*(look.form==wollay::Aspect::Basin?.64f:.30f);
+                else if(look.kind==wollay::Emberpine)
+                    bump-=float(across)*.38f;
+            }
             // Tree shape profile: Foliage vertical aspect ratio.
             for (int k = (int)(centerZ + height + 1.0); k >= centerZ - height - 1.0; k--) {
                 double up = (k - centerZ) / height * 1.8f + bump;
@@ -4089,6 +4108,8 @@ void World::growFoliage(int x, int y, int z, float radius, float height, plasma:
                 else if (shade > 1.0f)
                     shade = 1.0f;
                 plasma::Vector<3, float> leaf = color * (1.0f - shade) + lightColor * shade;
+                if((patch&7u)==3u && shade>.56f && up*up+across>.55)
+                    for(int c=0;c<3;++c)leaf[c]=leaf[c]*.20f+wollay::wildChannel(look.bloom,c)*.8f;
                 for (int c = 0; c < 3; c++) {
                     if (leaf[c] < 0.0f)
                         leaf[c] = 0.0f;
@@ -4189,7 +4210,7 @@ enum {
 // their target race. The mission goes to the clients in updates.
 void World::generateMission(int x, int y, ServerUpdates *updates)
 {
-    if (vigil::active(*this)) return;
+    if (wick::standalone()) return;
     if (m_name.empty())
         return;
 
@@ -4341,7 +4362,8 @@ enum {
 // armour piece of its rarity or better; any other zone is populated afresh.
 void World::refreshZonePopulation(Zone *zone)
 {
-    if (vigil::active(*this)) return;
+    if (wick::standalone() || (zone && ((m_vigil && vigil::district(zone->m_position[0],zone->m_position[1])>=0) ||
+                                         (m_wick && wick::district(zone->m_position[0],zone->m_position[1])>=0)))) return;
     if (m_name.empty())
         return;
     // Patch 723: a town's works, people and stock and the other late fixed spawns are not the bands'; they
@@ -4510,7 +4532,7 @@ enum {
 // is brought up to date.
 void World::populateRegion(int x, int y, ServerUpdates *updates)
 {
-    if (vigil::active(*this)) return;
+    if (wick::standalone()) return;
     if (m_client || m_name.empty())
         return;
     Region *region = m_regions[x][y];
@@ -4754,7 +4776,7 @@ Region *World::generateRegion(int x, int y)
             generateRegionRecord(x + i, y + j);
     srand(m_generationSeed + y * RegionsPerWorld + x);
     Region *region = new Region;
-    if (vigil::active(*this)) {
+    if (wick::standalone()) {
         // No procedural towns, lairs, missions or wandering refresh over authored spawns.
         region->m_populated = true;
         for (int i=0; i<8; ++i) for (int j=0; j<8; ++j) {
@@ -4762,20 +4784,18 @@ Region *World::generateRegion(int x, int y)
             const int bx=(x*8+i)*BlocksPerSceneryRecord + BlocksPerSceneryRecord/2;
             const int by=(y*8+j)*BlocksPerSceneryRecord + BlocksPerSceneryRecord/2;
             r.center={Fixed(bx),Fixed(by)};
-            r.height=float(vigil::ground(bx,by)-1);
+            r.height=float(wick::ground(bx,by)-1);
             r.radius=1.f;
         }
-        for (const auto &site : vigil::sites) {
-            for(int u=-1;u<=1;++u)for(int v=-1;v<=1;++v) {
-                const int zx=site.x()/256+u,zy=site.y()/256+v;
-                if (zx/64==x && zy/64==y) region->m_cells[(zx%64)*64+zy%64].level=site.level;
-            }
+        for(const auto &site:wick::sites) {
+            const int zx=site.x()/256,zy=site.y()/256;
+            if(zx/64==x && zy/64==y)region->m_cells[(zx%64)*64+zy%64].level=site.level;
         }
 #ifndef CUBE_SERVER
         constexpr int side=country_view::regionSide;
         region->m_countryRidges.resize(side*side);
         for(int j=0;j<side;++j) for(int i=0;i<side;++i)
-            region->m_countryRidges[i+side*j]=short(vigil::ground(x*BlocksPerRegion+128*i,y*BlocksPerRegion+128*j)-1);
+            region->m_countryRidges[i+side*j]=short(wick::ground(x*BlocksPerRegion+128*i,y*BlocksPerRegion+128*j)-1);
 #endif
         m_regions[x][y] = region;
         return region;
@@ -5901,7 +5921,8 @@ enum {
 // zero, two and four, a conifer for one, leaning leaves for three, palm fronds for five and roots
 // and branches for six. Colors follow temperature, cold trees get snow, and some produce fruit
 // plants.
-void World::buildTree(int x, int y, int z, int radius, int height, int kind, Zone *zone)
+void World::buildTree(int x, int y, int z, int radius, int height, int kind, Zone *zone,
+                      wollay::WildForm habitat)
 {
     NOVA_GEN_SPAN(DTrees);
     float size = (float)radius;
@@ -6005,6 +6026,24 @@ void World::buildTree(int x, int y, int z, int radius, int height, int kind, Zon
         // Snow-covered trunk base color palette (120,120,80).
         leavesLight = snowColor(x, y) * snow + leavesLight * rest;
         trunkFoot = plasma::Vector<3, float>(120.0f, 120.0f, 80.0f) * snow + trunkFoot * rest;
+    }
+
+    // Use the native root, branch and emitter builder, with pigment from
+    // this particular grove. No extra draws from the zone's random stream.
+    const auto &look=wollay::wildLook(habitat);
+    plasma::Vector<3,float> bloom;
+    if(look.kind!=wollay::NoWildBiome) {
+        const auto h=wollay::landHash(0x72756e65u,x/36,y/36);
+        const float wash=(h%13)*.011f;
+        for(int k=0;k<3;++k) {
+            bloom[k]=wollay::wildChannel(look.bloom,k);
+            const float wood=wollay::wildChannel(look.bark,k);
+            const float tips=wollay::wildChannel(look.tips,k);
+            trunkFoot[k]=wood*(.79f+wash);
+            trunkTop[k]=wood*.74f+tips*.26f;
+            leaves[k]=wollay::wildChannel(look.shade,k)*(1.f-wash)+tips*wash;
+            leavesLight[k]=tips*(1.f-wash)+bloom[k]*wash;
+        }
     }
 
     // A leaning trunk's top stays inside the zone.
@@ -6254,7 +6293,7 @@ void World::buildTree(int x, int y, int z, int radius, int height, int kind, Zon
                     center[0] = Fixed(zone->m_position[0] * BlocksPerZone + BlocksPerZone - blob - 2.0f);
                 if (center[1] + extent + Fixed(1) >= Fixed(zone->m_position[1] * BlocksPerZone + BlocksPerZone))
                     center[1] = Fixed(zone->m_position[1] * BlocksPerZone + BlocksPerZone - blob - 2.0f);
-                growFoliage((int)center[0], (int)center[1], (int)center[2], blob, inner, leaves, leavesLight, 5, zone);
+                growFoliage((int)center[0], (int)center[1], (int)center[2], blob, inner, leaves, leavesLight, 5, zone, habitat);
                 if (emitLeaves) {
                     Zone::Plant leafEmitter;
                     leafEmitter.type = PlantLeafEmitter;
@@ -6271,7 +6310,7 @@ void World::buildTree(int x, int y, int z, int radius, int height, int kind, Zon
         float start = (float)(rand() * 6.283185307179586 / double(RAND_MAX));
         float density = rand() * 0.8f / float(RAND_MAX) + 0.6f;
         float crown = (float)((rand() * 1.25f / float(RAND_MAX) + 2.0) * footRadius);
-        growFoliage((int)centerX, (int)centerY, z + height, crown, crown * density, leaves, leavesLight, kind, zone);
+        growFoliage((int)centerX, (int)centerY, z + height, crown, crown * density, leaves, leavesLight, kind, zone, habitat);
         double footY = toBlocks(centerY);
         double footX = toBlocks(centerX);
         float reach = footRadius * 0.75f;
@@ -6313,7 +6352,7 @@ void World::buildTree(int x, int y, int z, int radius, int height, int kind, Zon
                 point[2] += density * size * 0.5f;
             float lift = density * size * 0.25f;
             growFoliage((int)point[0], (int)point[1], (int)(lift + point[2]), size, density * size, leaves, leavesLight,
-                        kind, zone);
+                        kind, zone, habitat);
             if (emitLeaves) {
                 Zone::Plant leafEmitter;
                 leafEmitter.type = PlantLeafEmitter;
@@ -6394,6 +6433,15 @@ void World::buildTree(int x, int y, int z, int radius, int height, int kind, Zon
         // Tree shape profile: Conifer droop, disc sampling, layer angle step and crown height fraction.
         float spread = (float)radius;
         float droop = -radius * 0.3f;
+        if(look.kind!=wollay::NoWildBiome) {
+            needles=leaves;
+            tips=leavesLight;
+            // Rime curls down over the next whorl. In the pine hills each
+            // tier turns upwards, revealing the dark underside of the bough.
+            droop=radius*(look.kind==wollay::Frostbloom?-.49f:.14f);
+            if(look.form==wollay::Aspect::Basin)droop-=radius*.14f;
+            if(look.form==wollay::Aspect::Crags)spread*=.74f;
+        }
         int segments = height / 3;
         for (int layer = 0; layer < 30; layer++) {
             angle = (float)(angle + 0.9424778335276408);
@@ -6401,6 +6449,10 @@ void World::buildTree(int x, int y, int z, int radius, int height, int kind, Zon
             float c = cos(angle) * spread;
             float s = sin(angle) * spread;
             float out = (1.0f - along) * 2.0f;
+            if(look.kind!=wollay::NoWildBiome) {
+                const int whorl=look.form==wollay::Aspect::Steps?6:4;
+                out*=1.f-.055f*(layer%whorl);
+            }
             double layerZ = along * height + z;
             double rimX = x + (double)(out * c);
             double rimY = y + (double)(out * s);
@@ -6412,12 +6464,17 @@ void World::buildTree(int x, int y, int z, int radius, int height, int kind, Zon
                 double px = t * rimX + u * (double)x;
                 double py = t * rimY + u * (double)y;
                 double pz = t * rimZ + u * layerZ;
-                if (temperature < 0.3f)
+                if(look.kind==wollay::Emberpine)pz-=radius*out*u*t*.69f;
+                if(look.kind==wollay::Frostbloom)pz+=radius*out*u*t*.46f;
+                const bool flowers=look.kind!=wollay::NoWildBiome && t>.83f &&
+                    (wollay::landHash(unsigned(layer),x,y)&3u)==1u;
+                if (temperature < 0.3f && !flowers)
                     fillCircle((int)px, (int)py, (int)(pz + 1.0), 2.0f,
                                Block(plasma::Vector<3, unsigned char>(snowColor(x, y)),
                                      BlockLeaves | (1 << BlockFlagDestructible)),
                                zone, true, false);
                 plasma::Vector<3, float> color = needles * u + tips * t;
+                if(flowers)color=bloom*.86f+tips*.14f;
                 fillCircle((int)px, (int)py, (int)pz, 2.0f,
                            Block(plasma::Vector<3, unsigned char>(color), BlockLeaves | (1 << BlockFlagDestructible)),
                            zone, true, false);
@@ -6872,6 +6929,7 @@ void shore_banks::grow(World &world,Zone &zone)
 #include "LooseGround.inl" // patch 770: nothing generated hangs in the air
 #include "CliffSteps.inl" // patch 725: sheer walls get a rim step, a ledge and a foot
 #include "RareElites.inl"
+#include "FrontierEncounters.inl"
 #include "CityQuarters.inl"
 #include "FoeDensity.inl" // 2.2.16: roaming wild groups (the player: the overworld "feels empty")
 float World::wildSurfaceAt(int wx,int wy)
@@ -6960,7 +7018,7 @@ std::string World::grandSeatWhy(int cx,int cy)
 
 void World::publishCrownGround()
 {
-    if (vigil::active(*this)) return;
+    if (wick::standalone()) return;
     if(!m_livingGeography || m_marketTerritories<7 || !shownWorld())return;
     // Seed-only inputs: every zone and every peer surveys the same Crown ground.
     const wollay::crownsurvey::SeedGround g=seedGroundOf(*this);
@@ -7085,11 +7143,20 @@ void World::generateZone(int x, int y)
     zone->m_position[1] = y;
     int baseY = y * 256;
     int baseX = x * 256;
-    if (vigil::active(*this)) {
+    const int district=m_vigil?vigil::district(x,y):-1;
+    const int valleySite=m_wick?wick::district(x,y):-1;
+    if (wick::standalone() || district>=0 || valleySite>=0) {
         zone->cell = region->m_cells[(x%64)*64+y%64];
-        vigil::landscape(*this,*zone);
+        if(wick::standalone() || valleySite>=0)wick::landscape(*this,*zone);
+        else vigil::landscape(*this,*zone);
         ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);
-        if (vigil::district(x,y)>=0) {
+        if(valleySite>=0) {
+            zone->cell.level=wick::siteLevel(valleySite);
+            wick::populate(*this,*zone);
+            wick::fixtures(*this,*zone);
+            zone->m_baseSpawnCount=int(zone->m_spawns.size());
+        } else if(district>=0) {
+            zone->cell.level=vigil::siteLevel(district);
             vigil::populate(*this,*zone);
             vigil::fixtures(*this,*zone);
             zone->m_baseSpawnCount = int(zone->m_spawns.size());
@@ -7098,10 +7165,23 @@ void World::generateZone(int x, int y)
         // Restore only after all object slots and spawn ids have their deterministic order.
         if (!m_client && !m_name.empty()) {
             std::stringstream key;
-            key << "nova/ash/terrain3/" << x << "_" << y;
+            key << (wick::standalone() || valleySite>=0?"nova/wick/terrain1/":"nova/ranges/terrain1/") << x << "_" << y;
             BytesIO changes;
-            if (m_database.read(key.str(),changes))
-                Serializer(&changes).loadZone(this,zone);
+            bool present=false;
+            if(m_database.readOptional(key.str(),changes,present)) {
+                // Only a validated original valley ledger can import the old
+                // shared key. Never overlay an ordinary world's native edits.
+                if(!present && wick::standalone() && m_wick && m_wick->legacy && m_wick->writable)
+                    present=m_database.read("zone"+std::to_string(x)+"_"+std::to_string(y),changes);
+                if(present)Serializer(&changes).loadZone(this,zone);
+            }
+            // Legacy object slots could include a removed tablet. Always
+            // derive doors from the ledger before a guest receives the zone.
+            if(valleySite>=0)for(auto &o:zone->m_objects) {
+                if(!wick::fixture(o.unused38))continue;
+                const int road=wick::slot(o.unused38)-wick::Gate;
+                if(unsigned(road)<wick::Roads)o.active=!(m_wick->record.gates&wick::bit(road));
+            }
         }
         // Sets the immutable object prefix required by host and guest zone receipts,
         // even on empty sea columns. Reserve camp slots before building cell pointers.
@@ -8566,7 +8646,14 @@ void World::generateZone(int x, int y)
                 kind = 3;
             // Revision 7: inside a country border belt the trees of both sides mingle.
             const auto treeLand = wollay::landAt(m_generationSeed, px, py,m_compactSettlements,m_livingGeography);
-            wollay::Biome biome = wollay::scatterBiome(treeLand, wollay::landHash(0x54524545u, px, py));
+            const unsigned treePick=wollay::landHash(0x54524545u,px,py);
+            wollay::Biome biome=wollay::scatterBiome(treeLand,treePick);
+            const auto habitat=(column->firelands>.4f || z<4 || kind==3)?wollay::WildForm::None:
+                treeLand.mixWild[wollay::scatterCountry(treeLand,treePick)];
+            if(wollay::wildLook(habitat).kind==wollay::Emberpine && (kind==0 || kind==5) && ((treePick>>11)&3u)) {
+                kind=1;
+                radius=(std::max)(1,(std::min)(radius,height/2));
+            }
             if (column->firelands > 0.4f || z < 4) biome = wollay::Native;
             if(m_livingGeography && shownWorld() && glade::at(m_generationSeed,px,py))continue;
             // Palm crowns lean as much as half their height. Use their entire
@@ -8597,7 +8684,7 @@ void World::generateZone(int x, int y)
                     loose_ground::Take take(*zone);
                     biomeTreeMade=wollay::placeBiomeTree(*this,*zone,biome,px,py,z,radius,height);
                     if (!biomeTreeMade)
-                        buildTree(px, py, z, radius < 1 ? 1 : radius, height, kind, zone);
+                        buildTree(px, py, z, radius < 1 ? 1 : radius, height, kind, zone, habitat);
                     if (!seatedGround || !take.clipped()) break;
                     int sx=0,sy=0,nz=0;
                     take.side(baseX,baseY,sx,sy);
@@ -10361,8 +10448,9 @@ void World::prepareArrival()
     // standing position is a different value and must retain sub-block precision.
     m_obstructedLegacyRoad=-1;
     m_arrivalPosition = plasma::Vector<3,Fixed>(m_spawnPoint);
-    if (vigil::active(*this)) {
-        m_arrivalPosition=vigil::grave();
+    if (wick::standalone()) {
+        const auto &start=wick::sites[0];
+        m_arrivalPosition={Fixed(start.x()-8)+.5f,Fixed(start.y()+56)+.5f,Fixed(start.z)};
         return;
     }
     if (m_name.empty()) return;
@@ -12167,7 +12255,29 @@ int World::randomCreatureRace(int x, int y, int z, bool humanoids, Zone *site)
     float humidity = blendedHumidity(x, y);
     float firelands = blendedFirelands(x, y);
     if (z >= 4 && !humanoids && firelands <= 0.4f) {
-        wollay::Biome biome = wollay::landAt(m_generationSeed,x,y,m_compactSettlements,m_livingGeography).biome;
+        const auto land=wollay::landAt(m_generationSeed,x,y,m_compactSettlements,m_livingGeography);
+        const auto biome=land.biome;
+        // Preserve some local wildlife and regional rarity. A small grove
+        // favours the same flock, including for a mission placed before the
+        // terrain streams. Aquatic and humanoid picks never use this branch.
+        const auto &look=wollay::wildLook(land.mixWild[0]);
+        if(look.kind!=wollay::NoWildBiome && firelands<=.1f &&
+           (wollay::landHash(land.country,x/48,y/48)&3u)!=0) {
+            static constexpr int flocks[][6]={
+                {RaceBunny,RaceSnowRunner,RaceSquirrel,RaceSnowRunner,RaceWolf,RaceOwl},
+                {RaceBunny,RaceRaccoon,RaceSnowRunner,RaceSquirrel,RaceOwl,RaceBarkBeetle},
+                {RaceSnowRunner,RaceBunny,RaceBunny,RaceWolf,RaceOwl,RacePolarGnoll},
+                {RaceSquirrel,RaceSnowRunner,RaceOwl,RaceBunny,RaceAlpaca,RaceWolf},
+                {RaceSnowRunner,RaceOwl,RaceWolf,RacePolarGnoll,RaceSnowGolem,RaceSkullBull},
+                {RaceBarkBeetle,RaceSquirrel,RacePorcupine,RaceCrow,RaceWolf,RaceFireBeetle},
+                {RaceBarkBeetle,RaceRaccoon,RaceSquirrel,RaceLeafRunner,RacePorcupine,RaceBumblebee},
+                {RacePorcupine,RaceBarkBeetle,RaceCrow,RaceFireBeetle,RaceRockling,RaceWolf},
+                {RaceCrow,RaceBarkBeetle,RaceFireBeetle,RaceSquirrel,RaceAlpaca,RaceBumblebee},
+                {RaceCrow,RaceFireBeetle,RaceRockling,RaceWolf,RaceEmberGolem,RacePorcupine}
+            };
+            static_assert(sizeof(flocks)/sizeof(*flocks)==unsigned(wollay::WildForm::Suncoal));
+            return rarity::pickRace(flocks[unsigned(land.mixWild[0])-1],6,unsigned(rand()));
+        }
         if (biome != wollay::Native && rand() % 4 != 0)
             return wollay::regionalAnimal(biome, (unsigned)rand());
     }
