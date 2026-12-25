@@ -78,7 +78,6 @@ bool converse(Record &r,int i,int k,int choice) {
 bool ritual(Record &r,int i) {
     const unsigned before=r.story;
     switch(i) {
-    case 0:r.story|=Drawn;break;
     case 7:r.story|=Chalice;break;
     case 13:if(before&Basin)r.story|=Vows;break;
     case 19:r.story|=Bell;break;

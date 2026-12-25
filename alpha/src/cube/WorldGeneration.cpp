@@ -1,7 +1,6 @@
 #include <thread>
 #include "cube/SurfaceShrines.h"
 #include "cube/VigilRuntime.h"
-#include "cube/WickRuntime.h"
 #include "cube/SmithStock.h"
 #include "cube/CavernWorksites.h"
 #include "cube/HouseDoors.h"
@@ -538,11 +537,6 @@ float World::surveyedTerrainHeight(int x, int y, Zone *zone, float *wildRelief)
 float World::terrainProfile(int x,int y,Zone *zone,float *wildRelief,bool sampleGorge)
 // Broad hill and detail noise frequencies.
 {
-    if (wick::standalone()) {
-        const float floor = float(wick::ground(x,y)-1);
-        if (wildRelief) *wildRelief = floor;
-        return floor;
-    }
     NOVA_GEN_SPAN(DTerrain);
     float hills1 = (noise(m_heightNoiseOffsets[0] + x * 0.0001, m_heightNoiseOffsets[1] + y * 0.0001) + 1.0f) * 0.5f;
     float hills2 = (noise(m_heightNoiseOffsets[2] + x * 0.0001, m_heightNoiseOffsets[3] + y * 0.0001) + 1.0f) * 0.5f;
@@ -3749,8 +3743,7 @@ void folkAbroad(const World &w, Spawn &s, const Creature::Appearance &bare)
 // players' level range; days is added to the zone's m_populationDays.
 void World::populateZone(Zone *zone, int days)
 {
-    if (wick::standalone() || (zone && ((m_vigil && vigil::district(zone->m_position[0],zone->m_position[1])>=0) ||
-                                         (m_wick && wick::district(zone->m_position[0],zone->m_position[1])>=0)))) return;
+    if (zone && m_vigil && vigil::district(zone->m_position[0],zone->m_position[1])>=0) return;
     Region::Cell *cell = getCell(zone->m_position[0], zone->m_position[1]);
     if (!cell || cell->kind)
         return;
@@ -3973,15 +3966,6 @@ World::RegionRecord *World::generateRegionRecord(int x, int y)
     if (m_regionRecords[x][y])
         // Region RNG seed mixes the region coordinates with multiplier 3 and salt 4234.
         return m_regionRecords[x][y];
-    if (wick::standalone()) {
-        auto *r=new RegionRecord{};
-        r->seed=y*RegionsPerWorld+x+m_generationSeed;
-        r->column={x*BlocksPerRegion+BlocksPerRegion/2,y*BlocksPerRegion+BlocksPerRegion/2};
-        r->humidity=.47f;r->temperature=.49f;
-        r->height=wick::ground(r->column[0],r->column[1])-1;
-        m_regionRecords[x][y]=r;
-        return r;
-    }
     srand(y * 1024 + m_generationSeed * 3 + x + 4234);
     RegionRecord *record = new RegionRecord;
     record->seed = y * 1024 + x + m_generationSeed;
@@ -4210,7 +4194,6 @@ enum {
 // their target race. The mission goes to the clients in updates.
 void World::generateMission(int x, int y, ServerUpdates *updates)
 {
-    if (wick::standalone()) return;
     if (m_name.empty())
         return;
 
@@ -4362,8 +4345,7 @@ enum {
 // armour piece of its rarity or better; any other zone is populated afresh.
 void World::refreshZonePopulation(Zone *zone)
 {
-    if (wick::standalone() || (zone && ((m_vigil && vigil::district(zone->m_position[0],zone->m_position[1])>=0) ||
-                                         (m_wick && wick::district(zone->m_position[0],zone->m_position[1])>=0)))) return;
+    if (zone && m_vigil && vigil::district(zone->m_position[0],zone->m_position[1])>=0) return;
     if (m_name.empty())
         return;
     // Patch 723: a town's works, people and stock and the other late fixed spawns are not the bands'; they
@@ -4532,7 +4514,6 @@ enum {
 // is brought up to date.
 void World::populateRegion(int x, int y, ServerUpdates *updates)
 {
-    if (wick::standalone()) return;
     if (m_client || m_name.empty())
         return;
     Region *region = m_regions[x][y];
@@ -4776,30 +4757,6 @@ Region *World::generateRegion(int x, int y)
             generateRegionRecord(x + i, y + j);
     srand(m_generationSeed + y * RegionsPerWorld + x);
     Region *region = new Region;
-    if (wick::standalone()) {
-        // No procedural towns, lairs, missions or wandering refresh over authored spawns.
-        region->m_populated = true;
-        for (int i=0; i<8; ++i) for (int j=0; j<8; ++j) {
-            auto &r = region->m_records[i*8+j];
-            const int bx=(x*8+i)*BlocksPerSceneryRecord + BlocksPerSceneryRecord/2;
-            const int by=(y*8+j)*BlocksPerSceneryRecord + BlocksPerSceneryRecord/2;
-            r.center={Fixed(bx),Fixed(by)};
-            r.height=float(wick::ground(bx,by)-1);
-            r.radius=1.f;
-        }
-        for(const auto &site:wick::sites) {
-            const int zx=site.x()/256,zy=site.y()/256;
-            if(zx/64==x && zy/64==y)region->m_cells[(zx%64)*64+zy%64].level=site.level;
-        }
-#ifndef CUBE_SERVER
-        constexpr int side=country_view::regionSide;
-        region->m_countryRidges.resize(side*side);
-        for(int j=0;j<side;++j) for(int i=0;i<side;++i)
-            region->m_countryRidges[i+side*j]=short(wick::ground(x*BlocksPerRegion+128*i,y*BlocksPerRegion+128*j)-1);
-#endif
-        m_regions[x][y] = region;
-        return region;
-    }
     region->m_level = regionLevel(x, y);
     region->m_rarity = ItemRarityWhite;
     if (region->m_level > RegionRarityLevelThreshold)
@@ -7018,7 +6975,6 @@ std::string World::grandSeatWhy(int cx,int cy)
 
 void World::publishCrownGround()
 {
-    if (wick::standalone()) return;
     if(!m_livingGeography || m_marketTerritories<7 || !shownWorld())return;
     // Seed-only inputs: every zone and every peer surveys the same Crown ground.
     const wollay::crownsurvey::SeedGround g=seedGroundOf(*this);
@@ -7144,43 +7100,23 @@ void World::generateZone(int x, int y)
     int baseY = y * 256;
     int baseX = x * 256;
     const int district=m_vigil?vigil::district(x,y):-1;
-    const int valleySite=m_wick?wick::district(x,y):-1;
-    if (wick::standalone() || district>=0 || valleySite>=0) {
+    if (district>=0) {
         zone->cell = region->m_cells[(x%64)*64+y%64];
-        if(wick::standalone() || valleySite>=0)wick::landscape(*this,*zone);
-        else vigil::landscape(*this,*zone);
+        vigil::landscape(*this,*zone);
         ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);
-        if(valleySite>=0) {
-            zone->cell.level=wick::siteLevel(valleySite);
-            wick::populate(*this,*zone);
-            wick::fixtures(*this,*zone);
-            zone->m_baseSpawnCount=int(zone->m_spawns.size());
-        } else if(district>=0) {
-            zone->cell.level=vigil::siteLevel(district);
-            vigil::populate(*this,*zone);
-            vigil::fixtures(*this,*zone);
-            zone->m_baseSpawnCount = int(zone->m_spawns.size());
-        }
+        zone->cell.level=vigil::siteLevel(district);
+        vigil::populate(*this,*zone);
+        vigil::fixtures(*this,*zone);
+        zone->m_baseSpawnCount = int(zone->m_spawns.size());
         ::cube::nova_perf::zoneMark(::cube::nova_perf::GenSpawns);
         // Restore only after all object slots and spawn ids have their deterministic order.
         if (!m_client && !m_name.empty()) {
             std::stringstream key;
-            key << (wick::standalone() || valleySite>=0?"nova/wick/terrain1/":"nova/ranges/terrain1/") << x << "_" << y;
+            key << "nova/ranges/terrain1/" << x << "_" << y;
             BytesIO changes;
             bool present=false;
             if(m_database.readOptional(key.str(),changes,present)) {
-                // Only a validated original valley ledger can import the old
-                // shared key. Never overlay an ordinary world's native edits.
-                if(!present && wick::standalone() && m_wick && m_wick->legacy && m_wick->writable)
-                    present=m_database.read("zone"+std::to_string(x)+"_"+std::to_string(y),changes);
                 if(present)Serializer(&changes).loadZone(this,zone);
-            }
-            // Legacy object slots could include a removed tablet. Always
-            // derive doors from the ledger before a guest receives the zone.
-            if(valleySite>=0)for(auto &o:zone->m_objects) {
-                if(!wick::fixture(o.unused38))continue;
-                const int road=wick::slot(o.unused38)-wick::Gate;
-                if(unsigned(road)<wick::Roads)o.active=!(m_wick->record.gates&wick::bit(road));
             }
         }
         // Sets the immutable object prefix required by host and guest zone receipts,
@@ -10448,11 +10384,6 @@ void World::prepareArrival()
     // standing position is a different value and must retain sub-block precision.
     m_obstructedLegacyRoad=-1;
     m_arrivalPosition = plasma::Vector<3,Fixed>(m_spawnPoint);
-    if (wick::standalone()) {
-        const auto &start=wick::sites[0];
-        m_arrivalPosition={Fixed(start.x()-8)+.5f,Fixed(start.y()+56)+.5f,Fixed(start.z)};
-        return;
-    }
     if (m_name.empty()) return;
     const int cx=int(m_spawnPoint[0]), cy=int(m_spawnPoint[1]);
     auto ensureField=[&](int x,int y) {

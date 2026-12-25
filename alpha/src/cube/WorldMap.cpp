@@ -343,7 +343,7 @@ bool WorldMap::seenOnChart(int x,int y){
     return (chartInk(zx,zy,wasVisited(zx,zy))&(1ull<<cell))!=0;
 }
 void WorldMap::surveyHorizon(Creature &traveler,float visible,const country_view::View *country) {
-    if(!m_world->m_livingGeography || wick::standalone())return;
+    if(!m_world->m_livingGeography)return;
     const auto eye=traveler.sightPosition();
     const int x=int(eye[0]),y=int(eye[1]),z=int(eye[2]);
     if(x<0 || y<0 || x>=BlocksPerWorld || y>=BlocksPerWorld)return;
@@ -806,12 +806,9 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     // the coarse shape of the entered regions (LandShape.inl); zoomed out, the entered
     // regions' coarse shape. Regions never entered and placeholder tiles are not drawn.
     const bool living=m_world->m_livingGeography;
-    // The authored districts have no undiscovered continent under them.
-    // Only chart real relief, never the blue out-of-bounds sea.
-    const bool authored=wick::standalone();
-    const auto shapes=living&&!authored?land_shape::current(*this):nullptr;
+    const auto shapes=living?land_shape::current(*this):nullptr;
     // The survey also covers the country around a panned chart's centre (LandShape.inl).
-    if(terrain && full && living && !authored && int(center[0])>=0 && int(center[1])>=0)
+    if(terrain && full && living && int(center[0])>=0 && int(center[1])>=0)
         land_shape::noteChart(*this,int(center[0])/256,int(center[1])/256);
     if(full && living && 0.35f<=zoom)
         radius=(std::min)(radius,(std::max)(2,int(std::ceil(9.f/zoom))+2));
@@ -888,10 +885,9 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
         piece.sprite->draw();
         m_shader->setMaterialColor(plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f));
     };
-    if(authored && full && zoom<.35f)radius=17;
     if (!terrain) {
         // Signs only (the underground chart draws its own ground).
-    } else if (living && !authored && 0.35f > zoom) {
+    } else if (living && 0.35f > zoom) {
         // Zoomed out: the entered regions whole (the minimap only the country around it).
         // 2.2.17: the minimap's filter counted wide cells in zones (12 zones, about three cells: the
         // "tiny square" the player saw); it now takes every piece reaching into its reach (2.2.18: the
@@ -907,7 +903,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                                      std::abs(j + land_shape::WideZones / 2) > 12 * land_shape::WideZones)) continue;
                 drawPiece(piece, i, j, 0.85f);
             }
-    } else if (!authored && 0.35f > zoom) {
+    } else if (0.35f > zoom) {
         // The landscape tiles of the regions around the center's region.
         int regionX = (int)center[0] / 0x4000;
         if (center[0] < 0)
@@ -992,7 +988,6 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                 int y = zoneY + j;
                 if (x < 0 || y < 0 || x >= 0x10000 || y >= 0x10000)
                     continue;
-                if (authored && wick::district(x,y)<0)continue;
                 if (beyondReach(x * 256.0, y * 256.0, 256.0)) continue; // 2.2.18: the minimap's square footprint
                 EnterCriticalSection(&m_zoneLock);
                 ZoneTile *tile = getZoneTile(x, y);
@@ -1284,7 +1279,6 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     // fuller black rim.
     float outlineScale = 7.0f / zoom;
     float signScale = 5.2f / zoom;
-    if(authored && !full){outlineScale*=.72f;signScale*=.72f;}
     // Patch 758 (the player, 2026-12-12: "The map icons don't line up correctly with some of the buildings"): a shop's
     // sign stood at its keeper's feet, on the shop floor under the roof, and the tilted map drew it a roof's
     // height off the building it names, out over the street in front. A vendor's sign (and the wagon office's
@@ -1992,7 +1986,7 @@ void surveyColumn(World &world,Zone &zone,int x,int y,SurfaceMean (&group)[Surfa
     const auto kind=type==BlockRoad?Paving:type==BlockBuilding?Roof:
                     type==BlockWater || type==BlockWet?Water:Land;
     MapColor color=block.color;
-    if(kind==Water) color=(wick::standalone())?MapColor(41,51,70):MapColor(80,100,255);
+    if(kind==Water) color=MapColor(80,100,255);
     else if(type==BlockSolid) color=MapColor(world.rockColor(zone.m_position[0]*256+x,zone.m_position[1]*256+y,height,&zone));
     group[kind].add(height,color);
     if(kind==Water) return;
@@ -2018,8 +2012,7 @@ void surveyZone(World &world,Zone &zone,Sprite &sprite,int &datum,std::list<plas
     // The authored sky bridges end high above the outer sea. Show the
     // playable relief down to the bottom of the court, without a full-height
     // artificial rock column reaching the ocean beneath each precipice.
-    const int valleySite=world.m_wick?wick::district(zone.m_position[0],zone.m_position[1]):-1;
-    const int bottomOfRelief=valleySite>=0?(std::max)(1,(wick::sites[valleySite].z-48)/8):district<0?0:(std::max)(1,(vigil::sites[district].z-48)/8);
+    const int bottomOfRelief=district<0?0:(std::max)(1,(vigil::sites[district].z-48)/8);
     int low=1000000,high=0;
     for(int j=0;j<TileColumns;++j) for(int i=0;i<TileColumns;++i) {
         SurfaceMean group[SurfaceKinds];
@@ -2634,11 +2627,6 @@ void WorldMap::drawRumorSites(const plasma::Vector<3, Fixed> &center,float zoom,
     // alone so opening a different world cannot import a landmark.
     if(m_world->m_vigil && m_world->m_localPlayer) {
         const auto &pos=m_world->m_localPlayer->m_entityData.position;
-        if(m_world->m_wick && wick::placed()) {
-            const auto &orchard=wick::sites[0];
-            const float dx=float(Fixed(orchard.x())-pos[0]),dy=float(Fixed(orchard.y())-pos[1]);
-            if(dx*dx+dy*dy<4096.f*4096.f)sites.push_back({orchard.x(),orchard.y(),orchard.z,4});
-        }
         for(int i=0;i<vigil::Count;++i) {
             const auto &s=vigil::sites[i];
             const float x=float(Fixed(s.x())-pos[0]),y=float(Fixed(s.y())-pos[1]);

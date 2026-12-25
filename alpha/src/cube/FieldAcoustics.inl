@@ -102,8 +102,7 @@ inline void survey(GameController &g,acoustics::Soundscape &s) {
     }
     // The Sepulchre's ground surface is the floor beneath the vault.
     // Keep its stone reflections even in the open shafts by the stair.
-    const bool sepulchre=w.m_wick && wick::where(p)==6;
-    s.underground=sepulchre || floor>=0 || (headroom && ear+8<foot->m_groundZ);
+    s.underground=floor>=0 || (headroom && ear+8<foot->m_groundZ);
     if(floor>=0 && s.look>=0 && s.look<deep_floors::Count)s.family=deep_floors::themes[s.look].base;
     s.outdoors=!s.underground && !g.m_player->m_ecoCovered && !headroom;
     if(s.underground)s.calls=acoustics::floorVoices(s.look);

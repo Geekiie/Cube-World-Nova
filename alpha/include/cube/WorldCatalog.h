@@ -132,4 +132,20 @@ inline std::string trimmed(const std::string &text)
 }
 inline std::string saveFile(const std::string &name) { return "Save/world_" + name + ".db"; }
 inline bool saved(const std::string &name) { return GetFileAttributesA(saveFile(name).c_str()) != INVALID_FILE_ATTRIBUTES; }
+
+// Leave retired rows in their original slots so personal charts, world
+// previews, and later catalog writes continue to use the same indices.
+bool retiredFile(const std::string &path);
+inline bool retiredSlot(int seed,const std::string &name) {
+    if(seed>=0)return false;
+    const auto number=std::to_string(seed),guest="online_"+number;
+    if(name==guest+"_valley")return true;
+    if(seed!=-1475701067)return false;
+    if(name=="server_"+number || name==guest)return false;
+    return name.size()!=guest.size()+9 || name.compare(0,guest.size()+1,guest+"_")!=0 ||
+        name.find_first_not_of("0123456789abcdef",guest.size()+1)!=std::string::npos;
+}
+inline bool retired(int seed,const std::string &name) {
+    return seed<0 && (retiredSlot(seed,name) || (saved(name) && retiredFile(saveFile(name))));
+}
 }

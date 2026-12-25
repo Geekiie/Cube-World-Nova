@@ -9,7 +9,6 @@
 #include "cube/TravelerIdentity.h"
 #include "cube/VigilMail.h"
 #include "cube/VigilLand.h"
-#include "cube/Wick.h"
 #include "cube/VigilRoster.h"
 #include "cube/Spawn.h"
 #include "cube/World.h"
@@ -36,6 +35,38 @@ struct Log {
         if(!good)++errors;
     }
 };
+
+// Exercise the same local perch transform and projectile geometry for each
+// distinct drake and both elevations of the linked encounters. Test at the
+// real world coordinates so fixed-point precision is part of the probe.
+inline void contactVolumes(World &w,int site,const Spawn &post,Log &log) {
+    const int k=kind(post.questZone[2]);
+    if(post.race!=RaceDragon && k!=169)return;
+    Creature sample(post.creatureId);
+    auto &e=sample.m_entityData;
+    e.race=post.race;e.questZone=post.questZone;e.appearance=post.appearance;
+    e.position=post.position;e.xp=0;e.interactionState=0;e.buildingModel=int(Pose::Idle);
+    bool good=true;
+    for(int step=0;step<4;++step)for(int stage:{1,2}) {
+        const float yaw=step*1.57079632679f;
+        const head::V front(-std::sin(yaw),std::cos(yaw),0.f);
+        e.rotation[2]=step*90.f;e.speechExpression=static_cast<unsigned char>(stage);
+        sample.m_drawnRotation=e.rotation;
+        const bool elevated=(k==19 && stage==1)||(k==169 && stage==2);
+        good&=head::specialRig(w,sample)==(post.race==RaceDragon || elevated);
+        const Point center=head::center(sample);
+        good&=head::torso(sample,center,.12f) && head::torso(sample,center,.12f,true);
+        good&=head::torso(sample,e.position,.12f)!=elevated;
+        if(post.race==RaceDragon) {
+            const head::Reach jaw(sample);
+            const float along=head::V(jaw.cheek-center).dot(front)/jaw.unit;
+            good&=std::abs(along-e.appearance.headPosition[1])<.01f;
+            const Point past=center+Point(front*(18.f*jaw.unit));
+            good&=!head::torso(sample,past,.15f) && !head::contact(w,sample,past,.15f);
+        }
+    }
+    log.check(good,site,"projectile volume follows creature rig",k);
+}
 
 constexpr int Side=Reach*2,Cells=Side*Side;
 inline Zone* sector(World &w,int i,int x,int y) {
@@ -340,7 +371,7 @@ inline void mainland(World &w,int i,const Walk &dry,Log &log) {
         const int x=s.x()+a-Reach,y=s.y()+b-Reach;
         const int dx=side<2?dir:0,dy=side<2?0:dir;
         const int zx=(x+dx)/256,zy=(y+dy)/256;
-        if(district(zx,zy)>=0 || wick::district(zx,zy)>=0)continue;
+        if(district(zx,zy)>=0)continue;
         edges[{zx,zy}].push_back({x,y,dx,dy,dry.z[n]});
     }
     const bool cableOnly=i==15 || i==28;
@@ -532,6 +563,7 @@ inline void terrain(World &w,Log &log) {
             for(auto *a:z->m_spawns) {
             int t=a->questZone[2];
             const int x=int(a->position[0])-s.x(), y=int(a->position[1])-s.y();
+            if(foe(t))contactVolumes(w,i,*a,log);
             if(foe(t))log.out<<"ROLE "<<i<<" "<<slot(t)<<" "<<kind(t)<<"\n";
             log.out<<"ACTOR "<<i<<" "<<slot(t)<<" "<<x<<" "<<y<<" "<<int(a->position[2])<<" "<<seq++<<"\n";
             log.check(!(foe(t) && x==campPad(i).x+4 && y==campPad(i).y) && marked(t) && area(t)==i && identities.insert(a->creatureId).second &&
@@ -586,11 +618,13 @@ inline int survey(World &w,const std::string &mode,std::ostream &out) {
        <<' '<<sizeof(ServerUpdates::BlockPacket)<<' '<<sizeof(BulletPacket)<<' '<<sizeof(ServerUpdates::ParticlePacket)
        <<' '<<sizeof(Zone::ZoneItem)<<' '<<sizeof(ServerUpdates::ItemPickupPacket)<<' '<<sizeof(Zone::Building)<<std::endl;
     if(mode=="retired") {
-        log.check(!w.m_vigil && !w.m_wick && !w.m_database.isOpen(),-1,"retired atlas held closed");
+        log.check(!w.m_vigil && !w.m_database.isOpen(),-1,"retired atlas held closed");
         return log.errors!=0;
     }
+    log.check(w.spawnPoint()[0]==float(wollay::StarterX) && w.spawnPoint()[1]==float(wollay::StarterY),
+              -1,"living world start matches host and local geography");
     if(mode=="ordinary") {
-        log.check(!wick::standalone() && w.m_livingGeography && district(wollay::StarterX/256,wollay::StarterY/256)<0,
+        log.check(w.m_database.isOpen() && w.m_livingGeography && district(wollay::StarterX/256,wollay::StarterY/256)<0,
                   -1,"ordinary generator");
         return log.errors!=0;
     }
@@ -601,6 +635,7 @@ inline int survey(World &w,const std::string &mode,std::ostream &out) {
         log.check(!w.m_client,-1,"normal save authority");
         if(mode=="wild") {
             log.check(!r.bosses && !r.fires,-1,"no initial marks");
+            log.check(awakened(r,0),0,"first creature needs no weapon interaction");
             localRoutes(log);
             supplies(log);
             terrain(w,log);

@@ -1,4 +1,5 @@
 // StartMenuWidget manages the title and selection screens.
+#include "Nova.h"
 #include "cube/widgets/StartMenuWidget.h"
 
 #include "cube/DefaultBlocks.h"
@@ -18,7 +19,7 @@ StartMenuWidget::StartMenuWidget(plasma::Engine *engine, plasma::Node *node, Gam
       m_game(game)
 {
     m_hoveredButton = -1;
-    title_update::start();
+    title_update::start(nova::packFingerprint());
 }
 
 // 2.2.18 (the player on 2.2.17's framed plaques with pictures: "I dont like the new main menu. It looks like
@@ -37,6 +38,37 @@ StartMenuWidget::StartMenuWidget(plasma::Engine *engine, plasma::Node *node, Gam
 namespace {
 enum { MenuWidth = 300, MenuHeight = 180, PaneWidth = 256, PaneHeight = 40, PanePitch = 54, PaneTop = 10 };
 constexpr float LabelSize = 17.f, LabelStroke = 3.f;
+
+struct Caption {
+    float size, origin, left, right, top, bottom;
+};
+
+Caption versionText(const std::wstring &label, const title_update::Placement &p)
+{
+    auto *font = skin::font();
+    if (!font || p.scale <= 0.f || p.w <= 2.f) return {};
+    plasma::Matrix<float> flat;
+    flat.identity();
+    // Hinted glyph advances change in steps. Measure again after each
+    // adjustment, including both the fill and the native two-unit outline.
+    float pixels = 13.f * p.scale;
+    Caption result{};
+    for (int pass = 0; pass < 8; ++pass) {
+        plasma::Vector<2,float> lo{}, hi{}, outlineLo{}, outlineHi{};
+        font->measure(label, flat, pixels, 0.f, 0.f, 0.f, -1.f, lo, hi, 0, true, -1, false);
+        font->measure(label, flat, pixels, 2.f*p.scale, 0.f, 0.f, -1.f, outlineLo, outlineHi, 0, true, -1, false);
+        const float left = (std::min)(lo[0],outlineLo[0]);
+        const float right = (std::max)(hi[0],outlineHi[0]);
+        const float origin = skin::snap(p.x-left);
+        result = {pixels/p.scale, origin, origin+left, origin+right,
+                  p.baseline+(std::min)(lo[1],outlineLo[1]), p.baseline+(std::max)(hi[1],outlineHi[1])};
+        if (result.right < p.x+p.w || pixels <= 1.f) break;
+        const float fit = pixels*(p.w-2.f)/(right-left);
+        // Try nine screen pixels before falling back on very small windows.
+        pixels = (std::max)(pixels>9.f?9.f:1.f,(std::min)(pixels-.25f,fit));
+    }
+    return result;
+}
 
 void pane(const skin::Rect &q, const wchar_t *label, bool hover, bool down, bool window = false)
 {
@@ -126,24 +158,59 @@ void StartMenuWidget::draw()
         pane(q, entries[i].label, over, over && down);
     }
     skin::flush(false);
-    if (!m_game || !title_update::available.load() || m_game->m_waitNode->isVisible() ||
-        m_game->m_optionsPanel->isVisible()) return;
+    if (!m_game || m_game->m_waitNode->isVisible() || m_game->m_optionsPanel->isVisible()) return;
 
-    // The central widget doesn't cover the corner. Use the same window
-    // coordinate space as the logo for both the label and its hit target.
+    // The installed version stays in the same corner as the check finishes.
+    // Only the pane above it can take a click. Use window coordinates for both.
     const auto p = title_update::place(m_game->m_windowWidth, m_game->m_windowHeight, k);
     if (p.scale <= 0.f) return;
-    const auto mouse = m_engine->getPointer();
-    const bool over = p.contains(mouse[0], mouse[1]);
-    if (over) m_hoveredButton = StartMenuUpdate;
     auto &state = skin::state();
     const float savedScale = state.k;
     state.k = p.scale;
-    const skin::Rect update{p.x, p.y, p.w, p.h};
-    skin::text(m_updateFailed ? L"Updater unavailable" : L"Update available",
-               update.cx(), p.y - 10.f * p.scale, m_updateFailed ? 10.f : 12.f,
-               m_updateFailed ? skin::pal::bad : skin::pal::gold, 1, true, 2.f);
-    pane(update, m_updateFailed ? L"Retry" : L"Update", over, over && down, true);
+    const auto &label = title_update::installed().label;
+    const auto caption = versionText(label, p);
+    if (caption.size > 0.f)
+        skin::text(label, caption.origin, p.baseline, caption.size, skin::rgba(.92f, .96f, 1.f, .94f), 0, true, 2.f);
+    const bool proof = title_update::proof() && title_update::checked.load();
+    const bool show = title_update::available.load();
+    if (show) {
+        const auto mouse = m_engine->getPointer();
+        const bool over = p.contains(mouse[0], mouse[1]);
+        if (over) m_hoveredButton = StartMenuUpdate;
+        const skin::Rect update{p.x, p.y, p.w, p.h};
+        if (m_updateFailed)
+            skin::text(L"Updater unavailable", update.cx(), p.y - 10.f * p.scale, 11.f,
+                       skin::pal::bad, 1, true, 2.f);
+        pane(update, m_updateFailed ? L"Retry" : L"Update", over, over && down, true);
+    }
+    if (proof) {
+        // Measure this draw plus both narrow menu scales with the same
+        // native font. No actual window resize or pointer input is needed.
+        static bool recorded=false;
+        if (!recorded && caption.right>caption.left) {
+            const auto &info=title_update::installed();
+            std::ofstream out(".title-layout.tsv");
+            auto record=[&](const char *mode, int width, int height, float scale,
+                            const title_update::Placement &q, const Caption &c) {
+                const bool inside=q.contains(q.x+.5f,q.y+.5f) &&
+                    q.contains(q.x+q.w*.5f,q.y+q.h*.5f) && q.contains(q.x+q.w-.5f,q.y+q.h-.5f);
+                const bool outside=q.contains(q.x-1,q.y) || q.contains(q.x,q.y-1) ||
+                    q.contains(q.x+q.w,q.y) || q.contains(q.x,q.y+q.h) ||
+                    q.contains(c.left+1,c.top) || q.contains(c.left+1,q.baseline);
+                out << info.number << '\t' << info.fingerprint.substr(0,7) << '\t' << show << '\t' << mode << '\t'
+                    << width << '\t' << height << '\t' << q.x << '\t' << q.y << '\t' << q.w << '\t' << q.h << '\t'
+                    << q.baseline << '\t' << c.size*q.scale << '\t' << c.left << '\t' << c.right << '\t'
+                    << c.top << '\t' << c.bottom << '\t' << (width-256.f*scale)*.5f << '\t'
+                    << inside << '\t' << outside << '\n';
+            };
+            record("draw",m_game->m_windowWidth,m_game->m_windowHeight,k,p,caption);
+            for (float scale : {1.f, .75f}) {
+                const auto narrow=title_update::place(640,480,scale);
+                record(scale==1.f?"narrow":"classic",640,480,scale,narrow,versionText(label,narrow));
+            }
+            recorded=bool(out);
+        }
+    }
     state.k = savedScale;
 }
 

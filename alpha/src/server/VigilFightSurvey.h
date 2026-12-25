@@ -97,11 +97,6 @@ struct Survey {
         log<<(good?"PASS":"FAIL")<<" site="<<s<<" kind="<<k<<" "<<what<<std::endl;
         errors+=!good;
     }
-    static bool restrained(const Creature::EntityData &e) {
-        return kind(e.questZone[2])==0 && e.hp>0.f && !e.speechExpression &&
-               e.xp==fight::Rise && Pose(e.buildingModel)==Pose::Waken &&
-               !e.interactionState && !e.manaCubeCount && e.currentAbility==AbilityNone;
-    }
     Creature *get(long long id) {return w.creatureByID(id);}
     Creature *enemy() {return get(subject);}
     void join(long long id) {
@@ -208,11 +203,7 @@ struct Survey {
             fight::Sample status;
             if(fight::sample(*c,status)) {
                 const auto &e=c->m_entityData;
-                if(k==0 && !awakened(w.m_vigil->record,0) && !slain(w,e.questZone[2]))
-                    visit.gestures&=restrained(e) && status.move==fight::Wait &&
-                                    !status.wind && !status.rest;
-                else
-                    visit.gestures&=e.xp==status.move &&
+                visit.gestures&=e.xp==status.move &&
                         e.manaCubeCount==fight::spanWord({status.wind,status.rest}) &&
                         (Pose(e.buildingModel)==fight::motion[status.move].pose ||
                          (status.move==fight::Wait && Pose(e.buildingModel)==Pose::Dormant));
@@ -868,19 +859,15 @@ struct Survey {
         join(A);stand(A,post.position+Point(0,4,0));
         expect(approach(post.position+Point(0,0,post.appearance.size[2]*.5f+.1f),A,
                         k==47?19.f:post.appearance.size[0]*.5f+2.35f,k==47?9:0),"safe player approach");
-        if(k==0)w.m_vigil->record.story&=~Drawn;
         if(k==2)tundraArrival(w.m_vigil->record,false);
         post.spawnRadius=radius;frames(140);
         if(k==0) {
-            expect(enemy() && !concealed(*enemy()) && !phase(w.m_vigil->phases,0) &&
+            expect(enemy() && !concealed(*enemy()) && phase(w.m_vigil->phases,0)==1 &&
                    Pose(enemy()->m_entityData.buildingModel)==Pose::Waken &&
-                   enemy()->m_entityData.interactionState==0 &&
-                   !wound(w,*enemy(),get(A),100.f),"Rusk physical and inert before the withdrawal");
-            expect(enemy() && restrained(enemy()->m_entityData) && visit.first.snapshots>0 &&
-                   visit.first.good && restrained(visit.first.guest) && visit.gestures,
-                   "restrained Rusk has a mirrored kneeling pose and no active attack clock");
-            w.m_vigil->record.story|=Drawn;
-            frames(140);
+                   !wound(w,*enemy(),get(A),100.f),"Saffron Maw wakes on approach and guards its entrance");
+            expect(enemy() && visit.first.snapshots>0 && visit.first.good && visit.gestures &&
+                   visit.first.guest.xp==fight::Rise && visit.first.guest.manaCubeCount!=0,
+                   "Saffron Maw entrance clock is replicated without an interaction");
         }
         if(k==2)arrivalTest();
         if(k==47)wyvernTest();
@@ -1599,6 +1586,7 @@ struct Survey {
         int lastDrink=-4000,drinks=0;
         const int reserve=deliberate?3:0;
         int charges=reserve,lastHit=0,maxGap=0,rimMs=0,reachMs=0,readyMs=0,lockedMs=0;
+        int nextGapLog=8000,expiredInputs=0;
         int rimRolls=0,prayers=0,interrupts=0;
         int ms=0,first=-1,firstTaken=-1,rolls=0,hits=0,taken=0,swings=0,heavy=0;
         int shortest=9999,longest=0,lastMove=-1,lastTime=-1,phaseCount=0;
@@ -1668,7 +1656,9 @@ struct Survey {
                             e.actionItem=potion;e.currentAbility=AbilityDrink;e.timeSinceAbility=0;
                             ++drinks;--charges;lastDrink=ms;
                         }
-                        const bool quaff=e.currentAbility==AbilityDrink;
+                        // The held ability ID can outlive the last 200 ms
+                        // dose. Resume pursuit when the actual drink ends.
+                        const bool quaff=e.currentAbility==AbilityDrink && e.timeSinceAbility<e.actionItem.cooldown();
                         const bool guard=a.move==fight::Brace;
                         if((thirsty || quaff || (flurry && danger)) && edge<10.f && fromCenter<20.f)
                             e.acceleration=side*48.f-direction*60.f;
@@ -1716,14 +1706,34 @@ struct Survey {
                         ++rolls;
                     }
                 }
+                if(ms-lastHit>=nextGapLog) {
+                    log<<"DUEL_GAP site="<<s<<" ms="<<ms<<" gap_ms="<<(ms-lastHit)
+                       <<" edge="<<edge<<" dz="<<float(b.position[2]-e.position[2])
+                       <<" hero="<<float(e.position[0]-post.position[0])<<","<<float(e.position[1]-post.position[1])
+                       <<" boss="<<float(b.position[0]-post.position[0])<<","<<float(b.position[1]-post.position[1])
+                       <<" action="<<int(e.currentAbility)<<" age="<<e.timeSinceAbility
+                       <<" move="<<action[a.move]<<" age="<<a.elapsed<<" focus="<<a.focus
+                       <<" sight="<<w.inRange(b.position,e.position,true,67.f)
+                       <<" health="<<e.hp/initial<<" left="<<charges<<std::endl;
+                    nextGapLog+=10000;
+                }
                 const auto pose=Pose(b.buildingModel);
                 if(s==3 && courtFalling(v))e.acceleration=Vec(0,0,0);
                 const bool reachable=pose!=Pose::Waken && pose!=Pose::Transform && edge<(ranged?16.f:3.35f);
                 const bool ready=commit && reachable;
                 if(reachable)reachMs+=frame;
                 if(ready)readyMs+=frame;
-                if(e.rollTime>0 || e.stunTime>0 || e.actionLockTime>0 || e.currentAbility==AbilityDrink)lockedMs+=frame;
+                if(e.rollTime>0 || e.stunTime>0 || e.actionLockTime>0 ||
+                   (e.currentAbility==AbilityDrink && e.timeSinceAbility<e.actionItem.cooldown()))lockedMs+=frame;
                 if(combo::drive(hero,w.getClock(),frame,ready,false,gap<7.f,combo::DirNone))++swings;
+                // This driver uses only primary attacks, rolls and potions.
+                // GameController retires a finished input after ten seconds
+                // with no held secondary. World::update alone leaves its ID
+                // set, so a retreat could wait forever for AbilityNone.
+                if(e.currentAbility!=AbilityNone && e.timeSinceAbility>10000 &&
+                   e.timeSinceAbility>hero.attackDuration()) {
+                    e.currentAbility=AbilityNone;++expiredInputs;
+                }
             }
             ServerUpdates out;
             const float hpStart=e.hp;
@@ -1733,7 +1743,7 @@ struct Survey {
             for(const auto &h:out.hits)if(h.hitType==HitTypeDamage && h.damage>0) {
                 if(h.targetId==subject && h.attackerId==A) {
                     if(first<0)first=ms;
-                    maxGap=(std::max)(maxGap,ms-lastHit);lastHit=ms;
+                    maxGap=(std::max)(maxGap,ms-lastHit);lastHit=ms;nextGapLog=8000;
                     ++hits;loss+=h.damage;reported+=h.damage;
                 }
                 if(h.targetId==A && (h.attackerId==subject || (h.attackerId==0 && venom::tick(h)))) {
@@ -1799,7 +1809,7 @@ struct Survey {
            <<" kit="<<kit<<" drinks="<<drinks<<" healed="<<healing<<" reports="<<precise
            <<" max_radius="<<radiusPeak<<" max_idle="<<maxIdle<<" restored="<<resets
            <<" reach_ms="<<reachMs<<" ready_ms="<<readyMs<<" lock_ms="<<lockedMs<<" gap_ms="<<maxGap
-           <<" rim_ms="<<rimMs<<" rim_rolls="<<rimRolls<<" prayers="<<prayers<<" interrupts="<<interrupts
+           <<" retired="<<expiredInputs<<" rim_ms="<<rimMs<<" rim_rolls="<<rimRolls<<" prayers="<<prayers<<" interrupts="<<interrupts
            <<" reserve="<<reserve<<" left="<<charges<<" armor="<<(s?"green":"starter")<<std::endl;
         if(!s)expect(!resets,"opening duel retains wounds");
         if(s==3 && phaseCount>=2 && (won || lower)) {
@@ -1942,6 +1952,86 @@ struct Survey {
         expect(visit.contacts==after,"exiting floor clears exposure");
         leave(A);
     }
+    // Exercise the actual joints consumed by Animation.cpp, independently
+    // of matrix interpolation. Cover every populated post's pattern once,
+    // including helpers, alternate life bars and the last hit of a chain.
+    void jointMotions() {
+        using namespace fight;
+        int posts[castSize]={};
+        for(int i=0;i<Count;++i)for(int j=0;j<=LastActorSlot;++j) {
+            const int address=tag(i,j),id=kind(address);
+            if(id>=0 && id<castSize && !posts[id])posts[id]=address;
+        }
+        int actors=0,actions=0,phases=0,contacts=0,echoes=0,framesSeen=0,faults=0;
+        auto displacement=[](const Stroke &a,const Stroke &b) {
+            return (a.neck-b.neck).length()+(a.root-b.root).length()+
+                (a.left-b.left).length()+(a.right-b.right).length()+
+                (a.rearL-b.rearL).length()+(a.rearR-b.rearR).length()+
+                .05f*((a.body-b.body).length()+(a.head-b.head).length()+
+                      (a.tail-b.tail).length()+std::abs(a.jaw-b.jaw)+std::abs(a.wing-b.wing));
+        };
+        for(int id=0;id<castSize;++id) {
+            if(!stages(id))continue;
+            ++actors;
+            if(!posts[id]){++faults;log<<"JOINT-MISSING kind="<<id<<std::endl;continue;}
+            const int first=actions;
+            for(int stage=1;stage<=stages(id);++stage) {
+                ++phases;
+                const auto *moves=sequence(id,stage);
+                for(int i=0;i<8 && moves[i]!=Wait;++i) {
+                    const Move move=moves[i];
+                    if(motion[move].power<=0.f)continue;
+                    ++actions;
+                    const Rhythm span=duration(posts[id],stage,move,i+1,true);
+                    const auto beats=repeats(id,stage,move);
+                    auto sample=[&](float p) {return strikePose(id,stage,move,p,span,beats);};
+                    const Stroke idle{},start=sample(0),loaded=sample(72),touch=sample(160),end=sample(255);
+                    const int last=beats.count*beats.spacing;
+                    const auto returnPose=sample(160.f+95.f*(last+.59f*(span.rest-last))/span.rest);
+                    bool valid=span.rest>last && displacement(start,idle)<.001f &&
+                        displacement(end,idle)<.001f && loaded.load>.43f &&
+                        displacement(idle,loaded)>.42f && displacement(loaded,touch)>1.f &&
+                        displacement(idle,returnPose)>.12f && displacement(returnPose,touch)>.1f;
+                    if(move==Tail && id==0)valid&=touch.rearL[1]<-3.f && touch.rearR[1]<-3.f;
+                    if(move==Wingbeat && (id==29 || id==61))valid&=touch.wing==0.f &&
+                        loaded.left[2]>1.f && loaded.right[2]>1.f && touch.left[1]>1.f;
+                    if(id==175 || ((id==25 || id==62) && stage==1))valid&=loaded.wing==0.f && touch.wing==0.f;
+                    for(int hit=0;hit<=beats.count;++hit) {
+                        const int due=span.wind+hit*beats.spacing;
+                        const float edge=160.f+95.f*(hit*beats.spacing)/span.rest;
+                        const auto impact=sample(edge);
+                        const int before=actionByte(span,due-1,beats),arrived=actionByte(span,due,beats);
+                        MotionTrack track;
+                        fight::frame(track,this,100,16,stage,move,before,span,beats);
+                        const float held=fight::frame(track,this,132,32,stage,move,before,span,beats);
+                        const float guest=fight::frame(track,this,148,16,stage,move,arrived,span,beats);
+                        valid&=impact.drive>.99f && impact.impact>.99f && held<edge && guest>=edge &&
+                            sample(guest).impact>.62f && displacement(idle,impact)>.55f;
+                        ++contacts;if(hit)++echoes;
+                    }
+                    for(int p=0;p<=255;p+=5) {
+                        const Stroke q=sample(float(p));
+                        valid&=std::isfinite(displacement(q,idle)+q.squash+q.inflate+q.spin+
+                            q.turnL.length()+q.turnR.length()+q.heelL+q.heelR+q.swingL+q.swingR) &&
+                            q.squash>-.3f && q.squash<.3f && q.active>=-.001f && q.active<1.001f;
+                        ++framesSeen;
+                    }
+                    if(!valid) {
+                        ++faults;
+                        log<<"JOINT-FAIL kind="<<id<<" phase="<<stage<<" move="<<action[move]
+                           <<" wind="<<span.wind<<" rest="<<span.rest<<" echoes="<<beats.count
+                           <<" load="<<loaded.load<<" arc="<<displacement(loaded,touch)
+                           <<" follow="<<displacement(idle,returnPose)<<std::endl;
+                    }
+                }
+            }
+            if(actions==first){++faults;log<<"JOINT-EMPTY kind="<<id<<std::endl;}
+        }
+        log<<"JOINTS actors="<<actors<<" phases="<<phases<<" actions="<<actions<<" contacts="<<contacts
+           <<" echoes="<<echoes<<" poses="<<framesSeen<<" faults="<<faults<<std::endl;
+        expect(actors>0 && actions>=actors && echoes>0 && !faults,
+               "all authored creature strikes load, cross each server contact and recover");
+    }
     // Numerical presentation-clock checks only. The pose renderer and the
     // real network route are exercised separately in the combined pass.
     void motionClocks() {
@@ -2065,6 +2155,7 @@ struct Survey {
            w.m_vigil->record.bosses || w.m_vigil->record.gates!=bit(Roads)-1)return 8;
         const auto began=Clock::now();
         motionClocks();
+        jointMotions();
         attentionAndAffinities();
         // Enable the local encounter variants except for events whose
         // triggers are exercised directly by the survey.

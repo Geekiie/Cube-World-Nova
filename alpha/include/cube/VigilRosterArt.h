@@ -178,16 +178,41 @@ inline void fracture(Clay &g,int s,int y,int z,Ink hot) {
     g.stroke(s,y,z-2,4*s,y,z-5,ember);
     g.put(s,y,z-3,pearl);
 }
-#include "cube/VigilRosterCloth.inl"
-#include "cube/VigilRosterBeasts.inl"
-#include "cube/VigilRosterArms.inl"
+inline void skullFace(Clay &g,Ink c,Ink eye) {
+    g.bevel(0,1,1,5,5,4,c);
+    g.bevel(0,3,-3,4,3,2,c);
+    for(int s:{-1,1}) {
+        g.block(2*s,6,0,4*s,6,2,shadow);
+        g.put(3*s,7,0,eye);g.put(5*s,5,-2,shadow);
+        g.stroke(4*s,6,-1,3*s,6,-2,c);
+    }
+    g.block(0,6,-1,0,6,0,shadow);
+    g.block(-3,6,-3,3,6,-3,shadow);
+    for(int i=-3;i<=3;i+=2)g.put(i,6,-3,pearl);
+}
+inline void mantle(Clay &g,int breadth,int length,Ink cloth,Ink trim,int tears) {
+    for(int z=4;z>=-length;--z) {
+        const int y=-4-(5-z)/3,w=breadth+(5-z)/5;
+        for(int x=-w;x<=w;++x) {
+            const int fray=tears?((std::abs(x*7+13)+x*x)%tears):0;
+            if(z<fray-length)continue;
+            g.put(x,y-((x+21)%4==0),z,std::abs(x)==w || z==fray-length?trim:cloth);
+        }
+    }
+}
 
-// Marks of the local trades. Each feature is built once in the native
+#include "cube/VigilRosterBeasts.inl"
+#include "cube/VigilRosterValley.h"
+#include "cube/VigilRosterFauna.h"
+
+// Coloration and local markings. Each feature is built once in the native
 // joint frame. The same brushwork follows the skull, breast or jaw when
 // the rig moves, including on a late join during a second form.
-inline void districtCostume(int k,int phase,Pigment &p) {
+inline void districtColors(int k,int phase,Pigment &p) {
     switch(k) {
-    case 0:p={0x204549,0x417e76,0xf0c779,0xffaf52};break;
+    case 0:p={0x576627,0xb28a24,0xeee583,0xff7849};break;
+    case 72:p={0x4c652e,0x979436,0xcede64,0xf3d463};break;
+    case 129:p={0x634143,0x9e6449,0xd0b98b,0xffae43};break;
     case 17:p={0x45385e,0x8c76a5,0xe5bc8e,0xb0f1ea};break;
     case 3:p={0x4c3428,0x817235,0xccba66,0xff7c33};break;
     case 5:case 163:case 164:case 165:
@@ -202,10 +227,11 @@ inline void districtCostume(int k,int phase,Pigment &p) {
     case 15:p={0x3d3f5c,0x706f9e,0xedc36a,0xffae66};break;
     case 169:p={0x3c4e68,0x76adb2,0xffda89,0xcbffff};break;
     case 16:p={0x253b41,0x4a8461,0xadc765,0xff8885};break;
-    case 19:p={0x293b56,0x718696,0xe8d596,0xf6b768};break;
+    case 19:p={0x613e41,0x83605a,0xdfbb97,0xffad60};break;
     case 22:p={0x2e414f,0x95714c,0xffdfb3,0xaff6fa};break;
     case 23:p={0x303959,0x638da6,0xf4d9a3,0xdaeeff};break;
-    case 25:p={0x372747,0xcb5940,0xffae44,0xffdc7a};break;
+    case 25:p=phase>1?Pigment{0x372747,0xcb5940,0xffae44,0xffdc7a}:
+                Pigment{0x382836,0x87372f,0xfa6245,0xffc361};break;
     case 27:p={0x52234b,0xaf5661,0xe9b45e,0xffefaa};break;
     case 28:case 135:p={0x172b41,0x285971,0x7488c2,0x8effda};break;
     case 29:p={0x1f443d,0x917750,0xe6bf85,0xffac4a};break;
@@ -222,7 +248,6 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
         }
         g.put(x-1,y,z+1,pearl);
     };
-    auto lop=[&](int z){h.block(-h.w/2,-11,z,11,11,11,0);};
     auto lantern=[&](int x,int y,int z,Ink glass) {
         b.bevel(x,y,z,2,2,3,cloth);
         b.bevel(x,y,z,2,2,2,glass);
@@ -233,31 +258,6 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
         b.put(x,y+2,z,pearl);
     };
     switch(k) {
-    case 0:case 17: {
-        // Bell crown with a hanging loop. The broken crown exposes a
-        // brass clapper and casts its split halves over the ears.
-        const bool split=k==17;
-        lop(3);
-        for(int z=3;z<=8;++z) {
-            const int r=z==3?8:z==4?7:z==8?3:6;
-            for(int x=-r;x<=r;++x)for(int y=-r+1;y<r;++y) {
-                if(x*x+y*y>r*r)continue;
-                if(split && x>=-1 && x<=(z-2)/2 && y>0)continue;
-                h.put(x,y,z,z==3||z==7?gold:((x+8)%4==0?shade(metal,130):metal));
-            }
-        }
-        h.rim(0,0,9,2,gold);
-        h.block(-1,0,8,1,0,10,0);
-        for(int s:{-1,1}) {
-            h.stroke(5*s,2,4,8*s,2,split?0:2,edge,1);
-            h.stroke(8*s,2,2,9*s,1,-3,cloth);
-            h.bevel(9*s,1,-4,1,1,1,split?fire:gold);
-            b.stroke(s*6,2,3,0,5,-2,edge);
-        }
-        if(split)h.bevel(1,4,5,1,2,2,hot?fire:gold);
-        brooch(b,0,6,-2,2,fire,gold);
-        break;
-    }
     case 2:
         // The cheek guards sweep forward into ice tusks.
         for(int s:{-1,1}) {
@@ -280,7 +280,7 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
         }
         break;
     case 4:case 160:case 161:case 162:
-        // Tilted pane set into the front of the hat. Reflection copies
+        // Tilted pane set into the forehead. Reflection copies
         // keep the silhouette but reverse the diagonal glint.
         brooch(h,0,7,6,3,0x59b0b8,edge);
         h.stroke(k==4?-2:2,8,5,k==4?1:-1,8,8,pearl);
@@ -302,11 +302,7 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
         brooch(b,0,5,0,2,fire,gold);
         break;
     case 6:case 166:case 167: {
-        // Reed caps and a lit, offset brass cage.
-        lop(4);
-        h.bevel(-1,-1,4,5,5,2,metal,2);
-        h.stroke(-5,0,4,-9,-4,8,0x85aa6e,1);
-        h.stroke(-6,-1,5,-10,-6,10,edge);
+        // A small lantern tangled in a reed harness behind the left shoulder.
         b.stroke(3,-3,3,7,3,4,metal,1);
         b.stroke(7,3,4,7,5,2,gold);
         lantern(7,5,0,k==167?0xee3e45:hot?ember:fire);
@@ -325,7 +321,7 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
         break;
     case 8: {
         // Broad frog skull and glowing throat sac, with a bronze
-        // grate below the jaw. The hammer retains its old contact line.
+        // grate below the jaw.
         h.block(-11,-11,-11,11,11,11,0);
         h.bevel(0,0,0,8,6,5,cloth,3);
         h.bevel(0,3,1,9,5,4,metal,3);
@@ -350,8 +346,7 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
         break;
     }
     case 9:case 168:
-        lop(4);
-        // Frostwright's fan of glass needles.
+        // Vey's fan of glass needles.
         for(int x=-3;x<=3;++x) {
             const int z=10-std::abs(x);
             h.stroke(x,1,3,x*3,-2,z,metal,1);
@@ -379,20 +374,6 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
             h.put(10*s,9,-7,fire);
         }
         for(int i=-4;i<=2;++i)h.stroke(0,i,4,0,i-2,8-i/2,i%2?metal:edge);
-        break;
-    case 12:
-        // Raised welding visor and a pair of mismatched leather straps.
-        lop(4);
-        h.bevel(0,0,4,6,5,2,metal,2);
-        h.bevel(0,5,5,6,2,3,cloth);
-        h.block(-4,7,4,4,7,6,edge);h.block(-3,8,5,3,8,5,hot?fire:0x5cd4b2);
-        b.bevel(-1,4,-1,5,1,6,0x713c2e);
-        for(int s:{-1,1}) {
-            b.stroke(s*5,1,5,s*3,6,1,0xa65b3a,1);
-            b.put(s*3,7,1,gold);
-            h.rim(s*6,2,3,1,gold);
-        }
-        b.stroke(-4,6,-1,2,6,-2,gold);
         break;
     case 13:
         for(int s:{-1,1})for(int i=0;i<3;++i) {
@@ -437,20 +418,8 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
             h.stroke(i,1,4,i*2,-1,10-j,0xebc998);
         }
         break;
-    case 19:
-        lop(4);
-        h.bevel(0,-1,4,6,5,2,metal,2);
-        h.stroke(-3,1,5,-7,-5,9,gold,1);
-        for(int s:{-1,1}) {
-            h.block(s*4,2,3,s*6,3,5,cloth);
-            h.stroke(s*5,1,4,s*10,-3,5,edge);
-            h.stroke(s*10,-3,5,s*10,-4,2,gold);
-            h.bevel(s*10,-4,1,1,1,1,fire);
-        }
-        break;
     case 20:
         // Ceramic grate with a furnace door in the breast.
-        lop(4);
         h.bevel(0,0,4,5,4,2,metal);
         h.rim(0,1,7,3,edge);
         brooch(b,0,5,0,4,cloth,metal);
@@ -466,26 +435,6 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
         if(k==22) {
             b.stroke(-6,0,4,5,5,-4,0x884a38,1);
             b.rim(5,4,-2,3,bone);
-        }
-        break;
-    case 23:case 174:
-        // Iron mill wheel pinned on a wool pack.
-        b.bevel(-3,-4,0,4,3,5,cloth);
-        for(int z:{-1,0})b.rim(-3,-8+z,0,5,metal);
-        for(int s:{-1,1}) {
-            b.stroke(-3,-8,0,-3+s*5,-8,0,edge);
-            b.stroke(-3,-8,0,-3,-8,s*5,edge);
-            b.stroke(-3,-8,0,-3+s*3,-8,s*3,metal);
-            b.stroke(-3,-8,0,-3+s*3,-8,s*3,metal);
-        }
-        b.bevel(-3,-9,0,1,1,1,gold);
-        if(k==23) {
-            lop(4);
-            h.bevel(0,-1,4,6,5,2,cloth,2);
-            h.bevel(-2,-2,6,5,3,2,metal);
-            h.bevel(-5,-3,8,2,2,2,phase==3?violet:pearl);
-            h.stroke(-5,3,1,-7,0,-5,edge,1);
-            h.stroke(-7,0,-5,-4,-3,-8,gold);
         }
         break;
     case 25:case 175:
@@ -507,12 +456,6 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
         h.stroke(0,6,0,0,10,-3,metal);
         h.stroke(0,10,-3,0,8,-6,edge);
         break;
-    case 27:case 176:case 177:
-        h.rim(0,-4,3,6,k==177?ice:gold);
-        if(k==27)for(int i=-3;i<=3;++i)h.stroke(i*2,-4,7-std::abs(i),i*3,-4,11-2*std::abs(i),edge);
-        b.stroke(-4,3,4,4,5,-3,metal,1);
-        brooch(b,0,6,1,2,fire,gold);
-        break;
     case 28:case 135:
         for(int s:{-1,1})for(int j=0;j<6;++j) {
             h.stroke(s*5,1,3-j,s*10,1-j,8-2*j,j%2?edge:metal);
@@ -520,56 +463,41 @@ inline void districtMarks(Clay &h,Clay &b,Clay &jaw,int k,int phase,Pigment p) {
             b.stroke(s*5,3-j*2,3,s*(8+j%2),1-j*2,7-j/2,j%2?edge:metal);
         }
         break;
-    case 29:
-        // The rover carries his charts, a bedroll and a brass sight.
-        lop(4);
-        h.bevel(0,0,4,7,6,2,cloth,2);
-        h.bevel(-1,-1,6,5,5,2,0x406a58);
-        h.stroke(3,3,6,7,-2,10,edge);
-        h.stroke(5,1,8,9,-3,10,hot?fire:0x8cce9b);
-        h.rim(-3,6,0,2,gold);h.put(-3,7,0,hot?ember:ice);
-        b.bevel(0,-5,0,6,4,6,0x644431,2);
-        b.bevel(0,-6,5,8,3,2,0x5a8169);
-        for(int s:{-1,1}) {
-            b.block(s*4,-9,3,s*4,-9,6,0x8c5538);
-            b.bevel(s*6,-6,0,1,1,4,0xe4c998);
-            b.block(s*6,-8,0,s*6,-8,0,gold);
-        }
-        b.stroke(6,1,4,-4,5,-4,0x8e5437,1);
-        brooch(b,-2,6,-2,2,hot?ember:ice,gold);
-        break;
     }
 }
 
-inline void gloves(Clay &g,Clay &boot,int k,Pigment p,int phase,SpriteManager *sprites) {
+inline void paws(Clay &g,Clay &boot,int k,Pigment p,int phase) {
     const auto [cloth,metal,edge,fire]=p;
     const auto f=castList[k].form;
-    const bool claws=crawler(f) || f==Form::Goat || f==Form::Gargoyle ||
-        f==Form::Demon || f==Form::OldRoot || f==Form::Serpent;
-    if(clothed(f)) {
-        const bool armored=cladInSteel(f);
-        const bool flesh=f==Form::Wild || f==Form::Sella || f==Form::Giant || f==Form::Fenric;
-        const Ink fleshTone=f==Form::Sella?0xfccdb5:f==Form::Wild?0xe8b890:
-            armored?shade(metal,69):0xb2826b;
-        bootsAndHands(g,boot,sprites,flesh?SpriteHand2:armored?SpriteIronHand1:
-            castList[k].style==Role::Mage?SpriteSilkHand1:SpriteWoolHand1,
-            armored?SpriteIronFoot1:castList[k].style==Role::Mage?SpriteSilkFoot1:SpriteLinenFoot1,
-            fleshTone,metal,armored?metal:cloth,edge);
-        if(armored) {
-            g.stroke(-2,-1,1,2,-1,1,edge);
-            g.stroke(-2,1,1,1,1,1,shade(metal,118));
-            boot.put(0,2,1,edge);
+    boot.bevel(0,0,0,2,3,2,cloth);
+    boot.block(-2,-2,-2,2,2,-2,shadow);boot.block(-1,3,-1,1,3,0,metal);
+    boot.block(-1,-1,1,1,1,2,metal);
+    g.bevel(0,0,0,2,2,2,metal);
+    g.block(-2,-2,0,2,-1,1,cloth);g.block(-1,2,0,1,2,1,edge);
+    g.block(-2,-1,1,2,-1,2,edge);
+    g.bevel(-2,1,-1,1,1,1,metal);
+    if(f==Form::Mammoth || f==Form::Boar || f==Form::Stag || f==Form::Ram) {
+        for(auto *hoof:{&g,&boot}) {
+            hoof->bevel(0,0,1,3,3,2,metal);
+            hoof->bevel(0,0,-1,3,3,1,cloth);
+            for(int s:{-1,1})hoof->block(s,3,-2,2*s,3,-1,f==Form::Mammoth?edge:shadow);
+            if(k==12 && phase>1)hoof->stroke(-2,3,1,2,3,1,ember);
         }
-    } else {
-        boot.bevel(0,0,0,2,3,2,cloth);
-        boot.block(-2,-2,-2,2,2,-2,shadow);boot.block(-1,3,-1,1,3,0,metal);
-        boot.block(-1,-1,1,1,1,2,metal);
-        g.bevel(0,0,0,2,2,2,metal);
-        g.block(-2,-2,0,2,-1,1,cloth);g.block(-1,2,0,1,2,1,edge);
-        g.block(-2,-1,1,2,-1,2,edge);
-        g.bevel(-2,1,-1,1,1,1,metal);
+        return;
     }
-    if(f==Form::Wolf || f==Form::Hound || f==Form::Rat || f==Form::Lycan) {
+    if(f==Form::Mantis || f==Form::Locust) {
+        g.stroke(0,0,1,-2,4,5,metal,1);
+        g.stroke(-2,4,5,0,8,4,edge,1);
+        g.stroke(0,8,4,2,9,-3,k==13 && phase>1?fire:edge);
+        g.stroke(2,9,-3,2,8,-5,edge);
+        for(int n=0;n<3;++n)g.stroke(1,8,3-2*n,2,6,2-2*n,metal);
+    }
+    if(f==Form::Spider)for(auto *claw:{&g,&boot}) {
+        claw->stroke(0,0,-2,2,0,5,cloth);
+        claw->stroke(2,0,5,-1,-4,6,metal);
+        claw->put(2,0,6,edge);
+    }
+    if(f==Form::Lynx || f==Form::Wolf || f==Form::Hound || f==Form::Rat || f==Form::Lycan) {
         const Ink pad=f==Form::Rat?0xbf756a:shade(cloth,68);
         for(Clay *paw:{&g,&boot}) {
             paw->bevel(0,-1,1,2,2,2,cloth);
@@ -581,25 +509,17 @@ inline void gloves(Clay &g,Clay &boot,int k,Pigment p,int phase,SpriteManager *s
             }
         }
     }
-    if(claws)for(int i=-1;i<=1;++i) {
+    if(crawler(f))for(int i=-1;i<=1;++i) {
         boot.stroke(i*2,2,-1,i*2,4,-2,edge);
         g.stroke(i*2,1,0,i*2,4,-1,k==25?ember:edge);
     }
-    if(f==Form::Giant) {
-        // Exposed knuckles and different bindings on the same bare-hand rig.
-        const Ink hide=k==119?0x826d66:0x976855;
-        g.bevel(0,-2,0,2,1,2,hide);
-        for(int x=-1;x<=1;++x)g.put(x,2,1,shade(hide,x==0?126:110));
-        g.put(-2,1,0,hide);
-        if(k==119) {
-            g.rim(0,-3,0,2,metal);
-            g.rim(0,-4,0,2,shade(metal,80));
-            g.put(0,-3,2,edge);
-            g.rim(2,-3,-2,1,steel);g.put(2,-3,-2,0);
-        } else {
-            g.stroke(-2,-2,1,2,-3,1,0xa37757);
-            g.stroke(-2,-3,2,1,-2,2,0xc1996e);
-            g.put(-2,-2,2,edge);
+    if(f==Form::Mole)for(int x=-2;x<=2;++x) {
+        g.stroke(x,1,1,x,6-std::abs(x),-2,x%2?edge:bone);
+    }
+    if(f==Form::Toad || f==Form::Plume)for(auto *paw:{&g,&boot}) {
+        for(int s=-1;s<=1;++s) {
+            paw->block(2*s,1,-1,2*s,3,-2,edge);
+            if(f==Form::Toad)paw->bevel(2*s,4,-1,1,1,1,metal);
         }
     }
     if(f==Form::Crab) {
@@ -653,7 +573,7 @@ inline void gloves(Clay &g,Clay &boot,int k,Pigment p,int phase,SpriteManager *s
         }
         for(int s:{-1,1})barb(g,s,-3,1,s*3,-5,5,metal,edge);
     }
-    if(f==Form::OldRoot) {
+    if(f==Form::OldRoot || f==Form::Birch) {
         for(int s:{-1,1}) {
             g.stroke(s,-1,0,s*2,-6,2,cloth,1);
             g.stroke(s,0,1,s*3,-5,3,metal);
@@ -667,13 +587,13 @@ inline void gloves(Clay &g,Clay &boot,int k,Pigment p,int phase,SpriteManager *s
         g.stroke(1,2,0,0,5,1,metal);
         g.put(0,6,0,cloth);
     }
-    if((f==Form::Brann && phase>1) || f==Form::Cinder || (k==6 && phase>1)) {
+    if(k==20 || (k==6 && phase>1)) {
         g.block(-2,1,1,2,2,1,ember);
         g.block(-1,2,1,1,2,1,gold);boot.block(-1,2,1,1,2,1,ember);
     }
 }
 struct Body {
-    Piece skull,lower,chest,hands,feet,wings,tail,right,left,halo,affliction,choir,bracelet,coiled,growth,aperture;
+    Piece skull,lower,chest,hands,feet,wings,tail,right,left,halo,choir,bracelet,growth,aperture;
     bool hideRight=false,hideLeft=false;
 };
 using Cache=std::map<IDirect3DDevice9 *,std::map<int,Body>>;
@@ -700,20 +620,14 @@ inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *spri
         Pigment{0x381321,0x7a1728,0xf32038,0xff8172};
     if(k==28 && phase>1)p.fire=0xff93fb;
     if(k==170)p={0x222137,0x343b57,0x939eb9,0xffbc63};
-    if(k==25 && phase==1)p={0x382836,0x87372f,0xfa6245,0xffc361};
     if(k==23 && phase==3)p={0x2a213a,0x635577,0xe0cede,0xb888ff};
-    if((k==0 || k==17 || k==20 || k==29) && phase>1)p.fire=ember;
-    if(k==5 && phase>1)p.cloth=0x902735;
-    districtCostume(k,phase,p);
-    const bool fitted=clothed(f);
-    Clay face(fitted?24:23,23,23),jaw(23,23,23),body(fitted?28:27,29,25);
-    Clay hand(k==7?17:11,k==7?31:fitted?12:13,fitted?10:11),foot(7,fitted?10:9,fitted?6:5);
-    if(k==43 && phase==1) {
-        helm(face,32,p,phase,sprites);chest(body,32,p,phase,sprites);
-    } else if(crawler(f))quadruped(face,jaw,body,k,p,phase);
-    else if(!apparition(face,jaw,body,k,p,phase)) {
-        helm(face,k,p,phase,sprites);chest(body,k,p,phase,sprites);
-    }
+    if((k==20 || k==29) && phase>1)p.fire=ember;
+    districtColors(k,phase,p);
+    Clay face(25,25,25),jaw(25,25,25),body(27,29,25);
+    Clay hand(k==7?17:11,k==7?31:f==Form::Mantis || f==Form::Locust?21:13,
+              f==Form::Spider || f==Form::Mantis || f==Form::Locust?15:11);
+    Clay foot(7,11,f==Form::Spider?15:7);
+    carve(face,jaw,body,k,p,phase);
     districtMarks(face,body,jaw,k,phase,p);
     if(k==191) {
         for(int s:{-1,1}) {
@@ -732,7 +646,7 @@ inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *spri
         crystal(face,0,4,2,5,ice);
     }
     if(k>=FirstInvader && k<EndInvader) {
-        // A thin bright perimeter, leaving the facets of the inner armour dark.
+        // A thin bright perimeter, leaving the interior of the hide dark.
         for(auto *part:{&body,&face}) {
             auto &g=*part;
             for(int z=1;z<g.h-1;++z)for(int y=1;y<g.d-1;++y)for(int x=1;x<g.w-1;++x) {
@@ -752,54 +666,19 @@ inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *spri
     }
     if(std::any_of(jaw.cells.begin(),jaw.cells.end(),[](const Pixel &c){return c[0]!=0;}))
         model.lower=jaw.bake(device);
-    if(winged(f) && (f!=Form::Vey || phase>1) &&
-       (k!=25 || phase>1) && (k!=62 || phase>1) && k!=143) {
-        Clay air(k==170?33:29,k==170?35:25,k==170?7:5);wing(air,k,p,phase);
-        model.wings=air.bake(device);
-    }
-    if(longTail(f)) {
-        Clay whorl(17,23,25);tail(whorl,k,p);
-        model.tail=whorl.bake(device);
-    }
-    if(k==0 && phase>1) {
-        Clay serpent(39,29,47);corruption(serpent);model.affliction=serpent.bake(device);
-    }
-    if(k==0 && phase==1) {
-        Clay iron(15,9,29);
-        // A dark twisted blade, divided guard and wrapped grip. The lower
-        // point sits inside the breastplate until the extraction begins.
-        iron.block(0,0,-14,0,0,13,coal);
-        // Join both edges of each turn to its predecessor, so the hot
-        // bevel reads continuously even against a dark cuirass in profile.
-        int px=0,py=0;
-        for(int i=1;i<19;++i) {
-            const float a=.68f*i+.4f,r=(std::min)(2.3f,.55f*i);
-            const int x=int(std::round(r*std::cos(a))),y=int(std::round(r*std::sin(a))),z=i-14;
-            iron.stroke(0,0,z,x,y,z,0x962a15);
-            iron.stroke(0,0,z,-x,-y,z,0x352d33);
-            iron.stroke(px,py,z,x,py,z,i>=9?0xff8e32:0xf16123);
-            iron.stroke(x,py,z,x,y,z,i>=9?0xffcd62:0xff9635);
-            if(i>=9 && y)iron.put(x,y-(y>0?1:-1),z,0xff621f);
-            iron.stroke(-px,-py,z,-px,-y,z,0x877471);
-            iron.stroke(-px,-y,z,-x,-y,z,0xb08b77);
-            iron.put(0,0,z,0x693434);
-            px=x;py=y;
+    if(f==Form::Plume) {
+        Clay air(29,25,5),whorl(17,23,25);
+        plumeFlight(air,whorl,k,p,phase);
+        model.wings=air.bake(device);model.tail=whorl.bake(device);
+    } else {
+        if(winged(f) && (k!=25 || phase>1) && (k!=62 || phase>1) && k!=143 && k!=175) {
+            Clay air(k==170?33:29,k==170?35:25,k==170?7:5);wing(air,k,p,phase);
+            model.wings=air.bake(device);
         }
-        for(int s:{-1,1}) {
-            iron.stroke(s,0,4,s*5,0,5,0x534653,1);
-            iron.stroke(s*4,0,5,s*6,0,7,0x896144);
-            iron.stroke(s*2,1,4,s*5,1,5,0xd78b4c);
-            iron.stroke(s*2,-1,4,s*5,-1,5,0x9a6944);
-            iron.stroke(s*5,0,5,s*7,0,4,0x5b5366);
-            iron.put(4*s,1,5,0xe3b054);
+        if(longTail(f)) {
+            Clay whorl(17,23,25);tail(whorl,k,p);
+            model.tail=whorl.bake(device);
         }
-        for(int z=6;z<13;++z) {
-            iron.block(-1,-1,z,1,1,z,z%3?0x532618:0x995638);
-            iron.put(z%2?1:-1,1,z,0xbb895a);
-        }
-        iron.bevel(0,0,13,1,1,1,gold);
-        iron.bevel(0,1,4,1,1,1,ember);
-        model.coiled=iron.bake(device);
     }
     if(k==2 && phase==1) {
         // An uneven disk of cold fog ringed with soot. Its centre is
@@ -841,16 +720,20 @@ inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *spri
         model.bracelet=trim.bake(device);
     }
     if(k>=163 && k<=165) {
-        // Additional votaries stand behind the three independently mobile celebrants.
+        // Each moving singer has two small froglets beating time behind it.
         Clay row(17,17,25);
-        robe(row,4,7,k==164?p.cloth:0x671f2f,p.metal);
-        row.bevel(0,0,8,5,4,4,p.cloth);
-        row.bevel(0,1,8,4,4,3,0xc99d80);
+        row.bevel(0,-1,-1,5,4,3,p.cloth,2);
+        row.bevel(0,1,1,6,4,3,p.metal,2);
+        row.bevel(0,3,-1,4,3,2,p.edge);
+        row.block(-4,5,1,4,5,1,shadow);
         for(int s:{-1,1}) {
-            row.put(2*s,5,8,ember);
-            row.stroke(4*s,4,4,s,5,0,gold);
+            row.bevel(s*4,2,4,2,2,2,p.cloth);
+            row.bevel(s*4,4,4,1,1,1,p.fire);
+            row.put(s*4,5,4,shadow);
+            row.bevel(s*5,-1,-2,2,3,2,p.metal);
+            row.stroke(s*3,1,-1,s*5,4,-4,p.metal);
+            row.stroke(s*3,4,-4,s*6,4,-4,p.edge);
         }
-        row.block(6,4,0,6,4,7,bone);row.put(6,4,8,ember);
         model.choir=row.bake(device);
     }
     if(k==10 || k==27 || k==169) {
@@ -863,13 +746,10 @@ inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *spri
         }
         sun.rim(0,0,0,7,gold);model.halo=sun.bake(device);
     }
-    gloves(hand,foot,k,p,phase,sprites);
+    paws(hand,foot,k,p,phase);
     if(hasHands(f))model.hands=hand.bake(device);
     if(hasLegs(f))model.feet=foot.bake(device);
-    model.hideLeft=(k==23 && phase<3) || (k==13 && phase<2) || (k==29 && phase<2);
-    model.hideRight=k==16 && phase>1;
-    if(!model.hideRight)model.right=grip(device,spec.right,k,false,p,phase);
-    if(!model.hideLeft)model.left=grip(device,spec.left,k,true,p,phase);
+    model.hideLeft=model.hideRight=true;
     model.chest=body.bake(device);model.skull=face.bake(device);
     return &model;
 }

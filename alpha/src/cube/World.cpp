@@ -1,3 +1,4 @@
+#include "cube/WorldCatalog.h"
 #include "cube/VigilGoods.h"
 #include "cube/StaticFit.h"   // patch 729
 #include "cube/WindowPane.h"  // patch 732
@@ -33,10 +34,6 @@
 #include "cube/TownDepths.h"
 #include "cube/VigilRuntime.h"
 #include "cube/VigilCombat.h"
-#include "cube/WickRuntime.h"
-#include "cube/WickSeed.h"
-#include "cube/WickCombat.h"
-#include "cube/WickRoster.h"
 #include "cube/VigilReach.h"
 #include "cube/VigilDelivery.h"
 #include "cube/VigilRoster.h"
@@ -963,16 +960,14 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
         target->m_entityData.timeSinceAbility >= 0 &&
         target->m_entityData.timeSinceAbility < target->anticipationTime() + target->strikeTime())
         return;
-    const bool valleyGuard=m_wick && hit.hitType==HitTypeBlock && wick::foe(target->m_entityData.questZone[2]);
     if(!m_client && hit.hitType==HitTypeBlock && hit.damage>0.f &&
-       (valleyGuard || (m_vigil && vigil::foe(target->m_entityData.questZone[2])))) {
-        // Resolve a campaign shield exactly once, whether the original
+       m_vigil && vigil::foe(target->m_entityData.questZone[2])) {
+        // Resolve a creature block exactly once, whether the original
         // contact was made locally or requested over a guest connection.
         auto &guard=target->m_entityData;
         if(!attacker || !updates || !target->isBlocking() || guard.blockPower<=0.f ||
            !foe::shieldCovers(*target,*attacker) ||
-           (valleyGuard ? wick::wound(*this,*target,attacker,hit.damage)
-                        : vigil::wound(*this,*target,attacker,hit.damage))<=0.f)return;
+           (vigil::wound(*this,*target,attacker,hit.damage))<=0.f)return;
         const bool perfect=combat_moves::perfectBlock(*this,*target);
         // The authored combat budget already includes the encounter's
         // attack multiplier. Native blockPower otherwise squares that
@@ -1009,8 +1004,6 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
     // wound and the actual ally supplying the heal before routing it.
     if(m_vigil && !m_client && hit.damage<0.f && hit.hitType==HitTypeDamage)
         vigil::support(*this,*target,attacker);
-    if(m_wick && !m_client && hit.damage<0.f && hit.hitType==HitTypeDamage)
-        wick::support(*this,*target,attacker);
     if (!m_client && target!=m_localPlayer && target->m_entityData.hostilityType==HostilityPlayer) {
         if(attacker && attacker->m_entityData.hostilityType==HostilityEnemy && hit.damage>0.f && hit.hitType==HitTypeDamage)
             attacker->m_playerPursuit.landed(target->m_id,unsigned(getClock()));
@@ -1018,12 +1011,6 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
         return;
     }
     hit.damage=(float)nova::fire(nova::Hit,hit.damage,{this,target},{{"attacker",hit.attackerId},{"critical",hit.critical},{"hit_type",(int)hit.hitType}});
-    const bool wickStrike=m_wick && !m_client && hit.damage>0.f && hit.hitType==HitTypeDamage &&
-        wick::marked(target->m_entityData.questZone[2]);
-    if(wickStrike) {
-        hit.damage=wick::wound(*this,*target,attacker,hit.damage);
-        if(hit.damage<=0.f)return;
-    }
     const bool vigilStrike=m_vigil && !m_client && hit.damage>0.f && hit.hitType==HitTypeDamage &&
         vigil::marked(target->m_entityData.questZone[2]);
     Creature *vigilBody=target;
@@ -1143,12 +1130,12 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
         return;
     // A pet belongs to the same participant as its owner. Preserve the
     // actual attacking creature in the hit, threat and presentation paths.
-    Creature *fighter=wickStrike?wick::contributor(*this,*target,attacker):vigilStrike?vigil::contributor(*this,*target,attacker):attacker;
+    Creature *fighter=vigilStrike?vigil::contributor(*this,*target,attacker):attacker;
     if (!m_client && hit.damage > 0 && hit.hitType == HitTypeDamage && fighter &&
         fighter->m_entityData.hostilityType == HostilityPlayer &&
         target->m_entityData.hostilityType == HostilityEnemy && isHostile(fighter, target) &&
         target->canBeDamaged() && attacker->canBeDamaged() &&
-        (target->m_fightingPlayers.insert(fighter->m_id).second || vigilStrike || wickStrike)) {
+        (target->m_fightingPlayers.insert(fighter->m_id).second || vigilStrike)) {
         const int extra = static_cast<int>(target->m_fightingPlayers.size()) - 1;
         if (extra > target->m_entityData.extraAttackers) {
             // Patch 722 (the player: "make sure that the percentages of already taken damage stay, so it doesn't
@@ -1198,7 +1185,7 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
             // Publish exactly the loss attributable to this strike. Group
             // scaling already changed the pool, secondary attacks have not
             // yet been applied and a finishing blow may have overshot zero.
-            if(updates && (wickStrike || vigilStrike || (!m_client && target==m_localPlayer && vigil::contact(*this,hit)))) {
+            if(updates && (vigilStrike || (!m_client && target==m_localPlayer && vigil::contact(*this,hit)))) {
                 HitPacket accepted=hit;
                 accepted.damage=hpBefore-(std::max)(0.f,target->m_entityData.hp);
                 if(accepted.damage>0.f) {
@@ -1400,12 +1387,11 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
             for (std::list<std::map<long long, float>::iterator>::iterator entry = stale.begin(); entry != stale.end();
                  ++entry)
                 it->second->m_aggro.erase(*entry);
-            // In the campaign, earned credit outlives a smoke veil. An
+            // At landmarks, earned credit outlives a smoke veil. An
             // onlooker attracting threat without contributing earns none.
             if (target->m_entityData.hostilityType == HostilityEnemy &&
                 it->second->m_entityData.hostilityType == HostilityPlayer &&
-                ((m_vigil && vigil::foe(target->m_entityData.questZone[2])) ||
-                 (m_wick && wick::foe(target->m_entityData.questZone[2])) ?
+                ((m_vigil && vigil::foe(target->m_entityData.questZone[2])) ?
                  target->m_fightingPlayers.count(it->first)!=0 :
                  target->m_aggro.find(it->first) != target->m_aggro.end())) {
                 KillPacket kill;
@@ -1432,8 +1418,6 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
                 }
                 if(m_vigil && vigil::foe(target->m_entityData.questZone[2]))
                     kill.xp=vigil::experience(*this,target->m_entityData.questZone[2],*it->second);
-                if(m_wick && wick::foe(target->m_entityData.questZone[2]))
-                    kill.xp=wick::experience(*this,target->m_entityData.questZone[2],*it->second);
                 updates->kills.push_back(kill);
                 // 2.2.39: the kill feeds the spirit of a kindred weapon in the killer's hands.
                 if (!m_client)
@@ -1464,10 +1448,6 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
 
         // 2.2.15: the keeper's fall is a moment (the way down shimmers and rumbles open, a reward).
         if (updates) town_depths::keeperFallen(*this,*target,attacker,*updates,changedZones);
-        if (m_wick && !m_client && updates && wick::foe(target->m_entityData.questZone[2])) {
-            wick::fall(*this,*target,*updates);
-            wick::kill(*this,target->m_entityData.questZone[2],*updates);
-        }
         if (m_vigil && !m_client && updates && vigil::foe(target->m_entityData.questZone[2])) {
             vigil::fall(*this,*target,*updates);
             vigil::kill(*this,target->m_entityData.questZone[2],*updates);
@@ -1615,8 +1595,6 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
     // can proc. The final amount still resolves after all normal defenses.
     if(m_vigil && !m_client && damage>0.f && vigil::marked(target->m_entityData.questZone[2]) &&
        vigil::wound(*this,*target,attacker,damage)<=0.f)return false;
-    if(m_wick && !m_client && damage>0.f && wick::marked(target->m_entityData.questZone[2]) &&
-       wick::wound(*this,*target,attacker,damage)<=0.f)return false;
     // 2.2.18: the skill book (SkillTreeWorld.h): the owner's own blows are scaled before any defence.
     if (attacker && damage > 0.0f)
         damage = skill_tree::outgoing(*this, *attacker, *target, damage, critical, magical, ability, projectile != nullptr);
@@ -1635,7 +1613,7 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
         // numbers come back through applyHit only after the host resolves it.
         // Observers also advance a teammate's visible arrows. Never add a
         // predicted number for those arrows alongside the host receipt.
-        if(!remotePlayer && ((m_client && attacker==m_localPlayer) || (!vigil::contact(*this,hit)&&!wick::contact(*this,hit)))) {
+        if(!remotePlayer && ((m_client && attacker==m_localPlayer) || (!vigil::contact(*this,hit)))) {
             updates->hits.push_back(hit);
             if(m_vigil && m_client && attacker && attacker==m_localPlayer && !hit.supportRayLight &&
                projectile && projectile->projectileType==ProjectileMagic && vigil::contact(*this,hit) &&
@@ -1768,8 +1746,7 @@ bool World::attackCreature(Creature *target, Creature *attacker, float damage, b
         }
         if (allowBlocking && target->isBlocking() && !combat_moves::parryActive(*target) &&
             target->m_entityData.blockPower > 0.0f && foe::shieldCovers(*target, *attacker)) {
-            if(damage>0.f && ((m_vigil && vigil::foe(target->m_entityData.questZone[2])) ||
-                              (m_wick && wick::foe(target->m_entityData.questZone[2])))) {
+            if(damage>0.f && m_vigil && vigil::foe(target->m_entityData.questZone[2])) {
                 HitPacket block;
                 block.attackerId=attacker->m_id;block.targetId=target->m_id;
                 block.position=target->m_entityData.position;
@@ -2421,7 +2398,6 @@ std::wstring World::createItemName(const Item &item)
     // 2.2.17: field and wild produce (FarmPlots.h).
     if (item.category==ItemCategoryMaterial && !item.modifier)
         if (const auto *crop=wollay::farm::produceName(item.id)) return crop;
-    if (const auto *label=wick::relicName(item)) return label;
     if (const auto *label=sky::relicName(item)) return label;
     if (const auto *label=wollay::abyss::relicName(item)) return label; // 2.2.39: the Abyss relics (Abyss.h)
     if (const auto *label=way_keepsakes::read(item))return label;
@@ -4726,21 +4702,14 @@ void World::onKill(const KillPacket &kill)
     Creature *killer = killerIt == m_creatures.end() ? 0 : killerIt->second;
     std::map<long long, Creature *>::iterator targetIt = m_creatures.find(kill.targetId);
     Creature *target = targetIt == m_creatures.end() ? 0 : targetIt->second;
-    // A campaign death can retire a post before the remote recipient has
+    // A landmark death can retire a post before the remote recipient has
     // processed the same frame's reliable kill list. The host already chose
     // this participant and computed their XP. Recover only the defeated
     // actor's identity for native practice and level settlement. Never spawn
     // it again, replay drops or infer where a companion was looking.
     std::unique_ptr<Creature> retired;
-    if(!target && m_client && (m_vigil || m_wick) && killer && killer==m_localPlayer) {
+    if(!target && m_client && m_vigil && killer && killer==m_localPlayer) {
         const int key=int(kill.targetId&0xffffffffLL);
-        if(m_wick && kill.targetId==(0x574b000000000000LL|key) && wick::foe(key)) {
-            retired=std::make_unique<Creature>(kill.targetId);
-            target=retired.get();
-            auto &e=target->m_entityData;
-            e.hostilityType=HostilityEnemy;e.hp=0.f;e.race=kill.targetRace;
-            e.questZone[2]=key;e.level=wick::siteLevel(wick::area(key))+int(wick::slot(key)==wick::Boss);
-        }
         if(kill.targetId==(0x5647000000000000LL|key) && vigil::foe(key) && !vigil::subordinate(key)) {
             retired=std::make_unique<Creature>(kill.targetId);
             target=retired.get();
@@ -4782,7 +4751,6 @@ void World::onKill(const KillPacket &kill)
     }
     if (m_localPlayer && m_localPlayer == killer && target->m_entityData.hostilityType == HostilityEnemy) {
         // 2.2.18: the skill book's experience, its boss and keeper points and Battle Hunger (SkillTreeWorld.h).
-        if(!wick::standalone() || m_localPlayer->m_entityData.level<wick::cap(*this))
             m_localPlayer->m_entityData.xp += skill_tree::killXp(*m_localPlayer, kill.xp);
         skill_tree::felled(*this, *m_localPlayer, *target, town_depths::townSentinel(target->m_entityData.questZone[2]), nullptr);
         m_localPlayer->applyLevelUps(this);
@@ -5188,7 +5156,7 @@ bool World::saveZone(Zone *zone)
     if (!zone->m_modified && zone->m_blockChanges.empty())
         return true;
     std::stringstream key;
-    key << (m_wick && (wick::standalone()||wick::district(zone->m_position[0],zone->m_position[1])>=0)?"nova/wick/terrain1/":m_vigil && (vigil::district(zone->m_position[0],zone->m_position[1])>=0)?"nova/ranges/terrain1/":"zone") << zone->m_position[0] << "_" << zone->m_position[1];
+    key << (m_vigil && (vigil::district(zone->m_position[0],zone->m_position[1])>=0)?"nova/ranges/terrain1/":"zone") << zone->m_position[0] << "_" << zone->m_position[1];
     BytesIO data;
     Serializer(&data).saveZone(zone);
     const bool deep=zone->m_scarInstance && zone->m_scarPageLoaded;
@@ -5330,7 +5298,6 @@ void World::setup(int seed, const std::string &name, LayoutSource layout, const 
     m_name = name;
     m_layoutSource = layout;
     m_vigil.reset();
-    m_wick.reset();
     m_legacyTownDepthRecords = hostTownDepths;
     m_legacyFrontierRegions = hostFrontier;
     m_hasMarketWard = layout != LayoutSource::LegacyHost && layout != LayoutSource::OriginalNovaHost;
@@ -5352,11 +5319,10 @@ void World::setup(int seed, const std::string &name, LayoutSource layout, const 
     // Every exit below publishes the final town revision to wollay::townPlan().
     struct TownRevision { World &w; ~TownRevision() {
         wollay::townRevision()=w.m_livingGeography?w.m_marketTerritories:0;
-        if(!w.m_livingGeography || w.m_marketTerritories<7 || w.m_showcase || wick::standalone())
+        if(!w.m_livingGeography || w.m_marketTerritories<7 || w.m_showcase)
             w.m_legacyFrontierRegions.assign(1,-1);
         frontier::publish(w.m_legacyFrontierRegions);
         if(w.m_vigil)vigil::placeSites(w.m_generationSeed);
-        wick::placeSites(w.m_wick?w.m_generationSeed:-1);
         // Patch 711: the seed's wild surface, before anything asks whether a capital's land holds a river.
         w.publishCrownGround();
         // 2.2.12: the road planner's view of the seas (SeaCountry.h crossesSea).
@@ -5369,29 +5335,20 @@ void World::setup(int seed, const std::string &name, LayoutSource layout, const 
     const std::string number=std::to_string(seed), guest="online_"+number;
     const bool reservedGuest=name.size()==guest.size()+9 && name.compare(0,guest.size()+1,guest+"_")==0 &&
         name.find_first_not_of("0123456789abcdef",guest.size()+1)==std::string::npos;
-    const bool numericAlias=name=="server_"+number || name==guest || reservedGuest;
-    const bool previousGuest=seed<0 && name==guest+"_valley";
-    bool valley=layout==LayoutSource::WickHost || (layout==LayoutSource::LocalSave &&
-        !m_client && !m_name.empty() && !wick::numericConfig &&
-        (previousGuest || (seed==wick::CatalogSeed && !numericAlias)));
-    wick::oldLayout.store(valley);
-    auto attachLandmarks=[&](){
-        if(!valley)vigil::enter(*this);
-        wick::enter(*this);
-    };
     auto setLivingOrigin = [&]() {
-        if(valley) {
-            const auto &entry=wick::sites[0];
-            m_spawnPoint={float(entry.x()-8),float(entry.y()+56),float(entry.z)};
-            return;
-        }
         if (!m_livingGeography) return;
         m_spawnPoint[0] = float(wollay::StarterX);
         m_spawnPoint[1] = float(wollay::StarterY);
     };
-    setLivingOrigin();
     if (layout != LayoutSource::LocalSave || m_client || m_name.empty()) {
-        if(valley || (!m_showcase && layout==LayoutSource::PolishHost))attachLandmarks();
+        setLivingOrigin();
+        if(!m_showcase && layout==LayoutSource::PolishHost)vigil::enter(*this);
+        return;
+    }
+    if(world_catalog::retired(seed,name)) {
+        m_legacyTownDepthRecords.assign(1,-1);
+        m_legacyFrontierRegions.assign(1,-1);
+        std::cerr << "Nova: retired or unreadable layout. World writes disabled." << std::endl;
         return;
     }
     std::stringstream path;
@@ -5401,30 +5358,8 @@ void World::setup(int seed, const std::string &name, LayoutSource layout, const 
         m_legacyFrontierRegions.assign(1,-1);
         return;
     }
-    BytesIO savedAtlas;
-    bool former=false;
-    bool priorValley=false;
-    auto loadLayout=[&] {
-        if(!m_database.readOptional("nova/frontier/former-atlas/v1",savedAtlas,former))return false;
-        if(former)return false; // Retired map. Never remap it onto an ordinary save.
-        BytesIO prior;
-        if(!m_database.readOptional("nova/vigil/1",prior,priorValley))return false;
-        if(!priorValley)return true;
-        wick::Record r;
-        return prior.size()==sizeof(r) && prior.take(r) && r.version==1 &&
-               !(r.bosses>>wick::Count) && !(r.fires>>wick::Count) && !(r.gates>>wick::Roads);
-    };
-    if(seed<0 && !loadLayout()) {
-        // An unreadable decision must never cause this save to be converted.
-        m_legacyTownDepthRecords.assign(1,-1);
-        m_legacyFrontierRegions.assign(1,-1);
-        m_database.close();
-        std::cerr << "Nova: retired or unreadable layout. World writes disabled." << std::endl;
-        return;
-    }
-    // Pre-expansion saves of the valley predate the new catalog code.
-    if(priorValley)valley=true;
-    wick::oldLayout.store(valley);
+    // Local layout is known only after openWorld has read or created its marker.
+    // Guests already received the matching revision in the host packet.
     setLivingOrigin();
     if (!m_database.loadLegacyTownDepths(m_legacyTownDepthRecords))
         m_legacyTownDepthRecords.assign(1, -1);
@@ -5453,12 +5388,12 @@ void World::setup(int seed, const std::string &name, LayoutSource layout, const 
             if(name[name.size()-1-i]!="0123456789abcdef"[h&15])return false;
         return true;
     };
-    if(!valley && m_livingGeography && m_marketTerritories>=7 && !baseline()) {
+    if(m_livingGeography && m_marketTerritories>=7 && !baseline()) {
         m_legacyFrontierRegions.assign(1,-1);
         std::cerr << "Nova: retaining original geography. Unable to read saved region history." << std::endl;
     }
     m_archivalStories=archival::load(m_database,m_livingGeography?m_marketTerritories:0);
-    if(valley || (m_livingGeography && m_marketTerritories>=7))attachLandmarks();
+    if(m_livingGeography && m_marketTerritories>=7)vigil::enter(*this);
     difficulty::set(difficulty::load(m_database)); // 2.2.20 (WorldDifficulty.h)
     BytesIO savedClockData;
     if (m_database.read("time", savedClockData)) {

@@ -1,6 +1,5 @@
 // Included after the guild journal in GameControllerRender.cpp.
 #include "cube/VigilCombatPlan.h"
-#include "cube/WickCombatPlan.h"
 namespace cube::compass {
 namespace {
 using skin::Color;
@@ -118,10 +117,6 @@ void gauge(GameController &g,Creature &boss,float top,float scale) {
     const float maximum=boss.maxHP();
     auto hp=layers(boss.m_entityData.hp,maximum);
     const int key=boss.m_entityData.questZone[2];
-    if(wick::active(g.m_world) && wick::marked(key) && wick::slot(key)==wick::Boss) {
-        const auto stage=wick::fight::health(wick::area(key),boss.m_entityData.hp,maximum);
-        hp={stage.total,stage.left,stage.fill};
-    }
     if(vigil::active(g.m_world) && vigil::marked(key) && vigil::slot(key)==vigil::Boss) {
         const auto stage=vigil::fight::health(vigil::area(key),boss.m_entityData.hp,maximum);
         hp={stage.total,stage.left,stage.fill};

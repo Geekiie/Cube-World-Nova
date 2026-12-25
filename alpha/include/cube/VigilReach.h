@@ -1,5 +1,6 @@
 #pragma once
 #include "cube/Creature.h"
+#include "cube/RaceIds.h"
 #include "cube/VigilCombatPlan.h"
 #include "cube/VigilRoster.h"
 #include "cube/World.h"
@@ -17,9 +18,30 @@ inline bool wyvern(const World &w,const Creature &c) {
     const int t=c.m_entityData.questZone[2];
     return w.m_vigil && marked(t) && kind(t)==47;
 }
-// BodyReach also supports the overworld ridge dragon. The campaign has a
-// different, articulated skull. Use its .63-scale 23-voxel muzzle and the
-// 6.6-unit neck socket, all measured in the main rig's 11.2-unit width.
+// Attached companions share locomotion. Pose and projectile tests must
+// agree on their offset in the local frame, before the model is scaled.
+inline V perch(const Creature &c) {
+    const auto &e=c.m_entityData;
+    const int actor=kind(e.questZone[2]);
+    if(actor==19 && e.speechExpression==1)return V(0,-4.8f,9.2f-.5f*e.appearance.size[2]);
+    if(actor==169 && e.speechExpression>=2)return V(0,-1.25f,4.38f-.5f*e.appearance.size[2]);
+    return V(0,0,0);
+}
+inline P center(const Creature &c,bool drawn=false) {
+    const auto &e=c.m_entityData;
+    const auto local=perch(c);
+    if(!local[2])return e.position;
+    const float yaw=(drawn?c.m_drawnRotation[2]:e.rotation[2])*.01745329252f;
+    return e.position+P(V(-std::sin(yaw)*local[1],std::cos(yaw)*local[1],local[2]));
+}
+inline bool specialRig(const World &w,const Creature &c) {
+    const auto &e=c.m_entityData;
+    if(!w.m_vigil || !marked(e.questZone[2]))return false;
+    return (e.race==RaceDragon && foe(e.questZone[2])) ||
+        (kind(e.questZone[2])==169 && e.speechExpression>=2);
+}
+// Only the ridge dragon uses the native long tail volume. A custom
+// drake's socket is measured in the same 11.2-unit frame as its skull.
 struct Reach {
     P cheek,snout,throat;
     float unit;
@@ -27,7 +49,7 @@ struct Reach {
         const auto &e=c.m_entityData;
         unit=e.appearance.size[0]/11.2f;
         const float yaw=(drawn?c.m_drawnRotation[2]:e.rotation[2])*.01745329252f;
-        float ahead=6.6f,up=2.6f,turn=0.f;
+        float ahead=e.appearance.headPosition[1],up=e.appearance.headPosition[2],turn=0.f;
         const float progress=e.interactionState/160.f;
         const float load=(std::min)(1.f,progress*1.6f);
         const float hit=(std::max)(0.f,1.f-std::abs(progress-1.f)*3.35f);
@@ -37,7 +59,7 @@ struct Reach {
             up+=1.1f*load-2.35f*hit;
             turn=-.4f*hit;
         } else if(e.xp==fight::Bite && pose!=Pose::Idle)ahead+=2.1f*hit;
-        const auto socket=e.position+P(V(-std::sin(yaw),std::cos(yaw),0.f)*((std::min)(5.f,ahead)*unit));
+        const auto socket=center(c,drawn)+P(V(-std::sin(yaw),std::cos(yaw),0.f)*((std::min)(5.f,ahead)*unit));
         const V face(-std::sin(yaw+turn),std::cos(yaw+turn),0.f);
         cheek=socket+P((face*(ahead-5.f)+V(0,0,up))*unit);
         snout=cheek+P(face*(4.85f*unit));
@@ -53,18 +75,18 @@ struct Reach {
 };
 // Use only the rotated body for this rig. The overworld dragon's long
 // forward/tail volumes would accept arrows well beyond the visible snout.
-inline bool torso(const Creature &c,const P &at,float radius) {
+inline bool torso(const Creature &c,const P &at,float radius,bool drawn=false) {
     const auto &e=c.m_entityData;
     const auto &size=e.appearance.size;
-    const V d(at-e.position);
-    const float yaw=e.rotation[2]*.01745329252f;
+    const V d(at-center(c,drawn));
+    const float yaw=(drawn?c.m_drawnRotation[2]:e.rotation[2])*.01745329252f;
     const float ca=std::cos(yaw),sa=std::sin(yaw);
     return std::abs(d[0]*ca+d[1]*sa)<size[0]*.5f+radius &&
            std::abs(-d[0]*sa+d[1]*ca)<size[1]*.5f+radius &&
            std::abs(d[2])<size[2]*.5f+radius;
 }
 inline bool contact(World &w,const Creature &c,const P &p,float radius) {
-    return wyvern(w,c) && Reach(c,w.m_client).touches(w,p,radius);
+    return c.m_entityData.race==RaceDragon && specialRig(w,c) && Reach(c,w.m_client).touches(w,p,radius);
 }
 inline bool visible(World &w,const Creature &c,const P &from,float reach=95.f) {
     if(!wyvern(w,c))return false;

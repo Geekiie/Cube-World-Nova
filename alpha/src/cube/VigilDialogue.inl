@@ -3,7 +3,7 @@ namespace {
 std::wstring title(int fire) {
     if(!validFire(fire))return {};
     static constexpr const char *arena[]={
-        "Rusk the Bellguard",
+        "Saffron Maw",
         "none",
         "Tundra Maw",
         "Orchard Blight",
@@ -20,9 +20,9 @@ std::wstring title(int fire) {
         "Stormplate",
         "Tovin and Pell",
         "Briarback",
-        "Rusk Unbound",
+        "Chimehorn",
         "Cragwing",
-        "Windherd",
+        "Elder Plume",
         "Coalheart",
         "none",
         "Trapper and Snowfang",
@@ -32,7 +32,7 @@ std::wstring title(int fire) {
         "none",
         "Sunlance",
         "Nightfin",
-        "Fenric"};
+        "Dialback"};
     static constexpr const char *trail[Count][2]={
         {},
         {},
@@ -78,7 +78,7 @@ const wchar_t *response(int i,int k,const Record &r) {
         if(s&Crown)return L"Can you hear the fourth note? That bell was silent for a hundred winters.";
         if(s&Sight)return L"These lenses cut right through smoke. If the Sunforge falls quiet, I'll meet you there.";
         if(has(r.bosses,Thrones))return L"All four guilds sent their seals! The seats by the fire each have a matching mark.";
-        if(s&Kindled)return L"Rusk cut the ropes in the storm. With his blade I can splice them back together.";
+        if(s&Kindled)return L"I used to ring the orchard bell to call the pickers home. How did that toad swallow it whole?";
         if(r.bosses&Thrones)return L"Keeper wax melts too quickly in the sun. Try it in a matching seat here by the hearth.";
         return L"The lamp over the smithy stays lit all night. Borin likes to hammer when the rest of us are asleep.";
     case 2:
@@ -89,10 +89,10 @@ const wchar_t *response(int i,int k,const Record &r) {
         if(q&Armour)return L"Ah, my old armour. Quite a journey for a suit of iron!";
         return L"The lift has two platforms. I thought I was going up. Hm. Perhaps I should try the other one.";
     case 4:
-        if(k==Secondary)return L"...";
-        if(q&Tell)return L"Wynn was so close. If only I'd known.";
-        if(q&Quiet)return L"I travel alone now. Keep your lantern dry.";
-        return L"Wynn and I are bound for Saltglass Abbey. If we lose each other, look near the Chalk Warrens.";
+        if(k==Secondary)return q&Tell?L"Nine winters he carried our packs. I'll carry his harness home.":L"I tied the red wool round our stag's broken antler myself.";
+        if(q&Tell)return L"Wynn and I are taking Redthread's harness home.";
+        if(q&Quiet)return L"Wynn will watch the packs. I'll keep searching.";
+        return L"Wynn will mind the packs here. I'll look for Redthread in the Chalk Warrens.";
     case 5:
         if(k==Tertiary)return q&Armour?L"He's got his iron back. No hard feelings, eh?":L"Fine, take the armour. Tell Otto I kept the dents exactly where he left them.";
         if(k==Secondary) {
@@ -104,17 +104,17 @@ const wchar_t *response(int i,int k,const Record &r) {
         return s&Pigment?L"The blue on the map is dry now. The river almost looks wet.":
             L"Keep the cloth. The painter gave me that corner of her map so I could always find Winter Mill.";
     case 7:
-        return q&Tell?L"Copperlake, then. I'll take his whistle home.":
-            q&Quiet?L"I'll leave a stone for him here. I must go on alone.":
-            L"His trail went cold on the road to Copperlake. I still listen for his whistle.";
+        return q&Tell?L"Copperlake, then. I'll take the broken antler home.":
+            q&Quiet?L"I'll try whistling for him again at Shivergate.":
+            L"The hoofprints lead to Copperlake. I keep whistling for him.";
     case 9:
-        if(k==Secondary)return r.bosses&bit(12)?L"Brann would always ask for seconds. I'll keep his bowl.":
+        if(k==Secondary)return r.bosses&bit(12)?L"I still tuck an apple in my pocket for Brann. Force of habit.":
             L"Save a little for the warders at Sluice Prison. They might let me through to Copperdeep.";
-        if(k==Tertiary)return L"You saw through the disguise. I shall trouble the knight no more.";
-        if(q&Vengeance)return L"Orra is gone. Wynn, our long road ends here.";
+        if(k==Tertiary)return L"You saw through the disguise. I shall trouble Skye no more.";
+        if(q&Vengeance)return L"Orra is gone. Perhaps the lake mist will spare the other stags now.";
         if(r.bosses&bit(10))return L"Orra is dead. How quiet the church has grown.";
         if(q&Safe)return L"The pilgrim has left. I can go on to Starwell.";
-        if(q&Pilgrim)return L"The statues are still again. Yet I cannot forget Wynn.";
+        if(q&Pilgrim)return L"The statues are still again. But I keep hearing Redthread's hooves.";
         return L"One of these statues moves when I turn away.";
     case 11:
         if(!(q&PromiseKept))return L"The old keys? I heard them fall somewhere in the tunnel below.";
@@ -123,19 +123,19 @@ const wchar_t *response(int i,int k,const Record &r) {
     case 12:return r.bosses&bit(12)?L"The promise is kept. One last toast, my friend.":L"Brann. We meet again.";
     case 13:
         if(s&Banner)return L"Keep our pennant. You earned it the day you brought the choir back to Rook Chapel.";
-        if(s&Vows)return L"I can hear the ribbons scraping over the tiles. Mind the swing of that blade.";
-        return L"Take the basin to the statue here in the chapel. Listen for a footstep after the last bell.";
+        if(s&Vows)return L"I can hear the ribbons scraping over the tiles. Mind those hooked forelegs.";
+        return L"Take the basin to the statue here in the chapel. Listen for a click after the last bell.";
     case 20:
-        return L"Look up! The mill windows are catching the light again. I can see the whole wheel through these lenses.";
+        return L"Look down at the river! I can count the fish through these lenses.";
     case 21:case 23:
         if(k==Secondary) {
             if(s&Stairs)return L"The stairs are down. I hear the soft tread of the painter above.";
             if(s&Contraption)return L"That key fits the crank. Lower the stairs, please.";
-            return L"The knight keeps the stairs drawn up. He sleeps with the key in his glove.";
+            return L"A Slate Prowler took the stair key. Look for its tracks here in Frostleaf Vale.";
         }
-        if(!(s&Pigment))return L"Midnight flowers grow in Sundial Court. My uncle went to grind a pot of blue there.";
+        if(!(s&Pigment))return L"Dialback rolls in the midnight flowers at Sundial Court. There must be a whole pot of ink on his scales.";
         return q&Name?L"I put your name on the map. See the little house by the mill? That one is yours.":
-            L"I'll call it Bramble, after the stream behind our mill.";
+            L"I'll leave the valley unmarked. Just a curl of blue for the stream.";
     case 22:return L"There used to be flowers under this ice. Look at the snow around the grave.";
     case 24:
         if(q&Delivered)return L"That monument stirred an old memory. Even my laugh sounds familiar.";
@@ -150,8 +150,8 @@ const wchar_t *response(int i,int k,const Record &r) {
             return L"That name of mine... Buckle. Trust me on this last descent.";
         }
         if(r.bosses&bit(28))return L"Nightfin used to fish by the spillway. I'll miss those early mornings. Thank you.";
-        if(s&Bridge)return L"The bridge is clear now. The lift goes down into Inkstone Rift. Listen for his wings.";
-        return L"Nightfin is trapped in the bridge chains. Drive him back before he tears it loose.";
+        if(s&Bridge)return L"The bridge is clear. Listen for Nightfin's wings down in Inkstone Rift.";
+        return L"Nightfin's whelp is tangled in the bridge chains. Get clear of those wings!";
     }
     return L"...";
 }

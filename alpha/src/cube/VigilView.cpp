@@ -69,7 +69,7 @@ const wchar_t *verb(int t) {
     if(k==Shard||k==Find)return L"Pick up";
     if(k==Wheel)return i==11?L"Meditate":L"Turn";
     if(k==Coffer)return L"Open";
-    if(k==Ritual)return i==0?L"Draw sword":i==7?L"Touch goblet":i==13?L"Place basin":
+    if(k==Ritual)return i==7?L"Touch goblet":i==13?L"Place basin":
         i==19?L"Ring bell":L"Touch egg";
     if(k>=Beacon&&k<=Beacon3)return L"Extinguish";
     if(k==Throne4||(k>=Throne&&k<=Throne3))return L"Place seal";
@@ -253,7 +253,7 @@ void receive(GameController &g,const ServerUpdates::ScarPassage &e) {
         v.localScene=scene;v.localSite=i;v.age=age;
         if(scene==1)g.clearNearbySpeech();
         if(scene==4)ui_feel::runes((Thrones&bit(i))?L"Seal recovered":L"Victory",
-            i==0?L"Bellguard's Blade":i==5?L"Frost Doll":i==29?L"Midnight Pigment":
+            i==0?L"Orchard Bell":i==5?L"Frost Doll":i==29?L"Midnight Pigment":
             (Thrones&bit(i))?L"Keeper Seal":L"");
     }
     if(v.panel==State::Allotment&&v.allotPendingMs>0&&

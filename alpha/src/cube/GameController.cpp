@@ -6,14 +6,9 @@
 #include "cube/VigilLand.h"
 #include "cube/VigilPresence.h"
 #include "cube/VigilCombat.h"
-#include "cube/WickRuntime.h"
-#include "cube/WickSeed.h"
-#include "cube/WickCombat.h"
-#include "cube/WickRoster.h"
 #include "cube/VigilReceive.h"
 #include "cube/VigilRoster.h"
 #include "cube/VigilMail.h"
-#include "cube/WickMail.h"
 #include "cube/MarketProduceDisplay.h"
 #include "cube/ShopWares.h"
 #include "cube/ZoneSurvey.h"
@@ -421,8 +416,6 @@ static const wchar_t *worldNameConflict(const GameController &g,const std::strin
     if(name.empty())return nullptr;
     if(!_strnicmp(name.c_str(),"online_",7))
         return L"Names starting with online_ are reserved for servers.";
-    if(!_stricmp(name.c_str(),("server_"+std::to_string(wick::CatalogSeed)).c_str()))
-        return L"That name is reserved for an earlier server world.";
     constexpr auto taken=L"There is already a world with that name.";
     for(const auto *world:g.m_worlds)
         if(!_stricmp(world->m_name.c_str(),name.c_str()))return taken;
@@ -2907,15 +2900,15 @@ void GameController::changeWorld(int seed, const std::string &name, LayoutSource
     // The previous socket can have queued a parcel immediately before it
     // closed. Only its host can settle the receipt. It will resend on rejoin.
     m_serverUpdates.pickedUpItems.remove_if([](const auto &packet) {
-        return vigil::ticket(packet.item).valid() || wick::ticket(packet.item).valid();
+        return vigil::ticket(packet.item).valid();
     });
     m_serverUpdates.scarPassages.remove_if([](const auto &event) {
         const unsigned family=event.reply&0xffff0000u;
-        return family==vigil::Receipt || family==wick::Receipt;
+        return family==vigil::Receipt;
     });
     m_player->m_interactions.remove_if([](const auto &action) {
         const unsigned family=action.homeRevision&0xffff0000u;
-        return family==vigil::Request || family==wick::Request;
+        return family==vigil::Request;
     });
     m_player->m_boomerangFlight=0;
     // 2.2.10: the menu world hands back the clock it found (MenuBackdrop.h holds its own sky).
@@ -3283,13 +3276,11 @@ void GameController::connect(const std::string &address)
                         disconnected=true;
                         break;
                     }
-                    if (archivalStories==3) { layout=LayoutSource::WickHost; m_requestedArchival=false; }
-                    else if (archivalStories!=0 && archivalStories!=1) { disconnected=true; break; }
+                    if (archivalStories!=0 && archivalStories!=1) { disconnected=true; break; }
                     m_requestedDifficulty=difficulty::clampLevel(worldDifficulty);
                     std::string worldName="online_"+std::to_string(seed);
                     const bool reserved=layout==LayoutSource::PolishHost && !old.empty();
-                    if(layout==LayoutSource::WickHost)worldName+="_valley";
-                    else if(reserved) {
+                    if(reserved) {
                         unsigned hash=~unsigned(old.size());
                         for(int id:old)hash=(hash^unsigned(id))*16777619u;
                         worldName+='_';
@@ -6444,8 +6435,7 @@ void GameController::onDoneWorld()
         }
         long long value=0; bool fits=!seed.empty() && seed.size()<=10;
         for (wchar_t c : seed) { if (c<L'0' || c>L'9') { fits=false; break; } if (fits) value=value*10+(c-L'0'); }
-        if(wick::chosen(seed))world->m_seed=wick::CatalogSeed;
-        else if (fits && value<=2147483647LL) world->m_seed=int(value);
+        if (fits && value<=2147483647LL) world->m_seed=int(value);
         else {
             unsigned h=2166136261u;
             for (wchar_t c : seed) { h^=unsigned(c); h*=16777619u; }
@@ -6630,6 +6620,10 @@ void GameController::onSelectCharacter()
 void GameController::onSelectWorld()
 {
     if (menuJobBusy()) return; // 2.2.18 (FREEZE K): a menu's catalog write is in flight
+    if(m_selectedWorld>=0 && m_selectedWorld<int(m_worlds.size())) {
+        auto *picked=m_worlds[m_selectedWorld];
+        if(world_catalog::retired(picked->m_seed,picked->m_name))return;
+    }
     // Patch 743: a world the PC's own NovaServer has open is joined there (as the Host toggle joins the
     // server the game starts), never opened a second time beside it.
     if (m_selectedWorld >= 0 && m_selectedWorld < (int)m_worlds.size() && !m_connected &&
@@ -8560,7 +8554,7 @@ void GameController::update(int elapsed)
                        <<std::fixed<<std::setprecision(3)<<'\t'<<e.position[0].raw/65536.<<'\t'<<e.position[1].raw/65536.
                        <<'\t'<<e.position[2].raw/65536.<<'\t'<<block(feet-1)<<'\t'<<block(feet)<<'\t'<<block(z+2)
                        <<'\t'<<land.x<<'\t'<<land.y<<'\t'<<land.biome<<'\t'<<land.boundary<<'\t'<<e.level<<'\t'
-                       <<(wick::standalone()?wick::cap(m_world):m_player->m_playerData->explorationCap())<<'\t'<<count<<'\t'<<nearestName<<'\t'<<zone->m_objects.size()<<'\n';
+                       <<m_player->m_playerData->explorationCap()<<'\t'<<count<<'\t'<<nearestName<<'\t'<<zone->m_objects.size()<<'\n';
                     out.flush();
                     playtest::observeScene(*this,surveyPath,now);
                     for(const auto &entry:m_world.m_airships) {
@@ -8820,7 +8814,7 @@ void GameController::update(int elapsed)
             valid = false;
         } else {
             // 2.2.222g (the player: "if you leave the seed empty, it just makes a random seed"): an empty seed will do.
-            valid = (!badSeed || wick::chosen(seed)) && name.size() > 1;
+            valid = !badSeed && name.size() > 1;
         }
         // 2.2.222g: always there, greyed (and deaf) until the entries will do, like Create Character.
         m_createWorldButton->setVisible(true);
@@ -9516,13 +9510,13 @@ void GameController::update(int elapsed)
         element_arts::tick(m_world, *m_player, milliseconds, updates);
     std::unique_ptr<ServerUpdates> vigilGuestHits;
     if (m_localServer) {
-        if((m_world.m_vigil || m_world.m_wick) && !m_world.m_client) {
+        if(m_world.m_vigil && !m_world.m_client) {
             // Local-host requests go through the same authority and damage
             // limits as dedicated hosting. Consume them once, on the first step.
             std::list<HitPacket> requests;
             m_localServer->takeHits(requests);
             for(const auto &request:requests) {
-                if((vigil::contact(m_world,request) || wick::contact(m_world,request))) {
+                if(vigil::contact(m_world,request)) {
                     if(!vigilGuestHits)vigilGuestHits=std::make_unique<ServerUpdates>();
                     vigilGuestHits->hits.push_back(request);
                 } else updates.hits.push_back(request);
@@ -10286,15 +10280,15 @@ void GameController::update(int elapsed)
     // A host can already have a pending parcel for this returning visitor.
     // While the old world is still current never add it as ordinary loot.
     // Leave it unacknowledged so the host will redeliver after entry.
-    if(m_connected && (m_requestedLayout==LayoutSource::WickHost || m_requestedLayout==LayoutSource::PolishHost) &&
-       !m_serverUpdates.pickedUpItems.empty() && ((!m_world.m_vigil && !m_world.m_wick) || worldChangePending()))
-        m_serverUpdates.pickedUpItems.remove_if([](const auto &item){return vigil::ticket(item.item).valid() || wick::ticket(item.item).valid();});
+    if(m_connected && m_requestedLayout==LayoutSource::PolishHost &&
+       !m_serverUpdates.pickedUpItems.empty() && (!m_world.m_vigil || worldChangePending()))
+        m_serverUpdates.pickedUpItems.remove_if([](const auto &item){return vigil::ticket(item.item).valid();});
     if (!m_serverUpdates.pickedUpItems.empty()) {
         for (std::list<ServerUpdates::ItemPickupPacket>::iterator it = m_serverUpdates.pickedUpItems.begin();
              it != m_serverUpdates.pickedUpItems.end(); it++) {
             Creature *creature = m_world.creatureByID(it->creatureId);
             if (creature && creature == m_player && it->item.category != ItemCategoryManaCube) {
-                if((m_world.m_vigil && vigil::ticket(it->item).valid()) || (m_world.m_wick && wick::ticket(it->item).valid()))continue;
+                if((m_world.m_vigil && vigil::ticket(it->item).valid()))continue;
                 creature->m_inventory.add(it->item);
                 m_inventoryWidget->updateRows();
                 m_inventoryWidget->updateScrollButton();
@@ -10313,11 +10307,10 @@ void GameController::update(int elapsed)
                 m_world.m_vigil->record.gates=unsigned(std::uint64_t(e.deepest)>>32);
     // A solo hero and a guest commit a gift at the same point. Discard
     // duplicate transmissions before the normal pickup banner and effects.
-    if((m_world.m_vigil || m_world.m_wick) && m_player) {
+    if(m_world.m_vigil && m_player) {
         for(auto it=updates.pickedUpItems.begin();it!=updates.pickedUpItems.end();) {
-            const bool valley=m_world.m_wick && wick::ticket(it->item).valid();
-            if(!valley && (!m_world.m_vigil || !vigil::ticket(it->item).valid())){++it;continue;}
-            if(it->creatureId!=m_player->m_id || !(valley?wick::deliver(*this,it->item):vigil::deliver(*this,it->item))) {
+            if(!vigil::ticket(it->item).valid()){++it;continue;}
+            if(it->creatureId!=m_player->m_id || !vigil::deliver(*this,it->item)) {
                 it=updates.pickedUpItems.erase(it);continue;
             }
             m_inventoryWidget->updateRows();
@@ -10376,7 +10369,7 @@ void GameController::update(int elapsed)
             // (nothing at the exploration cap, where the xp is not kept).
             Creature *fallen = m_world.creatureByID(it->targetId);
             const bool capped = m_world.m_livingGeography && m_player->m_playerData &&
-                                m_player->m_entityData.level >= (wick::standalone()?wick::cap(m_world):m_player->m_playerData->explorationCap());
+                                m_player->m_entityData.level >= m_player->m_playerData->explorationCap();
             if (it->killerId == m_player->m_id && it->xp > 0 && fallen && !capped &&
                 fallen->m_entityData.hostilityType == HostilityEnemy) {
                 TextFX gain;
@@ -10596,7 +10589,7 @@ void GameController::update(int elapsed)
     std::list<HitPacket> shownHeals;
     std::list<HitPacket> confirmedVigil;
     for (std::list<HitPacket>::iterator it = m_serverUpdates.hits.begin(); it != m_serverUpdates.hits.end(); it++) {
-        if(m_world.m_client && it->attackerId==m_player->m_id && (vigil::contact(m_world,*it) || wick::contact(m_world,*it)))
+        if(m_world.m_client && it->attackerId==m_player->m_id && vigil::contact(m_world,*it))
             confirmedVigil.push_back(*it);
         if (it->attackerId == m_player->m_id && m_world.m_client && streamHealsShown > 0 && it->damage < 0.0f &&
             it->hitType == HitTypeDamage)
@@ -10722,7 +10715,6 @@ void GameController::update(int elapsed)
     for (const auto &e:updates.scarPassages) if (e.player==m_player->m_id && e.worldSeed==m_world.getSeed()) {
         // 2.2.39: an old people's inscription, altar, puzzle station or reliquary answered (AncientLayers.h).
         if(m_world.m_vigil && (e.reply&0xffff0000)==vigil::Receipt){vigil::receive(*this,e);continue;}
-        if(m_world.m_wick && (e.reply&0xffff0000)==wick::Receipt){wick::receive(*this,e);continue;}
         if(arena::page(e.reply)){arena_view::reply(*this,e);continue;}   // patch 740: the colosseum's bouts and duels
         if(e.reply==cottage_card::Page){cottage_card::reply(*this,e);continue;}
         if(e.reply==grateful::Reply){grateful::hear(*this,e);continue;}   // 2.2.225: thanks over a helped adventurer
@@ -11786,7 +11778,7 @@ void GameController::update(int elapsed)
     if (m_crosshair) {
         // 2.2.16: hidden by Alpha's Shift walk only (the dash moved onto Shift in 2.2.15, but the
         // crosshair still went away whenever Shift was held).
-        m_crosshair->setVisible(!watchingParty && !(m_world.m_wick && m_world.m_wick->localScene==5) && !isCursorVisible() && !(m_player->m_entityData.binaryToggles.sneaking) &&
+        m_crosshair->setVisible(!watchingParty && !isCursorVisible() && !(m_player->m_entityData.binaryToggles.sneaking) &&
                                 !(m_inputs[InputKeyShift] && controls::binding("dash") != VK_SHIFT));
         plasma::Transformation *transformation = m_crosshair->transformation();
         transformation->m_translation =
@@ -11795,7 +11787,7 @@ void GameController::update(int elapsed)
         m_crosshair->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
     }
     if (m_zoomCrosshair) {
-        m_zoomCrosshair->setVisible(!watchingParty && !(m_world.m_wick && m_world.m_wick->localScene==5) && !isCursorVisible() && (m_player->m_entityData.binaryToggles.sneaking));
+        m_zoomCrosshair->setVisible(!watchingParty && !isCursorVisible() && (m_player->m_entityData.binaryToggles.sneaking));
         plasma::Transformation *transformation = m_zoomCrosshair->transformation();
         transformation->m_translation =
             plasma::Vector<2, float>((float)(m_windowWidth / 2), (float)(m_windowHeight / 2)) -
@@ -12037,16 +12029,7 @@ void GameController::update(int elapsed)
             if(atCouncil){shownPlace=wollay::courtPlace(site);shownDetail=wollay::courtRank(stage);}
         }
     }
-    if(m_world.m_wick && wick::valid(wick::where(player.position))) {
-        const int i=wick::where(player.position);
-        const auto &record=m_world.m_wick->record;
-        shownPlace=widenString(wick::sites[i].name);
-        if(i==1)shownDetail=L"Chandler Hall";
-        else if(i==13)shownDetail=wick::has(record.bosses,wick::Both)?L"The tallies agree":L"The empty scales";
-        else if(i==12&&(record.story&wick::End))shownDetail=(record.story&wick::Release)?L"First morning":L"A year borrowed";
-        else if(wick::defeated(m_world,i))shownDetail=L"At peace";
-        else shownDetail=L"Level "+std::to_wstring(wick::siteLevel(i));
-    } else if(vigil::inside(m_world,player.position)) {
+    if(vigil::inside(m_world,player.position)) {
         const int i=vigil::where(player.position);
         if(vigil::valid(i)) {
             shownPlace=widenString(vigil::sites[i].name);
@@ -12276,7 +12259,7 @@ void GameController::update(int elapsed)
         updates.hits.insert(updates.hits.end(), pressed.hits.begin(), pressed.hits.end());
     const bool hadPressedHits = !pressed.hits.empty();
     pressed.hits.clear();
-    // A campaign client's own predictions are still delivered to the host.
+    // An overworld client's own predictions are still delivered to the host.
     // Show only the confirmed loss, including skill hits from the prior frame.
     // Remove this presentation-only tail before the client sends requests.
     const auto firstConfirmed=updates.hits.insert(updates.hits.end(),confirmedVigil.begin(),confirmedVigil.end());
@@ -12284,7 +12267,7 @@ void GameController::update(int elapsed)
     for (std::list<HitPacket>::iterator it = updates.hits.begin(); it != updates.hits.end(); it++) {
         if(it==firstConfirmed)confirmedStrike=true;
         if(!confirmedStrike && m_world.m_client && m_player && it->attackerId==m_player->m_id &&
-           (vigil::contact(m_world,*it) || wick::contact(m_world,*it)))continue;
+           vigil::contact(m_world,*it))continue;
         if (!m_world.creatureByID(it->targetId))
             continue;
         // 2.2.16: a client's parry notice is for the host only; a landed parry flashes its parrier
@@ -12299,7 +12282,7 @@ void GameController::update(int elapsed)
         impact::onHit(m_world,m_player,*it,m_particles,m_screenShake,
             [&](int sound,const plasma::Vector<3,Fixed> &at,float volume,float pitch){playSound(sound,at,volume,pitch);});
         if (m_world.creatureByID(it->attackerId) && it->damage > 0.0f &&
-            ((!m_world.m_vigil && !m_world.m_wick) || it->hitType==HitTypeDamage)) {
+            (!m_world.m_vigil || it->hitType==HitTypeDamage)) {
             boss_hud::hit(*this,it->attackerId,it->targetId);
             float damage = it->damage;
             m_world.creatureByID(it->attackerId)->m_damageDealt += damage;
@@ -12364,7 +12347,7 @@ void GameController::update(int elapsed)
     NOVA_SPAN_END(UpdHud);
     if (NOVA_ON(RainDrops) && m_player && !m_startScreen->isVisible()) {
         NOVA_SCOPE(RainDrops);
-        if((!m_world.m_vigil || !vigil::vault(vigil::where(m_player->m_entityData.position))) && (!m_world.m_wick || wick::where(m_player->m_entityData.position)!=6))
+        if((!m_world.m_vigil || !vigil::vault(vigil::where(m_player->m_entityData.position))))
             wollay::wardRaindrops(m_world,*m_player,milliseconds,updates);
     }
     if (NOVA_ON(Atmosphere) && m_player && !m_startScreen->isVisible() && m_world.m_hasMarketWard) {
@@ -12900,9 +12883,8 @@ void GameController::update(int elapsed)
     // The camera's turn, distance and zoom follow their targets; the turn's rate comes from the camera
     // smoothness option.
     if(m_world.m_vigil)vigil::view(*this,milliseconds);
-    if(m_world.m_wick)wick::view(*this,milliseconds);
     blend(m_cameraRotation, m_targetCameraRotation, milliseconds, pow(0.005f, m_options.cameraSmoothness * 0.01f));
-    const float boom=m_cameraDistance+(m_world.m_wick?m_world.m_wick->zoomOffset:0.f);
+    const float boom=m_cameraDistance;
     blend(m_targetCameraDistance, boom, milliseconds, 0.004f);
     blend(m_mapZoom, m_targetMapZoom, milliseconds, 0.004f);
 
@@ -13247,11 +13229,9 @@ void GameController::update(int elapsed)
         !shopping::takingCover(*partner) && cook_give::canOffer(*this,*partner);
     // A choice can close the strip during this frame. Consume its key
     // until next frame so it cannot also open a default trade or analyzer.
-    const bool vigilDialogFrame=(m_world.m_vigil||m_world.m_wick) && rumors::talkOpen();
-    const bool vigilUse=(m_world.m_vigil||m_world.m_wick) && !vigilDialogFrame && !cursorShown && !downedInput && !m_mapOpen && !m_ringMenuOpen &&
-        ((m_world.m_wick && wick::valid(wick::where(m_player->m_entityData.position))) ?
-         wick::input(*this,partner,campObject,m_inputs[InputKeyR],interactWasDown,milliseconds) :
-         m_world.m_vigil && vigil::input(*this,partner,campObject,m_inputs[InputKeyR],interactWasDown,m_inputs[InputKeyE]&&!pickUpWasDown,milliseconds));
+    const bool vigilDialogFrame=m_world.m_vigil && rumors::talkOpen();
+    const bool vigilUse=m_world.m_vigil && !vigilDialogFrame && !cursorShown && !downedInput && !m_mapOpen && !m_ringMenuOpen &&
+        vigil::input(*this,partner,campObject,m_inputs[InputKeyR],interactWasDown,m_inputs[InputKeyE]&&!pickUpWasDown,milliseconds);
     if(vigilPanel) {
         // This campfire already owns the pointer. Never offer the
         // underlying cooking station while seated or inspecting the bag.
@@ -13770,11 +13750,10 @@ void GameController::update(int elapsed)
             m_player->m_inventory.m_copperBalance -= lost;
             // The nearest angel statue (SurfaceShrines.h revival; a town's depths wake in that town).
             const int restSite=m_world.m_vigil?vigil::where(m_player->m_entityData.position):-1;
-            const bool atWick=wick::standalone() && m_world.m_wick;
-            const bool atHearth=atWick || (restSite>=0 &&
+            const bool atHearth=(restSite>=0 &&
                 m_world.m_vigil->checkpoint%vigil::Count==restSite &&
                 vigil::lit(m_world.m_vigil->record,m_world.m_vigil->checkpoint));
-            m_player->m_entityData.position = atWick ? wick::camp(m_world.m_wick->checkpoint) : atHearth ?
+            m_player->m_entityData.position = atHearth ?
                 vigil::arrival(m_world.m_vigil->checkpoint) :
                 m_world.respawnPosition(m_player->m_entityData.position);
             if(atHearth)m_player->m_entityData.position[2]+=Fixed(.5f*m_player->m_entityData.appearance.size[2]);
@@ -14679,7 +14658,7 @@ void GameController::update(int elapsed)
     // The plate itself and the 2.2.5 level colours are unchanged.
     std::vector<unsigned char> plateMode(nearby.size(), 0); // 0 none, 1 name only, 2 name and bar
     std::vector<float> plateFade(nearby.size(), 1.f);
-    if (!(wick::standalone() && m_mapOpen)) {
+    {
         static std::map<long long, std::pair<bool, unsigned long long>> plateSight;
         const unsigned long long plateNow = GetTickCount64();
         if (plateSight.size() > 1024) plateSight.clear();
@@ -14797,11 +14776,6 @@ void GameController::update(int elapsed)
         if (legacy::memorial(*it->creature)==legacy::Dead)
             continue;
         const int wildlifeTag=it->creature->m_entityData.questZone[2];
-        if(m_world.m_wick && wick::marked(wildlifeTag)) {
-            if(m_world.m_wick->localScene==5)continue;
-            if(wick::slot(wildlifeTag)==wick::Boss && !m_showAllLifeBars &&
-               boss_hud::fight(*this).shown==it->creature->m_id)continue;
-        }
         if(m_world.m_vigil && vigil::marked(wildlifeTag)) {
             if(vigil::concealed(*it->creature))continue;
             const int rider=vigil::kind(wildlifeTag);
@@ -14885,7 +14859,7 @@ void GameController::update(int elapsed)
             m_world.m_livingGeography && m_world.m_marketTerritories>=7;
         const auto fauna=ecology::role(tag);
         std::wstring given;
-        if(boss || (subject.name[0] && ((m_world.m_wick && wick::marked(tag)) || (m_world.m_vigil && vigil::marked(tag)) || reef::kind(tag)>=0 || person || depthBeast || fauna==ecology::Fawn ||
+        if(boss || (subject.name[0] && ((m_world.m_vigil && vigil::marked(tag)) || reef::kind(tag)>=0 || person || depthBeast || fauna==ecology::Fawn ||
            ecology::roostSpirit(fauna) || subject.hostilityType==HostilityPet)))
             given=boss_hud::name(m_world,*it->creature,boss);
             if ((tag & ~0xff) == town_depths::SummonMark && !std::strncmp(subject.name, "Puffball Roller", 15))
@@ -16658,7 +16632,7 @@ void GameController::updateWorldList()
         if (i < (int)m_worlds.size()) {
             world = m_worlds[i];
             bool online = world->m_name.size() >= 7 && world->m_name.substr(0, 7) == "online_";
-            if (m_showMultiplayerWorlds != online)
+            if (m_showMultiplayerWorlds != online || world_catalog::retired(world->m_seed,world->m_name))
                 continue;
         }
         plasma::Node *node = m_blackWidget->instance(m_worldListScreen);
@@ -17400,9 +17374,9 @@ void GameController::writeSkillInfo(int skill, int level, int x, int y, float sc
             dialogs.push_back(before);
         }
         if(m_world.m_livingGeography && m_player->m_playerData &&
-           m_player->m_entityData.level>=(wick::standalone()?wick::cap(m_world):m_player->m_playerData->explorationCap())) {
+           m_player->m_entityData.level>=m_player->m_playerData->explorationCap()) {
             Dialog route;
-            std::wistringstream tip(wick::standalone()?L"Defeat a guardian to raise your limit.":L"Your present lands are known. Walk deep into a new region to raise this limit by four.");
+            std::wistringstream tip(L"Your present lands are known. Walk deep into a new region to raise this limit by four.");
             while(tip>>word)route.write(word,ink);
             dialogs.push_back(route);
         }

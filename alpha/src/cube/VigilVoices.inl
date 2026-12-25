@@ -35,7 +35,8 @@ Voice voice(int i,int k,const Record &r) {
             L"Ask about the rooftops",L"Count the chimney pots. The watchmen count doors, and that gives a thief the better map.",
             L"Mind your pockets on the road."};
         return {
-            (s&Kindled)?L"Listen. Even the little bells ring again.":L"Nia, town lamplighter. Come warm your hands.",
+            (s&Kindled)?L"Listen. Even the little bells ring again.":
+                (s&Sword)?L"That little rattle... Is that my orchard bell?":L"Nia, town lamplighter. Come warm your hands.",
             L"Ask about the lamps",L"Some travellers leave a wick burning out in the hills. Sit by one and fill your flask.",
             L"Ask about the guilds",L"Reedwatch, Starwell, Copperdeep and the Cloud Library each sent a bell and a seal. We still keep their seats.",
             L"Take a spare wick. The roads get dark."};
@@ -46,15 +47,18 @@ Voice voice(int i,int k,const Record &r) {
         L"Leave me a little daylight, will you?"};
     case 3:return {
         L"Up, down, up again. A rather stubborn contraption.",
-        L"Ask about the tower",L"Something large is loosing arrows from above. I'd like a friendly word with him.",
-        L"Ask about the smoke",L"There's a ledge halfway up. I heard a great roar from over there, then the shutters caught fire.",
+        L"Ask about the tower",L"The boars have learned to shake the trees. An apple knocked my visor shut.",
+        L"Ask about the smoke",L"There's a ledge halfway up. I saw a calf with coals on its back. The shutters caught fire when it brushed past.",
         L"Think I'll give it another go."};
     case 4:
         if(k==Secondary)return {
-            L"...",L"Offer a greeting",L"Mm.",L"Point to the road",L"... Mm.",L"..."};
+            (q&Tell)?L"Skye told me what happened by the lake.":L"Wynn. I mind the packs while Skye follows the tracks.",
+            L"Ask about his stag",L"Short a tine on the left. I wrapped it in red thread the day we found him.",
+            L"Ask about the trail",(q&Tell)?L"It all ends at Copperlake.":L"Skye knows the Chalk Warrens. She'll find his tracks there.",
+            L"Safe footing."};
         return {
-            L"I'm Skye. My companion and I have followed the old road a long way.",
-            L"Ask about Wynn",L"He saves his breath for the climb. When my nerve fails I listen for his footsteps.",
+            (q&Tell)?L"We used to walk for miles in the sound of that harness.":L"I'm Skye. This is Wynn. Our pack stag bolted on the road.",
+            L"Ask about the stag",L"Redthread carried our packs for nine winters. One breath of that lake mist and he turned his antlers on us.",
             L"Ask about the Abbey",(r.bosses&bit(10))?
                 L"The bell ringer at Saltglass Abbey sent word. Orra's cloud has lifted at last.":
                 L"We're following the trail of Orra. The dead still walk up that hill to his church.",
@@ -74,31 +78,31 @@ Voice voice(int i,int k,const Record &r) {
             L"Hold out your hand. Can you feel the cold coming off this scrap?",
             L"Ask about the cloth",
                 L"See those white stitches? Each one marks a winter my niece spent drawing maps at the mill.",
-            L"Ask about the painter",L"She's waiting for a colour I promised to find her. She has a steady hand, even in that cold.",
-            L"I'll keep the scrap safe."};
+            L"Ask about the painter",L"I promised her blue ink. Dialback rolled right through my flowers in Sundial Court. Look for the gold rings on his scales.",
+            L"Mind the stitches."};
     case 7:return {
-        (q&(Quiet|Tell))?L"Thank you for staying a moment.":L"Have you seen a knight with a reed whistle? He only plays it when he needs help.",
-        L"Ask where they parted",L"Something came rolling down the stair. When I reached the bottom his footsteps were gone.",
+        (q&(Quiet|Tell))?L"Thank you for staying a moment.":L"Have you seen our stag? Red thread on the left antler. He used to come when I whistled.",
+        L"Ask where they parted",L"His hooves slipped on those stairs. I heard him scramble to his feet, then nothing.",
         L"Ask about the bridge",
-            L"Wynn tied a red string to the last post. He carried a whole ball of it in his pocket.",
+            L"I found a twist of red wool caught on the last post. One of Wynn's knots, still tight.",
         L"Listen for the rattle on the stairs."};
     case 9:
         if(k==Secondary)return {
             L"The pot's still hot. Sit near the bricks and dry your boots.",
             L"Ask about the soup",L"The trick is to leave it simmering while you nap. A short nap, mind you.",
-            L"Ask about Copperdeep",L"My friend Brann ran the foundry. I promised to put out his furnace if he ever lost control.",
+            L"Ask about Copperdeep",L"Brann hauled ore to the foundry. Those hot plates on his back have burned right through his harness.",
             L"To friends and warm kitchens!"};
         if(k==Tertiary)return {
             L"Softly. I have a charge to watch over in this church.",
-            L"Ask about the veil",L"A pilgrim goes where she is sent. An old face beneath a veil goes farther.",
-            L"Ask about Skye",L"My masters have chosen a fate for that knight. Would you interfere?",
+            L"Ask about the veil",L"A pilgrim goes where the order sends him. An old face beneath a veil goes farther.",
+            L"Ask about Skye",L"My masters have chosen a fate for Skye. Would you interfere?",
             L"You have sharp eyes."};
         return {
             (q&Safe)?L"You've made this church a little safer.":L"Did that figure move while I was looking away?",
             L"Ask about Orra",(r.bosses&bit(10)?
                 L"Pilgrims have started taking flowers back to Starwell. It's been years since they could.":
                 L"I've seen the letters they send from Starwell. The ink runs right off the paper when Orra draws near."),
-            L"Ask about the road",L"Two sets of prints once ran all the way from the fortress. Now I keep turning to look behind me.",
+            L"Ask about the road",L"I keep hearing hooves on the flagstones. Just the echo of my boots, I suppose.",
             L"With luck we'll meet again on the steps."};
     case 11:return {
         L"A familiar voice, thank goodness! I seem to have landed in a cell.",
@@ -107,8 +111,8 @@ Voice voice(int i,int k,const Record &r) {
         L"I shall watch for your lantern."};
     case 12:return {
         (r.bosses&bit(12))?L"There's enough left for a last toast.":L"I promised Brann I would come back.",
-        L"Ask about Brann",L"He could pour a bell with one hand and hold the mould with the other.",
-        L"Ask about the promise",L"He gave me a blade and asked that I should stand against him if the day came.",
+        L"Ask about Brann",L"He could lift a whole ore cart with his tusks. At lunchtime he'd take one apple from my palm.",
+        L"Ask about the promise",L"I swore to my old crew that I'd stop him if the heat ever drove him mad.",
         L"To the good days, old friend."};
     case 13:
         return {
@@ -116,7 +120,7 @@ Voice voice(int i,int k,const Record &r) {
                 (s&Basin)?L"Careful. A thread of red silk caught on the door this morning.":
                 L"I am Elsa, keeper of this chapel. Mind the little ribbons on the floor.",
             L"Ask about the basin",L"When we set the bowl by the statue, the water would tremble a moment before every bell.",
-            L"Ask about the ribbons",L"We tied them around the handles on feast days. One evening a blade came loose among them.",
+            L"Ask about the ribbons",L"We tied them to the bells on feast days. One spring a mantis spun a nest among them.",
             L"Watch your step on those tiles."};
     case 20:return {
         L"The smoke's clearing. I can see all the way down to the river.",
@@ -127,12 +131,14 @@ Voice voice(int i,int k,const Record &r) {
         if(k!=Secondary)return {
             (s&Pigment)?L"The first brushful has dried. See how deep the colour is?":L"I have linen and brushes. One colour is still missing.",
             L"Ask about the map",L"The mill fits along the river here. I still need to draw a wheel and a little footbridge.",
-            L"Ask about her uncle",L"He went looking for the dark pigment. He said I'd know it when I saw it.",
+            L"Ask about her uncle",L"Uncle Fenric presses midnight flowers for ink. His last letter had a blue paw print on it.",
             L"Please come and see it when it's dry."};
         return {
-            L"The painter is above us. The knight took away the stairs.",
-            L"Ask about the lock",L"He keeps the key close. There's a wheel that will lower the steps when it's turned.",
-            L"Ask about the village",L"Men with wings have forgotten how to fly. They scratch at old pictures instead.",
+            (s&Stairs)?L"Listen to those feet on the stairs!":
+                (s&Contraption)?L"That silver key! You found it!":L"A Slate Prowler ran off with the key to our library stairs.",
+            L"Ask about the lock",(s&Stairs)?L"The steps used to stick. A little oil did the trick.":
+                L"Fit the key into the crank here in Frostleaf Vale. Turn the wheel and the steps will come down.",
+            L"Ask about the village",L"The jackdaws collect anything shiny. Each spring we find a few more spoons in the rafters.",
             L"Go carefully in the snow."};
     case 22:return {
         L"Walk slowly. There are graves under the ice.",
@@ -159,7 +165,9 @@ Voice voice(int i,int k,const Record &r) {
             L"Ask about his name",L"A name's a fine thing until somebody remembers what you did with it.",
             L"Mind that first step."};
         return {
-            (r.bosses&bit(28))?L"I no longer hear his wings.":L"Nightfin used to roost on my roof. Now I hear chains rattling every time he turns.",
+            (r.bosses&bit(28))?L"I no longer hear his wings.":
+                (s&Bridge)?L"The chains have fallen quiet. I can hear Nightfin down in the rift.":
+                L"Nightfin used to roost on my roof. Now one of his brood is tangled in the bridge chains.",
             L"Ask about Nightfin",L"He ate something strange at the bottom of the rift. Now he chases anything that moves.",
             L"Ask about the chasm",L"Beyond the bridge is a shaft into the mountain. His wings once shook the very walls.",
             L"Be careful on those steps."};

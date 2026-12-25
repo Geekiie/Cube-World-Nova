@@ -57,110 +57,112 @@ constexpr bool validCast() {
     for(int k=0;k<CastCount;++k)if(castList[k].name && !seen[k])return false;
     return true;
 }
-static_assert(validCast(),"Invalid campaign post or unplaced actor");
+static_assert(validCast(),"Invalid district post or unplaced actor");
 
-// The shaped grips exist only on these creatures. Native counterparts are
-// equipped for animation, drops and inspection, never saved as invented IDs.
-constexpr int weapon(Grip g) {
-    switch(g) {
-    case Grip::Bare:return -1;
-    case Grip::Halberd: case Grip::Thundering: case Grip::Scythe: case Grip::Axe:
-    case Grip::Chain:return WeaponGreataxe;
-    case Grip::Hammer: case Grip::Maul: case Grip::Pot: case Grip::Bowl:
-    case Grip::Tree:return WeaponGreatmace;
-    case Grip::Sphere: case Grip::Book: case Grip::Chime: case Grip::Lantern:
-    case Grip::Candle:return WeaponWand;
-    case Grip::Greatsword: case Grip::Cleaver: case Grip::Broken: case Grip::Saw:
-    case Grip::Flameblade: case Grip::Moonblade: case Grip::Spiral:return WeaponGreatsword;
-    case Grip::Kukri: case Grip::Dagger: case Grip::Sickle:return WeaponDagger;
-    case Grip::Tower: case Grip::Round: case Grip::Kite:return WeaponShield;
-    case Grip::Staff: case Grip::Crook: case Grip::Brand:return WeaponStaff;
-    case Grip::Swordspear: case Grip::Spear: case Grip::Banner: case Grip::Fork:return WeaponPitchfork;
-    case Grip::Rapier: case Grip::Katana:return WeaponLongsword;
-    case Grip::Crossbow:return WeaponCrossbow;
-    case Grip::Bow: case Grip::Greatbow: case Grip::Quill:return WeaponBow;
-    case Grip::Mace:return WeaponMace;
-    case Grip::Torch:return WeaponTorch;
-    case Grip::Hatchet:return WeaponAxe;
-    case Grip::Claw:return WeaponFist;
-    default:return WeaponSword;
+// Use the native animal races for interaction, sounds and species rules.
+// The host supplies the joint seats and body bounds to every observer.
+constexpr int species(Form f) {
+    switch(f) {
+    case Form::Toad:return RaceFrog;
+    case Form::Plume:case Form::Wyvern:case Form::Briarback:return RaceDragon;
+    case Form::Raven:return RaceCrow;
+    case Form::Owl:return RaceOwl;
+    case Form::Crane:return RacePeacock;
+    case Form::Gryphon:return RaceLeafRunner;
+    case Form::Mammoth:return RaceMammoth;
+    case Form::Boar:return RacePig;
+    case Form::Ram:return RaceSheep;
+    case Form::Stag:return RaceCinderHart;
+    case Form::Pangolin:return RaceTurtle;
+    case Form::Porcupine:return RacePorcupine;
+    case Form::Bat:return RaceBat;
+    case Form::Mole:return RaceMole;
+    case Form::Rat:return RaceSquirrel;
+    case Form::Crab:return RaceCrab;
+    case Form::Spider:case Form::Beetle:return RaceBarkBeetle;
+    case Form::Locust:case Form::Mantis:return RaceSnoutBeetle;
+    case Form::Fly:return RaceFly;
+    case Form::Wasp:return RaceHornet;
+    case Form::Moth:case Form::Butterfly:return RaceLumenMoth;
+    case Form::Salamander:case Form::Lizard:case Form::Basilisk:
+    case Form::Rock:case Form::Eel:return RaceCrocodile;
+    case Form::Frostwolf:case Form::Wolf:case Form::Hound:case Form::Lycan:return RaceWolf;
+    case Form::Lynx:case Form::Beast:return RacePanther;
+    case Form::OldRoot:case Form::Birch:return RacePlantCreature;
+    case Form::Marrowbinder:case Form::Wheel:case Form::Boulder:
+    case Form::Cage:return RaceFrightener;
+    case Form::Grub:case Form::Slug:case Form::Worm:return RaceGreenSlime;
+    default:return RaceSandHorror;
     }
-}
-
-Item equipWeapon(const Spawn &s,int k,int id) {
-    Item item;
-    if(id<0)return item;
-    item.category=ItemCategoryWeapon;
-    item.id=static_cast<unsigned char>(id);
-    item.material=id==WeaponStaff || id==WeaponWand || id==WeaponCrossbow || id==WeaponBow ?
-        ItemMaterialWood:ItemMaterialIron;
-    item.rarity=s.rarity;
-    item.modifier=unsigned(k*151+id*7);
-    item.level=static_cast<short>(s.level);
-    return item;
 }
 void rig(Spawn &s,int k,const ActorSpec &spec) {
     const auto f=spec.form;
     using V=plasma::Vector<3,float>;
-    const bool drake=f==Form::Wyvern || f==Form::Briarback;
-    s.race=drake?RaceDragon:k==13 || k==23 || k==54 || k==70 || k==105 || k==146 || k==181 || k==186 || k==192?
-           RaceHumanFemale:RaceHumanMale;
+    const bool drake=f==Form::Wyvern || f==Form::Briarback || f==Form::Plume;
+    const bool bird=f==Form::Crane || f==Form::Owl || f==Form::Raven;
+    const bool broad=f==Form::Toad || f==Form::Crab || f==Form::Spider;
+    s.race=species(f);
     fillAppearance(s.race,s.appearance,nullptr);
     auto &a=s.appearance;
     a.hairModel=-1;
-    // The engine converts each 11.2 joint units to one collision width.
-    // A human remains 0.96 wide and 2.16 tall, from planted sole to crown.
+    a.handsRotation={0,0,0};a.feetRotation=0;a.chestRotation=0;
+    a.appearanceFlags=(1<<AppearanceFlagUnarmored)|(1<<AppearanceFlagBiteAttack);
+    // Walking and flying are controlled by the encounter script. A winged
+    // race must not drift off its route because the native rig can fly.
+    a.size={1.09f,1.16f,2.16f};
     a.handsPosition={8.6f,1.4f,.2f};a.feetPosition={3.f,1.f,-10.4f};
     a.chestPosition={0,0,-4.7f};a.headPosition={0,.5f,5.5f};
     a.headScale=1.f;a.handsScale=.94f;a.feetScale=.95f;
-    a.chestScale=1.f;a.weaponScale=1.f;a.chestRotation=0;
+    a.chestScale=1.f;a.weaponScale=1.f;
     if(crawler(f)) {
-        const bool compactBody=f==Form::Basilisk || f==Form::Crab || f==Form::Rock || f==Form::Rat;
-        a.appearanceFlags=(1<<AppearanceFlagQuadruped)|(1<<AppearanceFlagBiteAttack)|(1<<AppearanceFlagUnarmored);
-        a.size=drake?V(1.95f,2.9f,2.2f):compactBody?V(2.03f,2.38f,2.08f):V(1.78f,2.74f,2.08f);
+        const bool compactBody=broad || f==Form::Basilisk || f==Form::Rock ||
+            f==Form::Rat || f==Form::Mole || f==Form::Beetle;
+        a.appearanceFlags|=1<<AppearanceFlagQuadruped;
+        a.size=drake?V(1.95f,2.9f,2.2f):broad?V(1.8f,1.85f,2.1f):
+            compactBody?V(1.79f,2.15f,1.94f):bird?V(1.48f,1.64f,2.1f):
+            f==Form::Mammoth?V(1.86f,2.51f,2.24f):V(1.58f,2.29f,1.98f);
         a.chestPosition={0,-1.f,-.45f};
-        a.chestScale=drake?.79f:.85f;
-        a.headPosition=drake?V(0,6.6f,2.6f):compactBody?V(0,3.4f,.55f):V(0,5.7f,1.45f);
-        a.headScale=drake?.63f:compactBody?.68f:.73f;
+        a.chestScale=drake?.79f:broad?.88f:.85f;
+        a.headPosition=drake?V(0,f==Form::Plume?5.7f:6.6f,2.6f):
+            f==Form::Toad?V(0,3.7f,1.f):compactBody?V(0,3.4f,.55f):V(0,5.7f,1.45f);
+        a.headScale=drake?.63f:f==Form::Toad?.76f:compactBody?.68f:.73f;
         a.feetScale=.78f;a.handsScale=.78f;
         a.feetPosition={4.1f,-5.f,compactBody?-3.85f:-4.5f};
         a.handsPosition={4.6f,3.5f,compactBody?-3.85f:-4.5f};
-        if(f==Form::Crab)a.handsPosition={6.3f,5.f,-1.1f};
-        if(f==Form::Frostwolf || f==Form::Briarback)a.weaponScale=.78f;
-    } else if(f==Form::Marrowbinder || f==Form::OldRoot) {
+        if(f==Form::Crab || f==Form::Mantis)a.handsPosition={6.3f,5.f,-1.1f};
+        if(f==Form::Toad)a.handsPosition={4.6f,2.4f,-4.5f};
+        if(f==Form::Mammoth) {
+            a.headPosition={0,5.4f,2.2f};a.headScale=.68f;
+            a.handsScale=a.feetScale=.96f;
+        }
+        if(bird) {
+            a.headPosition={0,2.85f,f==Form::Crane?5.1f:3.7f};
+            a.feetPosition={2.95f,-1.f,-5.f};
+        }
+    } else if(f==Form::Marrowbinder || f==Form::OldRoot || f==Form::Birch) {
         a.size={1.35f,1.35f,2.16f};
         a.chestPosition={0,-1.f,-2.2f};a.headPosition={0,1.f,5.4f};
-        a.handsPosition={10.f,4.5f,-2.f};
-        a.feetPosition={5.f,2.f,-6.4f};
+        a.handsPosition={10.f,4.5f,-2.f};a.feetPosition={5.f,2.f,-6.4f};
         a.headScale=.85f;a.handsScale=1.13f;a.chestScale=.89f;
-    } else if(f==Form::Tovin) {
-        a.feetPosition={4.f,-2.9f,-10.4f};a.headPosition={0,1.9f,4.4f};
     } else if(f==Form::Orra) {
         a.chestPosition={0,0,-2.5f};a.headScale=.74f;a.chestScale=.83f;
-    } else if(f==Form::Giant || f==Form::Brann || f==Form::Judicator) {
-        a.headScale=.84f;a.handsScale=1.18f;a.chestScale=1.09f;
-    } else if(f==Form::Dancer || f==Form::GlassGuard || f==Form::Witch) {
-        a.chestScale=.88f;a.headScale=.83f;a.handsScale=.84f;
-        a.headPosition={0,2.f,5.f};
     }
     if(longTail(f)) {
-        a.tailPosition=crawler(f)?V(0,-5.8f,-.25f):V(0,-3.2f,-4.7f);
-        a.tailScale=f==Form::Rat?.67f:f==Form::Orra?1.18f:1.f;
+        a.tailPosition=crawler(f)?V(0,f==Form::Plume?-6.8f:-5.8f,-.25f):V(0,-3.2f,-4.7f);
+        a.tailScale=f==Form::Rat?.67f:f==Form::Orra?1.18f:f==Form::Wasp?.54f:1.f;
         a.tailRotation=0;
     }
     if(winged(f)) {
         a.wingsPosition=crawler(f)?V(3.f,-2.f,2.2f):V(3.5f,-2.5f,-1.6f);
-        a.wingScale=drake?.72f:f==Form::Butterfly || f==Form::Angel?1.15f:
-                    k==123?.67f:f==Form::Winged || f==Form::Fly?.39f:.62f;
-        a.wingsRotation=f==Form::Vey?31.f:17.f;
+        a.wingScale=drake?.72f:f==Form::Butterfly?1.15f:
+                    f==Form::Mantis || f==Form::Fly?.39f:f==Form::Moth?.87f:.62f;
+        a.wingsRotation=17.f;
     }
     a.size*=spec.scale;
     s.classType=spec.style==Role::Mage?ClassMage:spec.style==Role::Archer?ClassRanger:
         spec.style==Role::Shade || spec.style==Role::Blade?ClassRogue:
         spec.style==Role::Beast?ClassNone:ClassWarrior;
-    s.equipment.weaponRight=equipWeapon(s,k,weapon(spec.right));
-    s.equipment.weaponLeft=equipWeapon(s,k,weapon(spec.left));
-    if(spec.right==Grip::Bare && k<FirstRegular) {
+    if(k<FirstRegular) {
         Item &neck=s.equipment.neck;
         neck.category=ItemCategoryNeck;
         neck.level=static_cast<short>(s.level);neck.material=ItemMaterialSilver;
@@ -234,7 +236,7 @@ void populate(World &w,Zone &zone) {
         rig(*s,k,spec);
         const auto post=floor.choose(n,*s,spec.style==Role::Archer || spec.style==Role::Mage);
         s->position={Fixed(site.x()+post.x)+.5f,Fixed(site.y()+post.y)+.5f,Fixed(post.z)};
-        s->rotation=k==0?0.f:k==2?180.f:static_cast<float>(post.yaw);
+        s->rotation=k==2?180.f:static_cast<float>(post.yaw);
         s->m_behavior=combatBehavior();
         zone.m_spawns.push_back(s.release());
     }

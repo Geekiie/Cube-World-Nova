@@ -4,6 +4,7 @@
 #include "cube/Frontier.h"
 #include <filesystem>
 #include "cube/WorldCard.h"
+#include "cube/WorldCatalog.h"
 #include <memory>
 #include <limits>
 
@@ -332,6 +333,25 @@ bool Database::open(const std::string &path,int busyMilliseconds)
     quick(m_db);
     sqlite3_exec(m_db, "CREATE TABLE IF NOT EXISTS blobs(key TEXT PRIMARY KEY, value BLOB);", nullptr, nullptr, nullptr);
     return true;
+}
+
+// Check layout provenance before a host or a menu opens a legacy save.
+// In particular no schema or journal is created while enumerating rows.
+bool world_catalog::retiredFile(const std::string &path) {
+    sqlite3 *db=nullptr;
+    sqlite3_stmt *row=nullptr;
+    bool closed=true;
+    const char *sql="SELECT EXISTS(SELECT 1 FROM blobs WHERE key IN "
+        "('nova/frontier/former-atlas/v1','nova/vigil/1','nova/wick/campaign/1')) OR "
+        "(NOT EXISTS(SELECT 1 FROM blobs WHERE key IN ('nova/frontier/first-regions/v1','nova/ranges/1')) "
+        "AND EXISTS(SELECT 1 FROM blobs WHERE key='nova/ash/2' OR key GLOB 'nova/ash/terrain3/arrived/?*' "
+        "OR key GLOB 'nova/ash/terrain3/[0-9]*_[0-9]*' OR key GLOB 'nova/ash/2/visitors/?*'))";
+    if(sqlite3_open_v2(path.c_str(),&db,SQLITE_OPEN_READONLY,nullptr)==SQLITE_OK &&
+       sqlite3_prepare_v2(db,sql,-1,&row,nullptr)==SQLITE_OK && sqlite3_step(row)==SQLITE_ROW)
+        closed=sqlite3_column_int(row,0)!=0;
+    sqlite3_finalize(row);
+    if(db)sqlite3_close(db);
+    return closed;
 }
 
 // Historical saves already have a blobs table. Only a newly created schema receives the ward marker.

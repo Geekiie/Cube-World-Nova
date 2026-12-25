@@ -8,6 +8,7 @@
 #include "cube/Venom.h"
 #include "cube/VigilLand.h"
 #include "cube/VigilRoster.h"
+#include "cube/VigilRosterSpec.h"
 #include "cube/VigilRuntime.h"
 #include "cube/VigilRules.h"
 #include "cube/Creature.h"
@@ -240,6 +241,10 @@ void loose(World &w,Creature &actor,Creature &victim,ServerUpdates &out,
     auto &e=actor.m_entityData;
     const int id=kind(e.questZone[2]);
     const bool magic=m==Hex || (m==VolleyFire && id==152);
+    using F=atelier::Form;
+    const auto shape=atelier::castList[id].form;
+    const bool wet=shape==F::Toad || shape==F::Spider || shape==F::Slug || shape==F::Basilisk ||
+                   shape==F::Serpent || shape==F::Eel || shape==F::Salamander;
     const Vec glow=id>=160 && id<=162?Vec(.15f,.72f,1.f):tint(s);
     const float speed=magic?27.f:m==Draw?49.f:36.f;
     const Point at=e.position+Point(0,0,e.appearance.size[2]*.12f);
@@ -261,12 +266,14 @@ void loose(World &w,Creature &actor,Creature &victim,ServerUpdates &out,
         if(magic) {
             shot.element=(s==6 || s==12)?ElementEarth:ElementElectric;
             shot.unused38=cube::foe::bolt::pack(glow,(s==6 || s==12)?cube::foe::bolt::Liquid:cube::foe::bolt::Magic);
+        } else {
+            shot.unused38=cube::foe::bolt::pack(glow,wet?cube::foe::bolt::Liquid:cube::foe::bolt::Mineral);
         }
         if(s==22 || s==23)shot.slowedTime=640;
         w.m_projectiles.push_back(shot);
         out.projectiles.push_back(shot);
     }
-    sound(out,at,magic?SoundMagic02:SoundSalvo2,m==Draw?.78f:1.07f);
+    sound(out,at,magic?SoundMagic02:wet?SoundWaterSplash01:SoundSalvo2,m==Draw?.78f:1.07f);
 }
 
 // Hand timing offsets in milliseconds. Heavy bodies commit longer. Fury
@@ -357,8 +364,23 @@ Repeats repeats(int id,int stage,Move m) {
     }
     return {0,1};
 }
+int actionByte(Rhythm span,int elapsed,Repeats beats) {
+    if(elapsed<=0 || !span.wind)return 0;
+    if(elapsed>=span.wind+span.rest)return 255;
+    if(!span.rest)return 255*elapsed/span.wind;
+    if(elapsed<span.wind)return 160*elapsed/span.wind;
+    const int past=elapsed-span.wind;
+    int byte=95*past/span.rest;
+    // Crossing a non-integer sub-hit must advance the wire sample on
+    // this tick, not one packet later when integer truncation catches up.
+    if(beats.count) {
+        const int last=(std::min)(beats.count,past/beats.spacing)*beats.spacing;
+        byte=(std::max)(byte,(95*last+span.rest-1)/span.rest);
+    }
+    return 160+byte;
+}
 float frame(MotionTrack &track,const void *owner,unsigned long long now,int milliseconds,
-            int stage,Move move,int wire,Rhythm span) {
+            int stage,Move move,int wire,Rhythm span,Repeats beats) {
     // Never mutate the entity or age the clock during after-image draws.
     // A first sighting, new action or reappearance starts at the observed
     // byte even in the middle of a long windup.
@@ -372,7 +394,19 @@ float frame(MotionTrack &track,const void *owner,unsigned long long now,int mill
     }
     const bool loading=span.rest && wire<160;
     const float speed=span.rest?(loading?160.f/span.wind:95.f/span.rest):255.f/span.wind;
-    const float boundary=loading?159.f:254.f;
+    float boundary=loading?159.f:255.f;
+    float edge=0.f;
+    if(span.rest && !loading) {
+        edge=160.f;
+        for(int i=1;i<=beats.count;++i) {
+            const float due=160.f+95.f*(i*beats.spacing)/span.rest;
+            if(due>wire) {
+                boundary=(std::max)(float(wire),due-.05f);
+                break;
+            }
+            edge=due;
+        }
+    }
     // Advance through quantization, but coast for no more than 32 ms on
     // packet loss. Preserve a monotone clock through a late correction.
     track.age=wire==track.wire?(std::min)(32,track.age+dt):0;
@@ -381,10 +415,379 @@ float frame(MotionTrack &track,const void *owner,unsigned long long now,int mill
     const float predicted=track.progress+dt*speed;
     const float corrected=target+(predicted-target)*std::exp(-.030f*dt);
     float floor=(std::max)(track.progress,wire-23.f*speed);
-    if(span.rest && wire>=160)floor=(std::max)(160.f,floor);
+    floor=(std::max)(edge,floor);
     track.progress=(std::max)(floor,(std::min)(corrected,ceiling));
     track.stamp=now;track.wire=wire;
     return track.progress;
+}
+
+// A contact pose is a crossing, not the end of a tween. First sink the
+// haunches, then drive the chest through the target and let the extremity
+// overtake it. Like the native combo curves, the active arc has velocity at
+// impact. All offsets use the rig's own units (the model scales them once).
+Stroke strikePose(int id,int stage,Move move,float progress,Rhythm span,Repeats beats) {
+    Stroke s;
+    if(unsigned(id)>=castSize || unsigned(move)>=MoveCount || !span.wind)return s;
+    using F=atelier::Form;
+    const auto &animal=atelier::castList[id];
+    const auto form=animal.form;
+    const bool low=atelier::crawler(form);
+    // Match the dormant moth and unfeathered chick sculptures.
+    const bool wings=atelier::winged(form) && id!=143 && id!=175 &&
+        ((id!=25 && id!=62) || stage>1);
+    const bool fore=atelier::hasHands(form),hind=atelier::hasLegs(form);
+    const bool linked=(id==169 && stage>=2) || (id==170 && stage==1);
+    const Pose pose=motion[move].pose;
+    auto clamp=[](float t){return std::clamp(t,0.f,1.f);};
+    auto ease=[&](float t){t=clamp(t);return t*t*(3.f-2.f*t);};
+    const float t=clamp(progress/255.f);
+    constexpr float pi=Tau*.5f;
+    if(move==Hallow) {
+        // The heal has no impact byte. The creature draws its limbs
+        // inward and rises in the very same interval as the host effect.
+        const float open=ease(t*3.f)*(1.f-ease((t-.64f)/.36f));
+        const float lift=std::sin(pi*t)*open;
+        s.root[2]=1.72f*lift;s.body[0]=9.f*open;s.head[0]=24.f*lift;
+        s.left={2.f*open,1.3f*lift,3.1f*open};s.right=s.left;s.right[0]*=-1;
+        s.wing=wings?-27.f*lift:0.f;s.jaw=15.f*open;s.active=open;s.inflate=.08f*lift;
+        return s;
+    }
+    if(!span.rest || !motion[move].power || progress<=0.f || progress>=255.f)return s;
+    const bool spit=(pose==Pose::Shoot && move!=Rain) || move==Hex || move==Cinders;
+    const bool cast=pose==Pose::Cast || pose==Pose::Breath || move==Rain;
+    const bool leap=pose==Pose::Leap;
+    const bool ram=pose==Pose::Charge;
+    const bool heavy=pose==Pose::Slam || leap;
+    const bool arc=pose==Pose::Cut || pose==Pose::Reverse || pose==Pose::Sweep;
+    const bool swat=arc && move!=Kick && move!=Bite && move!=Tail && move!=Wingbeat;
+    const bool returnCut=move==Flail || move==Frenzy || move==Maelstrom ||
+        ((move==Slash || move==Backcut) && beats.count);
+    const bool breath=pose==Pose::Breath || move==Fog;
+    const float bulk=clamp((animal.scale-.74f)*.50f);
+    const float side=pose==Pose::Reverse || move==Hook || move==Grasp?-1.f:1.f;
+    const float power=(1.f+.065f*clamp(float(stage-1)))*(.92f+.10f*bulk);
+    // Hook, spray and falling shards are already in the air 300 ms
+    // before contact. Show the launch, then sustain or catch the spell.
+    const bool launched=breath || move==Hook || move==Choir || move==Rime ||
+        move==Bell || move==Shards || move==Lightning || move==Rain ||
+        move==Hail || move==Ashfall;
+    const float swing=move==Bite?92.f:move==Kick?104.f:move==Uppercut?152.f:
+        move==Wheel || move==Maelstrom?184.f:move==Draw?100.f:spit?86.f:
+        heavy?174.f:cast?173.f:ram?122.f:pose==Pose::Lunge?111.f:130.f;
+    const float release=(std::min)(span.wind*.53f,swing+bulk*(heavy?43.f:20.f));
+    const float pre=span.wind*(progress/160.f-1.f);
+    const float post=(std::max)(0.f,(progress-160.f)*span.rest/95.f);
+    const float ms=pre<0.f?pre:post;
+    const float cycle=beats.count?std::clamp(post/beats.spacing,0.f,float(beats.count)):0.f;
+    const float beat=cycle-std::floor(cycle);
+    const float last=float(beats.count*beats.spacing);
+    const float recovery=(std::max)(1.f,span.rest-last);
+    const float after=post-last;
+    const float stall=(std::min)(recovery*.24f,heavy?92.f:spit?35.f:55.f);
+    const float relax=ease((after-stall)/(recovery-stall));
+    const float fade=1.f-relax;
+    const float approach=clamp((span.wind+pre)/(span.wind-release));
+    // Two beats of anticipation leave a readable pause before release,
+    // without freezing a long cast on its fully cocked key.
+    const float ready=.71f*ease(approach*1.49f)+.29f*ease((approach-.38f)/.62f);
+    const float plant=std::sin(pi*ease(approach*1.56f));
+    const float u=clamp(1.f+pre/release);
+    const float sweep=u*u*(2.f-u);
+    const float step=ease(1.f+pre/(release+(heavy?91.f:62.f)));
+    const float lead=(step-sweep)*ready;
+    const float rebound=std::sin(pi*beat);
+    const float reload=rebound*rebound*(returnCut?.75f:spit?.86f:move==Lightning?.65f:.36f);
+    const float forward=(sweep-reload)*fade;
+    const float back=(ready*(1.f-sweep)+reload)*fade;
+    const float active=back+forward;
+    const float lag=std::sin(pi*u)*ready+rebound*rebound;
+    const float delta=ms<0.f?ms:post-beats.spacing*std::round(cycle);
+    const float punch=ease(1.f-std::abs(delta)/(delta<0?46.f:heavy?139.f:96.f))*fade;
+    const float past=beats.count && cycle<beats.count?beat*beats.spacing:post-last;
+    const float carry=(std::min)(recovery*.50f,heavy?151.f:spit?104.f:125.f);
+    // Velocity continuing past the target and a slower counter-swing.
+    // Going into the next repeat, return to the loaded side early.
+    const float trail=clamp(past/carry);
+    const float over=trail*(2.f-trail)*(1.f-.77f*trail)*fade*
+        (beats.count && cycle<beats.count?1.f-ease(beat*1.94f):1.f);
+    const float catchUp=std::sin(pi*relax);
+    const float bounce=over-.38f*catchUp;
+    const float air=travel(move)?clamp(1.f+pre/flightTime(move)):0.f;
+    const float sail=4.f*air*(1.f-air);
+    const float sling=launched?ease((ms+435.f)/166.f)*(1.f-ease((ms+295.f)/282.f)):0.f;
+    const float roll=returnCut?std::cos(pi*cycle):1.f;
+    const float hand=side*roll;
+    const float cross=hand*(forward-back+1.25f*lead+.51f*bounce);
+    const float push=forward+lead+.37f*bounce;
+    const float spread=low?.86f:1.f;
+    const float torso=linked?.26f:1.f;
+    s.load=back;s.drive=forward;s.active=active;s.impact=punch;
+    s.root={-.51f*cross,1.14f*push-1.23f*back,
+            -.54f*plant-.59f*back-.72f*punch+.35f*catchUp};
+    s.body={7.f*(back-push)-5.f*lead,4.6f*cross,8.f*cross};
+    s.head={4.f*(push-back),-2.8f*cross,-5.f*cross};
+    s.neck={.32f*cross,.68f*push-.58f*back,-.54f*lead+.39f*bounce};
+    s.tail={-14.f*back+8.f*push,0.f,-18.f*cross+11.f*hand*bounce};
+    s.squash=.066f*back+.062f*punch-.036f*lag;
+    s.inflate=.032f*back-.017f*punch;
+    s.heelL=1.12f*plant+.86f*catchUp;
+    s.heelR=1.36f*lag+.48f*over;
+    s.swingL=16.f*back-11.f*push;s.swingR=-11.f*back+16.f*push;
+    // Keep one paw on the ground. The other sweeps an outside arc,
+    // through the forward plane, then folds back under the shoulders.
+    s.left={-.37f*back,.8f*back-.99f*push,.92f*plant+.4f*catchUp};
+    s.right={.37f*back,-.98f*back+.74f*push,1.04f*lag+.55f*over};
+    if(swat) {
+        const float radius=pose==Pose::Sweep?1.30f:move==Talons?1.17f:.96f;
+        const float lift=move==Uppercut?6.f*push-2.2f*back:move==Talons?
+            4.5f*back-1.3f*push:move==Seams?3.6f*push:2.35f*back+.5f*push;
+        const float drag=move==Reprisal?1.37f:1.f;
+        const float twist=(move==Maelstrom?14.f:24.f)*radius;
+        s.body[2]+=twist*cross;s.head[2]-=twist*.48f*cross;
+        s.body[1]+=6.3f*hand*(lag-bounce);
+        s.neck+={-1.53f*cross,2.04f*push+.96f*lag,.53f*lift};
+        s.jaw+=20.f*back+11.f*lag;
+        for(float sign:{-1.f,1.f}) {
+            auto &paw=sign>0?s.right:s.left;
+            auto &claw=sign>0?s.turnR:s.turnL;
+            const float strike=.5f+.5f*sign*hand;
+            paw+=Vec(sign*(1.8f*back+2.9f*lag-3.7f*push)*radius,
+                     5.3f*push*drag+2.2f*lag-1.6f*back,lift+2.6f*lag+.77f*over)*strike;
+            paw[1]-=1.42f*push*(1.f-strike);
+            claw+=Vec(33.f*back-53.f*push+21.f*lag,sign*21.f*back,
+                      sign*35.f*(push-back))*strike;
+        }
+        if(move==Maelstrom) {
+            // One full turn per server sweep. Retain the final whole
+            // turn through recovery for native shortest-arc rotation.
+            s.spin=360.f*(cycle+.045f*std::sin(Tau*beat));
+            s.heelL+=1.48f*rebound;s.heelR+=1.39f*rebound;
+            s.left[0]-=3.11f*active;s.right[0]+=3.11f*active;
+        }
+    } else if(move==Bite) {
+        // Neck reaches first. The upper and lower jaws meet at the
+        // contact tick and separate again as the head recoils.
+        s.neck+={.98f*cross,4.3f*forward+1.32f*punch-1.68f*back,.9f*back-.8f*punch};
+        s.head[0]+=21.f*back-17.f*push+14.f*bounce;
+        s.body[0]-=8.f*lead;s.jaw+=43.f*back+17.f*lag+21.f*over;
+        s.left[0]-=1.1f*back;s.right[0]+=1.1f*back;
+    } else if(move==Kick) {
+        s.body[1]-=11.f*push;s.body[0]+=23.f*push;
+        s.swingR+=72.f*forward-25.f*back-28.f*over;
+        s.heelR+=2.62f*back+2.2f*lag+.88f*push;
+        s.right[1]-=2.8f*push;s.left[1]+=1.55f*push;
+    } else if(move==Tail && form==F::Toad) {
+        // Plant the forefeet and scatter grit into the same rear fan as
+        // a sweeping tail. The second webbed foot follows the first.
+        const float tuck=back+.55f*lag;
+        s.root[1]+=.87f*push;s.root[2]+=.62f*tuck;s.body[2]+=12.f*cross;
+        s.left[1]+=1.26f*tuck;s.right[1]+=1.08f*tuck;
+        s.rearL={1.6f*back-2.6f*push,2.4f*tuck-4.4f*push,1.34f*lag+1.21f*push};
+        s.rearR={-1.6f*back+2.6f*push,2.9f*tuck-4.1f*push-1.24f*over,1.61f*lag+1.21f*push};
+        s.swingL*=.32f;s.swingR*=.32f;
+    } else if(move==Tail) {
+        s.tail[2]+=93.f*cross;s.tail[0]+=23.f*back-18.f*push;
+        s.body[2]-=56.f*cross;s.head[2]+=31.f*cross;
+        s.root[0]-=1.42f*cross;s.swingR+=21.f*cross;
+    } else if(move==Wingbeat && !wings) {
+        // Grounded creatures produce the forward gust with a tusk toss
+        // or by fanning their scales and striking the ground together.
+        const bool tusks=form==F::Mammoth;
+        const float gather=back+.48f*lag;
+        s.body[0]+=(tusks?-16.f:17.f)*(gather-push);
+        s.head[0]+=tusks?28.f*push-21.f*back:-13.f*push;
+        s.neck[1]+=1.77f*push;s.neck[2]+=tusks?1.7f*push-1.43f*back:.74f*back;
+        s.root[2]+=1.31f*back-.59f*punch;
+        s.left+={-2.25f*lag,2.76f*push,4.28f*gather-.81f*punch};
+        s.right+={2.25f*lag,2.76f*push,4.28f*gather-.81f*punch};
+        s.tail[0]+=28.f*push;s.jaw+=20.f*punch;
+        s.inflate+=.09f*back;s.squash+=.07f*punch;
+    } else if(move==Wingbeat) {
+        s.neck[1]-=1.33f*back;s.head[0]+=15.f*push;
+        s.root[2]+=1.3f*back-.71f*punch;s.body[0]-=13.f*push;
+        s.wing+=20.f*push-38.f*back-21.f*lag-30.f*over;
+        s.left[0]-=2.f*back;s.right[0]+=2.f*back;
+    } else if(spit) {
+        const float draw=move==Draw?1.4f:move==Cinders?1.25f:1.f;
+        const float recoil=draw*(1.36f*over-.53f*catchUp);
+        s.body[0]+=7.f*back-10.f*push+13.f*recoil;
+        s.root[1]-=1.5f*recoil;
+        s.neck+={0.f,2.47f*forward-1.8f*back-1.94f*recoil,1.31f*back+.81f*recoil};
+        s.head[0]+=12.f*back-7.f*punch+12.f*recoil;
+        s.jaw+=13.f*back+33.f*punch+15.f*over;
+        s.inflate+=.11f*back*draw-.05f*punch;
+        s.left[0]-=1.7f*back;s.right[0]+=1.7f*back;
+        if(move==Volley || move==VolleyFire) {
+            s.head[2]+=18.f*(move==Volley?cross:rebound*std::sin(pi*cycle));
+            s.tail[2]-=23.f*lag;
+        }
+    } else if(cast) {
+        const float channel=std::sin(Tau*(approach+cycle))*active;
+        const float high=move==Hail || move==Rain || move==Ashfall ||
+                         move==Bell || move==Choir || move==Howl || move==Eclipse?1.f:0.f;
+        const float circle=move==Sigils || move==Halo || move==Inward?1.f:0.f;
+        const float reach=move==Siphon?-forward:push;
+        const float gather=back-.75f*sling;
+        s.root[2]+=high*1.64f*gather+.83f*rebound-.41f*punch;
+        s.body[0]+=11.f*gather-(breath?14.f:9.f)*reach;
+        s.body[2]+=circle*29.f*channel+(move==Torrent?24.f*cross:0.f);
+        s.head[0]+=(high*19.f+11.f)*gather+10.f*rebound-13.f*reach;
+        s.head[2]+=8.f*channel+(move==Lance?26.f*std::sin(pi*cycle)*forward:0.f);
+        s.neck+={1.32f*channel,(breath?2.93f:1.95f)*reach+2.f*sling,1.43f*gather+.94f*rebound};
+        s.jaw+=14.f*back+20.f*sling+(breath?33.f:19.f)*forward+8.f*punch;
+        s.inflate+=(move==Howl?.15f:.09f)*back+.06f*rebound;
+        s.wing-=24.f*gather+14.f*rebound;
+        s.left+={-2.f*gather+3.6f*circle*push,3.48f*reach,3.8f*back+1.33f*channel+1.44f*rebound};
+        s.right+={2.f*gather-3.6f*circle*push,3.48f*reach,3.8f*back-1.33f*channel+1.44f*rebound};
+        s.turnL[1]-=37.f*back+29.f*channel;s.turnR[1]+=37.f*back-29.f*channel;
+    } else if(heavy) {
+        const float weight=move==Sunder?1.25f:move==Coin?.84f:1.f;
+        const float rise=back+.48f*lag+.32f*sail;
+        const float drop=weight*(push+.43f*punch);
+        s.body[0]+=16.f*rise-13.f*drop;
+        s.head[0]-=12.f*rise+6.f*punch;
+        s.root[2]+=1.36f*rise-.46f*drop+.31f*rebound;
+        s.neck[2]+=1.1f*rise-.97f*punch;
+        s.jaw+=25.f*back+13.f*lag;
+        s.squash+=.063f*punch-.064f*lag;
+        s.left+={-1.34f*rise,3.55f*push+2.4f*lag,5.2f*rise-.85f*drop+1.22f*rebound};
+        s.right+={1.34f*rise,4.1f*push+2.7f*lag,6.1f*rise-.85f*drop+1.36f*rebound};
+        s.turnR[0]+=52.f*rise-56.f*push;s.turnL[0]+=47.f*rise-50.f*push;
+        if(move==Lightning) {
+            // Launch the falling shard 300 ms before the ground strike.
+            s.head[0]+=22.f*sling;s.neck[2]+=1.42f*sling;
+            s.right[2]+=2.8f*sling;s.jaw+=15.f*sling;
+        }
+        if(move==Lightning || move==Hammerfall) {
+            s.turnR[1]+=22.f*cross;s.right[2]+=2.4f*rebound;
+            s.head[2]+=13.f*std::sin(pi*cycle)*active;
+        }
+        if(move==Grave || move==Cell) {
+            s.left[0]-=3.44f*push;s.right[0]+=3.44f*push;s.root[2]-=.67f*punch;
+        }
+    } else {
+        // Straight thrust, hook, charge or a two-claw snare.
+        const bool hook=move==Hook;
+        s.neck[1]+=3.45f*push-1.11f*back+1.2f*sling-1.73f*over;
+        s.head[0]-=11.f*push;s.body[0]-=(ram?16.f:9.f)*push;
+        s.body[2]+=hook?22.f*cross:6.f*cross;
+        s.jaw+=18.f*back+13.f*punch;
+        s.right+={hook?3.27f*lag:0.f,(ram?1.7f:4.1f)*push-1.55f*back,1.7f*lag+.7f*back};
+        if(hook || move==Grasp) {
+            s.left+={-3.1f*back+4.34f*push,6.1f*push+2.f*sling-4.4f*over,3.14f*lag+1.1f*back};
+            s.turnL[2]+=51.f*cross;s.turnR[2]-=39.f*cross;
+            if(!hook)s.right[0]-=3.8f*push;
+        }
+    }
+    if(leap) {
+        // Flight and touchdown follow the host's swept trajectory.
+        // No second visual jump: only tuck, extension and absorption.
+        const float reach=sail*(2.f*air-1.f);
+        s.neck[1]+=1.2f*sail;s.head[0]-=19.f*reach;
+        s.body[0]-=39.f*reach;s.tail[0]+=27.f*sail;
+        s.swingL+=36.f*sail;s.swingR+=39.f*sail;
+        s.heelL+=2.19f*sail;s.heelR+=2.06f*sail;
+        s.left[1]+=3.f*reach;s.right[1]+=3.f*reach;
+        s.squash+=.14f*back*(1.f-sail)-.18f*sail+.07f*punch;
+        s.wing-=29.f*sail;s.jaw+=14.f*sail;
+    } else if(ram) {
+        const float gait=air*Tau*(move==Rampage?2.8f:2.f);
+        const float forefoot=std::sin(gait)*sail,rearfoot=std::sin(gait-1.18f)*sail;
+        s.body[0]+=6.f*(forefoot-rearfoot);s.root[2]+=.72f*rearfoot;
+        s.swingL+=34.f*rearfoot;s.swingR+=33.f*rearfoot;
+        s.left[1]-=2.55f*forefoot;s.right[1]-=2.29f*forefoot;
+        s.heelL+=1.8f*std::abs(rearfoot);s.heelR+=1.7f*std::abs(rearfoot);
+        s.left[2]+=1.52f*std::abs(forefoot);s.right[2]+=1.4f*std::abs(forefoot);
+    }
+    const float wave=std::sin(pi*(approach+cycle))*active;
+    // Shape-specific leverage. The same footprint can be struck by a
+    // hooked beak, antlers, a pincer, a burrowing head or a pair of paws.
+    switch(form) {
+    case F::Toad:
+        s.inflate+=.13f*back;s.jaw+=14.f*back+12.f*forward;
+        s.root[2]-=.65f*back;s.squash+=.08f*back;
+        s.heelR+=2.1f*sail;s.heelL+=2.1f*sail;
+        s.neck[1]+=(id==0?1.81f:1.04f)*punch;
+        if(id==8) {s.body[0]+=8.f*back;s.root[1]+=.71f*push;}
+        else if(id==5 || (id>=163 && id<=165))s.head[0]+=16.f*wave;
+        break;
+    case F::Frostwolf:case F::Hound:case F::Wolf:case F::Lycan:case F::Beast:case F::Lynx:
+        s.neck[1]+=1.07f*push;s.head[2]+=9.f*cross;s.body[0]-=6.f*lead;
+        s.left[1]+=1.77f*lag;s.right[1]+=2.09f*lag;
+        if(form==F::Lynx) {s.body[1]+=9.f*cross;s.swingL+=13.f*lag;}
+        else if(id==2) {s.root[2]-=.53f*back;s.jaw+=14.f*forward;}
+        break;
+    case F::Spider:case F::Mantis:case F::Locust:case F::Crab:case F::Palm:
+        s.left[0]+=2.28f*push-2.02f*back;s.right[0]-=2.28f*push-2.02f*back;
+        s.turnL[1]-=37.f*(push-back);s.turnR[1]+=37.f*(push-back);
+        if(form==F::Spider) {s.body[1]+=9.f*wave;s.heelR+=1.2f*wave;s.right[2]+=1.8f*wave;}
+        if(form==F::Mantis) {s.left[2]+=3.f*back;s.right[2]+=3.f*back;s.body[2]+=11.f*cross;}
+        break;
+    case F::Mammoth:case F::Boar:case F::Ram:case F::Stag:case F::Beetle:
+        s.neck[1]+=.8f*push;s.head[0]-=21.f*back-12.f*push;
+        s.body[2]-=5.f*cross;s.root[2]-=.56f*back;
+        if(form==F::Mammoth) {s.head[2]+=19.f*cross;s.jaw+=13.f*wave;}
+        if(form==F::Beetle) {s.squash+=.078f*back;s.left[0]-=1.8f*push;s.right[0]+=1.8f*push;}
+        if(form==F::Ram) {s.head[0]-=23.f*lead;s.neck[2]+=1.8f*punch;}
+        break;
+    case F::Plume:case F::Wyvern:case F::Briarback:case F::Gryphon:
+        s.tail[0]+=18.f*wave;s.neck[0]+=.89f*hand*lag;
+        s.head[2]+=(id==28?19.f:11.f)*wave;s.jaw+=11.f*push;
+        if(form==F::Plume) {s.body[1]+=9.f*cross;s.wing-=16.f*back;}
+        if(form==F::Gryphon) {s.swingR+=21.f*push;s.heelR+=1.22f*lag;}
+        if(form==F::Briarback) {s.squash+=.07f*back;s.root[2]-=.47f*back;}
+        break;
+    case F::Crane:case F::Raven:case F::Owl:case F::Bat:
+        s.head[2]+=(form==F::Owl?43.f:13.f)*(wave-bounce);
+        s.neck[1]+=(form==F::Crane?2.84f:1.44f)*push-1.3f*back;
+        s.head[0]+=12.f*back-21.f*punch;s.swingL+=23.f*lag;
+        break;
+    case F::Fly:case F::Moth:case F::Butterfly:case F::Wasp:
+        s.root[2]+=1.5f*wave;s.wing+=14.f*std::sin(4.f*pi*(approach+cycle))*active;
+        s.body[1]-=14.f*cross;
+        if(form==F::Wasp) {s.tail[0]+=51.f*push;s.body[0]+=16.f*push;}
+        if(form==F::Moth)s.wing-=11.f*lag+13.f*rebound;
+        break;
+    case F::Birch:case F::OldRoot:case F::Marrowbinder:case F::Mimic:
+        s.left[2]+=2.f*back;s.right[2]+=2.f*back;
+        s.root[1]*=.34f;s.body[2]+=19.f*cross;s.head[2]-=13.f*cross;
+        if(form==F::Marrowbinder)s.left[1]+=2.38f*push;
+        if(form==F::Mimic)s.jaw+=18.f*back;
+        break;
+    case F::Porcupine:case F::Pangolin:
+        s.body[0]-=23.f*back;s.tail[0]+=24.f*push;s.squash+=.07f*back;
+        s.body[2]-=(spit?31.f:11.f)*wave;s.head[0]+=17.f*back;
+        break;
+    case F::Rat:case F::Mole:case F::Lizard:case F::Basilisk:case F::Salamander:case F::Accursed:
+        s.neck[2]-=.57f*back;s.jaw+=8.f*back;s.neck[1]+=.7f*push;
+        s.body[1]+=9.f*wave;s.tail[2]+=24.f*cross;
+        if(form==F::Salamander)s.inflate+=.05f*back;
+        break;
+    case F::Eel:case F::Orra:case F::Serpent:case F::Slug:case F::Grub:case F::Worm:case F::Centipede:
+        s.neck[2]+=2.46f*back;s.neck[0]+=1.88f*wave;
+        s.body[1]+=18.f*wave;s.head[1]-=12.f*wave;s.tail[2]-=29.f*cross;
+        s.root[1]+=1.21f*push;
+        break;
+    case F::Wheel:case F::Boulder:case F::Orb:case F::Cage:case F::Rock:
+        s.body[0]+=39.f*back-57.f*push;s.head[0]+=27.f*back-38.f*push;
+        s.root[2]+=.85f*wave;
+        break;
+    }
+    if(wings) {
+        s.wing+=10.f*punch-13.f*plant-16.f*lead+7.f*catchUp;
+        s.wing=std::clamp(s.wing,-45.f,12.f);
+    } else s.wing=0.f;
+    if(!atelier::longTail(form))s.tail={0,0,0};
+    if(!fore) {
+        s.neck[1]+=.72f*push;s.head[0]-=9.f*punch;
+        s.left=s.right=s.turnL=s.turnR=Vec(0,0,0);
+    }
+    if(!hind)s.heelL=s.heelR=s.swingL=s.swingR=0.f;
+    s.left*=spread;s.right*=spread;
+    s.root*=torso;s.body*=power*torso;
+    s.jaw=std::clamp(s.jaw,0.f,57.f);
+    s.squash=std::clamp(s.squash,-.23f,.26f);
+    return s;
 }
 
 Creature *anchor(World &,int);
@@ -499,7 +902,7 @@ Creature *Fight::choose(World &w,Creature &c,bool &occupied) {
 void Fight::clear(Creature &c) {
     auto &e=c.m_entityData;
     // Campaign enemies cannot earn XP. Their otherwise idle network field
-    // carries the attack for rig-specific fingers, tail and weapon response.
+    // carries the attack for rig-specific jaws, claws and tail response.
     move=Wait;e.xp=Wait;elapsed=0;clock(e,{0,0});trail=0;field.count=0;
     e.currentAbility=AbilityNone;e.binaryToggles.faceAim=false;
     e.acceleration={0.f,0.f,0.f};
@@ -591,7 +994,7 @@ bool Fight::scent(World &w,Creature &c,int ms) {
         const auto span=duration(e.questZone[2],1,m,0,false);
         const int t=(w.getClock()+id*37)%(span.wind+span.rest);
         e.xp=m;clock(e,span);
-        gesture(e,motion[m].pose,t<span.wind?t*160/span.wind:160+95*(t-span.wind)/span.rest);
+        gesture(e,motion[m].pose,actionByte(span,t,repeats(id,1,m)));
     }
     return true;
 }
@@ -757,7 +1160,7 @@ void Fight::begin(World &w,Creature &c,Creature &target,ServerUpdates &out,Move 
     auto &e=c.m_entityData;
     clear(c);c.clearPath();search=0;
     if(id==2 && m==Rise) {
-        // The gate is at the far end. The ice knight materializes behind
+        // The gate is at the far end. The frostwolf materializes behind
         // the entrant, starting on the hidden side of the dark aperture.
         e.position=home(e)+Point(0,21,0);
         e.rotation[2]=180.f;
@@ -784,7 +1187,7 @@ void Fight::begin(World &w,Creature &c,Creature &target,ServerUpdates &out,Move 
         mote(out,launch,ink,.19f,boss?18:5,e.appearance.size[0]*.66f,3.4f);
         break;
     case Brace:
-        // Commit the shield to the selected heading before it rises. Native
+        // Commit the guard to the selected heading before it rises. Native
         // guard checks read yaw, while a newly woken body still has its
         // spawn rotation and a blended look vector from the previous move.
         e.rotation[2]=std::atan2(-dir[0],dir[1])*360.f/Tau;
@@ -793,7 +1196,7 @@ void Fight::begin(World &w,Creature &c,Creature &target,ServerUpdates &out,Move 
         // Guard strength drains even if nobody attacks. Only actual
         // blocked hits feed mana, including a remote player's block packet.
         e.blockPower=.75f;e.mp=0.f;
-        sound(out,e.position,SoundShieldSwing,.8f);
+        sound(out,e.position,SoundBlock,.8f);
         break;
     case Slip:{
         evade=3800;
@@ -889,9 +1292,17 @@ void Fight::strike(World &w,Creature &c,Creature &target,ServerUpdates &out,bool
         pool=burning?3200:4400;stain=field.marks[0].at;
         if(move==Cinders || move==Rush)stain+=Point(dir*6.f);
     }
-    const int note=move==Hook?SoundGate:move==Flame?SoundFireTrap:
-        move==Torrent?SoundWatersplash:move==Wheel?SoundLongBlade2:
-        spell(move)?SoundChannelHit:heavy?SoundSlamGround:move==Bite?SoundHit2:SoundBlade2;
+    // Use Nova's creature and body-contact samples. A shell turning,
+    // a fan of wings and the snap of jaws need no steel blade sounds.
+    const auto form=atelier::castList[id].form;
+    const int note=move==Flame?SoundFireTrap:move==Torrent?SoundWatersplash:
+        spell(move)?SoundChannelHit:
+        move==Wingbeat?(atelier::winged(form)?SoundSwingSlow:SoundSlamGround):
+        move==Wheel || move==Maelstrom || move==Tail?SoundSwing:
+        move==Bite || move==Hook || move==Grasp?SoundHit2:
+        move==Kick || move==Uppercut?SoundPunch2:
+        move==Talons || move==Pierce?SoundHit1:
+        heavy?SoundSlamGround:move==Backcut?SoundPunch2:SoundPunch1;
     sound(out,field.marks[0].at,note,boss?.73f:.98f,echo?.53f:.8f);
     if(!heavy) {
         const float length=(std::min)(field.marks[0].extent,e.appearance.size[0]*.5f+3.f);
@@ -1209,7 +1620,7 @@ void Fight::proceed(World &w,Creature &c,Creature &target,ServerUpdates &out,int
                 e.acceleration=e.velocity=e.retreat=Vec(0,0,0);
                 if(t<.85f && prior/90!=elapsed/90) {
                     // A vertical spiral fixed in the court. Networked motes
-                    // peel away from the rim while the knight pushes through.
+                    // peel away from the rim while the frostwolf pushes through.
                     const auto center=e.origin+Point(0,15,3.5f);
                     for(int n=0;n<5;++n) {
                         const float angle=Tau*(t+n*.2f);
@@ -1255,12 +1666,12 @@ void Fight::proceed(World &w,Creature &c,Creature &target,ServerUpdates &out,int
         if(elapsed>=wind)clear(c);
         return;
     }
-    gesture(e,motion[move].pose,elapsed<wind?elapsed*160/wind:160+95*(elapsed-wind)/rest);
+    gesture(e,motion[move].pose,actionByte({wind,rest},elapsed,repeats(id,phase,move)));
     if(travel(move) && prior<wind) {
         rush(w,e,out);
         if(move==Stagger)return;
     }
-    // Show the weapon through the early windup. Reserve ground effects for
+    // Show the body through the early windup. Reserve ground effects for
     // exceptional attacks. On a filled mark the damage uses this same shape.
     if(elapsed<wind) {
         const int window=tell::markWindow(c,wind);
@@ -1377,7 +1788,7 @@ bool Fight::company(World &w,Creature &c,int ms,ServerUpdates &out) {
         mote(out,e.position,tint(site),.14f,8,1.f,2.1f);
     }
     if(boundPair(id)) {
-        // The king and the prince each ride as a single attacking body.
+        // A linked pair shares locomotion and one attack clock.
         e.position=a.position+Point(0,0,.5f*(e.appearance.size[2]-a.appearance.size[2]));
         e.acceleration=e.velocity=e.retreat=Vec(0,0,0);e.attackRotation=a.attackRotation;
         e.binaryToggles.faceAim=true;e.rotation=a.rotation;
@@ -1425,16 +1836,11 @@ bool Fight::Update(Creature *actor,World *world,int dt,ServerUpdates *updates) {
     if(gone || ((boss || member) && !awakened(w.m_vigil->record,site))) {
         clear(c);c.clearPath();c.m_opponentId=0;c.m_aggro.clear();
         e.speechExpression=0;phase=0;e.position=home(e);e.velocity=e.retreat=Vec(0,0,0);
-        e.xp=!gone && boss && site==0?Rise:Wait;
-        if(!gone && boss && site==0) {
-            // Face the ritual on +Y even if a traveler brushed past the body.
-            e.rotation[2]=0.f;e.attackRotation=Vec(0,1,0);
-        }
-        gesture(e,!gone && boss && site==0?Pose::Waken:Pose::Dormant);
+        gesture(e,Pose::Dormant);
         return true;
     }
     if(id==48) {
-        // An Hush Charm closes the Treasure Maw back into a chest.
+        // A Hush Charm closes the Treasure Maw back into a chest.
         // Wounds end its sleep. Otherwise it wakes on the host timer.
         const auto &map=w.m_vigil->ailments;
         const auto it=map.find(c.m_id);

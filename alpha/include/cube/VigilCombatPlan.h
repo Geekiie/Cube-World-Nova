@@ -1,6 +1,7 @@
 #pragma once
 #include "cube/VigilCombat.h"
 #include "cube/VigilRoster.h"
+#include "plasma/Vector.h"
 
 // The small score for each combatant is authored independently of its race.
 // Each instruction is one committed action, including its recovery. In particular,
@@ -111,8 +112,21 @@ struct MotionTrack {
 };
 Rhythm duration(int tag,int stage,Move move,unsigned cursor,bool hot);
 Repeats repeats(int kind,int stage,Move move);
+// One byte represents both approach and recovery. Repeated contacts have
+// their own edges inside recovery so interpolation cannot land a second
+// blow before the host. A late observer uses exactly the same pose sampler.
+int actionByte(Rhythm span,int elapsed,Repeats beats);
 float frame(MotionTrack &,const void *owner,unsigned long long now,int milliseconds,
-            int stage,Move move,int wire,Rhythm span);
+            int stage,Move move,int wire,Rhythm span,Repeats beats={0,1});
+struct Stroke {
+    using V=plasma::Vector<3,float>;
+    V root{0,0,0},body{0,0,0},neck{0,0,0},head{0,0,0},tail{0,0,0};
+    V left{0,0,0},right{0,0,0},turnL{0,0,0},turnR{0,0,0};
+    V rearL{0,0,0},rearR{0,0,0};
+    float heelL=0,heelR=0,swingL=0,swingR=0,wing=0,jaw=0;
+    float squash=0,inflate=0,spin=0,load=0,drive=0,impact=0,active=0;
+};
+Stroke strikePose(int kind,int stage,Move move,float progress,Rhythm span,Repeats beats);
 constexpr int flightTime(Move m) {return m==Dive?530:m==Rush?315:395;}
 constexpr float flightDistance(float t) {
     // Retain forward velocity through the middle of a charge. Ease only
@@ -124,166 +138,166 @@ struct Pattern {
     int threshold,finalCut;
 };
 constexpr Pattern patterns[]={
-    {{Pierce,Wheel,Crush,Slash,Backcut,Rush,Crush},{Talons,Bite,Dive,Tail,Crush,Wheel,Pounce},{},52,0}, // 0 Rusk the Bellguard
+    {{Pierce,Wheel,Crush,Slash,Backcut,Rush,Crush},{Talons,Bite,Dive,Tail,Crush,Wheel,Pounce},{},52,0}, // 0 Saffron Maw
     {},
     {{Slash,Backcut,Crush,Rush,Wheel},{Rush,Rush,Rush,Torrent,Rime,Wheel,Bite},{},56,0}, // 2 Tundra Maw
     {{Crush,Wheel,Sunder,Kick,Rampage},{Grasp,Fog,Sunder,Talons,Wheel,Crush},{},71,0}, // 3 Orchard Blight
     {{Hex,Shards,Pierce,Blink,Sigils,Lance},{Blink,Shards,Hex,Hail,Pierce,Sigils,Blink},{},54,0}, // 4 Mirrorweaver
-    {{Hex,Arrow,Fog,Halo,Sigils},{Choir,Hex,Grasp,Eclipse,Fog,Inward},{},62,0}, // 5 Drowned Choir
+    {{Hex,Arrow,Fog,Halo,Sigils},{Choir,Hex,Grasp,Eclipse,Fog,Inward},{},62,0}, // 5 The Drowned Choir
     {{Slash,Backcut,Rush,Pierce,Dive,Slip},{Rush,Cinders,Slash,Dive,Backcut,Wheel,Cinders},{},51,0}, // 6 Lantern Hunters
     {{Crush,Hook,Fog,Sunder},{Talons,Crush,Fog,Sunder,Hook},{Fog,Wheel,Crush,Talons,Eclipse},67,34}, // 7 Marrowbinder
     {{Hammerfall,Wheel,Crush,Flame,Ashfall,Coin},{Ashfall,Eclipse,Sunder,Crush},{},22,0}, // 8 Furnace Toad
-    {{Dive,Slash,Backcut,Pierce,Wheel,Backcut},{Sigils,Dive,Backcut,Lance,Slash,Pierce,Wheel},{},56,0}, // 9 Vey the Frostwright
-    {{Hex,Hail,Wheel,Lance,Blink},{Hail,Cinders,Blink,Grasp,Hex,Lance,Rain},{},61,0}, // 10 Orra
+    {{Dive,Slash,Backcut,Pierce,Wheel,Backcut},{Sigils,Dive,Backcut,Lance,Slash,Pierce,Wheel},{},56,0}, // 9 Vey the Frostwing
+    {{Hex,Hail,Wheel,Lance,Blink},{Hail,Cinders,Blink,Grasp,Hex,Lance,Rain},{},61,0}, // 10 Orra the Star Eel
     {},
-    {{Crush,Kick,Wheel,Sunder,Hook},{Howl,Cinders,Rush,Crush,Hammerfall,Wheel},{},52,0}, // 12 Brann
+    {{Crush,Kick,Wheel,Sunder,Hook},{Howl,Cinders,Rush,Crush,Hammerfall,Wheel},{},52,0}, // 12 Brann the Kilnback
     {{Slash,Grasp,Backcut,Wheel,Hook,Cinders},{Maelstrom,Slash,Wheel,Backcut,Maelstrom,Seams},{},53,0}, // 13 Ribbonblade
-    {{Brace,Rush,Wheel,Crush,Kick},{Lightning,Wheel,Brace,Sunder,Rush,Lance},{},58,0}, // 14 Dragonslayer
-    {{Blink,Slash,Cinders,Pierce,Blink,Sunder},{Sigils,Blink,Backcut,Lance,Dive,Slash,Cinders},{},56,0}, // 15 Tovin
+    {{Brace,Rush,Wheel,Crush,Kick},{Lightning,Wheel,Brace,Sunder,Rush,Lance},{},58,0}, // 14 Stormplate
+    {{Blink,Slash,Cinders,Pierce,Blink,Sunder},{Sigils,Blink,Backcut,Lance,Dive,Slash,Cinders},{},56,0}, // 15 Tovin the Elder
     {{Hook,Fog,Wheel,Grasp},{Rush,Tail,Bite,Pounce,Dive,Rush},{},61,0}, // 16 Briarback
-    {{Pierce,Wheel,Uppercut,Slash,Dive,Kick},{Rush,Kick,Wheel,Uppercut,Backcut,Pierce,Rush},{},55,0}, // 17 Rusk Unbound
+    {{Pierce,Wheel,Uppercut,Slash,Dive,Kick},{Rush,Kick,Wheel,Uppercut,Backcut,Pierce,Rush},{},55,0}, // 17 Chimehorn
     {{Flame,Bite,Tail,Sunder,Wingbeat,Flame},{},{},0,0}, // 18 Cragwing
-    {{Dive,Flame,Lightning,Bite,Wingbeat,Pierce},{Rush,Pierce,Uppercut,Lance,Lightning,Wheel,Kick},{},54,0}, // 19 Windherd
+    {{Dive,Flame,Lightning,Bite,Wingbeat,Pierce},{Rush,Pierce,Uppercut,Lance,Lightning,Wheel,Kick},{},54,0}, // 19 Elder Plume
     {{Slash,Pierce,Sigils,Lance,Slip,Flame,Wheel,Cinders},{Eclipse,Dive,Slash,Backcut,Uppercut,Crush,Lightning},{},50,0}, // 20 Coalheart
     {},
-    {{Brace,Pierce,Slash,Slip,Kick},{Rush,Wheel,Pierce,Rime,Slash},{},60,0}, // 22 Trapper
+    {{Brace,Pierce,Slash,Slip,Kick},{Rush,Wheel,Pierce,Rime,Slash},{},60,0}, // 22 Icebound Trapper
     {{Hook,Rime,Blink,Grasp,Wheel},{Rime,Slip,Hallow,Hook,Shards},{Dive,Cinders,Blink,Hook,Inward,Maelstrom},67,34}, // 23 Sella the Reaper
     {},
     {{Talons,Rush,Bite,Fog,Flame},{Dive,Flame,Ashfall,Lance,Cinders,Talons,Wingbeat},{},51,0}, // 25 Magma Moth
     {},
     {{Pierce,Slip,Arrow,Seams,Slash},{Sigils,Seams,Slash,Backcut,Draw,Slip},{},52,0}, // 27 Sunlance
     {{Bite,Talons,Rush,Tail,Flame,Wingbeat},{Lance,Talons,Dive,Flame,Eclipse,Sigils},{},53,0}, // 28 Nightfin
-    {{Rush,Dive,Slash,Uppercut,Bite,Flail},{Slash,VolleyFire,Wingbeat,Wheel,Backcut,Pierce},{Ashfall,Lightning,Dive,Maelstrom,VolleyFire,Wingbeat},66,34}, // 29 Fenric the Rover
+    {{Rush,Dive,Slash,Uppercut,Bite,Flail},{Slash,VolleyFire,Wingbeat,Wheel,Backcut,Pierce},{Ashfall,Lightning,Dive,Maelstrom,VolleyFire,Wingbeat},66,34}, // 29 Dialback the Rover
     {},
     {},
-    {{Pierce,Slash,Rush},{},{},0,0}, // 32 Barrow Scout
-    {{Arrow,Draw,Slip},{},{},0,0}, // 33 Dustbow
+    {{Pierce,Slash,Rush},{},{},0,0}, // 32 Barrow Mole
+    {{Arrow,Draw,Slip},{},{},0,0}, // 33 Dustquill
     {{Bite,Pounce,Bite},{},{},0,0}, // 34 Rib Hound
     {{Sunder,Tail,Rampage,Shards},{},{},0,0}, // 35 Quartz Snapper
-    {{Slip,Slash,Pierce,Backcut,Wheel},{},{},0,0}, // 36 Wayfarer
-    {{Brace,Slash,Backcut},{},{},0,0}, // 37 Rust Guard
-    {{Pierce,Rush,Pierce},{},{},0,0}, // 38 Rust Pike
-    {{Crush,Wheel,Sunder},{},{},0,0}, // 39 Rust Cleaver
-    {{Howl,Hex,Arrow},{},{},0,0}, // 40 Lamplighter
+    {{Slip,Slash,Pierce,Backcut,Wheel},{},{},0,0}, // 36 Windfall Stag
+    {{Brace,Slash,Backcut},{},{},0,0}, // 37 Rust Beetle
+    {{Pierce,Rush,Pierce},{},{},0,0}, // 38 Barbtusk
+    {{Crush,Wheel,Sunder},{},{},0,0}, // 39 Rust Ram
+    {{Howl,Hex,Arrow},{},{},0,0}, // 40 Lamp Moth
     {{Slip,Slash,Backcut,Slip},{},{},0,0}, // 41 Coin Snatcher
-    {{Draw,Arrow,Arrow},{},{},0,0}, // 42 Rust Archer
+    {{Draw,Arrow,Arrow},{},{},0,0}, // 42 Copper Wasp
     {{Slash,Backcut},{Talons,Wheel,Bite,Dive},{},68,0}, // 43 Tar Coil
-    {{Brace,Rush,Slash,Kick,Pierce},{},{},0,0}, // 44 Rook Knight
-    {{Pierce,Brace,Rush,Wheel},{},{},0,0}, // 45 Rook Lancer
-    {{Wheel,Maelstrom,Lightning,Crush},{},{},0,0}, // 46 Skylark Knight
+    {{Brace,Rush,Slash,Kick,Pierce},{},{},0,0}, // 44 Rook Pangolin
+    {{Pierce,Brace,Rush,Wheel},{},{},0,0}, // 45 Scarlethook
+    {{Wheel,Maelstrom,Lightning,Crush},{},{},0,0}, // 46 Courtyard Gryphon
     {{Flame,Wingbeat,Cinders},{},{},0,0}, // 47 Tower Drake
     {{Grasp,Kick,Pounce,Bite},{},{},0,0}, // 48 Treasure Maw
-    {{Grasp,Slash,Backcut,Pierce},{},{},0,0}, // 49 Shade Reaver
-    {{Pierce,Hook,Rush},{},{},0,0}, // 50 Pitchfork Picker
-    {{Wheel,Slash,Crush},{},{},0,0}, // 51 Orchard Sawyer
-    {{Sunder,Crush,Kick},{},{},0,0}, // 52 Kettle Carrier
-    {{Cinders,Slash,Rush},{},{},0,0}, // 53 Firebrand
-    {{Hallow,Fog,Grasp,Wheel},{},{},0,0}, // 54 Cider Matron
-    {{Rampage,Sunder,Crush},{},{},0,0}, // 55 Cask Bearer
-    {{Pounce,Flail,Slip},{},{},0,0}, // 56 Shingle Imp
+    {{Grasp,Slash,Backcut,Pierce},{},{},0,0}, // 49 Vault Bat
+    {{Pierce,Hook,Rush},{},{},0,0}, // 50 Orchard Stag
+    {{Wheel,Slash,Crush},{},{},0,0}, // 51 Apple Sawfly
+    {{Sunder,Crush,Kick},{},{},0,0}, // 52 Windfall Boar
+    {{Cinders,Slash,Rush},{},{},0,0}, // 53 Redwick
+    {{Hallow,Fog,Grasp,Wheel},{},{},0,0}, // 54 Cider Owl
+    {{Rampage,Sunder,Crush},{},{},0,0}, // 55 Barrel Beetle
+    {{Pounce,Flail,Slip},{},{},0,0}, // 56 Shingle Mole
     {{Rampage,Talons,Wheel},{},{},0,0}, // 57 Crate Crawler
     {{Bite,Rush},{},{},0,0}, // 58 Grain Rat
     {{Rush,Bite,Pounce},{},{},0,0}, // 59 Cellar Rat
-    {{Rush,Slash,Rime,Backcut},{},{},0,0}, // 60 Frost Scout
-    {{Flame,Sunder,Wingbeat},{},{},0,0}, // 61 Kiln Imp
+    {{Rush,Slash,Rime,Backcut},{},{},0,0}, // 60 Ice Prowler
+    {{Flame,Sunder,Wingbeat},{},{},0,0}, // 61 Kiln Calf
     {{Slash,Slip},{Dive,Flail,Talons},{},63,0}, // 62 Jackdaw
     {{Fog,Hex,Slip},{},{},0,0}, // 63 Jackdaw Caller
     {{Pounce,Grasp,Bite},{},{},0,0}, // 64 Moon Prowler
-    {{Dive,Grasp,Sunder},{},{},0,0}, // 65 Scaffold Runner
+    {{Dive,Grasp,Sunder},{},{},0,0}, // 65 Timber Tusk
     {{Talons,Torrent,Crush},{},{},0,0}, // 66 Stoneclaw
     {{Talons,Bite},{},{},0,0}, // 67 Pebbleclaw
-    {{Brace,Slash,Kick,Rush},{},{},0,0}, // 68 Reed Tracker
-    {{Brace,Pierce,Wheel,Rush,Uppercut},{},{},0,0}, // 69 Wynn
-    {{Flail,Hook,Rush},{},{},0,0}, // 70 Fen Hermit
-    {{Brace,Crush,Uppercut,Wheel},{},{},0,0}, // 71 Soot Knight
-    {{Pierce,Kick,Slash},{},{},0,0}, // 72 Mire Goat
+    {{Brace,Slash,Kick,Rush},{},{},0,0}, // 68 Reed Beetle
+    {{Brace,Pierce,Wheel,Rush,Uppercut},{},{},0,0}, // 69 Redthread
+    {{Flail,Hook,Rush},{},{},0,0}, // 70 Sedge Mantis
+    {{Brace,Crush,Uppercut,Wheel},{},{},0,0}, // 71 Sootscale
+    {{Pierce,Kick,Slash},{},{},0,0}, // 72 Reed Toad
     {{Pounce,Grasp,Sunder},{},{},0,0}, // 73 Bounding Goat
-    {{Fog,Sigils,Hex},{},{},0,0}, // 74 Mire Seer
+    {{Fog,Sigils,Hex},{},{},0,0}, // 74 Mire Heron
     {{Crush,Hammerfall,Shards},{},{},0,0}, // 75 Old Ram
     {{Fog,Pounce,Fog},{},{},0,0}, // 76 Bog Basilisk
     {{Bite,Fog},{},{},0,0}, // 77 Muck Slug
-    {{Hex,Lance,Shards},{},{},0,0}, // 78 Mirror Apprentice
-    {{Slip,Wheel,Slash,Backcut},{},{},0,0}, // 79 Tide Keeper
-    {{Grasp,Fog,Slash},{},{},0,0}, // 80 Nest Walker
+    {{Hex,Lance,Shards},{},{},0,0}, // 78 Mirrorling
+    {{Slip,Wheel,Slash,Backcut},{},{},0,0}, // 79 Tide Eel
+    {{Grasp,Fog,Slash},{},{},0,0}, // 80 Nest Bat
     {{Pounce,Bite,Fog},{},{},0,0}, // 81 Salt Grub
-    {{Sunder,Kick,Crush},{},{},0,0}, // 82 Abbey Colossus
-    {{Brace,Crush,Pierce,Kick},{},{},0,0}, // 83 Abbey Guard
-    {{Crush,Sunder,Rush},{},{},0,0}, // 84 Abbey Crusher
+    {{Sunder,Kick,Crush},{},{},0,0}, // 82 Abbey Mammoth
+    {{Brace,Crush,Pierce,Kick},{},{},0,0}, // 83 Bell Crab
+    {{Crush,Sunder,Rush},{},{},0,0}, // 84 Chapel Ram
     {{Hex,Arrow,Fog},{},{},0,0}, // 85 Tide Singer
-    {{Hallow,Cinders,Uppercut,Wheel,Rush},{},{},0,0}, // 86 Sir Lars
+    {{Hallow,Cinders,Uppercut,Wheel,Rush},{},{},0,0}, // 86 Slate Prowler
     {{Torrent,Hex,Grasp},{},{},0,0}, // 87 Pearl Grub
     {{Dive,Fog,Bite,Talons},{},{},0,0}, // 88 Ceiling Maw
     {{Grasp,Bite},{},{},0,0}, // 89 Brine Slime
     {{Slash,Backcut,Rush},{},{},0,0}, // 90 Chalk Rattler
-    {{Draw,Arrow,Volley},{},{},0,0}, // 91 Bone Archer
-    {{Slip,Volley,Slash},{},{},0,0}, // 92 Hookblade Rattler
-    {{Brace,Slash,Pierce,Backcut},{},{},0,0}, // 93 Chalk Duelist
-    {{Wheel,Rush,Uppercut},{},{},0,0}, // 94 Chalk Guard
+    {{Draw,Arrow,Volley},{},{},0,0}, // 91 Bonequill
+    {{Slip,Volley,Slash},{},{},0,0}, // 92 Hookwing
+    {{Brace,Slash,Pierce,Backcut},{},{},0,0}, // 93 Marrow Beetle
+    {{Wheel,Rush,Uppercut},{},{},0,0}, // 94 Crimson Shears
     {{Rampage,Rampage,Wheel},{},{},0,0}, // 95 Rolling Ribs
     {{Rampage,Sunder,Rampage},{},{},0,0}, // 96 Skull Avalanche
-    {{Flame,Hex,Ashfall},{},{},0,0}, // 97 Kiln Priest
+    {{Flame,Hex,Ashfall},{},{},0,0}, // 97 Kiln Newt
     {{Hex,Cinders,Flame},{},{},0,0}, // 98 Flint Ram
     {{Lightning,Sunder,Lance},{},{},0,0}, // 99 Crucible Worm
     {{Hex,Flame,Hex},{},{},0,0}, // 100 Coal Spark
-    {{Crush,Rush,Uppercut},{},{},0,0}, // 101 Soot Cleaver
+    {{Crush,Rush,Uppercut},{},{},0,0}, // 101 Soot Tusk
     {{Rush,Bite,Talons,Tail},{},{},0,0}, // 102 Frostfang
-    {{Brace,Slash,Rime,Backcut},{},{},0,0}, // 103 Glass Guard
-    {{Hook,Wheel,Pierce},{},{},0,0}, // 104 Glass Reaper
-    {{Cinders,Hammerfall,Lance},{},{},0,0}, // 105 Hearth Witch
-    {{Slip,Slash,Rush},{},{},0,0}, // 106 Frostbound Scout
+    {{Brace,Slash,Rime,Backcut},{},{},0,0}, // 103 Glass Scale
+    {{Hook,Wheel,Pierce},{},{},0,0}, // 104 Glass Mantis
+    {{Cinders,Hammerfall,Lance},{},{},0,0}, // 105 Hearth Moth
+    {{Slip,Slash,Rush},{},{},0,0}, // 106 Rime Mole
     {{Bite,Rush,Pounce},{},{},0,0}, // 107 Glass Hound
     {{Talons,Wheel,Grasp},{},{},0,0}, // 108 Drain Crawler
-    {{Brace,Lightning,Slash,Rush},{},{},0,0}, // 109 Starlit Guard
-    {{Draw,Slip,Draw},{},{},0,0}, // 110 Starbow
-    {{Pierce,Lightning,Rush},{},{},0,0}, // 111 Starlit Pike
-    {{Hex,Slip,Slash},{},{},0,0}, // 112 Eel Acolyte
-    {{Grasp,Fog,Siphon},{},{},0,0}, // 113 Key Warden
+    {{Brace,Lightning,Slash,Rush},{},{},0,0}, // 109 Starlit Beetle
+    {{Draw,Slip,Draw},{},{},0,0}, // 110 Starquill
+    {{Pierce,Lightning,Rush},{},{},0,0}, // 111 Starlit Hart
+    {{Hex,Slip,Slash},{},{},0,0}, // 112 Young Star Eel
+    {{Grasp,Fog,Siphon},{},{},0,0}, // 113 Locksmith Spider
     {{Bite,Talons,Pounce},{},{},0,0}, // 114 Sluice Crawler
-    {{Rush,Slash},{},{},0,0}, // 115 Sluice Prisoner
-    {{Dive,Pierce,Cinders},{},{},0,0}, // 116 Copper Gargoyle
+    {{Rush,Slash},{},{},0,0}, // 115 Drain Rat
+    {{Dive,Pierce,Cinders},{},{},0,0}, // 116 Copper Gryphon
     {{Grasp,Sunder,Pounce},{},{},0,0}, // 117 Palm Beast
-    {{Sigils,Lance,Hex},{},{},0,0}, // 118 Mint Mage
-    {{Sunder,Crush,Hook},{},{},0,0}, // 119 Sluice Giant
-    {{Hallow,Hex,Arrow},{},{},0,0}, // 120 Rook Chaplain
-    {{Uppercut,Crush,Lightning},{},{},0,0}, // 121 Rook Blade
-    {{Wheel,Maelstrom,Dive},{},{},0,0}, // 122 Skylark Twinaxe
-    {{Dive,Lightning,Wheel,Crush},{},{},0,0}, // 123 Skylark Captain
-    {{Hex,Shards,Rain},{},{},0,0}, // 124 Cloud Scholar
-    {{Fog,Slip,Grasp},{},{},0,0}, // 125 Wax Librarian
+    {{Sigils,Lance,Hex},{},{},0,0}, // 118 Mint Bat
+    {{Sunder,Crush,Hook},{},{},0,0}, // 119 Sluice Mammoth
+    {{Hallow,Hex,Arrow},{},{},0,0}, // 120 Rook Owl
+    {{Uppercut,Crush,Lightning},{},{},0,0}, // 121 Crescent Lynx
+    {{Wheel,Maelstrom,Dive},{},{},0,0}, // 122 Iron Gryphon
+    {{Dive,Lightning,Wheel,Crush},{},{},0,0}, // 123 Golden Crane
+    {{Hex,Shards,Rain},{},{},0,0}, // 124 Cloud Moth
+    {{Fog,Slip,Grasp},{},{},0,0}, // 125 Wax Spider
     {{Slip,Rush,Slip},{},{},0,0}, // 126 Gemtail
-    {{Blink,Hex,Lance,Shards},{},{},0,0}, // 127 Cloud Magus
-    {{Arrow,Slip,Draw},{},{},0,0}, // 128 Book Hunter
-    {{Slash,Grasp,Backcut},{},{},0,0}, // 129 Ridge Viper
+    {{Blink,Hex,Lance,Shards},{},{},0,0}, // 127 Cloud Owl
+    {{Arrow,Slip,Draw},{},{},0,0}, // 128 Page Wasp
+    {{Slash,Grasp,Backcut},{},{},0,0}, // 129 Cliff Whelp
     {{Hook,Flail,Crush},{},{},0,0}, // 130 Chain Viper
     {{Howl,Sigils,Hex},{},{},0,0}, // 131 Viper Piper
     {{Rampage,Flame,Bite},{},{},0,0}, // 132 Shale Skink
-    {{Brace,Pierce,Lightning,Wheel},{},{},0,0}, // 133 Kite Knight
+    {{Brace,Pierce,Lightning,Wheel},{},{},0,0}, // 133 Kite Beetle
     {{Brace,Crush,Sunder,Wheel},{},{},0,0}, // 134 Flint
-    {{Flame,Talons,Bite,Flame,Wingbeat},{},{},0,0}, // 135 Nightfin on the bridge
-    {{Brace,Slash,Volley},{},{},0,0}, // 136 Frostleaf Axe
-    {{Draw,Rush,Pierce},{},{},0,0}, // 137 Frostleaf Javelin
-    {{Flame,Cinders,Hex},{},{},0,0}, // 138 Frostleaf Torch
+    {{Flame,Talons,Bite,Flame,Wingbeat},{},{},0,0}, // 135 Nightfin Whelp
+    {{Brace,Slash,Volley},{},{},0,0}, // 136 Pinecone
+    {{Draw,Rush,Pierce},{},{},0,0}, // 137 Frostleaf Hart
+    {{Flame,Cinders,Hex},{},{},0,0}, // 138 Pine Ember
     {{Rush,Pounce,Bite},{},{},0,0}, // 139 Pine Wolf
     {{Howl,Rush,Bite,Rime},{},{},0,0}, // 140 Alpha Wolf
-    {{Crush,Sunder,Rush,Lightning},{},{},0,0}, // 141 Mill Guard
-    {{Draw,Ashfall,Slip},{},{},0,0}, // 142 Mill Archer
-    {{Grasp,Slash,Fog},{},{},0,0}, // 143 Jackdaw Settler
+    {{Crush,Sunder,Rush,Lightning},{},{},0,0}, // 141 Mill Boar
+    {{Draw,Ashfall,Slip},{},{},0,0}, // 142 Timberquill
+    {{Grasp,Slash,Fog},{},{},0,0}, // 143 Jackdaw Chick
     {{Talons,Dive,Flail},{},{},0,0}, // 144 Jackdaw Raker
-    {{Volley,Slip,Pierce},{},{},0,0}, // 145 Jackdaw Scribe
+    {{Volley,Slip,Pierce},{},{},0,0}, // 145 Quill Crow
     {{Grasp,Cinders,Shards},{},{},0,0}, // 146 Birch Spirit
     {{Pounce,Bite,Slip},{},{},0,0}, // 147 Bog Fly
-    {{Slip,Slash,Grasp},{},{},0,0}, // 148 Marl Lurker
-    {{Hex,Sigils,Fog},{},{},0,0}, // 149 Marl Caster
-    {{Crush,Dive,Flail},{},{},0,0}, // 150 Clay Legionnaire
-    {{Pierce,Howl,Rush},{},{},0,0}, // 151 Rook Standard
+    {{Slip,Slash,Grasp},{},{},0,0}, // 148 Marl Mole
+    {{Hex,Sigils,Fog},{},{},0,0}, // 149 Marl Spinner
+    {{Crush,Dive,Flail},{},{},0,0}, // 150 Clayback
+    {{Pierce,Howl,Rush},{},{},0,0}, // 151 Flag Crane
     {{VolleyFire,Lance,Hail},{},{},0,0}, // 152 Dust Seraph
-    {{Fog,Hex},{},{},0,0}, // 153 Hill Pilgrim
-    {{Brace,Cinders,Slash,Wheel},{},{},0,0}, // 154 Gilt Guard
-    {{Pierce,Flame,Rush},{},{},0,0}, // 155 Gilt Lancer
-    {{Rush,Flail,Cinders,Maelstrom},{},{},0,0}, // 156 Sunsteel Twinsword
-    {{Howl,Hail,Lance},{},{},0,0}, // 157 Arcade Arbiter
+    {{Fog,Hex},{},{},0,0}, // 153 Hill Owl
+    {{Brace,Cinders,Slash,Wheel},{},{},0,0}, // 154 Gilt Beetle
+    {{Pierce,Flame,Rush},{},{},0,0}, // 155 Gilt Wasp
+    {{Rush,Flail,Cinders,Maelstrom},{},{},0,0}, // 156 Sunsteel Mantis
+    {{Howl,Hail,Lance},{},{},0,0}, // 157 Arcade Hart
     {{Pounce,Grasp,Talons},{},{},0,0}, // 158 Reed Locust
-    {{Fog,Grasp,Slip},{},{},0,0}, // 159 Bent Porter
+    {{Fog,Grasp,Slip},{},{},0,0}, // 159 Brass Rat
     {{Hex,Arrow},{},{},0,0}, // 160 West Reflection
     {{Lance,Hex},{},{},0,0}, // 161 East Reflection
     {{Shards,Hex},{},{},0,0}, // 162 North Reflection
@@ -293,30 +307,30 @@ constexpr Pattern patterns[]={
     {{Slash,Rush,Pierce},{},{},0,0}, // 166 Lantern Scout
     {{Rush,Backcut,Dive},{},{},0,0}, // 167 Lantern Captain
     {{Dive,Slash,Lance},{},{},0,0}, // 168 Glass Double
-    {{Sigils,Lance},{},{},0,0}, // 169 Pell
+    {{Sigils,Lance},{},{},0,0}, // 169 Pell the Younger
     {{Flame,Wingbeat},{},{},0,0}, // 170 Rainwing
     {{Howl,Rush,Rush,Bite,Rime},{},{},0,0}, // 171 Snowfang
     {{Bite,Rush},{},{},0,0}, // 172 Slate Wolf
     {{Pounce,Bite},{},{},0,0}, // 173 Snow Wolf
-    {{Sunder,Sunder,Flame,Crush},{},{},0,0}, // 174 Miller Olav
+    {{Sunder,Sunder,Flame,Crush},{},{},0,0}, // 174 Olav the Mill Ox
     {{Fog,Talons,Rush,Dive},{},{},0,0}, // 175 Pitch Larva
     {{Slip,Volley,Slash},{},{},0,0}, // 176 Sun Keeper
     {{Slash,Slip,Hallow},{},{},0,0}, // 177 Moon Keeper
     {{Ashfall,Hex},{},{},0,0}, // 178 Veil Moth
-    {{Lance,Hail},{},{},0,0}, // 179 Veil Moth
-    {{Brace,Backcut,Slash,Pierce,Hallow,Wheel},{},{},0,0}, // 180 Cairn Knight Bram
-    {{Hex,Slip,Uppercut,Sigils,Lance},{},{},0,0}, // 181 Amberhand Linn
-    {{Brace,Slip,Rush,Slash,Backcut},{},{},0,0}, // 182 Hookhand Jory
-    {{Brace,Sunder,Uppercut,Crush,Wheel},{},{},0,0}, // 183 Rookbreaker Dag
+    {{Lance,Hail},{},{},0,0}, // 179 Gloaming Moth
+    {{Brace,Backcut,Slash,Pierce,Hallow,Wheel},{},{},0,0}, // 180 Cairn Beetle
+    {{Hex,Slip,Uppercut,Sigils,Lance},{},{},0,0}, // 181 Amberwing
+    {{Brace,Slip,Rush,Slash,Backcut},{},{},0,0}, // 182 Hookquill
+    {{Brace,Sunder,Uppercut,Crush,Wheel},{},{},0,0}, // 183 Rookbreaker
     {{Slip,Talons,Hex,Flail,Sigils},{},{},0,0}, // 184 Salt Shade
-    {{Draw,Slip,Slash,Backcut,Wheel},{},{},0,0}, // 185 Mossblade Vala
-    {{Lance,Hex,Pierce,Slip,Shards},{},{},0,0}, // 186 Glass Mage Eris
-    {{Arrow,Slash,Backcut,Rush,Draw},{},{},0,0}, // 187 Lost Prospector
-    {{Sunder,Crush,Wheel,Hammerfall,Ashfall},{},{},0,0}, // 188 Gilt Knight Renn
-    {{Brace,Crush,Howl,Rush,Sunder},{},{},0,0}, // 189 Humming Knight
-    {{Brace,Rush,Crush,Sunder,Lightning,Wheel},{},{},0,0}, // 190 Stormplate Sentinel
-    {{Brace,Rush,Crush,Uppercut,Wheel,Kick},{},{},0,0}, // 191 Cloud Axeman
-    {{Sigils,Hex,Pierce,Slip,Lance,Shards},{},{},0,0}, // 192 Cloud Prism Mage
+    {{Draw,Slip,Slash,Backcut,Wheel},{},{},0,0}, // 185 Mossblade
+    {{Lance,Hex,Pierce,Slip,Shards},{},{},0,0}, // 186 Glass Owl
+    {{Arrow,Slash,Backcut,Rush,Draw},{},{},0,0}, // 187 Ore Gnawer
+    {{Sunder,Crush,Wheel,Hammerfall,Ashfall},{},{},0,0}, // 188 Gilt Calf
+    {{Brace,Crush,Howl,Rush,Sunder},{},{},0,0}, // 189 Humming Scale
+    {{Brace,Rush,Crush,Sunder,Lightning,Wheel},{},{},0,0}, // 190 Stormplate Nymph
+    {{Brace,Rush,Crush,Uppercut,Wheel,Kick},{},{},0,0}, // 191 Cloud Ram
+    {{Sigils,Hex,Pierce,Slip,Lance,Shards},{},{},0,0}, // 192 Prism Owl
 };
 constexpr int castSize=sizeof patterns / sizeof *patterns;
 #ifdef CUBE_SERVER

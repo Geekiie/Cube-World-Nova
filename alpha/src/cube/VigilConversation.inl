@@ -47,7 +47,7 @@ void action(const Record &r,int i,int k) {
             else row(Submit,q&Stay?L"Ask how he fares":L"Ask about Ciderfall");
             break;
         }
-        if((s&Sword)&&!(s&Kindled))row(Submit,L"Return the Bellguard's Blade");
+        if((s&Sword)&&!(s&Kindled))row(Submit,L"Return the Orchard Bell");
         else row(Submit,has(q,0xf0000000u)&&!(s&Crown)?L"Ring the guild bell":L"Ask about the town");
         if((s&Eyes)&&!(s&Sight))row(Branch,L"Show the lenses");
         break;
@@ -67,7 +67,7 @@ void action(const Record &r,int i,int k) {
     case 9:
         if(k==Secondary)row(Submit,q&Soup?L"Share a toast":L"Share the soup");
         else if(k==Tertiary)row(Submit,L"Confront the hidden pilgrim");
-        else row(Submit,q&Vengeance?L"Remember Wynn":q&Pilgrim?L"Tell Skye about the pilgrim":L"Listen to Skye");
+        else row(Submit,q&Vengeance?L"Remember Redthread":q&Pilgrim?L"Tell Skye about the pilgrim":L"Listen to Skye");
         break;
     case 11:row(Submit,q&OldCell?L"Use the old cell key":L"Ask about his escape");break;
     case 12:row(Submit,(r.bosses&bit(12))?L"Share a last toast":L"Stand with Otto");break;
@@ -75,7 +75,7 @@ void action(const Record &r,int i,int k) {
         row(Submit,!(s&Basin)?L"Receive the Chapel Basin":
             (r.bosses&bit(13))&&!(s&Banner)?L"Accept the Rook Pennant":L"Ask about the chapel");
         break;
-    case 20:row(Submit,L"Ask about the mill");break;
+    case 20:row(Submit,L"Ask about the river");break;
     case 21:case 23:
         if(k==FirstNPC&&(s&Blood)&&!(s&Pigment))row(Branch,L"Offer the pigment");
         else row(Submit,k==Secondary?L"Ask about the stairs":(s&Pigment)?L"See the new painting":L"Ask about the colour");
@@ -87,8 +87,8 @@ void action(const Record &r,int i,int k) {
             (q&Trust)&&!(q&Delivered)?L"Tell him where it stands":L"Ask if he remembers");
         break;
     case 27:
-        if(k==Secondary&&(q&Delivered)&&!(q&(Pardon|Refuse)))row(Branch,L"Answer the knight");
-        else if(k==Secondary)row(Submit,L"Speak with the knight");
+        if(k==Secondary&&(q&Delivered)&&!(q&(Pardon|Refuse)))row(Branch,L"Answer Reeve");
+        else if(k==Secondary)row(Submit,L"Speak with Reeve");
         else row(Submit,(r.bosses&bit(28))?L"Tell Nella of Nightfin's fate":L"Hear Nella's request");
         break;
     }
@@ -140,7 +140,7 @@ void branching(GameController &g,Creature &person,int i,int k) {
         line=L"With both lenses I could find a path through the smoke. May I have them?";
         row(Submit+1,L"Give the lenses");
     } else if(i==7) {
-        line=L"Please, tell me. Where did you find Wynn?";
+        line=L"Please, tell me. Where did you find Redthread?";
         row(Submit,L"Keep silent");row(Submit+1,L"Tell Skye about the lake");
     } else if(i==21||i==23) {
         line=L"That blue is perfect for the stream. What shall I call this valley?";

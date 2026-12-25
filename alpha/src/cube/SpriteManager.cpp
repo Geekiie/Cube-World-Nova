@@ -26,7 +26,6 @@
 #include "cube/Sprite.h"
 #ifndef CUBE_SERVER
 #include "cube/VigilRosterArt.h"
-#include "cube/WickRosterArt.h"
 #endif
 #include "cube/ItemIds.h"
 #include "cube/SpriteIds.h"
@@ -72,7 +71,6 @@ SpriteManager::~SpriteManager()
 {
 #ifndef CUBE_SERVER
     vigil::art::release(m_device);
-    wick::art::release(m_device);
     vigil::discardModels(m_device);
     clearSpiritSections();
 #endif

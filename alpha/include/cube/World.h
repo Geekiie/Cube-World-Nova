@@ -4,7 +4,6 @@
 #pragma once
 #include <windows.h>
 #include "cube/Vigil.h"
-#include "cube/Wick.h"
 #include "cube/WildHabitat.h"
 #include <list>
 #include <deque>
@@ -114,9 +113,9 @@ enum {
 };
 
 // A local world selects its generator from its save. Remote worlds use the host's seed packet.
-enum class LayoutSource { LocalSave, LegacyHost, MarketHost, CompactHost, OriginalNovaHost, LivingHost, RegionalHost, HinterlandHost, TradingHost, FoldedHost, ConfluenceHost, ReliefHost, PolishHost, WickHost };
+enum class LayoutSource { LocalSave, LegacyHost, MarketHost, CompactHost, OriginalNovaHost, LivingHost, RegionalHost, HinterlandHost, TradingHost, FoldedHost, ConfluenceHost, ReliefHost, PolishHost };
 inline bool livingHost(LayoutSource layout) {
-    return layout==LayoutSource::WickHost || layout==LayoutSource::LivingHost || layout==LayoutSource::RegionalHost || layout==LayoutSource::HinterlandHost || layout==LayoutSource::TradingHost || layout==LayoutSource::FoldedHost || layout==LayoutSource::ConfluenceHost || layout==LayoutSource::ReliefHost || layout==LayoutSource::PolishHost;
+    return layout==LayoutSource::LivingHost || layout==LayoutSource::RegionalHost || layout==LayoutSource::HinterlandHost || layout==LayoutSource::TradingHost || layout==LayoutSource::FoldedHost || layout==LayoutSource::ConfluenceHost || layout==LayoutSource::ReliefHost || layout==LayoutSource::PolishHost;
 }
 
 class World {
@@ -765,7 +764,6 @@ public:
     std::shared_ptr<journey::ConcordBook> m_concordBook;
     std::shared_ptr<spirits::Ledger> m_spiritLedger;
     std::shared_ptr<vigil::State> m_vigil;
-    std::shared_ptr<wick::State> m_wick;
     std::shared_ptr<wollay::abyss::Party> m_abyssParty;
     std::shared_ptr<town_depths::Refrains> m_refrains;
     std::shared_ptr<country::CompanyBook> m_countryBook;

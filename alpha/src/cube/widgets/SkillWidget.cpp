@@ -63,7 +63,7 @@ void SkillWidget::draw()
     const auto &student=m_game->m_player->m_entityData;
     text << L"Points " << spent << L"/" << lessons::availablePoints(student.level,student.manaCubeCount);
     if(m_game->m_world.m_livingGeography && m_game->m_player->m_playerData)
-        text << L"    Max level " << (wick::standalone()?wick::cap(m_game->m_world):m_game->m_player->m_playerData->explorationCap()) << ((wick::standalone())?L" (defeat guardians to raise)":L" (explore new lands to raise)");
+        text << L"    Max level " << m_game->m_player->m_playerData->explorationCap() << L" (explore new lands to raise)";
     m_engine->getFontEngine()->renderText(L"resource1.dat", text.str(), 0.0f, 0.0f, 15.0f, 45.0f, 10.0f, 2.0f,
                                           plasma::Vector<4, float>(1.0f, 1.0f, 1.0f, 1.0f).m_elements,
                                           plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f).m_elements,

@@ -4,60 +4,6 @@ inline void crystal(Clay &g,int x,int y,int z,int height,Ink c) {
     g.stroke(x+1,y+1,z+1,x+1,y,z+height-2,ice);
     g.put(x,y-1,z+height,pearl);
 }
-inline void corruption(Clay &g) {
-    // The infection erupts from the knight's back, leaving his helmet and weapon in place.
-    // Coordinates relative to his shoulders, just aft of the neck.
-    for(int n=0;n<5;++n) {
-        int x=3*n-6;
-        g.stroke(x,0,0,x*2,-4,7+n,coal,1);
-        g.stroke(x*2,-4,7+n,x*2+3,0,12+n,shadow,1);
-        g.stroke(x*2+3,0,12+n,x*2,2,16+n,0x61455a);
-    }
-    g.stroke(-3,0,1,-8,-1,8,shadow,3);
-    g.stroke(-8,-1,8,-6,1,15,coal,3);
-    // A swept jaw hinged at the blight's neck. Leave a real air gap
-    // between the two rows of teeth even when viewed straight on.
-    g.bevel(-5,4,16,5,5,3,shadow,2);
-    g.bevel(-5,9,16,4,4,2,coal,2);
-    g.bevel(-5,3,12,4,3,3,0x421d33);
-    g.bevel(-5,8,9,4,5,1,coal);
-    g.bevel(-5,8,10,3,4,1,0x852032);
-    g.block(-7,6,12,-3,7,13,0x541932);
-    g.stroke(-4,7,11,-6,13,10,blood);
-    g.stroke(-4,8,11,-5,12,11,0xd94741);
-    for(int s:{-1,1}) {
-        int cheek=-5+s*4;
-        g.stroke(cheek,3,13,cheek,6,9,coal,1);
-        g.stroke(cheek,6,9,cheek-s,12,9,0x765065);
-        g.stroke(cheek,6,17,cheek,10,16,shadow,1);
-        g.stroke(cheek+s,7,17,cheek+s,10,16,ember);
-        g.block(cheek-s,11,16,cheek,11,17,0xff511f);
-        g.put(cheek,12,17,pearl);
-        g.stroke(cheek+s,8,19,cheek-s,12,18,0x98637a);
-        g.stroke(cheek-s,9,18,-5+s,13,17,0x593951);
-        g.put(-5+s,13,16,shadow);
-        for(int y=7;y<=11;y+=2) {
-            int x=cheek-(y>9?s:0);
-            g.block(x,y,13,x,y,15,bone);
-            g.put(x,y,10,pearl);g.put(x,y,11,bone);
-        }
-        barb(g,-5+s*3,2,18,-5+s*7,-3,21,coal,0x996976);
-    }
-    for(int x=-8;x<=-2;++x) {
-        const int y=std::abs(x+5)==3?12:13;
-        g.block(x,y-2,14,x,y,15,coal);
-        g.block(x,y-1,14,x,y,14,0xb79a86);
-        g.block(x,y-1,9,x,y,9,0x9d6164);
-        if(x&1)g.block(x,y,13,x,y,x==-7?12:13,pearl);
-        else g.block(x,y,10,x,y,x==-4?11:10,bone);
-    }
-    g.stroke(3,0,1,9,2,6,shadow,2);
-    g.stroke(9,2,6,13,5,9,0x977c72,2);
-    for(int i=-2;i<=2;++i) {
-        g.stroke(13+i,5,9,13+2*i,7,15-std::abs(i),bone);
-        g.stroke(13+2*i,7,15-std::abs(i),13+2*i,9,17-std::abs(i),pearl);
-    }
-}
 inline void snout(Clay &g,Clay &jaw,int w,Pigment p,Ink tooth) {
     auto [cloth,metal,edge,fire]=p;
     g.bevel(0,6,0,w,5,2,metal);
@@ -151,7 +97,7 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
     const auto f=castList[k].form;
     const auto [cloth,metal,edge,fire]=p;
     if(k==170) {stormBird(g,jaw,b,p);return;}
-    const bool dragon=f==Form::Wyvern || f==Form::Briarback || f==Form::Prince;
+    const bool dragon=f==Form::Wyvern || f==Form::Briarback;
     const bool soft=f==Form::Wolf || f==Form::Hound || f==Form::Rat || f==Form::Lycan;
     const bool tiny=f==Form::Rat || f==Form::Basilisk || f==Form::Crab;
     const int length=dragon?10:tiny?6:8;
@@ -167,8 +113,8 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
         for(int y=1-length;y<=3;y+=3)b.stroke(s*5,y,-2,s*3,y-2,-4,edge);
     }
     if(dragon) {
-        const bool old=k==18,prince=f==Form::Prince,consumed=k==16,abyss=k==28 || k==135;
-        const Ink flare=prince?ember:abyss?violet:fire;
+        const bool old=k==18,copper=k==47,consumed=k==16,abyss=k==28 || k==135;
+        const Ink flare=copper?ember:abyss?violet:fire;
         snout(g,jaw,consumed?2:3,p,bone);
         for(int s:{-1,1}) {
             // Back-swept paired horns, secondary broken points and a fan of cheek scales.
@@ -209,7 +155,7 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
                 const int y=6-j*4, x=6+(j==1 || j==2);
                 // Exposed overlapping ribs continue round the flank. Keep
                 // their outer edge at least one cell beyond the barrel.
-                if(abyss || prince) {
+                if(abyss || copper) {
                     // The collar guards the shoulder. Later ribs wrap under
                     // the belly and diminish toward the root of the tail.
                     const int rear=y-(j==0?3:j==1?2:1);
@@ -247,7 +193,7 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
                 b.stroke(s*4,7,4,s*6,7,1,bone);
                 barb(b,s*6,6,2,s*8,6,6,bone,pearl);
             }
-            if(prince) {
+            if(copper) {
                 fracture(g,s,7,5,fire);
                 barb(g,s*4,4,4,s*9,1,10,cloth,ember);
                 g.stroke(s*5,4,5,s*7,2,8,fire);
@@ -260,7 +206,7 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
         }
         // The barrel ends at Y=10. Layer each following scale slightly
         // farther forward, ending at the collar immediately below the jaw.
-        const Ink lip=consumed?bone:prince?ember:abyss?0x967cc1:old?0xd3b185:0xb08a67;
+        const Ink lip=consumed?bone:copper?ember:abyss?0x967cc1:old?0xd3b185:0xb08a67;
         for(int row=0;row<5;++row) {
             const int z=2*row-4,w=2+(row<3?row:4-row),y=10+(row==2 || row==3);
             b.bevel(0,y-1,z,w+1,2,2,metal,2);
@@ -269,15 +215,15 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
                 b.stroke(s*(w-1),y+1,z,s*(w+1),y-2,z+1,cloth);
                 b.stroke(s*(w+1),y-2,z+1,s*6,7,z/2,edge);
             }
-            if(prince || abyss)b.put(0,y+1,z,prince?gold:phase>1?violet:metal);
+            if(copper || abyss)b.put(0,y+1,z,copper?gold:phase>1?violet:metal);
         }
-        if(prince)fracture(b,1,12,3,fire);
+        if(copper)fracture(b,1,12,3,fire);
         for(int j=-8;j<=1;j+=3)barb(b,0,j,4,0,j-3,abyss?9:7,metal,edge);
         if(abyss && phase>1)for(int j=-3;j<=3;j+=2)crystal(b,j,-4,4,5,violet);
-        if(prince && phase>1)for(int s:{-1,1})barb(g,s*2,0,4,s*4,-4,11,ember,gold);
+        if(copper && phase>1)for(int s:{-1,1})barb(g,s*2,0,4,s*4,-4,11,ember,gold);
         return;
     }
-    if(soft || f==Form::Beast || f==Form::Accursed || f==Form::Wretch) {
+    if(soft || f==Form::Beast || f==Form::Accursed) {
         const bool rat=f==Form::Rat,horror=f==Form::Beast || f==Form::Accursed;
         snout(g,jaw,horror?5:rat?2:3,p,bone);
         for(int s:{-1,1}) {
@@ -321,15 +267,15 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
             for(int z=1;z<=5;++z)b.stroke(-z,6,4-z,z,6,4-z,0xe3d9cf);
         }
         if(k==107)g.stroke(-3,7,1,3,7,1,ice);
-        if(k==64) {
-            b.block(-1,-5,2,1,-4,10,0x674534);
-            b.block(-9,-5,6,9,-4,7,0x674534);
+        if(k==64)for(int s:{-1,1}) {
+            b.stroke(3*s,-3,2,6*s,-7,8,cloth,1);
+            b.stroke(4*s,-3,4,6*s,-7,8,edge);
         }
         return;
     }
     switch(f) {
     case Form::Frostwolf:
-        // A human face cage, knuckle-walking harness and spiked plated back.
+        // A silver muzzle, knuckle-walking harness and spiked plated back.
         g.bevel(0,0,3,6,6,4,metal,3);
         g.bevel(0,0,6,4,4,2,cloth,2);
         g.stroke(0,7,-3,0,8,5,edge);
@@ -412,7 +358,6 @@ inline void quadruped(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
         b.bevel(0,0,-3,7,9,3,metal);
         for(int i=-3;i<=3;++i)barb(g,i,4,3,i*3,5,6+i%2,cloth,edge);
         break;
-    case Form::Fly:helm(g,k,p,phase);break;
     default:break;
     }
 }
@@ -540,7 +485,7 @@ inline bool apparition(Clay &g,Clay &jaw,Clay &b,int k,Pigment p,int phase) {
         b.bevel(0,0,4,3,3,3,cloth);
         for(int i=-2;i<=2;++i)b.stroke(i,0,4,2*i,0,0,ember);
         break;
-    case Form::Angel: case Form::Butterfly:
+    case Form::Butterfly:
         g.bevel(0,0,0,4,4,5,cloth);
         g.block(-2,4,-1,2,4,1,fire);
         for(int i=-4;i<=4;++i) {
@@ -599,7 +544,7 @@ inline void stormWing(Clay &g,Pigment p) {
 }
 inline void wing(Clay &g,int k,Pigment p,int phase) {
     if(k==170) {stormWing(g,p);return;}
-    if(k==25) {
+    if(castList[k].form==Form::Moth) {
         // Two lobes with an eyespot and an asymmetric, notched edge.
         // The shaft is the local Y axis. The animator mirrors the joint.
         for(int y=-11;y<=12;++y)for(int x=-12;x<=12;++x) {
@@ -623,8 +568,9 @@ inline void wing(Clay &g,int k,Pigment p,int phase) {
     if(k==123) {p.metal=0xd8d8c7;p.edge=pearl;}
     const auto [cloth,metal,edge,fire]=p;
     const Form f=castList[k].form;
-    const bool feather=f==Form::Angel || f==Form::Winged || f==Form::Raven || f==Form::Vey;
-    const bool insect=f==Form::Fly || f==Form::Locust || f==Form::Butterfly;
+    const bool feather=f==Form::Crane || f==Form::Owl || f==Form::Raven || f==Form::Gryphon;
+    const bool insect=f==Form::Fly || f==Form::Locust || f==Form::Butterfly ||
+                      f==Form::Mantis || f==Form::Wasp;
     for(int n=0;n<=24;++n) {
         int leading=n<8?n:8-(n-8)/3;
         int trailing=-3-(n<14?n/2:7-(n-14))-n%3;
@@ -640,14 +586,30 @@ inline void wing(Clay &g,int k,Pigment p,int phase) {
     g.stroke(0,-11,0,7,-4,0,metal,1);
     g.stroke(7,-4,0,3,12,0,edge);
     if(!feather)for(int i=0;i<4;++i)
-        g.stroke(7,-4,1,-8+i*3,2+i*3,1,k==25 && phase>1?ember:metal);
-    if(f==Form::Angel || f==Form::Butterfly)for(int i=0;i<4;++i)g.rim(0,2+i,0,1,fire);
+        g.stroke(7,-4,1,-8+i*3,2+i*3,1,phase>1?fire:metal);
+    if(f==Form::Butterfly)for(int i=0;i<4;++i)g.rim(0,2+i,0,1,fire);
 }
 inline void tail(Clay &g,int k,Pigment p) {
     const auto [cloth,metal,edge,fire]=p;
     const Form f=castList[k].form;
     const bool bush=f==Form::Wolf || f==Form::Orra;
-    const bool spine=f==Form::Wyvern || f==Form::Prince || f==Form::Briarback;
+    if(f==Form::Wasp) {
+        for(int j=0;j<21;++j) {
+            int w=j<9?4-j/4:j<16?2:1;
+            g.bevel(0,10-j,(j-8)/4,w,1,w,j<14?(j%5<3?metal:cloth):j<17?edge:fire);
+        }
+        g.put(0,-11,3,pearl);
+        return;
+    }
+    if(f==Form::Pangolin) {
+        for(int j=0;j<20;++j) {
+            int w=(20-j)/4+1;
+            g.bevel(0,10-j,j*j/60,w,2,w,j%4?metal:edge);
+            if(j%3==1)g.stroke(0,10-j,j*j/60+w,0,7-j,j*j/60+w+1,edge);
+        }
+        return;
+    }
+    const bool spine=f==Form::Wyvern || f==Form::Briarback || f==Form::Salamander;
     int lastX=0,lastZ=0;
     for(int y=0;y<23;++y) {
         int z=f==Form::Lizard?(y*y/52)-1:y<12?-y/5:(y-12)/3-2;
@@ -670,7 +632,7 @@ inline void tail(Clay &g,int k,Pigment p) {
             if(y<10)g.put(x,9-y,top+1,metal);
         } else if(y%4==1 && !spine)g.stroke(x,11-y,z+w,x,9-y,z+w+2,edge);
         if(bush)g.block(x-w,11-y,z-w-1,x+w,11-y,z-w,f==Form::Wolf?edge:metal);
-        if(f==Form::Orra || k==28 || k==135) {
+        if(f==Form::Orra || f==Form::Eel || k==28 || k==135) {
             // A ribbon fin follows the bent spine, with a contrasting
             // luminous margin and larger terminal fan for Nightfin.
             const int height=f==Form::Orra?3+(y/3)%2:y<14?2:(y-12)/2+1;
@@ -678,6 +640,6 @@ inline void tail(Clay &g,int k,Pigment p) {
             g.put(x,11-y,z+w+height,fire);
             if(y%4==2)g.put(x+w,11-y,z,fire);
         }
-        if(f==Form::Prince && y%3==2)g.put(x,11-y,z+w+1,fire);
+        if(k==47 && y%3==2)g.put(x,11-y,z+w+1,fire);
     }
 }

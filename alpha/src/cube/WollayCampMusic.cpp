@@ -1,7 +1,6 @@
 #include "Nova.h"
 #include "cube/GameController.h"
 #include "cube/VigilRuntime.h"
-#include "cube/WickRuntime.h"
 #include "cube/TravelWays.h"
 #include "cube/AdaptiveMusic.h"
 #include "cube/DeepFloors.h"
@@ -80,7 +79,6 @@ void GameController::updateRainAudio(int ms)
         auto *f=m_world.getField(x,y);
         // Under water or deep below ground the rain is out of hearing.
         if((vigil::valid(site) && vigil::vault(site)) ||
-           (m_world.m_wick&&wick::where(p)==6) ||
            m_world.getBlock(x,y,z+1,nullptr).blockType()==BlockWater || !f || z+12<f->m_groundZ) amount=0.f;
         const bool roof=ecology::sheltered(m_world,x,y,z);
         const float gain=m_options.soundVolume*.01f;
@@ -602,13 +600,12 @@ void GameController::updateScore(int ms)
     // An encounter may temporarily replace the field score. A traveler
     // exploring the ruins or a distant party member keeps normal music.
     const char *encounter=nullptr;
-    if(!menu && (m_world.m_vigil||m_world.m_wick)) {
+    if(!menu && m_world.m_vigil) {
         const auto *listener=m_world.m_vigil?vigil::watchTarget(*this):nullptr;
         if(!listener)listener=m_player;
         // Both scores reject out-of-district listeners. A world can carry
         // either ledger without changing its ordinary overworld music.
         if(m_world.m_vigil)encounter=vigil::music(m_world,*listener);
-        if(!encounter&&m_world.m_wick)encounter=wick::music(m_world,*listener);
     }
     std::string id;
     const std::wstring *encounterStem=nullptr;
@@ -618,22 +615,6 @@ void GameController::updateScore(int ms)
         if(encounterStem->empty())encounterStem=&recording("vg/bronze");
     }
     // A partial asset install keeps the current town or combat arrangement.
-    const bool wickField=!menu&&m_world.m_wick&&wick::standalone();
-    if(wickField&&(!encounterStem||encounterStem->empty())) {
-        // Preserve the original valley's quiet exploration. The same
-        // districts in an ordinary world keep the host biome's score.
-        if(m_score.track!="vg/") {
-            m_score.selector.reset();m_score.heat.reset();m_score.sampled={};
-            m_score.poll=0;m_score.threat=0;forgetEngagements();
-            m_score.track="vg/";m_score.cued=AdaptiveMusic::Track();
-            traceScore("track\twick\t(silence)");
-        }
-        AdaptiveMusic::Cue quiet;
-        quiet.crossfade=.55f;
-        quiet.volume=std::clamp(m_options.musicVolume*.01f,0.f,1.f);
-        mixer->cue(quiet);held=quiet;haveHeld=true;
-        return;
-    }
     if(encounterStem && !encounterStem->empty()) {
         if(m_score.track!=id || m_score.cued.id!=id) {
             // Force an immediate field resample after victory or withdrawal,

@@ -2,7 +2,6 @@
 #include "cube/CrownTrail.h"
 #include "cube/RoadLandmark.h"
 #include "cube/VigilRuntime.h"
-#include "cube/WickRuntime.h"
 #include "cube/VigilInventory.h"
 #include "cube/VigilReach.h"
 #include "cube/VigilPresence.h"
@@ -1273,8 +1272,7 @@ void GameController::render()
         sky::at(m_world.m_generationSeed,m_world.m_day+1,nextTime-24*World::MillisecondsPerHour) :
         sky::at(m_world.m_generationSeed,m_world.m_day,nextTime)) : sky::Sky{};
     const float minuteFraction=float(((m_world.m_time%60000)+60000)%60000)/60000.f;
-    const bool wickVault=m_world.m_wick && m_player && wick::where(m_player->m_entityData.position)==6;
-    const bool sealedVault=wickVault || (m_world.m_vigil && m_player && vigil::vault(vigil::where(m_player->m_entityData.position)));
+    const bool sealedVault=(m_world.m_vigil && m_player && vigil::vault(vigil::where(m_player->m_entityData.position)));
     // The local chart is a translucent overlay over the same sky.
     const int ashLand=m_world.m_vigil&&m_player&&!m_drawPlayerOnly?vigil::where(m_player->m_entityData.position):-1;
     const bool authoredWeather=vigil::valid(ashLand);
@@ -1690,7 +1688,6 @@ void GameController::render()
         flash_trace::state().room=roomEye;
     }
     #include "VigilLight.inl"
-    #include "WickLight.inl"
     // 2.2.16 (the player: "white flashes still appear, usually when I walk towards towns as things render,
     // and just after a freeze"): the frame's sky, fog and light were chosen afresh every frame, so a
     // frame whose surveys flipped (a town's depth zone or floor palette answering before its plan was
@@ -2125,37 +2122,6 @@ void GameController::render()
         spill.shoreLamp=true;
         spill.distanceSquared=plasma::Vector<3,float>(m_cameraPosition-spill.position).squaredLength();
         lights.push_back(spill);
-    }
-    if(m_world.m_wick && !m_mapOpen && !m_drawPlayerOnly) {
-        int i=wick::where(viewer);
-        if(wick::valid(i)) {
-            const auto &s=wick::sites[i];
-            auto glow=[&](int x,int y,int z,float radius,plasma::Vector<3,float> color) {
-                FrameLight f;f.shoreLamp=true;
-                f.position={Fixed(s.x()+x)+.5f,Fixed(s.y()+y)+.5f,Fixed(s.z+z)};
-                f.distanceSquared=plasma::Vector<3,float>(m_cameraPosition-f.position).squaredLength();
-                if(f.distanceSquared>130*130 || !isSphereVisible(f.position,radius,range))return;
-                f.radius=radius;f.color=color;lights.push_back(f);
-            };
-            float flicker=.9f+.1f*std::sin(float(m_world.getClock()%60000)*.013f);
-            glow(-12,56,2,14,{1.f,.54f*flicker,.19f});
-            glow(12,56,3,9,{.78f,.58f,.35f});
-            if(i==1)glow(0,0,10,30,{1.f,.56f,.21f});
-            if(i==6) {
-                // Reflected light down the keel of the nave and in the
-                // galleries, leaving the recesses between ribs in shadow.
-                for(int y:{44,16,-9,-33,-54})
-                    glow(0,y,6,27,{.42f,.61f,.68f});
-                for(int flank:{-1,1})for(int y:{-30,30})
-                    glow(flank*45,y,5,25,{.35f,.44f,.54f});
-            }
-            bool cold=i==6 || i==7 || i==10 || i==13;
-            for(int a:{-1,1}) {
-                glow(a*60,-a*32,3,8,{.7f,.62f,.48f});
-                for(int b:{-1,1})glow(a*22,-48+b*22,5,15,
-                    cold?plasma::Vector<3,float>(.25f,.56f,.9f):plasma::Vector<3,float>(.85f,.38f,.14f));
-            }
-        }
     }
     if(m_world.m_vigil && !m_mapOpen && !m_drawPlayerOnly) {
         int i=vigil::where(viewer);
@@ -3533,7 +3499,7 @@ void GameController::render()
         const auto &p=creature.m_entityData.position;
         // Reflected crypt light must also reach the rig beneath a solid
         // vaulted roof. Leave the ordinary sky contribution above this floor.
-        const int bounce=wickVault && wick::where(p)==6?116:sealedVault && vigil::vault(vigil::where(p))?142:ashLand==1?164:ashLand==0?184:authoredWeather?133:0;
+        const int bounce=sealedVault && vigil::vault(vigil::where(p))?142:ashLand==1?164:ashLand==0?184:authoredWeather?133:0;
         const int base=(std::max)(bounce,int(m_world.cubeLight(int(p[0]),int(p[1]),int(p[2]-.1f),nullptr,0)));
         if(moonBounce[3]<.002f)return base/255.f;
         const auto eye=creature.sightPosition();
@@ -4992,7 +4958,6 @@ void GameController::render()
             drawTravelingCanvas(m_world,*creature,m_shader,m_cubeSprite,view,m_projectionMatrix,m_drawOriginX,m_drawOriginY,drawColor);
         }
         #include "VigilCarriage.inl"
-        #include "WickCarriage.inl"
         travel_draw::rider(*this,*creature,view,drawColor); // 2.2.40: a passenger's wagon, a portaged boat
         // Patch 733: a cook's crate of ingredients in the arms of whoever carries it (SupplyRunView.h).
         if(supply_view::carriedBy(creature->m_id) && data.hp>0.f) {
@@ -5648,6 +5613,33 @@ void GameController::render()
         Sprite *sprite;
         switch (projectile->projectileType) {
         case ProjectileArrow:
+            // Barbs and droplets keep native arrow flight, including
+            // gravity, water and the single-hit rule. The packed pigment
+            // travels with the shot even after its owner leaves view.
+            if(m_cubeSprite && foe::bolt::colored(projectile->unused38) &&
+               projectile->velocity.squaredLength()>.0001f) {
+                const int pigment=projectile->unused38;
+                const bool wet=foe::bolt::surface(pigment)==foe::bolt::Liquid;
+                const auto axis=projectile->velocity.normalized();
+                const float size=projectile->sizeInBlocks;
+                for(int piece=0;piece<3;++piece) {
+                    plasma::Matrix<float> barb;
+                    barb.identity();
+                    barb.translate(plasma::Vector<3,float>(projectile->position+
+                        plasma::Vector<3,Fixed>(m_drawOriginX,m_drawOriginY,Fixed(0))));
+                    barb.translate(axis*(size*(wet?-.54f*piece:.79f*(1-piece))));
+                    barb.rotateTowards(plasma::Vector<3,float>(0,1,0),axis);
+                    barb.rotateY(float(projectile->currentTime)*.34f);
+                    const float width=size*(wet?1.f-.31f*piece:piece==1?.67f:.36f);
+                    barb.scale(width,size*(wet?1.2f-.22f*piece:.91f),width);
+                    barb.translate(-.5f,-.5f,-.5f);
+                    m_shader->setMaterialColor(tint*foe::bolt::tone(pigment,1.f-.16f*piece,piece?0.f:.13f));
+                    m_shader->setMatrices(barb,view,m_projectionMatrix);
+                    m_cubeSprite->draw();
+                }
+                m_shader->setMaterialColor(tint);
+                continue;
+            }
             if(journey::thrownSpear(*projectile)) {
                 static const int spearSlot=nova::modelSlot("zzz-nova-motion","02-reed-spear.cub",SpriteArrow);
                 sprite=m_world.m_spriteManager.sprite(spearSlot);

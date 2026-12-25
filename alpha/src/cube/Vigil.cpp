@@ -421,8 +421,8 @@ void fixtures(World &w,Zone &z) {
         for(int k:{Throne,Throne2,Throne3,Throne4})
             put(k,StaticObjectLever,surface(throne(n++)),1.5f,1.2f,3.5f);
     }
-    if(i==0||i==7||i==13||i==19||i==27)
-        put(Ritual,StaticObjectLever,here(0,i==0?-45:-18),1.4f,1.f,1.7f);
+    if(i==7||i==13||i==19||i==27)
+        put(Ritual,StaticObjectLever,here(0,-18),1.4f,1.f,1.7f);
     if(i==11||i==15||i==21||i==23)
         put(Wheel,StaticObjectLever,surface(lever(i)),1.3f,1.3f,2);
     for(int n=0;n<Roads;++n) {

@@ -8,7 +8,6 @@
 #include "cube/DedicatedWorld.h"
 #include "cube/Hosting.h"
 #include "cube/WorldCatalog.h"
-#include "cube/WickSeed.h"
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -99,7 +98,7 @@ inline bool list(std::vector<Listed> &shown, std::vector<std::string> &taken)
         // no save of their own here, so there is nothing to host.
         if (row.name.empty() || (row.name.compare(0, 7, "online_") == 0 && !world_catalog::saved(row.name)))
             continue;
-        shown.push_back({row, "", true});
+        if(!world_catalog::retired(row.seed,row.name))shown.push_back({row, "", true});
     }
     catalog.close();
     // Dedicated worlds created directly from server.cfg have no catalog
@@ -108,6 +107,7 @@ inline bool list(std::vector<Listed> &shown, std::vector<std::string> &taken)
     auto earlier=[&](int seed,const char *suffix) {
         const std::string name="server_"+std::to_string(seed)+suffix;
         if(std::find(taken.begin(),taken.end(),name)!=taken.end() || !world_catalog::saved(name))return;
+        if(world_catalog::retired(seed,name))return;
         world_catalog::Row row;
         row.name=name;
         row.seed=seed;
@@ -117,8 +117,6 @@ inline bool list(std::vector<Listed> &shown, std::vector<std::string> &taken)
     std::ifstream config("server.cfg");
     int seed = 0;
     if (config >> seed)earlier(seed,"");
-    earlier(-1454382919,"_dedicated_config");
-    earlier(wick::CatalogSeed,"_dedicated_config");
     return true;
 }
 inline bool isNumber(const std::string &text)
@@ -143,10 +141,6 @@ inline bool create(const std::vector<std::string> &taken, Choice &out, bool &add
             std::cout << "Names that start with online_ are kept for servers you joined. Pick another name." << std::endl;
             continue;
         }
-        if (lower(name)=="server_"+std::to_string(wick::CatalogSeed)) {
-            std::cout << "That name is reserved for an earlier server world. Pick another name." << std::endl;
-            continue;
-        }
         bool used = world_catalog::saved(name);
         for (const auto &other : taken)
             used = used || other == lower(name);
@@ -159,17 +153,16 @@ inline bool create(const std::vector<std::string> &taken, Choice &out, bool &add
     std::string typed;
     std::cout << "Seed (press Enter for a random one): " << std::flush;
     if (!std::getline(std::cin, typed)) return false;
-    const bool valley=wick::chosen(typed);
     typed = world_catalog::trimmed(typed);
     int seed = 0;
     if (typed.empty()) {
         seed = world_catalog::randomSeed();
         std::cout << "Random seed: " << seed << std::endl;
     } else {
-        seed = valley ? wick::CatalogSeed : world_catalog::seedOf(typed);
+        seed = world_catalog::seedOf(typed);
         const bool plain = typed.find_first_not_of("0123456789") == std::string::npos && typed.size() <= 10 &&
                            std::strtoll(typed.c_str(), nullptr, 10) <= 2147483647LL;
-        if (!plain && !valley)
+        if (!plain)
             std::cout << "That is not a whole number up to 2147483647, so it stands for seed " << seed << "." << std::endl;
     }
     world_catalog::Row row;

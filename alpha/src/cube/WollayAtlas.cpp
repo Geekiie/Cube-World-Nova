@@ -54,7 +54,7 @@ void recordVisible(World &w,Survey &survey,int x,int y,int z,int pass)
     // charts at walking pace for about the same cost per call as the old 16-block sweep.
     // Columns already charted in the new colours skip the sight line.
     const int reach=pass<0?16:32;
-    const bool campaign=(w.m_vigil && vigil::district(x/256,y/256)>=0)||(w.m_wick && wick::district(x/256,y/256)>=0);
+    const bool campaign=(w.m_vigil && vigil::district(x/256,y/256)>=0);
     const int eye=campaign ? (w.getBlock(x,y,z+1,nullptr).isSolid()?z:z+1) : z+2;
     for(int px=(x&~1)-reach;px<=(x&~1)+reach;px+=2) {
         for(int py=(y&~1)-reach;py<=(y&~1)+reach;py+=2) {

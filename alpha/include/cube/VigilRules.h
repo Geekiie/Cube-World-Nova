@@ -8,7 +8,7 @@ constexpr bool valid(int i){return unsigned(i)<Count;}
 constexpr bool has(unsigned bits,unsigned mask){return (bits&mask)==mask;}
 constexpr unsigned Lords=bit(6)|bit(10)|bit(12), Thrones=Lords|bit(15);
 enum Promise : unsigned {
-    Drawn=bit(0), Kindled=bit(1), Banner=bit(2), Basin=bit(3),
+    Kindled=bit(1), Banner=bit(2), Basin=bit(3),
     Brazier=bit(4), Flames=7u<<4, Chalice=bit(7), Vows=bit(8), ArchiveKey=bit(9),
     Meditation=bit(10), Bell=bit(11), Eyes=bit(12), Sight=bit(13), Crown=bit(14),
     Scrap=bit(15), Contraption=bit(16), Stairs=bit(17), Winch=bit(18),
@@ -79,7 +79,6 @@ constexpr void tundraArrival(Record &r,bool active) {
 }
 constexpr bool awakened(const Record &r,int i) {
     switch(i) {
-    case 0:return r.story&Drawn;
     case 2:return (r.embers&bit(31))||(r.bosses&bit(2));
     case 6:return has(r.story,Flames);
     case 7:return r.story&Chalice;
