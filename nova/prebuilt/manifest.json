@@ -1,21 +1,21 @@
 {
 "format": 1,
 "name": "Cube World Nova - Living World 2.2.221",
-"built": "2026-12-24 18:52:02",
-"commit": "88d6b167d441841f18b63e8108767c0525965fba",
-"fingerprint": "16a0a47fba8bb46c31b3a102e33dfa2ffb82f5cc190b54db4bc2914d21922128",
+"built": "2026-12-24 22:26:10",
+"commit": "da2ec4b26bd27f576b06cc4459974dae81ded66a",
+"fingerprint": "5928303f5566ff797ae1fe2a4b4f8c760b9f30d62f6dcd75ca8b5e6ca0ffd094",
 "files": {
 "NovaCube.exe": [
 "nova/prebuilt/files/NovaCube.exe",
-"549e4e1a6f9a4d961deb4473609bd92959a200b9dd4931fae47cd9552de470e4"
+"4761f8fb52d3981942b9c9800df48646948a255d5eac00c429725da037004a41"
 ],
 "NovaServer.exe": [
 "nova/prebuilt/files/NovaServer.exe",
-"298a44b77b2e2465ccd706d92baa8b3bc7e1008044cdd98ce96231735604c1c8"
+"0db41500a2885fb26da5c29326e18f82a32db5ee5cfbc623dd6a684101b8e844"
 ],
 "Update Nova.exe": [
 "nova/prebuilt/files/Update Nova.exe",
-"2611de600fb96fa369ee41dd9b11e6458603e303d2c1f47f45b9bd798781e473"
+"9ccf90dfae33cb58297ff8cfa2bcf687b06964495abb49ed24bd993355cb4dbc"
 ],
 "concrt140.dll": [
 "nova/prebuilt/files/concrt140.dll",
@@ -55,7 +55,7 @@
 ],
 "nova/bin/UpdateNova.payload": [
 "nova/prebuilt/files/nova/bin/UpdateNova.payload",
-"2611de600fb96fa369ee41dd9b11e6458603e303d2c1f47f45b9bd798781e473"
+"9ccf90dfae33cb58297ff8cfa2bcf687b06964495abb49ed24bd993355cb4dbc"
 ],
 "nova/content/combat-events/README.md": [
 "nova/mods/combat-events/README.md",
@@ -469,6 +469,30 @@
 "nova/mods/lantern-vale/assets/vg/ember.ogg",
 "b8183d7ad79d8b7de95f1e854a570c4f7841fd32ec5e4d14e9787dfcd6438e09"
 ],
+"nova/content/lantern-vale/assets/vg/emberpine-fight-night.ogg": [
+"nova/mods/lantern-vale/assets/vg/emberpine-fight-night.ogg",
+"90b08b74c133215d8654bb7e56bc948003c90cb3ecb880aa997630e6a68ba1f2"
+],
+"nova/content/lantern-vale/assets/vg/emberpine-fight.ogg": [
+"nova/mods/lantern-vale/assets/vg/emberpine-fight.ogg",
+"fa8735ea1bc95cfdac3025438864e160f7a423a5a3cf52e487d2d2f0c88eeeea"
+],
+"nova/content/lantern-vale/assets/vg/emberpine-night.ogg": [
+"nova/mods/lantern-vale/assets/vg/emberpine-night.ogg",
+"bc2b0628dde0d9d360cddea243d361a1a64269e288a80f5bdf3a94c37cc70e1a"
+],
+"nova/content/lantern-vale/assets/vg/emberpine-town-night.ogg": [
+"nova/mods/lantern-vale/assets/vg/emberpine-town-night.ogg",
+"0dc1319890b8d602c1351b2fef28f155144771597fa2bc88c333d4ccd2e169a5"
+],
+"nova/content/lantern-vale/assets/vg/emberpine-town.ogg": [
+"nova/mods/lantern-vale/assets/vg/emberpine-town.ogg",
+"8c4b02fc4d60d8e8dd03f88f7cee94cf4255959819bbc6c7eccbb6127e8cbd42"
+],
+"nova/content/lantern-vale/assets/vg/emberpine.ogg": [
+"nova/mods/lantern-vale/assets/vg/emberpine.ogg",
+"9dd4bf3c9469be058d3c5d6242272865e6a68a8a4fd2ec42366e8648b72d198b"
+],
 "nova/content/lantern-vale/assets/vg/flight.ogg": [
 "nova/mods/lantern-vale/assets/vg/flight.ogg",
 "2d7891eca20a9990de6b78b4c98fa7da29e2eac9ae55c3fcbf941589d8c89aef"
@@ -476,6 +500,30 @@
 "nova/content/lantern-vale/assets/vg/font.ogg": [
 "nova/mods/lantern-vale/assets/vg/font.ogg",
 "3f68d93427f7c7594a8ab9bbc538da2ccb45563fc95fcf3bc46f79c57bcbfa6f"
+],
+"nova/content/lantern-vale/assets/vg/frostbloom-fight-night.ogg": [
+"nova/mods/lantern-vale/assets/vg/frostbloom-fight-night.ogg",
+"9d6b5fe8d90c1dfea621781007217ab4b57524afb3766599e95d93b759627228"
+],
+"nova/content/lantern-vale/assets/vg/frostbloom-fight.ogg": [
+"nova/mods/lantern-vale/assets/vg/frostbloom-fight.ogg",
+"99f57376c8907d3e08336ff949793963179e46bba4935cfaba36580e63729f4b"
+],
+"nova/content/lantern-vale/assets/vg/frostbloom-night.ogg": [
+"nova/mods/lantern-vale/assets/vg/frostbloom-night.ogg",
+"fed396dfda233c6718890f5e3d739d5c9b9234d1c788e18882ac546057f7842e"
+],
+"nova/content/lantern-vale/assets/vg/frostbloom-town-night.ogg": [
+"nova/mods/lantern-vale/assets/vg/frostbloom-town-night.ogg",
+"3b3735ed7ebb3d573148a3bae23d3da69cd016a07ec1ae083bcd598885b10cce"
+],
+"nova/content/lantern-vale/assets/vg/frostbloom-town.ogg": [
+"nova/mods/lantern-vale/assets/vg/frostbloom-town.ogg",
+"1ca99548c68b804bd4dc67e6f02947a03dba644387493148d371ce391b8d6ce0"
+],
+"nova/content/lantern-vale/assets/vg/frostbloom.ogg": [
+"nova/mods/lantern-vale/assets/vg/frostbloom.ogg",
+"0dfe510a3c6a68a6e1178b77a3219637425be904baa976d661e60fa2f4d64ec6"
 ],
 "nova/content/lantern-vale/assets/vg/gauntlet.ogg": [
 "nova/mods/lantern-vale/assets/vg/gauntlet.ogg",
@@ -679,15 +727,15 @@
 ],
 "nova/content/lantern-vale/vale_client.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_client.dll",
-"597ab240e564873eb8a9e9eb1852f7bde929e01198cba5f65ba5e1dca219d6b6"
+"5a5d7c9cedee4fecc6c7d9668164c750bd364928ab3a6f6d1dca46ef51719fb3"
 ],
 "nova/content/lantern-vale/vale_draw.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_draw.dll",
-"00e52200ebf2c98a401bcbf2ad904db77e89a4e7690fd26ddc4b100ccae0d3d3"
+"2b8afa4ab2949a3f9c88e0da26ee2ede56197b86fdd4d4086585f00255db7f36"
 ],
 "nova/content/lantern-vale/vale_server.dll": [
 "nova/prebuilt/files/nova/content/lantern-vale/vale_server.dll",
-"3d2e455ed864f1571fc228e2b31a022d7b27476d74d2a8ee079004ebf07a316e"
+"d1222b5a77ab90e92ce240b90528492783af891a0b85dbd6cce2ef230bc7138e"
 ],
 "nova/content/lantern-vale/vale_visual.lua": [
 "nova/mods/lantern-vale/vale_visual.lua",
@@ -3695,7 +3743,7 @@
 ],
 "nova/content/wollay-quests/quest_client.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_client.dll",
-"6b8ad6ac3daccbdb42b0934c0e68c3546a86ea7ef51fbf69f810392550e8e7dc"
+"76da222417281a34acea7fe784ed11e8479206bed15aa0eb7a61a79b8be2f6f3"
 ],
 "nova/content/wollay-quests/quest_exchange.lua": [
 "nova/mods/wollay-quests/quest_exchange.lua",
@@ -3707,7 +3755,7 @@
 ],
 "nova/content/wollay-quests/quest_server.dll": [
 "nova/prebuilt/files/nova/content/wollay-quests/quest_server.dll",
-"c776da5a839c99dcb7861d8d7856c0778da41942e25d772f0ae66f29d5d0ac54"
+"d847722709abca1e3963f5097177f6a0116129cb5d3ae0a6f29562abfe136ff8"
 ],
 "nova/content/wollay-quests/quest_ui.lua": [
 "nova/mods/wollay-quests/quest_ui.lua",
@@ -23439,7 +23487,7 @@
 ],
 "nova/engine-pack/build-sha256.json": [
 "nova/prebuilt/files/nova/engine-pack/build-sha256.json",
-"48e558c3085691b4b422800eb40c74b3e7dc5185b4ea294cea932c529177247f"
+"00c95c8308697fab6d2ac311781afec1e72ac890cc2b75d5a46a2e3cb2a4c02c"
 ],
 "nova/engine-pack/pack.json": [
 "nova/prebuilt/files/nova/engine-pack/pack.json",
@@ -23483,11 +23531,11 @@
 ],
 "nova/native/NovaCube.lib": [
 "nova/prebuilt/files/nova/native/NovaCube.lib",
-"bca3bce9814bcce1a34102b25e5478ca25354155e865f9ae4083add033671393"
+"8e7cb0a51ffe46adb38be46c8dd9fb0e65b876deb09f4487c02fece70b86b86e"
 ],
 "nova/native/NovaServer.lib": [
 "nova/prebuilt/files/nova/native/NovaServer.lib",
-"6cd684837cc5aad1b5cf4d0b9053987a3118947d2e3f2495a29eaaaf7b107bb3"
+"ed0c6228dcd9dab5270eb538e82e5804c7a36574a5312f6acbf39238c2b45237"
 ],
 "nova/native/include/Thread.h": [
 "alpha/include/Thread.h",
@@ -23623,7 +23671,7 @@
 ],
 "nova/native/include/cube/BiomeCountries.inl": [
 "alpha/include/cube/BiomeCountries.inl",
-"da2b421a844d08f0e82cd92d74c7ca1c1d7ebdad2cae2a9b4890806a5148fa19"
+"82018ee284388efcc72539434a6175d15afc82fd9d7efa12480f32dac42a10d7"
 ],
 "nova/native/include/cube/Block.h": [
 "alpha/include/cube/Block.h",
@@ -24025,6 +24073,10 @@
 "alpha/include/cube/CrownSurvey.h",
 "17dcdf19041970d780d13496db7dc5794066f1fedb2a396e8e3e2d1e19938822"
 ],
+"nova/native/include/cube/CrownTrail.h": [
+"alpha/include/cube/CrownTrail.h",
+"04ff53213b782c089cc5c6de1ab2ff5d630e536d35682fa3371baefdf34e4991"
+],
 "nova/native/include/cube/CrownbackFooting.h": [
 "alpha/include/cube/CrownbackFooting.h",
 "dc4ba2c71efd3ae5589a68eeba911e327b5d47de0cbfccec3ca3e74e18e0547a"
@@ -24039,7 +24091,7 @@
 ],
 "nova/native/include/cube/Database.h": [
 "alpha/include/cube/Database.h",
-"efce4c90a94d051723afb459b39338ed08bf7a3f67870a959b5b87e410cdab92"
+"511e7359ab5cf92c5e30c80d290e7997d6d839fbde8de1d7c986b73e78867e00"
 ],
 "nova/native/include/cube/DeathToll.h": [
 "alpha/include/cube/DeathToll.h",
@@ -24271,7 +24323,7 @@
 ],
 "nova/native/include/cube/FoeMind.h": [
 "alpha/include/cube/FoeMind.h",
-"423917e92bf86bac1b6cf359c8a9d60adf04e0e3868a338ca4a9d7abfe41a962"
+"8edeba770edb2258bc656a203f2266ed7a05388befe66cd0f327c69eab3364d0"
 ],
 "nova/native/include/cube/FoeRest.h": [
 "alpha/include/cube/FoeRest.h",
@@ -24345,6 +24397,18 @@
 "alpha/include/cube/FreshPickup.h",
 "c6092451c029d13402285e0534175f52c323a4c3d0e940b5e2a8e33543d2aaf4"
 ],
+"nova/native/include/cube/Frontier.h": [
+"alpha/include/cube/Frontier.h",
+"05e36a6146d56be6499e7e4d3c3eacb5a6d046ca39c53cad1036e436961b61b9"
+],
+"nova/native/include/cube/FrontierDuty.h": [
+"alpha/include/cube/FrontierDuty.h",
+"4fabb0b6e7791524ce506cf1143e8bdfd9605432a63ee8a9a378a2a8740938f2"
+],
+"nova/native/include/cube/FrontierEncounters.h": [
+"alpha/include/cube/FrontierEncounters.h",
+"8f68935b6f6b6014f06f588e9ab8c012b075e1ddf4c0da14a74f3f3b8845c064"
+],
 "nova/native/include/cube/FurnitureModels.h": [
 "alpha/include/cube/FurnitureModels.h",
 "70d170f01ef0395867eabc9935f6d861dc8fb191ebafabbe3f3a8c0aa12fa4d4"
@@ -24359,7 +24423,7 @@
 ],
 "nova/native/include/cube/GameController.h": [
 "alpha/include/cube/GameController.h",
-"04f1bc6758a3a937bc52f63fd20f3f3d1551ef1d226ee0bcb1e34ef13d769ac3"
+"b3ecd201155c1337b6b20d061ab1b746d914fa2478441abc8aa1dbd373be8d4b"
 ],
 "nova/native/include/cube/Gamepad.h": [
 "alpha/include/cube/Gamepad.h",
@@ -24547,7 +24611,7 @@
 ],
 "nova/native/include/cube/LandRelief.h": [
 "alpha/include/cube/LandRelief.h",
-"3e20e2b39585da2623131058759259c7d7959c0a49b9a8e76f47e68fd9f3c211"
+"f26d9c2361f0b7409857a8d9a124279f8eea2c0bed99b690e5a8d02f1321b0f0"
 ],
 "nova/native/include/cube/LandmarkShapes.h": [
 "alpha/include/cube/LandmarkShapes.h",
@@ -25007,7 +25071,7 @@
 ],
 "nova/native/include/cube/RecipeLore.h": [
 "alpha/include/cube/RecipeLore.h",
-"ef52d3584c6f2e4f880a4806d06f0bfdc4cd28f4b22f60fda8e1c78332514039"
+"544635e442010fa41e216326167854552dc73fba48955bbd1a0604d5128e0dd8"
 ],
 "nova/native/include/cube/RedWatch.h": [
 "alpha/include/cube/RedWatch.h",
@@ -25031,7 +25095,7 @@
 ],
 "nova/native/include/cube/RegionPalette.h": [
 "alpha/include/cube/RegionPalette.h",
-"6e06916ddda6bd8cd287d77c6ac9d0ed3ecc492645ee256e505037bf321a0418"
+"c3743ec8d39c7f702abf0b42c9974f85d25725a0950f5ef58681a40b0cf812bd"
 ],
 "nova/native/include/cube/RegionalFreight.h": [
 "alpha/include/cube/RegionalFreight.h",
@@ -25076,6 +25140,10 @@
 "nova/native/include/cube/RoadEngineer.inl": [
 "alpha/include/cube/RoadEngineer.inl",
 "63d5b87dfe7e181134fcbc9f01fa772e62d77dbacd6cd5d3f50396a3f864e911"
+],
+"nova/native/include/cube/RoadLandmark.h": [
+"alpha/include/cube/RoadLandmark.h",
+"50154f1f61f9f3a09a89186ac9cc85f814629a6f19bb0b8cfffe157338e868ca"
 ],
 "nova/native/include/cube/RoadSignPost.h": [
 "alpha/include/cube/RoadSignPost.h",
@@ -25179,7 +25247,7 @@
 ],
 "nova/native/include/cube/Server.h": [
 "alpha/include/cube/Server.h",
-"1f43aa78cc296b4ccef88f92e2b1a35be70823f9253799a31e8c06b4d6a9d0fc"
+"b4fb89f2f6f012e584d0b5bf951e7cd33f7e053303b70328bf54619d7c3d6426"
 ],
 "nova/native/include/cube/ServerAddress.h": [
 "alpha/include/cube/ServerAddress.h",
@@ -25299,7 +25367,7 @@
 ],
 "nova/native/include/cube/Spawn.h": [
 "alpha/include/cube/Spawn.h",
-"a03949447980e5bc3897ae7a781a77775c61f58459c3929d51211cd0090f1968"
+"fb1c75b2b6969723cf32057d95e8def4389d369a3ec8e178bf48b5a2942c1434"
 ],
 "nova/native/include/cube/SpawnLocationBehavior.h": [
 "alpha/include/cube/SpawnLocationBehavior.h",
@@ -25587,11 +25655,11 @@
 ],
 "nova/native/include/cube/Vigil.h": [
 "alpha/include/cube/Vigil.h",
-"21b0cbb47f26ee34d3ec54486cfd4dd4696183c609c4b4ac94b8c9eb7ad09456"
+"db2d32064b4f2cf5f51216a881b7bbfea67288e82da6139378fce1b9290d2e80"
 ],
 "nova/native/include/cube/VigilAffinities.h": [
 "alpha/include/cube/VigilAffinities.h",
-"daaf88adbd67ce4ded21b8fdf32e8e6a0591a203c6616a46e85f4df9d1159029"
+"f9e705b11e3af7109c0f19dd0871768e489123d9566bad1d4cde577319befe5b"
 ],
 "nova/native/include/cube/VigilAffinity.h": [
 "alpha/include/cube/VigilAffinity.h",
@@ -25607,7 +25675,7 @@
 ],
 "nova/native/include/cube/VigilCombatPlan.h": [
 "alpha/include/cube/VigilCombatPlan.h",
-"6700c369df642e0441786e1e5cdab4c4dc09062a01388000acff8767f9d9cccd"
+"3e9859d74758883ffcb8e929d242d2efed5a7bbef61adf75f9982a2be46d15bf"
 ],
 "nova/native/include/cube/VigilDelivery.h": [
 "alpha/include/cube/VigilDelivery.h",
@@ -25615,23 +25683,23 @@
 ],
 "nova/native/include/cube/VigilForge.h": [
 "alpha/include/cube/VigilForge.h",
-"9de55fb815a937802aa122dde3e18fb2489b2d81db2727f6e4444aa190fc5a31"
+"5b4f6f77d732605780388e2d592ee64651b262ca8da7ae11abb24459593d8fb5"
 ],
 "nova/native/include/cube/VigilGoods.h": [
 "alpha/include/cube/VigilGoods.h",
-"3651d93520632b723caa3545780b7cbbd5cd92e51d3d2038b72f9b2612afcb71"
+"7109e4e1012ed485fbd3a6f9a11774a872829666f3a4612fab72a15b612fb1d3"
 ],
 "nova/native/include/cube/VigilInventory.h": [
 "alpha/include/cube/VigilInventory.h",
-"97f187ab7f39c164749bfec23ac3ef13296a9ae5f43a72e4ae3b189e669d4fce"
+"3b0d230b4367ea80803fa6466dd367d0409758d6f5d39315de114dc33deb4970"
 ],
 "nova/native/include/cube/VigilLand.h": [
 "alpha/include/cube/VigilLand.h",
-"242fc0548af1ae15083185071a73ac43c9d94d6cfd38c649869e48e9eb1720fb"
+"2c57ca4871278ad5c9fac244b0affbef21489318578f16291b1300a685f9a0ab"
 ],
 "nova/native/include/cube/VigilLandWatch.h": [
 "alpha/include/cube/VigilLandWatch.h",
-"8eb45565b92b23e9055d7a9167eeb1400cb9b92a303821eeb9670da8f7dbedf9"
+"97bd3c9fd5e44c7f11fc08bff23725a7aa3ec0bb2be6f36a9ac47cf0e784f31b"
 ],
 "nova/native/include/cube/VigilMail.h": [
 "alpha/include/cube/VigilMail.h",
@@ -25639,11 +25707,11 @@
 ],
 "nova/native/include/cube/VigilPeople.inl": [
 "alpha/include/cube/VigilPeople.inl",
-"c16ec4a72d6c96b07bfe5aa4b0823f0db72da5329efcd5846d552c2307eb326b"
+"c9611e174b822937eb27b2cddad44b93a5922e6cdd7133965e004594f79d7565"
 ],
 "nova/native/include/cube/VigilPlacement.h": [
 "alpha/include/cube/VigilPlacement.h",
-"4f8b47ec4edad6246be5fdea05296477e00ae1a977d9f31b8b0625fd5fb921c7"
+"cbb964c25039502b20dbaabfb5c8166dcbbb392ba9ef0bc209bafd7c470af63d"
 ],
 "nova/native/include/cube/VigilPosts.h": [
 "alpha/include/cube/VigilPosts.h",
@@ -25651,7 +25719,7 @@
 ],
 "nova/native/include/cube/VigilPresence.h": [
 "alpha/include/cube/VigilPresence.h",
-"2d097456a56f6a227dc0c19913c508b77d684d0515937727a8a860984f8cd804"
+"096a22f72fefa1d53bf30771f5dac2c1fdf6152d154728e7fdac0bd273c09084"
 ],
 "nova/native/include/cube/VigilReach.h": [
 "alpha/include/cube/VigilReach.h",
@@ -25663,7 +25731,7 @@
 ],
 "nova/native/include/cube/VigilRoster.h": [
 "alpha/include/cube/VigilRoster.h",
-"1dc982e7c7d189d7d6af8c0fa69de7b8ae10d15ee85dbcf761aee344475dc038"
+"d2caea4845af45535795d514c5259acaefed298a358ffe26df69b291e29c1be6"
 ],
 "nova/native/include/cube/VigilRosterArms.inl": [
 "alpha/include/cube/VigilRosterArms.inl",
@@ -25671,31 +25739,31 @@
 ],
 "nova/native/include/cube/VigilRosterArt.h": [
 "alpha/include/cube/VigilRosterArt.h",
-"8cfa1ff458e23b6ddbd7385dba2855294ef75e77766f07bfd895b63cc992dea5"
+"15b9a55f9cf308123dd6cf652c054b485278593242ebfdabccc6dd8502a04824"
 ],
 "nova/native/include/cube/VigilRosterBeasts.inl": [
 "alpha/include/cube/VigilRosterBeasts.inl",
-"f20f8efe524c9e99efec46011f4cb4ab3fec68d5ca3c2df76fe1a41550c8a79d"
+"355cff10442e326e483c03f4b18ec51d8194e279f654a6b198b4cf778d6cfdf0"
 ],
 "nova/native/include/cube/VigilRosterCloth.inl": [
 "alpha/include/cube/VigilRosterCloth.inl",
-"2752b5fd5cbfe2a4fb00fca8cc81c4c1aeaea2d8a38bd939cb06619f973db579"
+"ba823c99485dec90cb7dc0aadc1e10b0736aed6e20951a473121601060efaf34"
 ],
 "nova/native/include/cube/VigilRosterSpec.h": [
 "alpha/include/cube/VigilRosterSpec.h",
-"38eefaa7997526f71b6e040b84c7695903c171a839e0049f1a0270c6cafb4184"
+"d9d3c45d1148aed052effa33a833975ecacdf0af8c66ecfb0fc5ce7dad99b171"
 ],
 "nova/native/include/cube/VigilRules.h": [
 "alpha/include/cube/VigilRules.h",
-"2e99f4528decd879ef547ab0a107fc2d0aa6e1f17d5ca65cc8302737a3c7108d"
+"03bfa525b6faf253adc04a58c1bb461fba77798d3032920da20482f8434b4f43"
 ],
 "nova/native/include/cube/VigilRuntime.h": [
 "alpha/include/cube/VigilRuntime.h",
-"0af20e42e49329f329a56199f9cc3ace4bfa46616d1607b433a5a82589e78dfa"
+"9586c8458737b4f50cb3b5df8d2e17d5b9c126b53f0fdd31c3bc5828c41ab50d"
 ],
 "nova/native/include/cube/VigilSip.h": [
 "alpha/include/cube/VigilSip.h",
-"b254592be6f2d7af64691bb8d55227f170aa3da7254c04858905ee0a374856f7"
+"8625311a3e8198536d5faeac3dd027cba3dbfe98f662a30246594c779fd6ba33"
 ],
 "nova/native/include/cube/VoxelPayload.h": [
 "alpha/include/cube/VoxelPayload.h",
@@ -25765,6 +25833,50 @@
 "alpha/include/cube/WeatherBeds.h",
 "a12821cf5094fdf2aa65e40ad18fb45ac427666caff27ac6ad17e43dcc18119d"
 ],
+"nova/native/include/cube/Wick.h": [
+"alpha/include/cube/Wick.h",
+"e8424e977946b3a569186f2cec224c79c8a515ce90ead833a30699d403980aa1"
+],
+"nova/native/include/cube/WickCombat.h": [
+"alpha/include/cube/WickCombat.h",
+"646f276b64e38a002ccdde8ad342fd632f6a1d5c3562f14240e0e0220975344f"
+],
+"nova/native/include/cube/WickCombatPlan.h": [
+"alpha/include/cube/WickCombatPlan.h",
+"785580e6512ed1c7ee9fcc955932782b7b978aa8bc1822411b7c0fd0d6a149c9"
+],
+"nova/native/include/cube/WickLand.h": [
+"alpha/include/cube/WickLand.h",
+"e79300c8df2795281cee5d401bfe91cab09bf2e10b67cd239bd11fe2774f0c25"
+],
+"nova/native/include/cube/WickMail.h": [
+"alpha/include/cube/WickMail.h",
+"6f6e333f00952938c71d46e0b9382d72cfb769d72e64680b3f97871250312dba"
+],
+"nova/native/include/cube/WickPosts.h": [
+"alpha/include/cube/WickPosts.h",
+"da0e1b4b04a8153561fbb823f3d0969ad37cbd5bf9efe2323f7020b5d22d0f74"
+],
+"nova/native/include/cube/WickRoster.h": [
+"alpha/include/cube/WickRoster.h",
+"79a3cf0c9e55c3b42cdf2e26a786ddb6029ab893c1be6a6bb743f16f711bb4cf"
+],
+"nova/native/include/cube/WickRosterArt.h": [
+"alpha/include/cube/WickRosterArt.h",
+"2eba54cb278a078e3e8b7b8368287f4a883461360515065b3d25c35403d98bbc"
+],
+"nova/native/include/cube/WickRules.h": [
+"alpha/include/cube/WickRules.h",
+"77d24d0ebddac375901185e3b8a3f35c50874daf8603189816814a7f8fb5aacc"
+],
+"nova/native/include/cube/WickRuntime.h": [
+"alpha/include/cube/WickRuntime.h",
+"35f0c4ef6108bffb64002cb9de65439e6332b34adb8e0a1cd49426d9b74c8dcf"
+],
+"nova/native/include/cube/WickSeed.h": [
+"alpha/include/cube/WickSeed.h",
+"89cac18c70760120e4dbdfd29622ae94adeffe52bbd15956923b0c0600686447"
+],
 "nova/native/include/cube/WildCamps.h": [
 "alpha/include/cube/WildCamps.h",
 "8b0583f3e4fb602896ef9e1aa7e6bb3b61898ee732e7e1cd9dc48e585eb68e39"
@@ -25772,6 +25884,10 @@
 "nova/native/include/cube/WildCompanion.h": [
 "alpha/include/cube/WildCompanion.h",
 "5cec00894eb24943696a958cd762ef08c81df24053a2282c5a2395b42ec58193"
+],
+"nova/native/include/cube/WildHabitat.h": [
+"alpha/include/cube/WildHabitat.h",
+"6bd6d449984da2c0b8688c680c41d1b910f909824e61f06a84608bd23d6eee94"
 ],
 "nova/native/include/cube/WildPlaces.h": [
 "alpha/include/cube/WildPlaces.h",
@@ -25899,7 +26015,7 @@
 ],
 "nova/native/include/cube/WollayLands.h": [
 "alpha/include/cube/WollayLands.h",
-"0464ac03b7a3992225f55b8b140626c4735062584ba66aeaf96a0aa3bb3e4123"
+"73da222332b66b6f546887edf998ce992336843dcfa62552f51c611040b24dea"
 ],
 "nova/native/include/cube/WollayLegendRoute.h": [
 "alpha/include/cube/WollayLegendRoute.h",
@@ -25991,7 +26107,7 @@
 ],
 "nova/native/include/cube/World.h": [
 "alpha/include/cube/World.h",
-"f3d483a399f5efa6f537b7150148b2f6935cbe852bff9a38677517360fe2864d"
+"18aa12ae5eb5953613c9469b402beed3ee66b4adee2bf2a06a82e3230f17375e"
 ],
 "nova/native/include/cube/WorldBlocks.h": [
 "alpha/include/cube/WorldBlocks.h",
