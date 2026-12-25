@@ -1172,18 +1172,14 @@ void build(World &w,Zone &z,const Region::Record &r) {
             fixture(arrows,FletchingBench,{3.1f,1.47f,2.2f});
             if(inside(arrows))z.m_guildDisplays.back().rotation=turned(2); // into the hall from the south wall
         }
-        auto receiver=point(12,5);
-        receiver[town.turn?0:1]+=Fixed(.67f);receiver[2]+=Fixed(2.02f);
-        fixture(receiver,DispatchCradle,{1.1f,.64f,.48f});
-        // Leave the dungeon arch clear. The dispatch bird still has its wall cradle.
-        // A timber peg beside the east wall catches the messenger's bird.
-        for(int i=10;i<=12;++i) {
-            const auto at=point(i,5);if(!inside(at))continue;
-            for(int h=1;h<=4;++h)if(i==11 || h==3 || (i==10 && h<3)) {
-                const Color color=h==1?stone:h==3?Color(148,106,71):beam;
-                w.setBlock(int(at[0]),int(at[1]),base+h,Block(color,BlockBuilding),&z);
-            }
-        }
+        // The freestanding mail perch has its own legs and crossbar. The old
+        // full-block peg swallowed the cradle and filled the hall window.
+        auto post=point(12,5);
+        fixture(post,DispatchStand,{roost::standWidth,1.2f,roost::rail});
+        auto receiver=post;
+        receiver[town.turn?0:1]+=Fixed(roost::offset);
+        receiver[2]+=Fixed(roost::shelf);
+        fixture(receiver,DispatchCradle,{roost::trayWidth,.65f,.5f});
     }
     if(nova) {
         dressStreetFront(w,z,town,base,turned(0),west);

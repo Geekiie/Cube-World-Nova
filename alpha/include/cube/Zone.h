@@ -505,6 +505,8 @@ public:
     int m_depthCleared=0, m_depthSurveys=0, m_depthPending=0;
     unsigned char m_journeyStage[town_depths::MaxFloors]={};
     unsigned char m_fieldKitHistory[town_depths::MaxFloors]={};
+    // Absolute rows of linked keeper doors centred in this zone. Render hint only.
+    int m_keeperRows[town_depths::MaxFloors]={};
     unsigned char m_vaultPhase[town_depths::MaxFloors]={};
     unsigned m_vaultClock[town_depths::MaxFloors]={};
     unsigned m_openingVaults=0,m_journeyPrepared=0;

@@ -105,20 +105,20 @@ constexpr const wchar_t *suppers[2]={
     L"My pots burned through this morning and the road crew will be in tonight wanting supper. Please bring {0} cooked servings to my desk. Fish from the kettle, ginseng soup, berry mash, mushroom spit or a pumpkin muffin will all do."};
 // The chart keeper's questions (GuildSurveyFinds.h, same order): {0} the floor.
 constexpr const wchar_t *surveys[6]={
-    L"The prism cutters left an assay fork in the annex, and before the guild cuts any deeper I need to know which tine still rings. Could you sound it on the stone desk in {0} and tell me?",
-    L"The pumps stopped before the old shift came up, and I must know which tooth the cam lost before we flood the workings. Could you look on the stone desk in {0} and tell me what you find?",
-    L"The crews can't agree on the old high-water mark, and somebody will drown if my charts are wrong. Could you read the brass gauge on the stone desk in {0} and tell me?",
-    L"The root tender saved a round from the first orchard, and I'd like to know whether both grafts took before we plant again. Could you look on the stone desk in {0} and tell me?",
-    L"The potters sealed witness cones down below, and I need to know which bank of the kiln ran hottest. Could you check them on the stone desk in {0} and tell me?",
-    L"The night surveyors used a dial before the clock arrived, and I need the star that marks its zero to fix the guild's maps. Could you read it on the stone desk in {0} and tell me?"};
+    L"The prism cutters left an assay fork below, and before the guild cuts any deeper I need to know which tine still rings. Could you sound it at the survey station in {0} and tell me?",
+    L"The pumps stopped before the old shift came up, and I must know which tooth the cam lost before we flood the workings. Could you look at the survey station in {0} and tell me what you find?",
+    L"The crews can't agree on the old high-water mark, and somebody will drown if my charts are wrong. Could you read the brass gauge at the survey station in {0} and tell me?",
+    L"The root tender saved a round from the first orchard, and I'd like to know whether both grafts took before we plant again. Could you look at the survey station in {0} and tell me?",
+    L"The potters sealed witness cones down below, and I need to know which bank of the kiln ran hottest. Could you check them at the survey station in {0} and tell me?",
+    L"The night surveyors used a dial before the clock arrived, and I need the star that marks its zero to fix the guild's maps. Could you read it at the survey station in {0} and tell me?"};
 constexpr const wchar_t *survey=
     L"My charts of {0} are badly out of date. Could you walk into the survey annex there, check the cut stone and bring me back a fresh reading?";
-// The provisioner's overdue crews: {0} the floor; outlying, {1} their pack and {2} the working.
+// The provisioner's overdue crews: {0} the floor.
 constexpr const wchar_t *rescues[2]={
     L"Our last crew is pinned down across the cavern in {0}, and I heard fighting before their lamps went out. Please find them and bring them home.",
     L"The crew I sent supplies to in {0} has gone quiet, and I heard fighting before their lamps went dark. Please find them and bring them home."};
 constexpr const wchar_t *outlying=
-    L"I sent two scouts into {0}, and they're long overdue. Their {1} should be in the {2}. Please find them and bring them home.";
+    L"I sent two scouts into {0}, and they're long overdue. Drive off their pursuers, tend their wounds, then lead them to the bench at camp.";
 // {0}, {1}, ... in a notice become the given words.
 inline std::wstring fill(const wchar_t *text,std::initializer_list<std::wstring> words) {
     std::wstring out=text;

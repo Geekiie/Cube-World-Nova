@@ -547,6 +547,10 @@ void pickArt(Creature &c, Mind &m)
         m.surfaceSpecial = true;
         return; // the six wayside disguises animate and strike through their own fitted maws
     }
+    if (pack_hunt::dungeonRat(c) && !dungeon_fight::owns(c)) {
+        m.art=DoubleBite;
+        return;
+    }
     if (e.race == RaceBiter && e.hostilityType == HostilityEnemy) {
         m.art = !std::strncmp(e.name,"Comb Biter",10) || !std::strncmp(e.name,"Cog Rat",7) ||
                 !std::strncmp(e.name,"Roost Rat",9) ? DoubleBite : JawClamp;
@@ -643,6 +647,7 @@ inline bool usable(World &w, Creature &c, Creature &t, Mind &m, const Scene &s, 
 {
     if (!art || art >= ArtCount)
         return false;
+    if (art==PackHowl && !pack_hunt::ready(unsigned(w.getClock())|1u,m.packCall))return false;
     const Def d = delivery(c, art);
     if (s.d < d.minD || s.d > d.maxD || std::fabs(s.dz) > 4.5f)
         return false;
@@ -1302,6 +1307,8 @@ Verdict run(World &w, Creature &c, Creature &t, Mind &m, const Profile &p, const
             case RallyHorn: case PackHowl: {
                 float pitch = 1.f;
                 const int voice = cries::callOf(c, pitch);
+                const bool howling=art==PackHowl || voice==cries::WolfHowl;
+                if (howling && !pack_hunt::call(w,c,t,out,d.lingerMs))break;
                 cue(out, e.position, voice, pitch, 1.f);
                 tell::spray(out, tell::Sound, head(c), (std::min)(d.radius, 12.f), 3.2f, 0.f, 650, d.r, d.g, d.b); // the call rolls out
                 int called = 0;
@@ -1313,13 +1320,14 @@ Verdict run(World &w, Creature &c, Creature &t, Mind &m, const Profile &p, const
                         continue;
                     if (w.isHostile(o, &c) || !w.isHostile(o, &t))
                         continue;
-                    if (art == PackHowl && o != &c && o->m_foe.style != m.style && o->m_entityData.race != e.race)
-                        continue;
+                    if (howling && o!=&c && (!o->m_aggro.count(t.m_id) ||
+                        !pack_hunt::neighbors(e,o->m_entityData) ||
+                        !w.inRange(e.position,o->m_entityData.position,true,d.radius)))continue;
                     Mind &om = o->m_foe;
                     om.hasteMs = d.lingerMs;
                     float &aggro = o->m_aggro[t.m_id];
                     aggro = (std::max)(aggro, 1.f);
-                    if (art == PackHowl) {
+                    if (howling && o!=&c && !om.focus) {
                         om.focus = t.m_id;
                         om.focusLockMs = d.lingerMs;
                     }

@@ -25,6 +25,7 @@
 #include "cube/FoeTactics.h"
 #include "cube/FoeTelegraph.h"
 #include "cube/FoeCries.h"
+#include "cube/PackCall.h"
 #include "cube/QuestScenarios.h"
 #include "cube/WildCamps.h"
 #include "cube/WollayEcology.h"
@@ -93,7 +94,10 @@ bool CombatBehavior::Update(Creature *creature, World *world, int elapsed, Serve
     Creature::EntityData &entity = creature->m_entityData;
     entity.binaryToggles.faceAim = false;
     if(wollay::calledPet(*creature))return false;
-    if (ecology::mimic(ecology::role(entity.questZone[2])) && (ecology::mawCue(entity.questZone[2]) == ecology::MawBraces ||
+    if (ecology::mimic(ecology::role(entity.questZone[2])) && (ecology::dormant(entity.questZone[2]) ||
+                                                               ecology::mawCue(entity.questZone[2]) == ecology::MawGrabs ||
+                                                               ecology::mawCue(entity.questZone[2]) == ecology::MawChomps ||
+                                                               ecology::mawCue(entity.questZone[2]) == ecology::MawBraces ||
                                                                ecology::mawCue(entity.questZone[2]) == ecology::MawRears)) {
         entity.acceleration = {0.f,0.f,0.f};
         return true;

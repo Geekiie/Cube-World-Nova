@@ -281,7 +281,7 @@ void view(GameController &g,int ms)
             const unsigned h=mix(unsigned(now),n,7);
             v.nextThunder=now+14000+h%26000u;
             const float gain=g.m_options.soundVolume*.01f;
-            const int roll=gain>0.f?g.m_audio->soundId("weather-thunder.wav"):0;
+            const int roll=gain>0.f?spellsound::load(*g.m_audio, spellsound::StormRoll):0;
             if(roll) g.m_audio->play(roll,gain*(.22f+float(h%20u)*.01f),float(int((h>>8)%81u)-40)*.01f,.72f+float((h>>16)%14u)*.01f,false);
         }
     }

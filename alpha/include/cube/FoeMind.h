@@ -98,6 +98,7 @@ struct Mind {
     float wardShare = 0.f;         // the share of each blow it gives back
     float hpSeen = -1.f;           // health last tick (the ward's refund)
     int backstabMs = 0;            // out of its smoke: the next blow within this window is a backstab
+    unsigned packCall = 0;         // host clock at the last call made or answered
 };
 
 }

@@ -139,12 +139,19 @@ const ServerUpdates::ScarPassage *heldJob(long long town,int slot) {
     return nullptr;
 }
 int lacking(const ServerUpdates::ScarPassage &j){return (std::max)(0,int(j.depth&0xffffffff));}
+inline int oldSubject(const ServerUpdates::ScarPassage &j) {
+    return (j.move>>16)&0x7ff;
+}
+bool requested(const ServerUpdates::ScarPassage &j,const Item &item) {
+    const int subject=guild::materialSubject(item);
+    return subject>=0 && (subject==guild::noticeMaterial(j) || (subject && subject==oldSubject(j)));
+}
 int carried(GameController &g,const ServerUpdates::ScarPassage &j) {
     const int want=guild::noticeMaterial(j);
     if(want<0 || !g.m_player)return 0;
     int n=0;
     for(const auto &tab:g.m_player->m_inventory.m_inventoryTabs)for(const auto &s:tab)
-        if(s.quantity>0 && s.item.category!=ItemCategoryNone && guild::materialSubject(s.item)==want)n+=s.quantity;
+        if(s.quantity>0 && s.item.category!=ItemCategoryNone && requested(j,s.item))n+=s.quantity;
     return n;
 }
 int handOver(GameController &g,const ServerUpdates::ScarPassage &j) {
@@ -152,7 +159,7 @@ int handOver(GameController &g,const ServerUpdates::ScarPassage &j) {
     int left=lacking(j),given=0;
     if(want<0 || !g.m_player)return 0;
     for(auto &tab:g.m_player->m_inventory.m_inventoryTabs)for(auto &s:tab)
-        while(left>0 && s.quantity>0 && s.item.category!=ItemCategoryNone && guild::materialSubject(s.item)==want) {
+        while(left>0 && s.quantity>0 && s.item.category!=ItemCategoryNone && requested(j,s.item)) {
             Interaction drop;drop.type=InteractionDrop;drop.item=s.item;
             g.m_player->m_interactions.push_back(drop);
             s.removeOne();--left;++given;

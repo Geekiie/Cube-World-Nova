@@ -17,6 +17,8 @@
 #include "cube/ServerUpdates.h"
 #include "cube/SoundIds.h"
 #include "cube/FoeTactics.h"
+#include "cube/FoeCries.h"
+#include "cube/PackCall.h"
 #include "cube/PartyDowned.h"
 #include "cube/FoeBolt.h"
 #include "cube/SmokeCover.h"
@@ -1303,7 +1305,9 @@ void Fight::strike(World &w,Creature &c,Creature &target,ServerUpdates &out,bool
         move==Kick || move==Uppercut?SoundPunch2:
         move==Talons || move==Pierce?SoundHit1:
         heavy?SoundSlamGround:move==Backcut?SoundPunch2:SoundPunch1;
-    sound(out,field.marks[0].at,note,boss?.73f:.98f,echo?.53f:.8f);
+    if(move==Howl && form==atelier::Form::Wolf) {
+        if(pack_hunt::call(w,c,target,&out))sound(out,e.position,cries::WolfHowl,id==171?.89f:.98f,.84f);
+    } else sound(out,field.marks[0].at,note,boss?.73f:.98f,echo?.53f:.8f);
     if(!heavy) {
         const float length=(std::min)(field.marks[0].extent,e.appearance.size[0]*.5f+3.f);
         const Point tip=e.position+Point(dir*length);
@@ -1885,6 +1889,8 @@ bool Fight::Update(Creature *actor,World *world,int dt,ServerUpdates *updates) {
     }
     if(!phase) {
         phase=1;e.speechExpression=1;
+        if(atelier::castList[id].form==atelier::Form::Hound && pack_hunt::call(w,c,*enemy,&out))
+            sound(out,e.position,cries::WolfHowl,id==34?1.11f:1.02f,.78f);
         if(boss || ambush(id)) {
             begin(w,c,*enemy,out,Rise);
             return true;

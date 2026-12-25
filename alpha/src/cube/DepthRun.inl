@@ -85,14 +85,16 @@ void supplyOrder(World &w,int cx,int cy,int f,int subject,int amount,ServerUpdat
         Zone *z=w.zone(wx/256,wy/256);
         if(!z || z->m_depthTownX!=cx || z->m_depthTownY!=cy || z->m_depthTrimmed || !z->m_fields ||
            f>=z->m_depthPlan.count)continue;
-        const int foot=base(*z,f)+(grand?0:surface(*z,f,x,y))+1;
+        // Use the carved ground, including raised or cut landing verges.
+        const int foot=base(*z,f)+surface(*z,f,x,y)+1;
         if(!w.getBlock(wx,wy,foot-1,z).isSolid() || w.getBlock(wx,wy,foot,z).blockType()!=BlockAir ||
            w.getBlock(wx,wy,foot+1,z).blockType()!=BlockAir || w.getBlock(wx,wy,foot+2,z).blockType()!=BlockAir)continue;
         bool blocked=false;
         for(const auto &o:z->m_objects) {
             if(std::abs(int(o.position[2])-foot)>3)continue;
             const float half=.75f+.5f*std::max(o.size[0],o.size[1]);
-            if(std::abs(float(o.position[0])-(wx+.5f))<half && std::abs(float(o.position[1])-(wy+.5f))<half){blocked=true;break;}
+            if(std::abs(float(o.position[0]-Fixed(wx))-.5f)<half &&
+               std::abs(float(o.position[1]-Fixed(wy))-.5f)<half){blocked=true;break;}
         }
         if(blocked)continue;
         for(auto &d:z->m_items) {

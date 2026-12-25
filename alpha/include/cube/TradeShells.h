@@ -600,6 +600,7 @@ inline M barn(const C &c) {
 }
 
 // ---- Tailor ------------------------------------------------------------------------------
+inline bool tailorPane(int ax,int width) {return ax>=4 && ax<width && (ax%3)!=0;}
 inline M tailor(const C &c) {
     const int x=c.x,y=c.y,z=c.z,ax=c.ax,ay=c.ay,w=c.w,d=c.d;
     const int f1=8,f2=12,e=15;   // 2.2.9: storeys 8/12/15
@@ -636,7 +637,7 @@ inline M tailor(const C &c) {
     const bool inCore=z>f1;
     if(!inCore) {
         if(front && ax<=2 && z<=5) return M::Air;
-        if(front && ax>=3 && ax<=w-1 && z>=2 && z<=6) return (ax%3)==0 ? M::Wood : M::Air;
+        if(front && ax>=3 && ax<=w-1 && z>=2 && z<=6) return tailorPane(ax,w) ? M::Air : M::Wood;
         if(z==1) return M::Stone;
         if(ax==w && magnitude(ay)<=1 && z>=2 && z<=5) return M::Air;
         if(z==f1 || (ax==w && ay==d)) return M::DarkWood;

@@ -1,5 +1,6 @@
 #include "Nova.h"
 #include "cube/GameController.h"
+#include "cube/SpellSounds.h"
 #include "cube/VigilRuntime.h"
 #include "cube/TravelWays.h"
 #include "cube/AdaptiveMusic.h"
@@ -94,7 +95,7 @@ void GameController::updateRainAudio(int ms)
         if(amount>.2f && snow<.5f && state.weather==sky::Weather::Thunder && state.intensity>.5f && peal!=mix.lastThunder &&
            inWindow>=onset && inWindow<onset+2900) {
             mix.lastThunder=peal;
-            int roll=m_audio->soundId("weather-thunder.wav");
+            int roll=spellsound::load(*m_audio, spellsound::StormRoll);
             if(roll) m_audio->play(roll,gain*(mix.wantsCover?.14f:.22f)*(.75f+.25f*float((h>>8)&3u)/3.f),
                                    float(int((h>>16)%81)-40)*.01f,.82f+float(h&7u)*.012f,false);
         }
@@ -395,6 +396,17 @@ bool musicFile(std::map<std::string,bool> &cache,const std::string &folder) {
 // overworld precedence. Explicit contexts (including silence), tier-specific
 // town music, guild halls, capitals, deep floors and camps keep their order.
 void regionalMusic(soundtrack::Manifest &score) {
+    // Preserve the previous deep theme's combat/boss stems and timing. Only
+    // the exploration deck is replaced. Fall back to the named theme or tier
+    // if a custom install has deliberately removed the supplemental recording.
+    const std::string coral="deep/theme/coral-grotto";
+    auto source=score.contexts.find(coral);
+    if(source==score.contexts.end()) source=score.contexts.find("deep/tier2");
+    if(source==score.contexts.end()) source=score.contexts.find("deep");
+    if(source!=score.contexts.end() && !source->second.empty()) {
+        score.tracks["vg/coral-grotto"]=score.track(source->second.front());
+        score.contexts[coral]={"vg/coral-grotto"};
+    }
     struct RegionMusic { const char *name,*climate; };
     constexpr RegionMusic regions[]={{"frostbloom","cold"},{"emberpine","savanna"}};
     for(const auto &region:regions)for(bool night:{false,true}) {
@@ -425,7 +437,7 @@ const char *regionalBattle(const std::string &name,int intensity) {
     return nullptr;
 }
 bool regionalRecording(const std::string &name) {
-    return regionalBattle(name,soundtrack::Combat)!=nullptr;
+    return name=="vg/coral-grotto" || regionalBattle(name,soundtrack::Combat)!=nullptr;
 }
 // The native pair loops combat and boss on a single clock. Each new fight
 // recording has its own length, so crossfade it as one full-length deck.

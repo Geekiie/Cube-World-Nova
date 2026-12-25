@@ -139,7 +139,7 @@ inline const HeadProfile &headProfile(Sprite *head, Sprite *hair)
 // Places a worn hat model: `out` starts as the head model's matrix (origin at its canvas corner).
 inline bool fitHat(int style, int race, Sprite *head, Sprite *hair, Sprite *model, plasma::Matrix<float> &out)
 {
-    if (!head || !model || style < WayfarerHat || style > LastHat || race == RaceDragon) return false;
+    if (!head || !model || style < WayfarerHat || style > LastHat) return false;
     const HeadProfile &p = headProfile(head, hair);
     if (!p.valid) return false;
     const HatFit &f = hatFit(style);

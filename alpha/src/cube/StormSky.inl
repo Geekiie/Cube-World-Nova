@@ -70,7 +70,7 @@ static void spawn(GameController &g,bool cavernAir,bool underwater) {
         if(s.rumbles[i].at>now){++i;continue;}
         const auto r=s.rumbles[i];
         s.rumbles[i]=s.rumbles[--s.pending];
-        const int roll=gain>0.f?g.m_audio->soundId("weather-thunder.wav"):0;
+        const int roll=gain>0.f?spellsound::load(*g.m_audio, spellsound::StormRoll):0;
         const bool roof=g.m_player && g.m_player->m_ecoCovered;
         if(roll)g.m_audio->play(roll,gain*r.volume*(roof?.6f:1.f),r.pan,r.pitch,false);
     }

@@ -122,6 +122,7 @@ inline BulletPacket spell(Creature &c, int element, int kind, float factor, int 
     p.ownerId = c.m_id;
     p.home = c.m_entityData.spawnSlot;
     p.position = c.m_entityData.position;
+    p.velocity = plasma::Vector<3,float>(0.f,0.f,0.f);
     p.projectileType = ProjectileMagic;
     p.element = (unsigned char)element;
     const spellcraft::Shape &k = spellcraft::shape(kind);
@@ -263,7 +264,7 @@ bool use(WorldT &w, Creature &c, int id, float power, ServerUpdates &out,bool re
             book->poseAnimation = motion ? id : id == GraniteSkin ? AnimationBulwark : AnimationCastSpell;
             book->poseMs = 0;
             book->poseLength = motion ? motion.length : id == GraniteSkin ? 700 : 650;
-            if (motion) {
+            if (motion && id!=Overcharge) {
                 // Lift fragments from the ground. Sparks jump from the casting hand.
                 const auto origin = element == ElementEarth ? at : c.sightPosition();
                 motes(out, origin, element, 7, .55f);
@@ -307,6 +308,9 @@ bool use(WorldT &w, Creature &c, int id, float power, ServerUpdates &out,bool re
             BulletPacket p = spell(c, element, combo::SpellSpike, (fault ? .85f : 1.05f) * power, (std::min)(15, fault ? k * 1 + 1 : k * 2));
             p.position = spot;
             p.velocity = plasma::Vector<3, float>(0.f, 0.f, 0.f);
+            // Render the split as lower outcrops along a crack. Only the visual
+            // diameter distinguishes them on the wire. Contact sizes stay native.
+            if(fault) p.visualSize=.78f;
             p.knockback = fault ? .8f : 1.1f;
             fire(w, out, p);
         }
@@ -315,11 +319,12 @@ bool use(WorldT &w, Creature &c, int id, float power, ServerUpdates &out,bool re
     case GraniteSkin: {
         Creature::Buff buff;
         buff.type = BuffManashield;
+        buff.visualId = GraniteSkin;
         buff.timeRemaining = 8000;
         buff.sourceId = c.m_id;
         buff.strength = c.maxHP() * .30f * power;
         w.applyBuff(&c, buff, &out);
-        cue(out, at, SoundBulwark, .8f);
+        cue(out, at, spellsound::EarthCrunch, .72f, .74f);
         motes(out, at, element, 30, 1.4f);
         break;
     }
@@ -357,11 +362,12 @@ bool use(WorldT &w, Creature &c, int id, float power, ServerUpdates &out,bool re
     case Overcharge: {
         Creature::Buff buff;
         buff.type = BuffInstantFire;
+        buff.visualId = Overcharge;
         buff.timeRemaining = int(6000.f * (1.f + .15f * (power - 1.f) * 5.f));
         buff.sourceId = c.m_id;
         buff.strength = 1.f;
         w.applyBuff(&c, buff, &out);
-        cue(out, at, SoundUpgrade2, 1.3f);
+        // The electrical cast already supplies the contact snap.
         motes(out, at, element, 30, 1.2f);
         break;
     }

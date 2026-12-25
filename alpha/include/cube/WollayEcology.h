@@ -128,10 +128,10 @@ struct Local { Site site=Empty; int first=-1,count=0; bool loaded=false,availabl
     long long standingListener=-1;
     long long caster=0;
     unsigned toldAt=0;
-    // The quiet disguise shows its one tell to an approaching traveler before
-    // it can spring on proximity alone. Runtime only; never saved.
-    long long hinted=0;
-    unsigned hintedAt=0;
+    // A grab belongs to one opener and one host tick sequence, never a
+    // passing teammate, reloaded area or subsequent incarnation of the maw.
+    long long opener=0;
+    unsigned grabbedAt=0;
     // 2.2.39: the revealed maw's big special (MimicTells.inl): when it last began one. Runtime only.
     unsigned specialAt=0;
     int beat=0;
@@ -151,7 +151,23 @@ inline bool atDisguise(float dx,float dy,float dz,float yaw,float width,float de
     const float up=(std::max)(0.f,std::abs(dz)-(height+visitorHeight)*.5f);
     return u*u+v*v+up*up<1.35f*1.35f;
 }
-inline bool awakes(float distance2,bool rushing,bool struck) { return struck || distance2<(rushing?36.f:6.25f); }
+constexpr int OpenMaw=0x4d415751;
+inline bool dormant(int key) {return mimic(role(key)) && state(key)!=Revealed;}
+inline const wchar_t *mawVerb(Role r) {
+    switch (r) {
+    case HoardJaw:case VaultJaw:case DoorJaw:return L"Open";
+    case StairJaw:return L"Descend";
+    case HouseJaw:return L"Enter";
+    case PeddlerJaw:return L"Talk";
+    case CampJaw:return L"Rest";
+    default:return L"Examine";
+    }
+}
+inline bool biting(unsigned age,long long opener,long long id,bool alive) {
+    return age>=370u && age<=1400u && opener==id && alive;
+}
+bool canOpenMaw(World &,Creature &traveler,Creature &maw);
+void wakeMaw(World &,Creature &maw,Creature &traveler,bool opened,ServerUpdates &,std::set<Zone *> &);
 inline int lightStyle(int biome,unsigned regionKey) {
     return biome>=wollay::Savanna && biome<=wollay::Mushroom ? biome-1:int(regionKey%4);
 }

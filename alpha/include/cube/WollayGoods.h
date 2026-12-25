@@ -10,26 +10,18 @@ enum Millinery { WayfarerHat, RiverBandanna, BrassSpectacles, FlowerCrown, StagA
                  KingCrown, QueenCrown,   // patch 731: worn by a grand capital's king and queen only (tools/royal_attire.py)
                  LastHat = QueenCrown };
 
-inline bool fitsHead(int style, int race)
+// Validate the model id. HatFitting positions it on the wearer's actual head.
+inline bool fitsHead(int style, int)
 {
-    switch (style) {
-    case WayfarerHat: return race >= RaceElfMale && race <= RaceHumanFemale;
-    case RiverBandanna: return race == RaceGoblinMale || race == RaceGoblinFemale ||
-        race == RaceLizardmanMale || race == RaceLizardmanFemale ||
-        race == RaceFrogmanMale || race == RaceFrogmanFemale;
-    case BrassSpectacles: return (race >= RaceDwarfMale && race <= RaceOrcFemale) ||
-        race == RaceUndeadMale || race == RaceUndeadFemale || (race >= 184 && race <= 195);
-    case FlowerCrown: case StagAntlers: case KingCrown: case QueenCrown: return true;
-    default: return false;
-    }
+    return style >= WayfarerHat && style <= LastHat;
 }
 
 inline const wchar_t *goodsName(const Item &item)
 {
     if(item.category==ItemCategoryNeck && item.modifier==ecology::ChimeMark) return L"Waywatch Chime";
-    if (item.category == ItemCategoryHeadgear && item.id <= LastHat) {
-        const wchar_t *labels[] = {L"Wayfarer Hat (Elf / Human)",L"River Bandanna (Goblin / Lizard / Frog)",
-            L"Brass Spectacles (Dwarf / Orc / Undead / Sylph)", L"Wildflower Crown", L"Festival Antlers",
+    if (item.category == ItemCategoryHeadgear && fitsHead(item.id, 0)) {
+        const wchar_t *labels[] = {L"Wayfarer Hat",L"River Bandanna",
+            L"Brass Spectacles", L"Wildflower Crown", L"Festival Antlers",
             L"King's Crown", L"Queen's Crown"};
         return labels[item.id];
     }

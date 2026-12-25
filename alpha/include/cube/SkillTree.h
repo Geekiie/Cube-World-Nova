@@ -29,6 +29,7 @@
 #include "cube/SkillIds.h"
 #include "cube/TravelLessons.h"
 #include "cube/SoundIds.h"
+#include "cube/SpellCueIds.h"
 #include "cube/BootWear.h"
 #include "cube/SkillTreeBook.h"
 #include "cube/SkillTreeFx.h"
@@ -359,19 +360,19 @@ inline const Technique &technique(int index)
             .look(LkRocks, AnimationCastSpell, 600, .60f, .48f, .34f, SoundExplosion).t;
         // Electric (2.2.19).
         t[TkChainLightning] = Make().icon(GBolt, ToneIndigo).cost(9000, .14f).chain(18.f, 4).hit(1.1f, spell).stun(.15f)
-            .look(LkBolt, AnimationLeftCast, 500, .80f, .85f, 1.f, SoundChannelHit).t;
+            .look(LkBolt, AnimationLeftCast, 500, .80f, .85f, 1.f, spellsound::ElectricZap).t;
         t[TkThunderclap] = Make().icon(GBolt, ToneIndigo).cost(15000, .18f).ring(7.f).hit(1.3f, spell).stun(.6f).knock(8.f)
-            .look(LkShock, AnimationQuake, 500, .75f, .80f, 1.f, SoundExplosion).t;
+            .look(LkShock, AnimationQuake, 500, .75f, .80f, 1.f, spellsound::ElectricThunder).t;
         t[TkStaticField] = Make().icon(GSwirl, ToneIndigo).cost(20000, .20f).ring(5.f).field(0, 8, 500, true).hit(.25f, spell).slow(800)
-            .look(LkBolt, AnimationCastSpell, 600, .70f, .80f, 1.f, SoundChannel2).t;
+            .look(LkBolt, AnimationCastSpell, 600, .70f, .80f, 1.f, spellsound::ElectricCast).t;
         t[TkLightningStrike] = Make().icon(GBolt, ToneIndigo).cost(16000, .22f).point(18.f, 2.5f).field(500, 1, 0).hit(2.8f, spell).stun(.7f)
-            .look(LkPillar, AnimationSupportRay, 600, .85f, .90f, 1.f, SoundExplosion).t;
+            .thud(spellsound::ElectricThunder).look(LkPillar, AnimationSupportRay, 600, .85f, .90f, 1.f, spellsound::ElectricCast).t;
         t[TkOvercharge] = Make().icon(GBolt, ToneArcane).cost(30000, .10f).boon(6000, FxAttackSpeed, .30f, FxCritChance, .15f)
-            .look(LkBolt, AnimationCastSpell, 600, .80f, .80f, 1.f, SoundCharge2).t;
+            .look(LkBolt, AnimationCastSpell, 600, .80f, .80f, 1.f, spellsound::ElectricCast).t;
         t[TkBallLightning] = Make().icon(GStar, ToneIndigo).cost(18000, .20f).point(13.f, 3.f).field(500, 6, 450).hit(.4f, spell).stun(.1f)
-            .look(LkSpiral, AnimationFireball, 600, .75f, .80f, 1.f, SoundChannel2).t;
+            .look(LkSpiral, AnimationFireball, 600, .75f, .80f, 1.f, spellsound::ElectricCast).t;
         t[TkSparkDash] = Make().icon(GBolt, ToneTeal).cost(12000, .12f).line(14.f, 1.4f).leap(36.f).hit(.9f, spell).stun(.4f)
-            .look(LkTrail, AnimationDashForward, 400, .80f, .90f, 1.f, SoundChannelHit).t;
+            .look(LkTrail, AnimationDashForward, 400, .80f, .90f, 1.f, spellsound::ElectricZap).t;
         // ---- Rogue ----
         t[TkShadowstep] = Make().icon(GFoot, ToneShadow).cost(12000, .10f).leap(34.f).boon(3000, FxBackstab, .50f)
             .look(LkSmoke, AnimationDashForward, 400, .55f, .40f, .85f, SoundRoll).t;
@@ -501,10 +502,10 @@ inline const Technique &technique(int index)
         // Electric: Storm Crown. A crown of lightning over your head lashes the foes around you for 6 s; it ends in
         // a thunderfall.
         t[TkUltStormCrown] = Make().icon(GUltCrown, ToneIndigo).cost(140000, .90f).ult().around().boon(7000, FxRunSpeed, .20f, FxAttackSpeed, .25f)
-            .chain(15.f, 3).field(500, 9, 650, true).hit(.95f, spell).stun(.2f).then(TkUltThunderfall, 200).thud(SoundChannelHit)
-            .look(LkBolt, AnimationCastSpell, 900, .80f, .88f, 1.f, SoundChannel2).t;
+            .chain(15.f, 3).field(500, 9, 650, true).hit(.95f, spell).stun(.2f).then(TkUltThunderfall, 200).thud(spellsound::ElectricZap)
+            .look(LkBolt, AnimationCastSpell, 900, .80f, .88f, 1.f, spellsound::ElectricCast).t;
         t[TkUltThunderfall] = Make().icon(GUltCrown, ToneIndigo).ult().ring(8.f).field(0, 1, 0, true).hit(2.6f, spell).stun(.8f).knock(8.f)
-            .thud(SoundExplosion).look(LkPillar, 0, 0, .82f, .88f, 1.f, -1).t;
+            .thud(spellsound::ElectricThunder).look(LkPillar, 0, 0, .82f, .88f, 1.f, -1).t;
         // Rogue: Death Lotus. Spring up and let a lotus of daggers fall around you; it blooms as you land, and you
         // come down unseen.
         t[TkUltLotus] = Make().icon(GUltLotus, ToneShadow).cost(120000, .80f).ult().buff(BuffCamouflage, 2500, 0.f).leap(4.f).lift(10.f)

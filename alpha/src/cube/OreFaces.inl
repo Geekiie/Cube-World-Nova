@@ -1,9 +1,8 @@
-// Short stepped inclusions on exposed ore, cut by a growing dark fault
-// after each confirmed strike. Rendering uses the ordinary world depth test.
+// Only host-confirmed mining wear cuts a fault into an ore face. The embedded
+// mineral colours already mark untouched ore, even beyond mining distance.
 if(m_player && !m_mapOpen && ore_mining::active(m_world) && m_cubeSprite) {
     const unsigned clock=unsigned(m_world.getClock());
     const auto eye=m_player->sightPosition();
-    ore_mining::surveyFaces(m_world,m_oreSurvey,eye,int(clock));
     struct Face {int x,y,z,kind;float wear,distance;unsigned age;};
     std::vector<Face> ores;
     auto gatherFace=[&](int x,int y,int z,int kind,float done,unsigned age) {
@@ -17,19 +16,11 @@ if(m_player && !m_mapOpen && ore_mining::active(m_world) && m_cubeSprite) {
     for(int by=ay-1;by<=ay+1;++by)for(int bx=ax-1;bx<=ax+1;++bx) {
         auto *zone=bx>=0 && by>=0?m_world.zone(bx,by):nullptr;
         if(!zone)continue;
-        for(const auto &h:zone->m_oreWear)if(clock-h.when<=20000u)
+        for(const auto &h:zone->m_oreWear)if(h.done>0.f && clock-h.when<=20000u)
             gatherFace(h.x,h.y,h.z,h.kind,h.done,clock-h.when);
-    }
-    const auto worn=ores.size();
-    for(const auto &o:m_oreSurvey.seen) {
-        if(std::any_of(ores.begin(),ores.begin()+worn,[&](const Face &f){
-            return f.x==o.x && f.y==o.y && f.z==o.z;
-        }))continue;
-        gatherFace(o.x,o.y,o.z,o.kind,0.f,20001u);
     }
     const auto cap=std::min(ores.size(),size_t(22));
     std::partial_sort(ores.begin(),ores.begin()+cap,ores.end(),[](const Face &a,const Face &b){
-        if((a.wear>0.f)!=(b.wear>0.f))return a.wear>0.f;
         return a.distance<b.distance;
     });
     int budget=48;
@@ -69,7 +60,6 @@ if(m_player && !m_mapOpen && ore_mining::active(m_world) && m_cubeSprite) {
             chip(-.19f,-.035f,.28f,.072f,.042f,bright);
             chip(.085f,.105f,.25f,.072f,.048f,bright);
             chip(.29f,.215f,.12f,.105f,.033f,bright);
-            if(o.wear<=0.f)continue;
             chip(.005f,.045f,.065f,.30f,.057f,crack);
             chip(-.072f,.19f,.21f,.06f,.06f,crack);
             if(o.wear>.28f) {

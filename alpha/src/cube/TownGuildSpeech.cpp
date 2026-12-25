@@ -51,11 +51,10 @@ std::wstring line(const ServerUpdates::ScarPassage &e){
     const int subject=int(e.discoveries&~SurveyQuestion);
     const int specimen=e.layer==Supply ? mineSpecimen(subject) : -1;
     const wchar_t *goods=goodsName(subject);
-    std::wstring amount=std::to_wstring(e.depth),pay=coinWords(coin(e.anchor&0xffffffffll)); // patch 739: coin
+    std::wstring amount=std::to_wstring(int(e.depth)),pay=coinWords(coin(e.anchor&0xffffffffll)); // patch 739: coin
     int words=e.reply-Reply;
     const bool outlying=e.layer==Rescue && (e.discoveries&LostPartyHint);
-    const wchar_t *branch=(e.discoveries&HighShelfHint)?L"upper working":L"watercourse";
-    const wchar_t *pack=(e.discoveries&HighShelfHint)?L"blue pack":L"red pack";
+    const bool linkedFloor=((e.move>>8)&255)!=0;
     // Each town's messenger has their own family and their own way of asking.
     // The relative is fixed per town (the patient and the thanks agree); the
     // wording changes from day to day. Pure function of the posting, so host
@@ -209,9 +208,9 @@ std::wstring line(const ServerUpdates::ScarPassage &e){
                L" post harder work, and pay for it.";
     }
     case Taken:
-        if(find)return std::wstring(L"The masons have opened the annex in ")+where+L". "+find->question;
+        if(find)return std::wstring(linkedFloor?L"Check the instrument near the foot of the stairs in ":L"The masons have opened the annex in ")+where+L". "+find->question;
         if(e.layer==Survey)return std::wstring(L"The masons are opening a survey annex off ")+where+L". Step inside, then bring me word.";
-        if(outlying)return L"Take the "+std::wstring(branch)+L" in "+where+L". Their "+pack+L" was beside the work light.";
+        if(outlying)return L"Follow the marked trail in "+where+L". Drive off the pursuers and speak to the wounded scout.";
         if(e.layer==Rescue)return std::wstring(L"Our scouts were last seen on the far shelf in ")+where+L". Drive the creatures off and speak to either scout.";
         if(e.layer==Delve || e.layer==Remedy)return L"Look for "+requests::lowered(goods?goods:L"the herbs")+L" in "+noticeWhere(e)+L". Bring me "+amount+L".";
         if(e.layer==Cull)return L"Good hunting. Come back here when you've cleared the road.";
@@ -261,7 +260,7 @@ std::wstring line(const ServerUpdates::ScarPassage &e){
         phrase=fill(requests::remedies[turn],{kin,requests::lowered(goods?goods:L"fever herbs"),L"",amount});
         break;
     case Rescue:
-        phrase=outlying?fill(requests::outlying,{where,pack,branch}):fill(requests::rescues[turn&1],{where});
+        phrase=outlying?fill(requests::outlying,{where}):fill(requests::rescues[turn&1],{where});
         break;
     default:return L"The next ledger comes up with the morning bread.";
     }
@@ -580,7 +579,7 @@ std::wstring noticeAsk(const ServerUpdates::ScarPassage &e) {
     if(e.layer!=ScenarioLayer) {
         if(e.layer==Supply && passageSubject(e)==CrewSupper)return std::to_wstring(need)+L" cooked servings";
         if(e.layer==Survey)return L"One reading";
-        if(e.layer==Rescue)return L"Bring both scouts home";
+        if(e.layer==Rescue)return (e.move&(1<<28))?L"Lead both scouts to the camp bench":L"Bring both scouts home";
         return std::to_wstring(need)+L" needed";
     }
     const int id=passageId(e);

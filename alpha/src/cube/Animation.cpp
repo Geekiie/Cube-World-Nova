@@ -323,8 +323,24 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         apply(m_headSprite,'h');apply(m_chestSprite,'b');
         m_hairSprite=nullptr;
     }
-    variant_bodies::dress(*m_creature, *spriteManager, m_headSprite, m_chestSprite, m_handsSprite,
-                          m_feetSprite, m_tailSprite, m_wingsSprite, m_shouldersSprite);
+    const auto &denActor=m_creature->m_entityData;
+    const auto denTag=denActor.questZone[2];
+    const auto denRat=denActor.hostilityType==HostilityEnemy &&
+        (denActor.race==RaceWolf || denActor.race==RaceBiter) &&
+        (town_depths::combatActor(denTag) || (denTag&~255)==town_depths::SummonMark ||
+         denTag==endless_tower::KeeperTag) ? pack_hunt::rat(denActor.name) : pack_hunt::Other;
+    const auto *ratSource=m_headSprite?m_headSprite:m_chestSprite;
+    const auto *ratBody=denRat && ratSource?vigil::art::rodent(ratSource->m_device,denRat):nullptr;
+    const bool denBrute=denActor.hostilityType==HostilityEnemy &&
+        (denActor.race==RaceTroll || denActor.race==RaceGoblinMale) &&
+        denActor.name[0]=='G' && dungeon_bosses::goblinBrute(dungeon_bosses::bodyOf(*m_creature));
+    const auto *bruteBody=denBrute?vigil::art::goblinBrute(spriteManager):nullptr;
+    const bool denUrchin=denActor.hostilityType==HostilityEnemy && denActor.race==RaceGreenSlime &&
+        denActor.name[0]=='S' && dungeon_bosses::bodyOf(*m_creature)==dungeon_bosses::bodyNamed("Spiny Urchin");
+    const auto *urchinBody=denUrchin && ratSource?vigil::art::spinyUrchin(ratSource->m_device):nullptr;
+    if(!ratBody && !denBrute && !urchinBody)
+        variant_bodies::dress(*m_creature, *spriteManager, m_headSprite, m_chestSprite, m_handsSprite,
+                              m_feetSprite, m_tailSprite, m_wingsSprite, m_shouldersSprite);
     // Patch 712: a dungeon beast's hide in its kind's accent (FoeSkin.h), on the parts that are its own body.
     if (m_foeSkin >= 0) {
         const auto &worn = m_creature->m_entityData.equipment;
@@ -334,7 +350,9 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     }
     const auto *vigilBody=vigil::art::dress(m_creature->m_entityData.questZone[2],
         m_creature->m_entityData.speechExpression,m_headSprite?m_headSprite:m_chestSprite,spriteManager);
-    const bool customBody=vigilBody!=nullptr;
+    const bool customBody=vigilBody || ratBody || bruteBody || urchinBody;
+    const bool rodent=ratBody || (vigilBody && vigil::foe(denTag) &&
+        vigil::atelier::castList[vigil::kind(denTag)].form==vigil::atelier::Form::Rat);
     auto seatRig=[&](const auto &body) {
         m_headSprite=body.skull.get();m_hairSprite=nullptr;
         m_chestSprite=body.chest.get();m_handsSprite=body.hands.get();
@@ -344,6 +362,21 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         if(body.right)m_rightWeaponSprite=body.right.get();
         if(body.left)m_leftWeaponSprite=body.left.get();
     };
+    if(denBrute) {
+        if(bruteBody)seatRig(*bruteBody);
+        else {
+            m_headSprite=spriteManager->sprite(SpriteGoblinHeadM03);
+            m_hairSprite=m_shouldersSprite=m_shoulderArmorSprite=nullptr;
+            m_chestSprite=spriteManager->sprite(SpriteBody2Slot0);
+            m_handsSprite=spriteManager->sprite(SpriteGoblinHand);
+            m_feetSprite=spriteManager->sprite(SpriteFoot);
+        }
+        m_leftWeaponSprite=m_rightWeaponSprite=m_neckSprite=nullptr;
+    }
+    if(ratBody || urchinBody) {
+        seatRig(urchinBody?*urchinBody:*ratBody);
+        m_leftWeaponSprite=m_rightWeaponSprite=m_neckSprite=nullptr;
+    }
     if(vigilBody) {
         seatRig(*vigilBody);
         // Boss neck equipment contributes to stats, but its native chain
@@ -356,17 +389,27 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     const field_bodies::Seat *fieldSeat = field_bodies::seat(bodyKind);
 
     // --- The rest pose, from the appearance --- The animation cases change these copies.
-    float headScale = m_creature->m_entityData.appearance.headScale;
-    float chestScale = m_creature->m_entityData.appearance.chestScale;
-    float handsScale = m_creature->m_entityData.appearance.handsScale;
-    float feetScale = m_creature->m_entityData.appearance.feetScale;
+    // Old saves still carry the troll joints. Sample the goblin rig locally
+    // for those too, leaving the synced appearance and hit box untouched.
+    static const auto bruteRig=[]() {
+        Creature::Appearance a;
+        dungeon_bosses::seatBrute(a);
+        return a;
+    }();
+    const auto &joints=denBrute?bruteRig:denActor.appearance;
+    float headScale = joints.headScale;
+    if(bruteBody && m_headSprite)
+        headScale=std::clamp(8.35f/(std::max)(1,m_headSprite->sizeZ()-8),.49f,.91f);
+    float chestScale = urchinBody?.52f:joints.chestScale;
+    float handsScale = joints.handsScale;
+    float feetScale = joints.feetScale;
     float shouldersScale = m_creature->m_entityData.appearance.shoulderModelScale;
     float rightWeaponScale = m_creature->m_entityData.appearance.weaponScale;
     float leftWeaponScale = m_creature->m_entityData.appearance.weaponScale;
     float tailScale = m_creature->m_entityData.appearance.tailScale;
     float shoulderArmorScale = m_creature->m_entityData.appearance.shoulderArmorScale;
-    plasma::Vector<3, float> chestPosition = m_creature->m_entityData.appearance.chestPosition;
-    plasma::Vector<3, float> headPosition = m_creature->m_entityData.appearance.headPosition;
+    plasma::Vector<3, float> chestPosition = joints.chestPosition;
+    plasma::Vector<3, float> headPosition = joints.headPosition;
     if (fieldSeat) {
         chestPosition[2] -= fieldSeat->drop;
         headPosition += plasma::Vector<3, float>(fieldSeat->head[0], fieldSeat->head[1],
@@ -534,23 +577,23 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     plasma::Vector<3, float> leftHandPosition;
     plasma::Vector<3, float> rightHandPosition;
     if (m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped)) {
-        leftHandPosition = plasma::Vector<3, float>(-m_creature->m_entityData.appearance.handsPosition[0],
-                                                    m_creature->m_entityData.appearance.handsPosition[1],
-                                                    m_creature->m_entityData.appearance.handsPosition[2]);
-        rightHandPosition = m_creature->m_entityData.appearance.handsPosition;
+        leftHandPosition = plasma::Vector<3, float>(-joints.handsPosition[0],
+                                                    joints.handsPosition[1],
+                                                    joints.handsPosition[2]);
+        rightHandPosition = joints.handsPosition;
     } else {
-        float reach = m_creature->m_entityData.appearance.handsPosition[0] * m_creature->m_walkAmplitude +
-                      m_creature->m_entityData.appearance.handsPosition[0];
+        float reach = joints.handsPosition[0] * m_creature->m_walkAmplitude +
+                      joints.handsPosition[0];
         float across = -(cosf(armSwing) * reach);
         float along = -(sinf(armSwing) * reach);
         leftHandPosition = plasma::Vector<3, float>(across, along,
-                                                    m_creature->m_entityData.appearance.handsPosition[2] - 4.1f +
+                                                    joints.handsPosition[2] - 4.1f +
                                                         m_creature->m_walkAmplitude * 6.0f);
         rightHandPosition = plasma::Vector<3, float>(-across, -along,
-                                                     m_creature->m_entityData.appearance.handsPosition[2] - 4.1f +
+                                                     joints.handsPosition[2] - 4.1f +
                                                          m_creature->m_walkAmplitude * 6.0f);
-        leftHandPosition[1] = m_creature->m_entityData.appearance.handsPosition[1] + leftHandPosition[1];
-        rightHandPosition[1] = m_creature->m_entityData.appearance.handsPosition[1] + rightHandPosition[1];
+        leftHandPosition[1] = joints.handsPosition[1] + leftHandPosition[1];
+        rightHandPosition[1] = joints.handsPosition[1] + rightHandPosition[1];
     }
     leftHandPosition[1] = 2.1f - m_creature->m_walkAmplitude * 5.0f + leftHandPosition[1];
     rightHandPosition[1] = 2.1f - m_creature->m_walkAmplitude * 5.0f + rightHandPosition[1];
@@ -570,19 +613,19 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     // The shoulders' places, halfway between each hand and the top of the body (drawn with the
     // shoulder model).
     plasma::Vector<3, float> leftShoulderPosition(
-        (m_creature->m_entityData.appearance.handsPosition[0] * -0.3f + leftHandPosition[0]) * 0.5f,
+        (joints.handsPosition[0] * -0.3f + leftHandPosition[0]) * 0.5f,
         (leftHandPosition[1] - 8.0f) * 0.5f,
-        (leftHandPosition[2] + (m_creature->m_entityData.appearance.handsPosition[2] + 12.0f)) * 0.5f);
+        (leftHandPosition[2] + (joints.handsPosition[2] + 12.0f)) * 0.5f);
     leftShoulderPosition[1] *= 0.5f;
     plasma::Vector<3, float> rightShoulderPosition(
-        (m_creature->m_entityData.appearance.handsPosition[0] * 0.3f + rightHandPosition[0]) * 0.5f,
+        (joints.handsPosition[0] * 0.3f + rightHandPosition[0]) * 0.5f,
         (rightHandPosition[1] - 8.0f) * 0.5f,
-        (rightHandPosition[2] + (m_creature->m_entityData.appearance.handsPosition[2] + 12.0f)) * 0.5f);
+        (rightHandPosition[2] + (joints.handsPosition[2] + 12.0f)) * 0.5f);
     rightShoulderPosition[1] *= 0.5;
-    plasma::Vector<3, float> leftFootPosition(-m_creature->m_entityData.appearance.feetPosition[0],
-                                              m_creature->m_entityData.appearance.feetPosition[1],
-                                              m_creature->m_entityData.appearance.feetPosition[2]);
-    plasma::Vector<3, float> rightFootPosition = m_creature->m_entityData.appearance.feetPosition;
+    plasma::Vector<3, float> leftFootPosition(-joints.feetPosition[0],
+                                              joints.feetPosition[1],
+                                              joints.feetPosition[2]);
+    plasma::Vector<3, float> rightFootPosition = joints.feetPosition;
     plasma::Vector<3, float> tailPosition = m_creature->m_entityData.appearance.tailPosition;
     if (fieldSeat) {
         leftFootPosition += plasma::Vector<3, float>(-fieldSeat->foot[0], fieldSeat->foot[1], fieldSeat->foot[2]);
@@ -680,7 +723,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         const bool right = gear.weaponRight.id == WeaponBow || gear.weaponRight.id == WeaponCrossbow;
         const auto &bow = right ? gear.weaponRight : gear.weaponLeft;
         const auto pose = attack_motion::sample(attackMotion, attackClock,
-            m_creature->hasTwoHandedWeapon(), right, bow.id == WeaponCrossbow);
+            m_creature->hasTwoHandedWeapon(), right, bow.id == WeaponCrossbow, chargedMotion ? 0 : m_animation);
         const float w = pose.weight;
         rightHandOffset = (pose.right - rightHandPosition) * w;
         leftHandOffset = (pose.left - leftHandPosition) * w;
@@ -1996,6 +2039,24 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
         break;
     case AnimationFirebolt: // abilities 38, 44, 45, 46, 94, 95 (AnimationFirebolt)
+        if((ability==AbilityWandFirebolt || ability==AbilityWandWaterDrop) &&
+           m_creature->m_entityData.classType==ClassMage && m_skillPoseLength<=0) {
+            const auto spec=m_creature->m_entityData.specialization;
+            const auto pose=attack_motion::wand(m_animationTime,m_creature->anticipationTime(),
+                m_creature->attackDuration(),spec==SpecializationEarth,spec==SpecializationElectric);
+            const auto w=pose.weight;
+            rightHandOffset=(pose.right-rightHandPosition)*w;
+            leftHandOffset=(pose.left-leftHandPosition)*w;
+            rightHandRotation=pose.wrist*w;
+            leftHandRotation=pose.off*w;
+            bodyRotation[2]+=pose.twist*w;
+            bodyRotation[0]+=pose.lean*w;
+            bodyOffset[2]+=pose.dip*w;
+            headRotation[2]-=pose.twist*.55f*w;
+            creatureRotation[1]+=pose.bank*w;
+            blendRate=.085f;
+            break;
+        }
         if (m_animationTime < m_creature->anticipationTime()) {
             bodyRotation[2] = -30.0f;
             rightHandRotation = plasma::Vector<3, float>(0.0f, -45.0f, -60.0f);
@@ -3645,9 +3706,29 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         headRotation[0]+=8.f*(1.f-lift);bodyRotation[0]+=4.f*lift;
         m_rightWeaponSprite=m_leftWeaponSprite=nullptr;
     }
+    if(urchinBody && denActor.stunTime<=0) {
+        const float sway=std::sin(float(m_animationTime%1840)*.0034148f);
+        bodyRotation[2]+=6.f*sway;
+        bodyRotation[0]+=2.f*sway;
+    }
+    if(denBrute && ability==AbilityNone && denActor.stunTime<=0) {
+        // Stand low behind the brass knuckles. The goblin still turns and
+        // strides on the ordinary biped gait and swings from its real wrists.
+        const float brace=1.f-std::clamp(float(m_creature->m_walkAmplitude)*3.f,0.f,1.f);
+        const float breath=std::sin(float(m_animationTime%2060)*.00305f);
+        bodyRotation[0]-=6.f+2.f*brace;
+        bodyRotation[2]-=7.f*brace;
+        rightHandOffset[1]+=1.65f*brace; rightHandOffset[2]+=(1.4f+.18f*breath)*brace;
+        leftHandOffset[1]+=2.7f*brace; leftHandOffset[2]+=(2.f-.16f*breath)*brace;
+        rightHandRotation[2]-=22.f*brace; leftHandRotation[2]+=16.f*brace;
+        headOffset[1]+=.45f; headOffset[2]+=.14f*breath;
+        leftFootPosition[1]+=.62f*brace;
+        rightFootPosition[1]-=.42f*brace;
+    }
     // Host-timed attacks layer their own silhouette over the race's Alpha gait and joint seats.
 #include "FoePoses.inl"
 #include "VigilRosterPoses.inl"
+#include "BurrowGait.inl"
 
     // A signed throw is presentation only. Keep the character's actual
     // ability, aim, collision, cooldown and projectile in their native paths.
@@ -3905,7 +3986,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     float modelScale = m_creature->m_entityData.appearance.size[0] / 11.2f;
     creatureMatrix.scale(modelScale, modelScale, modelScale);
     // The body bobs with the walk (more while sneaking).
-    float strideSize = fabsf(swing) * (flightPose ? 1.f - flight.airborne : 1.f);
+    float strideSize = rodent ? 0.f : fabsf(swing) * (flightPose ? 1.f - flight.airborne : 1.f);
     float bob = strideSize * 4.0f;
     if (m_creature->m_entityData.currentAbility == AbilitySneak)
         bob *= combat_moves::crawling(*m_creature) ? 1.5f : 4.0f; // 2.2.16: a crawl stays low
@@ -4238,7 +4319,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
         // The lower jaw was carved separately. Both pieces use the same
         // head-space origin, and pivot just behind the teeth.
-        if(auto *jaw=vigilBody?vigilBody->lower.get():nullptr) {
+        if(auto *jaw=ratBody?ratBody->lower.get():vigilBody?vigilBody->lower.get():nullptr) {
             auto hinge=m_headMatrix;
             const float cx=.5f*m_headSprite->sizeX(),cy=.5f*m_headSprite->sizeY(),cz=.5f*m_headSprite->sizeZ();
             hinge.translate(cx,cy+1.5f,cz-2.5f);

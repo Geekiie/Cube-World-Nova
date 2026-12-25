@@ -251,7 +251,7 @@ inline int roarOf(const Creature &c, float &pitch)
 {
     float own = pitch;
     const int v = voiceOf(c, own);
-    if (bigBody(c) && (voiceRoars(v) || c.m_entityData.race == RaceDragon))
+    if (v != WolfHowl && bigBody(c) && (voiceRoars(v) || c.m_entityData.race == RaceDragon))
         return SoundLichScream;
     pitch = own;
     return v;
@@ -261,7 +261,7 @@ inline int callOf(const Creature &c, float &pitch)
 {
     float own = pitch;
     const int v = voiceOf(c, own);
-    if (bigBody(c) && (voiceRoars(v) || c.m_entityData.race == RaceDragon)) {
+    if (v != WolfHowl && bigBody(c) && (voiceRoars(v) || c.m_entityData.race == RaceDragon)) {
         pitch = .62f;
         return SoundMonsterGroan;
     }
@@ -410,23 +410,9 @@ inline std::vector<short> goblinShriek()
     }
     return finish(out);
 }
-// A long wolf howl: a rise, a held note with a slow vibrato, a fall.
-inline std::vector<short> wolfHowl()
-{
-    auto out = frames(2.35f);
-    Rng rng; Osc throat; Reso muzzle, mouth; Low breath;
-    for (unsigned i=0;i<out.size();++i) {
-        const float t=at(i);
-        const float pitch=curve(t,{{0.f,168.f},{.13f,210.f},{.46f,336.f},{.89f,378.f},{1.5f,356.f},{1.97f,307.f},{2.35f,201.f}});
-        throat.step(pitch*(1.f+.006f*std::sin(t*16.f)+.004f*std::sin(t*24.f)));
-        const float glottis=std::tanh(2.6f*std::sin(Pi2*throat.ph))+.25f*std::sin(2.f*Pi2*throat.ph);
-        const float air=breath.run(rng.n(),.12f);
-        const float opening=curve(t,{{0.f,980.f},{.43f,860.f},{1.12f,670.f},{2.35f,530.f}});
-        out[i]=env(t,.16f,2.35f,.46f)*(.48f*glottis+.72f*muzzle.run(glottis,opening,175.f)
-            +.31f*mouth.run(glottis,1380.f,250.f)+.12f*air);
-    }
-    return finish(out);
-}
+// Client-side field recording, decoded once in NativeCues.inl.
+std::vector<short> wolfHowl();
+
 // Rapid clicks over a dry buzz.
 inline std::vector<short> insectChitter()
 {

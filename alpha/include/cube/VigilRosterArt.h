@@ -2,6 +2,7 @@
 // Joint-local voxel sculptures. +Y faces forward and +Z is height.
 // Build only the pieces a visible actor needs, once per device and stage.
 #include "cube/VigilRosterSpec.h"
+#include "cube/PackHunt.h"
 #include "cube/Sprite.h"
 #include "cube/SpriteManager.h"
 #include "cube/SpriteIds.h"
@@ -601,6 +602,8 @@ inline Cache &shelf() {static Cache cache;return cache;}
 inline void release(IDirect3DDevice9 *device) {shelf().erase(device);}
 
 #include "cube/VigilPeople.inl"
+#include "cube/BurrowRat.inl"
+#include "cube/GoblinBrute.inl"
 
 inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *sprites) {
     if(!marked(t) || !source)return nullptr;
@@ -611,6 +614,8 @@ inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *spri
     const int phase=k>=FirstRegular && k<FirstSubordinate && k!=43 && k!=62?
                     1:stage>2?3:stage==2?2:1;
     auto *device=source->m_device;
+    if(castList[k].form==Form::Rat)
+        return rodent(device,k==41?8:k==58?9:k==59?10:k==115?11:12);
     auto &model=shelf()[device][k*4+phase];
     if(model.skull)return &model;
     const auto &spec=castList[k];

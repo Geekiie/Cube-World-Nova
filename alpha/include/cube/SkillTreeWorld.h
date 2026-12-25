@@ -17,6 +17,7 @@
 #include "cube/ChargeTravel.h"
 #include "cube/SmokeCover.h"
 #include "cube/SpellSounds.h"
+#include "cube/SpellCraft.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -350,11 +351,12 @@ inline void mendOne(World &w, Creature &healer, Creature &who, float amount, Ser
     }
 }
 // A ward (Alpha's mana shield) worth `share` of the caster's health.
-inline void ward(World &w, Creature &c, float share, int ms, ServerUpdates &out)
+inline void ward(World &w, Creature &c, float share, int ms, ServerUpdates &out, int index)
 {
     if (share <= 0.f) return;
     Creature::Buff buff;
     buff.type = BuffManashield;
+    buff.visualId = static_cast<unsigned short>(tid(index));
     buff.timeRemaining = ms;
     buff.sourceId = c.m_id;
     buff.strength = c.maxHP() * (std::min)(share, .8f);
@@ -441,12 +443,27 @@ inline void attackFx(ServerUpdates &out, const Technique &t, const attack_motion
     }
 }
 
-inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f &aim, float power, ServerUpdates &out)
+#include "cube/ArcaneMissiles.inl"
+
+inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f &aim, float power, ServerUpdates &out,
+                  Creature *contact = nullptr)
 {
     const Technique &t = technique(index);
     Book *b = bookOf(c);
     if (!b || c.m_entityData.hp <= 0.f) return 0;
     const float wider = 1.f + (std::max)(-.5f, techMod(c, index, AbRadius));
+    if(index==TkArcaneMissiles && !contact) {
+        if(&c!=w.m_localPlayer)return 0;
+        World::MissileFlight flight;
+        flight.reach=t.range*wider;
+        flight.leap=8.f*wider;
+        const auto origin=c.sightPosition();
+        auto *target=missiles::pick(w,c,origin,groundAim(c),flight);
+        if(!target)return 0;
+        const int jumps=int(std::lround(t.width+techMod(c,index,AbExtra)));
+        missiles::launch(w,c,origin,*target,power,jumps,flight,out);
+        return 1;
+    }
     const float knock = t.knock + techMod(c, index, AbKnock);
     const int slowMs = t.slowMs + int(techMod(c, index, AbSlow));
     const float stun = (std::min)(1.f, t.stun + techMod(c, index, AbStun));
@@ -508,7 +525,9 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
         }
         ++struck;
     };
-    if (t.flags & TkHit) {
+    if(index==TkArcaneMissiles && contact) {
+        hitOne(contact,1.f,aim);
+    } else if (t.flags & TkHit) {
         switch (t.shape) {
         case ShRing: case ShPoint: case ShSelf: {
             const float radius = (t.shape == ShSelf ? 3.f : t.width) * wider;
@@ -634,7 +653,7 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
         cue(&out, heard, t.hitSound, .92f + roll01() * .12f, ult ? 1.f : .8f);
         if (ult) burst(&out, heard, t.r, t.g, t.b, 18, 1.6f, .16f, 3.f);
     }
-    if(index!=TkCharge || struck)noteCast(*b, index, true, ult && (t.shape == ShLine || t.shape == ShCone) ? centre : me.position, centre, aim, t.range * wider,
+    if(index!=TkArcaneMissiles && (index!=TkCharge || struck))noteCast(*b, index, true, ult && (t.shape == ShLine || t.shape == ShCone) ? centre : me.position, centre, aim, t.range * wider,
              t.width * (t.shape == ShCone ? 1.f : wider));
     return struck;
 }
@@ -728,19 +747,37 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
                 const int when = motion.release + beat * motion.period;
                 if (b->poseMs >= when || b->poseMs + ms < when) continue;
                 const int index=techniqueIndex(b->poseAnimation);
+                auto releaseAim=groundAim(c);
+                auto origin=c.m_entityData.position,landing=origin;
+                // A planted spell already chose its landing and direction
+                // on press. Don't retarget it by turning during the pose.
+                // Sustained attacks and hops explicitly steer in stepFields.
+                for(const auto &field:b->fields) {
+                    if(!field.windup || field.technique!=index || field.pulsesLeft<=0 || field.echo)continue;
+                    if(index!=TkBarrage && index!=TkDragonBreath && !(t.flags&TkHop))
+                        releaseAim={field.ax,field.ay,0.f};
+                    if(!field.follow) {
+                        landing=fromRaw(field.x,field.y,field.z);
+                        if(t.shape==ShLine || t.shape==ShCone)origin=landing;
+                    }
+                    break;
+                }
+                if(index==TkCharge && run.owner==&c)releaseAim={run.x,run.y,0.f};
                 if(!beat && !(t.flags&TkUltimate)) {
-                    if(index!=TkCharge)noteCast(*b,index,false,c.m_entityData.position,areaCentre(w,c,t,groundAim(c),1.f),
-                        groundAim(c),t.range,t.width);
+                    const float stretch=1.f+(std::max)(-.5f,techMod(c,index,AbRadius));
+                    noteCast(*b,index,false,origin,landing,releaseAim,t.range*stretch,
+                        t.width*(t.shape==ShCone?1.f:stretch));
                     if(t.sound>=0)cue(&out,c.m_entityData.position,t.sound,index==TkReave?.70f:index==TkHamstring?.88f:1.f);
                 }
-                attackFx(out, t, motion, c.m_entityData.position, groundAim(c), false, false);
+                attackFx(out, t, motion, origin, releaseAim, false, false);
                 if (t.hitSound < 0 && (beat > 0 || t.sound<0)) {
                     using E = attack_motion::Accent;
                     const int sound = motion.accent == E::Arrow ? SoundSalvo2 :
                                       motion.accent == E::Steel ? SoundSwing :
                                       motion.accent == E::Ember ? SoundFireball :
                                       motion.accent == E::Water ? SoundWatersplash :
-                                      motion.accent == E::Stone ? SoundSlamGround : SoundChannel2;
+                                      motion.accent == E::Stone ? SoundSlamGround :
+                                      motion.accent == E::Spark ? int(spellsound::ElectricZap) : int(SoundChannel2);
                     cue(&out, c.m_entityData.position, sound, 1.f + .07f * (beat % 2), .52f);
                 }
             }
@@ -825,7 +862,18 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
         f.waitMs += t.pulseMs > 0 ? t.pulseMs : 450;
         if (f.pulsesLeft <= 0) f.technique = -1;
         // (strike may queue an echo into this array; the field was updated first.)
-        strike(w, c, index, at, aim, power, out);
+        const int released=strike(w, c, index, at, aim, power, out);
+        if(index==TkArcaneMissiles && !released) {
+            // A party member may finish the last foe during the wind-up.
+            if(!echo && left==t.pulses-1) {
+                const auto ability=tid(index);
+                c.m_entityData.mp=(std::min)(1.f,c.m_entityData.mp+techniqueMana(c,ability));
+                c.m_skillCooldowns[ability]=0;
+                f.pulsesLeft=0;
+                f.technique=-1;
+            }
+            continue;
+        }
         if (index == TkSmokeBomb && !echo && left == 0)
             smoke_cover::release(w, c, int(t.buffMs * (1.f + techMod(c,index,AbDuration))), out);
         if (!echo && !(t.flags & TkUltimate) && fx(c, FxEcho) > 0.f && roll01() < (std::min)(.6f, fx(c, FxEcho)))
@@ -893,6 +941,12 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out,
     const Technique &t = technique(i);
     if(motion && i!=TkCharge && std::none_of(b->fields.begin(),b->fields.end(),
         [](const auto &f){return f.technique<0 || f.pulsesLeft<=0;}))return false;
+    // An empty or obstructed target pool costs neither mana nor cooldown.
+    if(i==TkArcaneMissiles) {
+        World::MissileFlight search;
+        search.reach=t.range*(1.f+(std::max)(-.5f,techMod(c,i,AbRadius)));
+        if(&c!=w.m_localPlayer || !missiles::pick(w,c,c.sightPosition(),groundAim(c),search))return false;
+    }
     const float power = techniquePower(c, i);
     c.m_entityData.mp = (std::max)(0.f, c.m_entityData.mp - mana);
     c.m_skillCooldowns[ability] = techniqueCooldown(c, ability);
@@ -929,7 +983,7 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out,
     }
     // Wards from an upgrade (Unstoppable, Afterimage...) and from a keystone (Iron Resolve, Mountain Heart).
     const float wardShare = techMod(c, i, AbWard) + (std::max)(0.f, fx(c, FxCastWard));
-    if (wardShare > 0.f) ward(w, c, wardShare, 6000, out);
+    if (wardShare > 0.f) ward(w, c, wardShare, 6000, out, i);
     if (t.flags & TkTaunt) {
         for (auto &entry : w.m_creatures) {
             Creature *foe = entry.second;
@@ -973,13 +1027,14 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out,
         else queueThen(*b, t, centre, aim, power);
         if(!motion || ult)noteCast(*b, i, false, at, centre, aim, t.range * wider, t.width);
     } else {
-        noteCast(*b, i, false, at, at, aim, 0.f, 0.f);
+        if (!motion || (t.flags & TkUltimate)) noteCast(*b, i, false, at, at, aim, 0.f, 0.f);
     }
     // Patch 730: a buff goes on after the strikes (Smoke Bomb's camouflage, put on first, hid the caster from
     // the very foes its cloud was to catch, so they were never struck or slowed).
     if ((t.flags & TkBuff) && t.buffType && i!=TkSmokeBomb) {
         Creature::Buff buff;
         buff.type = t.buffType;
+        if (t.buffType == BuffManashield) buff.visualId = static_cast<unsigned short>(tid(i));
         buff.timeRemaining = int(float(t.buffMs) * (1.f + techMod(c, i, AbDuration)));
         buff.sourceId = c.m_id;
         buff.strength = t.buffType == BuffManashield ? c.maxHP() * t.buffStrength * power : t.buffStrength;

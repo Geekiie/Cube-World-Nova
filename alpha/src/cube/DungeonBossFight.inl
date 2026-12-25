@@ -241,9 +241,12 @@ inline int liveSummons(World &w, const Creature &c)
 inline void summon(World &w, Creature &c, Creature &t, const Boss &b, const Move &mv, const Pos *spots, int count,
                    ServerUpdates *out)
 {
-    // the roster index is relative to the boss's own biome
-    const dungeon_bosses::Body *body = nullptr;
-    for (const auto &bi : dungeon_bosses::biomes) {
+    // The king calls his court even as an Endless Tower guest. Use the
+    // rat's roster identity and its replicated name, never the wolf rig's
+    // race as an identity. Other summons use their biome's relative slot.
+    const bool court=pack_hunt::rat(b.body.foe.name)==pack_hunt::King;
+    const dungeon_bosses::Body *body=court?dungeon_bosses::bodyNamed("Warren Rat"):nullptr;
+    if (!court) for (const auto &bi : dungeon_bosses::biomes) {
         if (&b >= &dungeon_bosses::bosses[bi.bossFirst] && &b < &dungeon_bosses::bosses[bi.bossFirst] + 5) {
             body = &dungeon_bosses::foes[bi.foeFirst + (std::min)(int(mv.arg), bi.foeCount - 1)];
             break;
@@ -261,7 +264,7 @@ inline void summon(World &w, Creature &c, Creature &t, const Boss &b, const Move
         Creature *bit = new Creature(id);
         auto &d = bit->m_entityData;
         d.hostilityType = HostilityEnemy;
-        d.race = body->foe.race;
+        d.race = dungeon_bosses::spawnRace(*body);
         d.level = (std::max)(1, int(e.level) - 2);
         fillAppearance(d.race, d.appearance, nullptr);
         dungeon_bosses::shape(*body, d.appearance, &d.equipment);
@@ -447,7 +450,8 @@ inline int start(World &w, Creature &c, Creature &t, Mind &m, Fight &f, int k, c
                        1.4f, 0.f, 0.f, 0.f, b.colour[0] / 255.f, b.colour[1] / 255.f, b.colour[2] / 255.f,
                        tell::clarity(c), stuffOf(b, dungeon_bosses::Summon), tell::SurfaceOnly);
         float pitch = 1.f;
-        cue(out, e.position, cries::callOf(c, pitch), pitch, 1.f);
+        const int voice=cries::callOf(c,pitch);
+        if(voice!=cries::WolfHowl || pack_hunt::call(w,c,t,out))cue(out,e.position,voice,pitch,1.f);
         busy = f.windup + 400;
         pose(c, true);
         break;
@@ -498,7 +502,8 @@ inline int start(World &w, Creature &c, Creature &t, Mind &m, Fight &f, int k, c
         motes(out, head(c), b.colour[0] / 255.f, b.colour[1] / 255.f, b.colour[2] / 255.f, 4, .15f, .62f, 1.f);
         {
             float pitch = 1.f;
-            cue(out, e.position, cries::roarOf(c, pitch), pitch, 1.f);
+            const int voice=cries::roarOf(c,pitch);
+            if(voice!=cries::WolfHowl || pack_hunt::call(w,c,t,out))cue(out,e.position,voice,pitch,1.f);
         }
         pose(c, true);
         busy = f.windup + 800;
@@ -525,7 +530,8 @@ inline int start(World &w, Creature &c, Creature &t, Mind &m, Fight &f, int k, c
             mark(w, c, b, mv.kind, tell::Circle, around(onT, 3.f + unit(m) * 7.f, unit(m) * 6.2831853f), mv.radius, 0.f, 0.f,
                  mv.tell + i * 150, false, pw, 700, false, SoundSlamGround, 1.3f, out, 3.f, 2.f);
         float pitch = 1.f;
-        cue(out, e.position, cries::roarOf(c, pitch), pitch, .9f);
+        const int voice=cries::roarOf(c,pitch);
+        if(voice!=cries::WolfHowl || pack_hunt::call(w,c,t,out))cue(out,e.position,voice,pitch,.9f);
         busy = 900;
         break;
     }
@@ -755,13 +761,14 @@ inline void turn(World &w, Creature &c, Creature &t, Mind &m, Fight &f, ServerUp
     auto &e = c.m_entityData;
     ++f.phase;
     float pitch = 1.f;
-    cue(out, e.position, cries::roarOf(c, pitch), pitch, 1.f);
+    const int voice=cries::roarOf(c,pitch);
+    if(voice!=cries::WolfHowl || pack_hunt::call(w,c,t,out))cue(out,e.position,voice,pitch,1.f);
     motes(out, head(c), f.boss->colour[0] / 255.f, f.boss->colour[1] / 255.f, f.boss->colour[2] / 255.f, 6, .16f,
           2.f, 1.6f);
     tell::bodyMotion(out,c,tell::Cry,420,.85f);
     rally(w, c, t);
     if (f.phase >= 2)
-        enrage(c, m, out);
+        enrage(w, c, t, m, out);
     // its new moves are ready; a quarter-health turn opens with one of them at once
     for (int i = 0; i < f.boss->moveCount; ++i)
         if (f.boss->moves[i].phase == f.phase)

@@ -17,8 +17,7 @@
 // - Ranged and spell chains keep Alpha's abilities (their projectile code is untouched) and start
 //   later steps part-way into the draw or the windup (as Alpha's instant-fire buff does), each with a
 //   damage factor that keeps the damage per second close to Alpha's.
-// - Branches: an attack within 380 ms of a dash (forward lunge, side sweep, back-step counter /
-//   strafing and back-step shots / point-blank kick), after a roll (rising strike), in the air (aerial
+// - Branches: an attack within 380 ms of a dash, after a roll (rising strike), in the air (aerial
 //   strike, then a slam), after a landed parry (riposte), out of a shield block or after blocking a
 //   hit (shield bash), and the right button's skill straight out of a chain (a stronger follow-up).
 // - Class flavour: rogue backstab (from behind or out of sneaking) and flurries; warrior cleaves and
@@ -320,8 +319,7 @@ inline int pose(const Creature::EntityData &d)
         return AnimationNone;
     const int kind = familyOf(d, d.classType == ClassMage);
     switch (move->id) {
-    // 2.2.17: the dash attacks forward and to a side take the directional strings' own motions
-    // (ComboPoses.inl reads the move), so a dash left sweeps left exactly as the left string does.
+    // Keep pose mappings for existing move ids.
     case DashLunge:
     case SweepLeft:
     case SweepRight:
@@ -630,35 +628,9 @@ inline unsigned char meleeStep(int family, int step, int job, bool held)
     }
     }
 }
-// 2.2.16 directional strings (the player: "different attack combos for each weapon depending on what
-// direction you hold on the keyboard"): the movement key held when the button is pressed picks the
-// string the step is taken from (0 none: the weapon's own chain, meleeStep; 1 forward; 2 back;
-// 3 left; 4 right). The step count is shared, so changing direction mid-chain carries on at the same
-// step of the other string; the last step is that string's finisher (2.2.17: always the string's own;
-// holding the launcher jumps after its foe instead).
-enum Direction { DirNone = 0, DirForward = 1, DirBack = 2, DirLeft = 3, DirRight = 4 };
-// 2.2.18 transition strings (the player: "holding the direction just feels like I'm swinging that way over
-// and over, it doesn't feel fluid. Each attack is supposed to flow into the next one regardless of where
-// I am in the string ... This should be true for all weapons of all classes"). 2.2.17 had one fixed
-// string per direction (A B A B finisher), each step blind to the one before. Now the strike of a step
-// depends on the weapon class, the step, the direction held now, and the previous step's direction and
-// strike:
-// - Guards. Every strike ends with the weapon in a guard (endGuard), and every strike starts from one.
-//   The pose (ComboPoses.inl) starts the windup where the last strike actually left the hands, so the
-//   swing continues from that pose.
-// - The direction held is the same as the previous step's (or it is the string's opener): the class's
-//   own held string for that direction (heldStep), authored step by step so a direction held through a
-//   string never repeats a swing, each strike starting where the one before ended.
-// - The direction changed: the strike that flows from the guard the last one ended in, that way
-//   (flowStep). After a left sweep (the blade out at the left) a back attack rises from the left low
-//   guard to high on the right; after a forward chop (the blade low in the centre) it rises straight up
-//   the middle; after a thrust it drops and rises; no key after a sweep is the return sweep.
-// - The last step is the finisher (finisherStep): back ends in the launcher only when back was held the
-//   step before too (the player: "When I said I wanted holding back to knock enemies up, I didn't mean like
-//   every attack should do that"); otherwise a rising crescent that throws the foe away. Forward, the
-//   class's heavy finish; left / right, the turning sweeps; none, the class's own finisher.
-// The full tables (5 directions x the previous step's 5 directions x the steps, for every class) are in
-// notes2218\combat-player.md.
+constexpr int DirNone = 0; // retained for older callers
+// Guards mark where a strike leaves the weapon, allowing its successor to
+// blend from that pose without reading the character's movement vector.
 enum Guard {
     GuardRest, // low and to the right, the ready stance
     GuardMR,   // out at the right, level (a sweep to the right ends here)
@@ -685,7 +657,6 @@ inline int mirrorGuard(int g)
     }
 }
 inline bool leftGuard(int g) { return g == GuardML || g == GuardHL || g == GuardLL; }
-inline int mirrorDir(int dir) { return dir == DirLeft ? DirRight : dir == DirRight ? DirLeft : dir; }
 inline unsigned char mirrorMove(int move)
 {
     switch (move) {
@@ -731,185 +702,58 @@ inline int stringLength(int style)
     default: return 4;
     }
 }
-// A class's held string: [direction][step] for the steps before the finisher (0 none, 1 forward, 2 back,
-// 3 left, 4 right). Each strike starts near where the one before ends, and no two steps in a row repeat.
-inline unsigned char heldStep(int style, int dir, int step)
+// Natural steps. Where a dash already supplied the opening stroke the weapon
+// returns from its actual last guard. A held click changes only the finish.
+inline unsigned char heldStep(int style, int step)
 {
-    typedef unsigned char U;
-    static const U fists[5][3] = {
-        {FwdThrust, ArcRight, ArcLeft},          // jab, the other hand's hook, a hook
-        {FwdThrust, FallDiagRight, FwdChop},     // jab, the other hand's overhand, a hammer fist
-        {RiseDiagLeft, RiseDiagRight, RiseCut},  // rising hook, the other hand's, an uppercut
-        {ArcLeft, ArcLeftLow, FallDiagLeft},     // hook, body hook, overhand, travelling left
-        {ArcRight, ArcRightLow, FallDiagRight}};
-    static const U oneHand[5][3] = {
-        {ArcLeft, ArcRight, FallDiagLeft},       // forehand, backhand, falling cut
-        {FwdThrust, FwdChop, FallDiagLeft},      // thrust, overhead chop, falling diagonal
-        {RiseDiagLeft, RiseDiagRight, RiseCut},  // rising left, rising right, straight up
-        {ArcLeft, FallDiagLeft, ArcLeftLow},     // sweep, wheel over into a falling cut, low sweep
-        {ArcRight, FallDiagRight, ArcRightLow}};
-    static const U shield[5][3] = {
-        {ArcLeft, ArcRight, ShieldChain},        // two cuts and a shield punch
-        {FwdThrust, ShieldChain, FwdThrust},     // stab, shield punch, stab
-        {RiseDiagLeft, ShieldChain, RiseCut},
-        {ArcLeft, FallDiagLeft, ArcLeftLow},
-        {ArcRight, ShieldChain, ArcRightLow}};
-    static const U dagger[5][4] = {
-        {ArcLeft, ArcRight, FwdThrust, FallDiagLeft},
-        {FwdThrust, FallDiagRight, FwdThrust, FwdChop},          // stab, slash, stab, a stab straight down
-        {RiseDiagLeft, RiseDiagRight, RiseCut, RiseDiagLeft},
-        {ArcLeft, FallDiagLeft, ArcLeftLow, RiseDiagLeft},
-        {ArcRight, FallDiagRight, ArcRightLow, RiseDiagRight}};
-    // 2.2.222 (the player: "The long sword is supposed to be like a katana, but now the attack string just looks
-    // like I'm swinging an axe"): the katana's string is Alpha's longsword rhythm (its sweeps from the
-    // right and the left, never overhead): a level draw cut across, a rising diagonal back the other way,
-    // then the falling diagonal down across, each starting where the one before ended.
-    static const U longsword[5][3] = {
-        {ArcLeft, RiseDiagRight, FallDiagLeft},   // draw cut, rising reverse cut, falling cut
-        {FwdThrust, FallDiagLeft, FwdChop},
-        {RiseDiagLeft, RiseCut, RiseDiagRight},
-        {ArcLeft, FallDiagLeft, RiseDiagLeft},
-        {ArcRight, FallDiagRight, RiseDiagRight}};
-    // The neutral rows feed naturalStep. Each second strike sets up its weapon's finishing guard.
-    // The greatsword uses greatStep.
-    static const U greataxe[5][2] = {
-        {FallDiagLeft, ArcRightLow},               // bury the edge, hook it back across the knees
-        {FwdChop, FallDiagLeft},
-        {RiseDiagLeft, RiseDiagRight},
-        {FallDiagLeft, ArcLeft},
-        {FallDiagRight, ArcRight}};
-    static const U greatmace[5][2] = {
-        {RiseDiagLeft, ArcRight},                  // lift the head, carry it across at shoulder height
-        {FwdChop, FallDiagRight},
-        {RiseCut, RiseDiagLeft},
-        {ArcLeft, ArcLeftLow},
-        {ArcRight, ArcRightLow}};
-    const int d = dir < DirNone || dir > DirRight ? DirNone : dir;
+    static const unsigned char fists[] = {FwdThrust, ArcRight, ArcLeft};
+    static const unsigned char oneHand[] = {ArcLeft, ArcRight, FallDiagLeft};
+    static const unsigned char shield[] = {ArcLeft, ArcRight, ShieldChain};
+    static const unsigned char dagger[] = {ArcLeft, ArcRight, FwdThrust, FallDiagLeft};
+    static const unsigned char longsword[] = {ArcLeft, RiseDiagRight, FallDiagLeft};
+    static const unsigned char greataxe[] = {FallDiagLeft, ArcRightLow};
+    static const unsigned char greatmace[] = {RiseDiagLeft, ArcRight};
     const int n = stringLength(style) - 1;
     const int k = step < 0 ? 0 : step >= n ? n - 1 : step;
     switch (style) {
-    case StyleFists: return fists[d][k];
-    case StyleShield: return shield[d][k];
-    case StyleDagger: return dagger[d][k];
-    case StyleLongsword: return longsword[d][k];
-    case StyleGreataxe: return greataxe[d][k];
-    case StyleGreatmace: return greatmace[d][k];
-    default: return oneHand[d][k];
+    case StyleFists: return fists[k];
+    case StyleShield: return shield[k];
+    case StyleDagger: return dagger[k];
+    case StyleLongsword: return longsword[k];
+    case StyleGreataxe: return greataxe[k];
+    case StyleGreatmace: return greatmace[k];
+    default: return oneHand[k];
     }
 }
-// The strike that flows from a guard the way the key now held points: the general table, written for
-// the guards on the right and the middle (a guard on the left is the mirror), then each class's own
-// grammar (an axe or mace never thrusts, a dagger stabs, a longsword cuts its diagonals, fists cross).
-inline unsigned char flowStep(int style, int dir, int guard)
+inline unsigned char flowStep(int style, int guard)
 {
     if (leftGuard(guard))
-        return mirrorMove(flowStep(style, mirrorDir(dir), mirrorGuard(guard)));
-    typedef unsigned char U;
-    // [guard: Rest MR HR HC LR LC FX][direction: none forward back left right]
-    static const int order[GuardCount] = {0, 1, -1, 2, -1, 3, 4, -1, 5, 6};
-    static const U base[7][5] = {
-        // Rest: the opener of a direction.
-        {ArcLeft, FwdThrust, RiseDiagLeft, ArcLeft, ArcRight},
-        // MR (a sweep to the right just ended there): none returns forehand; back drops low and rises
-        // across; right keeps going: the blade wheels over the head into a falling cut to the right.
-        {ArcLeft, FwdThrust, RiseDiagLeft, ArcLeft, FallDiagRight},
-        // HR (high on the right): down across, or straight down; back drops down the right side first.
-        {FallDiagLeft, FwdChop, RiseDiagLeft, FallDiagLeft, FallDiagRight},
-        // HC (overhead, after a rising cut): the chop comes down; back falls away to the right and rises.
-        {FwdChop, FwdChop, RiseDiagLeft, FallDiagLeft, FallDiagRight},
-        // LR (low on the right, after a cut down to the right): it rises across, or stabs up, or reaps low.
-        {RiseDiagLeft, FwdThrust, RiseDiagLeft, ArcLeftLow, ArcRightLow},
-        // LC (low in front, after a chop): rises straight up the middle, or stabs from low.
-        {RiseCut, FwdThrust, RiseCut, ArcLeftLow, ArcRightLow},
-        // FX (straight out, after a thrust): drawn back to a side and swept, or raised and chopped.
-        {ArcLeft, FwdChop, RiseCut, ArcLeft, ArcRight}};
-    const int d = dir < DirNone || dir > DirRight ? DirNone : dir;
-    const int g = order[guard < 0 || guard >= GuardCount ? GuardRest : guard];
-    U move = base[g < 0 ? 0 : g][d];
-    const bool high = guard == GuardHR || guard == GuardHC, low = guard == GuardLR || guard == GuardLC;
-    switch (style) {
-    case StyleGreataxe:
-        // An axe cuts: forward is a falling diagonal from the right shoulder, or the chop from high or low.
-        if (move == FwdThrust)
-            move = low ? FwdChop : FallDiagLeft;
-        break;
-    case StyleGreatmace:
-        if (move == FwdThrust)
-            move = FwdChop; // a mace smashes down
-        break;
-    case StyleDagger:
-        // Daggers stab ahead from anywhere; out of a stab, a stab straight down.
-        if (d == DirForward)
-            move = guard == GuardFX ? FwdChop : FwdThrust;
-        break;
-    case StyleFists:
-        // After a jab the other hand crosses over; from high, a hammer fist.
-        if (d == DirForward && guard == GuardFX)
-            move = FallDiagRight;
-        else if (d == DirForward && high)
-            move = FwdChop;
-        break;
-    case StyleLongsword:
-        // A longsword's forward from high is the diagonal cut down across.
-        if (d == DirForward && guard == GuardHR)
-            move = FallDiagLeft;
-        break;
-    case StyleShield:
-        // No key from out at the right: the shield punches while the sword recovers.
-        if (d == DirNone && guard == GuardMR)
-            move = ShieldChain;
-        break;
-    default:
-        break;
+        return mirrorMove(flowStep(style, mirrorGuard(guard)));
+    switch (guard) {
+    case GuardMR: return style == StyleShield ? ShieldChain : ArcLeft;
+    case GuardHR: return FallDiagLeft;
+    case GuardHC: return FwdChop;
+    case GuardLR: return RiseDiagLeft;
+    case GuardLC: return RiseCut;
+    default: return ArcLeft;
     }
-    return move;
 }
-// The finisher of a string: by the class, the direction held now, the previous step's direction (back
-// held the step before: the launcher), and where the last strike left the weapon.
-inline unsigned char finisherStep(int style, int dir, int prevDir, int guard, int job, bool held)
+inline unsigned char finisherStep(int style, int guard, int job, bool held)
 {
-    switch (dir) {
-    case DirBack:
-        if (prevDir == DirBack)
-            return Launcher;
-        return leftGuard(guard) ? CrescentRight : CrescentLeft;
-    case DirForward:
-        switch (style) {
-        case StyleShield: return ShieldRush;
-        case StyleDagger: return Eviscerate;
-        case StyleLongsword: return HeavyChop;
-        default: return FwdSlam;
-        }
-    case DirLeft: return SpinLeft;
-    case DirRight: return SpinRight;
-    default: {
-        // No key: the class's own finish (2.2.15's flavour). A held press, a turning sweep the way the
-        // last strike was going.
-        const unsigned char spin = leftGuard(guard) ? SpinRight : SpinLeft;
-        switch (style) {
-        case StyleFists: return held ? HeavyChop : SpinKick;
-        case StyleDagger: return held ? Eviscerate : DaggerFlurry;
-        case StyleLongsword: return held ? Sunder : spin; // a spinning cut (held: the lunging flash)
-        case StyleShield: return held ? spin : HeavyChop;
-        case StyleGreatmace: return held ? spin : FwdSlam;
-        case StyleGreataxe: return held ? HeavyChop : spin;
-        default:
-            if (job == ClassRogue)
-                return held ? HeavyChop : BladeFlurry;
-            return held ? spin : HeavyChop;
-        }
+    const unsigned char spin = leftGuard(guard) ? SpinRight : SpinLeft;
+    switch (style) {
+    case StyleFists: return held ? HeavyChop : SpinKick;
+    case StyleDagger: return held ? Eviscerate : DaggerFlurry;
+    case StyleLongsword: return held ? Sunder : spin; // a spinning cut (held: the lunging flash)
+    case StyleShield: return held ? spin : HeavyChop;
+    case StyleGreatmace: return held ? spin : FwdSlam;
+    case StyleGreataxe: return held ? HeavyChop : spin;
+    default:
+        if (job == ClassRogue)
+            return held ? HeavyChop : BladeFlurry;
+        return held ? spin : HeavyChop;
     }
-    }
-    return HeavyChop;
 }
-// 2.2.222: transitionStep (2.2.17-19's held-direction transitions, unused since 2.2.20) is removed.
-// 2.2.20 (the player: "I take back what I said about the left right forward and back swings for weapons. It just
-// doesn't feel natural. Lets remove the combo attack directional stuff. But I still want aerial attacks
-// to be different"): one natural flowing string per weapon class. The key held no longer reaches a ground
-// melee step: the step is the class's own string (heldStep's none row; each strike starts where the one
-// before left the weapon, as 2.2.18 authored them), and its finisher the class's own (finisherStep with
-// no key: a tapped or a held finish, never the launcher). The weapon's tempo and weight (Heft) and the
-// pose continuity (ComboPoses.inl starts each windup where the last strike ended) are unchanged.
 //   fists      jab, cross, hook -> spinning kick (held: hammer fist)
 //   one-handed forehand, backhand, falling cut -> heavy chop (held: turning sweep; rogue: flurry / chop)
 //   shield     forehand, backhand, shield punch -> heavy chop (held: turning sweep)
@@ -924,10 +768,10 @@ inline unsigned char naturalStep(int style, int step, int prevMove, int job, boo
 {
     const int guard = prevMove ? endGuard(prevMove) : GuardRest;
     if (step >= stringLength(style) - 1)
-        return finisherStep(style, DirNone, DirNone, guard, job, held);
-    unsigned char move = heldStep(style, DirNone, step);
+        return finisherStep(style, guard, job, held);
+    unsigned char move = heldStep(style, step);
     if (move == prevMove)
-        move = flowStep(style, DirNone, guard); // never the same swing twice in a row
+        move = flowStep(style, guard); // never the same swing twice in a row
     if (move == prevMove)
         move = mirrorMove(move);
     return move;
@@ -978,7 +822,8 @@ enum SpellKind {
     SpellSpike = 10,   // an earth spike bursting from the ground where it stands, after a delay (jumps x 70 ms)
     SpellStrike = 11,  // a bolt of lightning or a rock falling from the sky, bursting where it lands
     SpellBall = 12,    // ball lightning: a slow orb that zaps every foe near it as it flies
-    SpellKindLast = 12
+    SpellArcane = 13,  // a talent missile. Its owner steers and resolves each leap.
+    SpellKindLast = 13
 };
 inline Step rangedStep(int family, int step, bool water, bool closeFoe)
 {
@@ -1021,42 +866,6 @@ inline Step rangedStep(int family, int step, bool water, bool closeFoe)
     return s;
 }
 
-// 2.2.16: the held direction shapes a ranged or spell chain: forward keeps every shot at full draw
-// (and full damage), sideways makes a strafing rhythm of quick shots, back opens with the close burst
-// when a foe is near (casters) or keeps the weapon's own rhythm.
-inline Step directionalShot(int family, int dir, int step, bool water, bool closeFoe)
-{
-    Step s = rangedStep(family, step, water, closeFoe);
-    const bool caster = spell(family);
-    switch (dir) {
-    case DirForward:
-        if (caster)
-            s = rangedStep(family, family == Staff ? 1 : (step % 2), water, false); // bolts only
-        else
-            s.skip = 0.f, s.scale = 1.f;
-        break;
-    case DirLeft:
-    case DirRight:
-        if (caster) {
-            if (!s.burst)
-                s.skip = (std::max)(s.skip, 0.3f), s.scale = (std::min)(s.scale, 0.85f);
-        } else {
-            s.skip = step % 3 == 0 ? 0.35f : 0.5f;
-            s.scale = step % 3 == 0 ? 0.8f : 0.7f;
-        }
-        break;
-    case DirBack:
-        if (caster && closeFoe && step == 0) {
-            const Step burst = rangedStep(family, family == Wand ? 2 : family == Bracelet ? 3 : 0, water, true);
-            if (burst.burst || family == Staff)
-                s = burst;
-        }
-        break;
-    default:
-        break;
-    }
-    return s;
-}
 // 2.2.19 (the player: "I want the ranged stuff to have like unique tempos for their combos. Currently shooting blasts
 // and firing arrows is just a consistent left right left right left right or fire fire fire in a constant
 // rhythm. It doesnt feel like combat. Lets leave the major combo stuff to just melee type weapons"; and of the
@@ -1067,9 +876,6 @@ inline Step directionalShot(int family, int dir, int step, bool water, bool clos
 // heaves, electric stutters and discharges). A beat names its hand or weapon role, how far into the windup it
 // starts (skip), its damage factor, its spell kind, the pause after its cast before the next beat (gap) and a
 // charge (extra windup); a close alternative (the ring blast, the staff's tornado) replaces it with a foe near.
-// The bangles' forward and back attacks are Alpha's own bolts again (the spread and the short beam are gone).
-// Damage per second stays near Alpha's: bangles 1.6-1.9 a second (Alpha's alternation 2.0, plus the bolts'
-// small bursts), wands 1.2-1.5, staves 1.6-1.7, bows 1.7, crossbows 1.5.
 enum BeatRole : unsigned char { RoleRight = 1, RoleLeft, RoleHand, RoleWand, RoleSwirl, RoleShot, RoleThrow };
 struct Beat {
     unsigned char role;
@@ -1105,18 +911,21 @@ inline const Beat *beats(int family, int element, int &count)
         {R, 0.f, .72f, SpellBolt, 175, 0}, {L, 0.f, .72f, SpellBolt, 225, 0},
         {R, 0.f, .72f, SpellBolt, 200, 0},
         {W, .20f, 1.3f, SpellChain, 380, 80, R, .35f, 1.0f, SpellRing}};
-    // ---- wands: a precise caster's instrument
-    static const B fireWand[] = { // crack ... crack-crack ... the charged burst
-        {W, 0.f, 1.0f, SpellPrecise, 260, 0}, {W, .55f, .55f, SpellBolt, 50, 0}, {W, .60f, .55f, SpellBolt, 320, 0},
-        {W, 0.f, 1.7f, SpellBurst, 380, 220}};
-    static const B waterWand[] = { // drip ... drip . drip ... the chain wave
-        {W, .30f, .70f, SpellBolt, 140, 0}, {W, .50f, .60f, SpellBolt, 300, 0}, {W, .30f, .70f, SpellBolt, 140, 0},
-        {W, .20f, .85f, SpellChain, 420, 0}};
-    static const B earthWand[] = { // a shard, a long breath, a shard and the quake
-        {W, 0.f, 1.1f, SpellPrecise, 360, 0}, {W, .10f, 1.1f, SpellPrecise, 120, 0}, {W, 0.f, 2.0f, SpellBurst, 520, 320}};
-    static const B electricWand[] = { // tk-tk-tk ... ZAP-ZAP
-        {W, .60f, .45f, SpellBolt, 40, 0},  {W, .65f, .45f, SpellBolt, 40, 0}, {W, .65f, .45f, SpellBolt, 260, 0},
-        {W, .20f, .80f, SpellChain, 90, 0}, {W, .45f, .80f, SpellChain, 380, 0}};
+    // Wands give every release its full 500 ms anticipation. Three (earth: two)
+    // steady intervals set up an accent and a longer breath, all scaled by haste.
+    // The accent is a projectile change, with no local-only extra windup on peers.
+    static const B fireWand[] = {
+        {W, 0.f, .88f, SpellPrecise, 200, 0}, {W, 0.f, .83f, SpellBolt, 200, 0},
+        {W, 0.f, .83f, SpellBolt, 200, 0}, {W, 0.f, 1.48f, SpellBurst, 375, 0}};
+    static const B waterWand[] = {
+        {W, 0.f, .77f, SpellBolt, 150, 0}, {W, 0.f, .77f, SpellBolt, 150, 0},
+        {W, 0.f, .77f, SpellBolt, 150, 0}, {W, 0.f, 1.04f, SpellChain, 310, 0}};
+    static const B earthWand[] = {
+        {W, 0.f, 1.03f, SpellPrecise, 300, 0}, {W, 0.f, 1.03f, SpellPrecise, 300, 0},
+        {W, 0.f, 1.70f, SpellBurst, 500, 0}};
+    static const B electricWand[] = {
+        {W, 0.f, .66f, SpellBolt, 160, 0}, {W, 0.f, .66f, SpellBolt, 160, 0},
+        {W, 0.f, .66f, SpellBolt, 160, 0}, {W, 0.f, .90f, SpellChain, 380, 0}};
     // ---- staves: heavy orbs, the tornado up close, the lobbed eruption
     static const B fireStaff[] = {
         {W, .10f, 1.4f, SpellOrb, 240, 0}, {W, .35f, 1.2f, SpellOrb, 460, 0},
@@ -1185,14 +994,8 @@ inline Step beatStep(const Beat &b, bool water, bool closeFoe, int step)
     s.charge = b.charge;
     return s;
 }
-// A ranged or spell step by weapon, element and the key held (the beat of the bar at `step`).
-// - no key, and left / right (stepping aside as it looses): the bar's beat;
-// - forward: aimed shots, a full draw and then a charged one (casters: precise bolts or orbs; the bangles:
-//   Alpha's own alternating bolts);
-// - back: a disengaging shot while stepping back (the wand's chain, the staff's tornado up close or its
-//   eruption; the bangles: Alpha's bolts).
-// Bows, crossbows and boomerangs: Alpha's plain shot every time, at a constant tempo.
-inline Step tempoBeat(int family, int element, int dir, int step, bool closeFoe)
+// Weapon, school and beat choose the shot. Movement never substitutes another spell.
+inline Step tempoBeat(int family, int element, int, int step, bool closeFoe)
 {
     const bool water = element == ElementWater;
     const bool caster = spell(family);
@@ -1201,30 +1004,6 @@ inline Step tempoBeat(int family, int element, int dir, int step, bool closeFoe)
         light.gap=420;
         return light;
     }
-    if (dir == DirForward || dir == DirBack) {
-        if (family == Bracelet) // Alpha's bangles: right, left, right ... at Alpha's own pace
-            return Step{roleAbility(RoleHand, water, step), 0.f, 1.f, false, SpellNone, 0};
-        if (family == Wand) {
-            if (dir == DirBack) { Step s{roleAbility(RoleWand, water, 0), .25f, .7f, false, SpellChain, 0}; s.gap = 220; return s; }
-            Step s{roleAbility(RoleWand, water, 0), 0.f, step % 2 ? 1.35f : 1.05f, false, SpellPrecise, 0};
-            s.gap = step % 2 ? 300 : 240;
-            s.charge = step % 2 ? 160 : 0;
-            return s;
-        }
-        if (family == Staff) {
-            if (dir == DirBack) {
-                if (closeFoe) return Step{roleAbility(RoleSwirl, water, 0), .25f, 1.f, true};
-                Step s{roleAbility(RoleWand, water, 0), .1f, 1.6f, false, SpellEruption, 0};
-                s.gap = 420;
-                return s;
-            }
-            Step s{roleAbility(RoleWand, water, 0), 0.f, 1.4f, false, SpellOrb, 0};
-            s.gap = 300;
-            return s;
-        }
-    }
-    // Polish: bows, crossbows and boomerangs shoot at one steady pace whatever key is held (2.2.17-19's aimed,
-    // charged, stepping-back and strafing variants made the shots come at uneven times).
     if (!caster)
         return Step{(unsigned char)(family == Boomerang ? AbilityThrowBoomerang : AbilityShoot), 0.f, 1.f, false};
     int count = 1;
@@ -1232,9 +1011,9 @@ inline Step tempoBeat(int family, int element, int dir, int step, bool closeFoe)
     return beatStep(bar[((step % count) + count) % count], water, closeFoe, step);
 }
 // 2.2.18's name for a caster's step (kept for any caller): now the school's bar.
-inline Step spellStep(int family, int dir, int step, bool water, bool closeFoe)
+inline Step spellStep(int family, int, int step, bool water, bool closeFoe)
 {
-    return tempoBeat(family, water ? ElementWater : ElementFire, dir, step, closeFoe);
+    return tempoBeat(family, water ? ElementWater : ElementFire, DirNone, step, closeFoe);
 }
 
 // --- Starting a move -------------------------------------------------------------------------------
@@ -1274,6 +1053,11 @@ inline void startStep(Creature &c, const Step &step)
     c.m_combo.chargeMs = step.charge > 0 ? step.charge : 0;
     const int windup = c.anticipationTime(); // with the charge
     const int start = e.timeSinceAbility;
+    // Overcharge moves contact to the front of the beat. Keep the whole
+    // recovery interval so an instant cast cannot repeat every frame.
+    if (step.gap>0 && (e.currentAbility==AbilityWandFirebolt || e.currentAbility==AbilityWandWaterDrop) &&
+        e.classType==ClassMage && e.specialization==SpecializationElectric && c.findBuff(BuffInstantFire))
+        e.timeSinceAbility=windup;
     if (step.gap > 0) {
         c.m_combo.cutMs = windup + scaled(c, step.gap);
         c.m_combo.restMs = (std::max)(0, windup - start) + scaled(c, step.gap);
@@ -1502,8 +1286,8 @@ inline float shotFactor(Creature &shooter)
 // Runs every frame while the player can act. left: the left button is down; skillInput: a bar skill's
 // input is down (the right button or keys 1-4); closeFoe: a hostile creature within seven blocks.
 // clock is World::getClock() (the clocks in Creature::m_moves). Returns true when it started an attack.
-// 2.2.16: dir is the movement key held (Direction; DirNone without one), for the directional strings.
-inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bool closeFoe, int dir = DirNone)
+// The final, unused argument keeps older simulation callers source-compatible.
+inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bool closeFoe, int = DirNone)
 {
     State &s = c.m_combo;
     auto &e = c.m_entityData;
@@ -1581,7 +1365,6 @@ inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bo
         if (e.currentAbility != AbilitySneak) {
             s.step = 0;
             s.done = 0;
-            s.prevDir = DirNone;
             s.prevMove = 0;
         }
     }
@@ -1594,18 +1377,15 @@ inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bo
     if (s.idleMs > ChainResetMs) {
         s.step = 0;
         s.done = 0;
-        s.prevDir = DirNone; // 2.2.18: a fresh string starts from the ready guard
         s.prevMove = 0;
     }
     const bool fromSneak = e.currentAbility == AbilitySneak;
     bool started = false;
-    bool stringStep = false; // 2.2.18: the step is a transition string's (its key is the next one's previous)
     const int kind = family(c);
     if (kind != s.family) {
         s.family = kind;
         s.step = 0;
         s.done = 0;
-        s.prevDir = DirNone;
         s.prevMove = 0;
     }
     // Shield bash out of the guard: the left button while a shield block has been held a moment.
@@ -1640,26 +1420,7 @@ inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bo
                                    : ElementFire)
                                 : (e.specialization == SpecializationWater ? ElementWater : ElementFire);
         const bool water = element == ElementWater;
-        // The dash's direction against the aim: forward, back, or to a side.
-        int dash = -1; // 0 forward, 1 left, 2 right, 3 back
-        if (sinceDash >= 0 && sinceDash <= DashWindowMs) {
-            float fx = e.attackRotation[0], fy = e.attackRotation[1];
-            float length = sqrtf(fx * fx + fy * fy);
-            if (length < 0.01f) {
-                const float yaw = e.rotation[2] * 0.017453292f;
-                fx = -sinf(yaw);
-                fy = cosf(yaw);
-                length = 1.f;
-            }
-            fx /= length;
-            fy /= length;
-            const float ahead = c.m_moves.dashX * fx + c.m_moves.dashY * fy;
-            // 2.2.17: the left of the aim is (-fy, fx) (Matrix::rotateZ is counter-clockwise, and A moves
-            // the player along +x of the camera's yaw while W moves it along -y). 2.2.16 used (fy, -fx),
-            // so a dash to the left gave the sweep to the right.
-            const float leftward = c.m_moves.dashY * fx - c.m_moves.dashX * fy;
-            dash = ahead >= 0.5f ? 0 : ahead <= -0.5f ? 3 : leftward > 0.f ? 1 : 2;
-        }
+        const bool afterDash = sinceDash >= 0 && sinceDash <= DashWindowMs;
         const bool afterRoll = s.rollQueued || s.sinceRoll <= RollWindowMs;
         const bool aerial = flying && s.airMs >= 120;
         const bool caster = spell(kind);
@@ -1687,8 +1448,9 @@ inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bo
                 // 2.2.16: a light cut that ends the string: the next press starts the chain over.
                 startMove(c, RollStrike);
                 s.step = 0;
-            } else if (dash >= 0) {
-                startMove(c, dash == 0 ? DashLunge : dash == 1 ? SweepLeft : dash == 2 ? SweepRight : BackstepCounter);
+            } else if (afterDash) {
+                // One planted sweep. Don't undo a retreat with a second, forced lunge.
+                startMove(c, SweepLeft);
                 s.step = 1; // the chain carries on with its second step
             } else if (style(c) == StyleGreatsword) {
                 const bool rested = greatCut(s.prevMove) &&
@@ -1711,18 +1473,17 @@ inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bo
                     // meleeStep), not the blade strings' cuts; then the spinning kick (held: the hammer fist).
                     static const unsigned char punches[] = {Jab1, Jab2, Hook};
                     next = s.step >= stringLength(st) - 1
-                               ? finisherStep(st, DirNone, DirNone, GuardRest, e.classType, held)
+                        ? finisherStep(st, GuardRest, e.classType, held)
                                : punches[(s.step < 0 ? 0 : s.step) % 3];
                 } else {
                     next = naturalStep(st, s.step, s.prevMove, e.classType, held);
                 }
                 startMove(c, next);
-                stringStep = false;
                 const Move *move = find(e.currentAbility);
                 s.step = move && (move->flags & Finisher) ? 0 : (s.step + 1) % stringLength(st);
             }
-        } else if (!caster && dash == 0) {
-            // Bows, crossbows, boomerangs: a dash in is a point-blank kick.
+        } else if (!caster && afterDash && closeFoe) {
+            // A kick only if a foe is in reach. Dashing at range keeps the shot.
             startMove(c, PointBlankKick);
             s.step = 0;
         } else if (!caster) {
@@ -1733,74 +1494,35 @@ inline bool drive(Creature &c, int clock, int ms, bool left, bool skillInput, bo
             startStep(c, tempoBeat(kind, 0, DirNone, 0, false));
             s.step = 0;
         } else {
-            // 2.2.19: every caster plays its school's bar of beats (tempoBeat): pauses, double taps, flurries,
-            // charged beats.
+            // An evasive step must not truncate a wand's windup or restart its beat.
             const int bar = beatCount(kind, element);
-            Step step = tempoBeat(kind, element, grounded ? dir : DirNone, s.step % bar, closeFoe);
-            {
-                if (dash >= 0) {
+            Step step = tempoBeat(kind, element, DirNone, s.step % bar, closeFoe);
+            if (kind != Wand) {
+                if (afterDash) {
                     step = Step{rangedStep(kind, 1, water, false).ability, 1.f, 0.85f, false, SpellBolt, 140};
                 } else if (afterRoll) {
-                    // After a roll: the staff's tornado; the bangles' ring blast (2.2.17 cast a little
-                    // tornado here, the player: "It feels weird ... The tornadoes are for staffs"); the wand's
-                    // quick precise bolt.
                     if (kind == Staff)
                         step = Step{(unsigned char)(water ? AbilityWaterSwirl : AbilityFireSwirl), 0.60f, 0.6f, true};
                     else if (kind == Bracelet)
                         step = Step{(unsigned char)(water ? AbilityBraceletWaterDrop : AbilityBraceletFirebolt), 0.5f,
                                     0.9f, true, SpellRing, 200};
-                    else
-                        step = Step{(unsigned char)(water ? AbilityWandWaterDrop : AbilityWandFirebolt), 0.6f, 0.6f,
-                                    false, SpellPrecise, 180};
                 }
             }
             startStep(c, step);
-            s.step = afterRoll && dash < 0 ? 0 : (s.step + 1) % bar;
-            // 2.2.17: wands, staves and bracelets: a cast made holding left or right steps that way as it
-            // looses, holding back steps back (a disengaging cast); a short driven hop at most every 550 ms,
-            // on the ground. (Bows, crossbows and boomerangs no longer hop: their branch above.)
-            if (grounded && dash < 0 && !afterRoll && (dir == DirLeft || dir == DirRight || dir == DirBack) &&
-                clock - s.lastHop >= 550 && c.m_moves.dashMs <= 0) {
-                float fx = e.attackRotation[0], fy = e.attackRotation[1];
-                const float length = sqrtf(fx * fx + fy * fy);
-                if (length > 0.0001f) {
-                    fx /= length;
-                    fy /= length;
-                    float hx = -fx, hy = -fy; // back
-                    if (dir == DirLeft)
-                        hx = -fy, hy = fx;
-                    else if (dir == DirRight)
-                        hx = fy, hy = -fx;
-                    c.m_moves.hopX = hx;
-                    c.m_moves.hopY = hy;
-                    c.m_moves.hopSpeed = 11.f;
-                    c.m_moves.hopMs = c.m_moves.hopTotal = 140;
-                    if (e.velocity[2] < 3.5f)
-                        e.velocity[2] = 3.5f;
-                    s.lastHop = clock;
-                }
-            }
+            s.step = kind != Wand && afterRoll && !afterDash ? 0 : (s.step + 1) % bar;
         }
         s.fromSneak = fromSneak;
         s.bufferMs = 0;
         s.rollQueued = false;
         s.sinceRoll = 100000;
-        if (dash >= 0)
+        if (afterDash)
             s.usedDash = c.m_moves.dashAt; // one dash, one dash attack
         started = true;
     }
     if (started) {
         ++s.done;
         s.idleMs = 0;
-        // 2.2.18: what the next step flows from: this strike (any melee move leaves the weapon in a guard)
-        // and, for a string's step, the key it was made with.
-        if (find(e.currentAbility)) {
-            s.prevMove = e.currentAbility;
-            s.prevDir = stringStep ? dir : DirNone;
-        } else {
-            s.prevMove = 0;
-            s.prevDir = DirNone;
-        }
+        s.prevMove = find(e.currentAbility) ? e.currentAbility : 0;
         // 2.2.16: the roll's follow-up ends the string: no right-button follow-up bonus out of it.
         if (e.currentAbility == RollStrike)
             s.done = 0;

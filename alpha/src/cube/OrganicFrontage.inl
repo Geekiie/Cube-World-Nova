@@ -1482,6 +1482,19 @@ static void build(World &world,Zone &zone,const TownPlan &town,int base,WardPoin
         // 2.2.16: the house's doors (HouseDoors.h), appended as the zone's last objects.
         houseDoors(site,family,lotKey,interiors::applies(town,house) ? &interiors::layout(town,house,lotKey,h) : nullptr);
         if(world.m_livingGeography) shellYard(site,lot,family,lotKey);
+        // A stack of cloth or a full shelf may conceal the room behind a
+        // display window from the later street survey. Use the authored
+        // tailor bays now, before keep() records the finished frontage.
+        if(family==shells::Family::Tailor) {
+            const int axis=site.x(site.plan(0,hd))==site.x(site.plan(1,hd))?1:0;
+            for(int a=4;a<hw;++a)if(shells::tailorPane(a,hw))for(int side:{-1,1}) {
+                const auto pt=site.plan(side*a,hd);
+                if(!site.owns(pt))continue;
+                const int x=site.x(pt),y=site.y(pt);
+                if(auto *field=world.getField(x,y,&zone))
+                    window_panes::mark(zone,*field,x,y,floor+2,floor+6,axis);
+            }
+        }
         if(family==shells::Family::Inn) {
             // The inn's warm windows: a lamp on each upper floor at both ends of the house.
             for(float level:{10.6f,14.6f}) for(int end:{-1,1}) {   // 2.2.9: floors at 8 and 12

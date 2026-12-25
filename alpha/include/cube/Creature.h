@@ -281,6 +281,9 @@ public:
               sourceId(0)
         {}
         unsigned char type;
+        // Use two former alignment bytes. A recast or an absorption update
+        // replaces this along with the shield, including on remote players.
+        unsigned short visualId=0;
         float
             strength; // a multiplier, a shield's remaining absorption (type 6), damage per tick or tameness; member too
         int timeRemaining; // milliseconds
@@ -665,7 +668,7 @@ public:
         m_swingCount; // zero in constructor; AnimationState counts the swings by it (every third double swing turns the
                       // Creature)
     unsigned int m_rollTime;                  // zero in constructor; a copy of EntityData::rollTime (World::update)
-    unsigned char unused131c[4];              // never written or read
+    unsigned short m_talentRelayTick[2]{};    // host visual throttle, launch/impact, no wire or save state
     plasma::Vector<3, Fixed> m_abilityTarget; // Aim position captured before releasing a spell.
     // When a server update preserves the old origin, the client draws from the previous pose and
     // counts smoothing time down from sixty.

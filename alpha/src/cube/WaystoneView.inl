@@ -202,18 +202,15 @@ void channel(GameController &g,unsigned long long now) {
     const Spot heart=g.m_player->m_entityData.position+Spot(Fixed(0),Fixed(0),Fixed(1));
     if(travel.cues==0) {
         travel.cues=1;
-        g.playSound(SoundChannel2,heart,.85f,1.f);
+        g.playSound(spellsound::Waygate,heart,.34f,1.f);
         speck(g,fx::Shock,feet+V3(0.f,0.f,.06f),V3(0.f,0.f,0.f),tone,2.4f,460);
     }
     if(travel.cues==1 && p>=.34f) {
         travel.cues=2;
-        g.playSound(SoundSwirl,heart,.7f,1.f);
         speck(g,fx::Shock,feet+V3(0.f,0.f,.06f),V3(0.f,0.f,0.f),tone,1.9f,380);
     }
     if(travel.cues==2 && p>=.67f) {
         travel.cues=3;
-        g.playSound(SoundSwirl,heart,.8f,1.35f);
-        g.playSound(SoundMagic02,heart,.55f,1.5f);
         speck(g,fx::Shock,feet+V3(0.f,0.f,.06f),V3(0.f,0.f,0.f),pale(tone,.4f),1.5f,320);
     }
     int steps=int((now-travel.lastEmit)/16);
@@ -249,7 +246,6 @@ void depart(GameController &g) {
     const V3 feet=feetOf(g);
     const V3 &tone=travel.tone;
     const Spot heart=g.m_player->m_entityData.position+Spot(Fixed(0),Fixed(0),Fixed(1));
-    g.playSound(SoundCharge2,heart,.8f,1.25f);
     speck(g,fx::Flash,feet+V3(0.f,0.f,1.f),V3(0.f,0.f,0.f),pale(tone,.6f),1.3f,240,2.f);
     speck(g,fx::Shock,feet+V3(0.f,0.f,.06f),V3(0.f,0.f,0.f),pale(tone,.3f),4.2f,520);
     for(int k=0;k<46;++k) {
@@ -263,8 +259,6 @@ void land(GameController &g) {
     const V3 feet=feetOf(g);
     const V3 &tone=travel.tone;
     const Spot heart=g.m_player->m_entityData.position+Spot(Fixed(0),Fixed(0),Fixed(1));
-    g.playSound(SoundMagic02,heart,.8f,1.2f);
-    g.playSound(SoundUpgrade2,heart,.6f,1.1f);
     speck(g,fx::Flash,feet+V3(0.f,0.f,1.f),V3(0.f,0.f,0.f),pale(tone,.6f),1.2f,260,2.f);
     speck(g,fx::Shock,feet+V3(0.f,0.f,.06f),V3(0.f,0.f,0.f),tone,3.8f,560);
     speck(g,fx::Shock,feet+V3(0.f,0.f,.06f),V3(0.f,0.f,0.f),pale(tone,.5f),2.f,380);

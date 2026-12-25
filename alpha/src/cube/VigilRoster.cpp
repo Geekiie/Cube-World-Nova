@@ -1,4 +1,5 @@
 #include "cube/VigilRosterSpec.h"
+#include "cube/PackHunt.h"
 #include "cube/VigilCombat.h"
 #include "cube/VigilPosts.h"
 #include "cube/World.h"
@@ -158,6 +159,7 @@ void rig(Spawn &s,int k,const ActorSpec &spec) {
                     f==Form::Mantis || f==Form::Fly?.39f:f==Form::Moth?.87f:.62f;
         a.wingsRotation=17.f;
     }
+    if(f==Form::Rat)pack_hunt::seat(a,1.61f);
     a.size*=spec.scale;
     s.classType=spec.style==Role::Mage?ClassMage:spec.style==Role::Archer?ClassRanger:
         spec.style==Role::Shade || spec.style==Role::Blade?ClassRogue:

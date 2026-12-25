@@ -14,6 +14,7 @@
 // takes back a rank bought this visit, drag pans, the wheel zooms. Keys 1-4 over a learned active put it
 // on that ability key; Esc closes; Left / Right change tree.
 #include "cube/SkillTree.h"
+#include "cube/TalentRelay.h"
 #include "cube/SkillTreeWorld.h"
 #include "cube/KillExperience.h" // 2.2.20: the charting share (kill_xp::Pace, worldPace)
 #include "cube/SkillTreeView.h"
@@ -471,66 +472,70 @@ void practise(GameController &g, Creature &me, Book &b, int ms)
 namespace nfx = ::cube::fx;
 typedef plasma::Vector<3, float> P3;
 typedef plasma::Vector<4, float> C4;
-P3 rawAt(long long x, long long y, long long z) { return P3(float(double(x) / 65536.0), float(double(y) / 65536.0), float(double(z) / 65536.0)); }
 float rnd(float a, float b) { return nfx::g_rng.range(a, b); }
 // The top of the ground under a point (up to six blocks down; the point itself when nothing is found).
-float groundUnder(GameController &g, const P3 &p)
+float groundUnder(GameController &g, const nfx::CastFx &space, const P3 &p)
 {
     for (int dz = 0; dz < 7; ++dz) {
         const int z = int(std::floor(p[2])) - dz;
-        if (g.m_world.getBlock(int(std::floor(p[0])), int(std::floor(p[1])), z, nullptr).isSolid()) return float(z + 1);
+        if (g.m_world.getBlock(space.xCell(p[0]), space.yCell(p[1]), z, nullptr).isSolid()) return float(z + 1);
     }
     return p[2] - .9f;
 }
-C4 stoneTone(GameController &g, const P3 &p)
+C4 stoneTone(GameController &g, const nfx::CastFx &space, const P3 &p)
 {
-    const Block under = g.m_world.getBlock(int(std::floor(p[0])), int(std::floor(p[1])), int(std::floor(groundUnder(g, p) - .5f)), nullptr);
+    const Block under = g.m_world.getBlock(space.xCell(p[0]), space.yCell(p[1]), int(std::floor(groundUnder(g, space, p) - .5f)), nullptr);
     if (!under.isSolid()) return C4(.55f, .50f, .44f, 1.f);
     return C4((std::min)(1.f, under.color[0] / 255.f * .8f + .12f), (std::min)(1.f, under.color[1] / 255.f * .8f + .10f),
               (std::min)(1.f, under.color[2] / 255.f * .8f + .08f), 1.f);
 }
-void spawnLook(GameController &g, const Cast &k)
+#include "TalentMotions.inl"
+void spawnLook(GameController &g, const Cast &k, bool remote=false)
 {
     if (k.technique < 0 || k.technique >= TechniqueTotal) return;
     const Technique &t = technique(k.technique);
+    nfx::CastFx space(g.m_cameraPosition);
+    const auto rawAt = [&](long long x, long long y, long long z) {
+        return space.at(plasma::Vector<3, Fixed>(Fixed(x), Fixed(y), Fixed(z)));
+    };
     const P3 o = rawAt(k.ox, k.oy, k.oz), c = rawAt(k.tx, k.ty, k.tz);
     P3 aim(k.ax, k.ay, 0.f);
     if (aim.squaredLength() < .01f) aim = P3(0.f, 1.f, 0.f);
     aim.normalize();
     const P3 side(-aim[1], aim[0], 0.f);
-    const P3 camera(float(g.m_cameraPosition[0]), float(g.m_cameraPosition[1]), float(g.m_cameraPosition[2]));
+    const P3 camera = space.at(g.m_cameraPosition);
     if ((c - camera).squaredLength() > 90.f * 90.f && (o - camera).squaredLength() > 90.f * 90.f) return;
     // At least a readable share even on the Original particle setting: an ability must show what it does.
-    const float q = (std::max)(.5f, nfx::scale(g));
+    const float q = remote ? .5f : (std::max)(.5f, nfx::scale(g));
     auto n = [&](float count) { return (std::max)(1, int(count * q)); };
     const C4 hot(t.r, t.g, t.b, 4.f), lit(t.r, t.g, t.b, 1.f);
     const C4 core((std::min)(1.f, t.r * .4f + .6f), (std::min)(1.f, t.g * .4f + .6f), (std::min)(1.f, t.b * .4f + .6f), 4.f);
     const float radius = (std::max)(1.f, k.width), reach = (std::max)(1.f, k.reach);
-    const float floorC = groundUnder(g, c), floorO = groundUnder(g, o);
+    const float floorC = groundUnder(g, space, c), floorO = groundUnder(g, space, o);
     const P3 base(c[0], c[1], floorC + .1f);
     auto ringAt = [&](const P3 &at, float r, int type, const C4 &col, float size, int life, float outward, float up) {
         const int count = n(6.f + r * 5.f);
         for (int i = 0; i < count; ++i) {
             const float a = rnd(0.f, 6.2831853f);
             const P3 out(std::cos(a), std::sin(a), 0.f);
-            nfx::add(g, type, at + out * (r * rnd(.85f, 1.05f)), out * outward + P3(0.f, 0.f, up), col, size * rnd(.8f, 1.2f), int(float(life) * rnd(.8f, 1.2f)));
+            space.add(g, type, at + out * (r * rnd(.85f, 1.05f)), out * outward + P3(0.f, 0.f, up), col, size * rnd(.8f, 1.2f), int(float(life) * rnd(.8f, 1.2f)));
         }
     };
     auto shock = [&](const P3 &at, float r, const C4 &col) {
-        nfx::add(g, nfx::Shock, P3(at[0], at[1], at[2] + .05f), P3(0.f, 0.f, 0.f), col, r, 520);
+        space.add(g, nfx::Shock, P3(at[0], at[1], at[2] + .05f), P3(0.f, 0.f, 0.f), col, r, 520);
         nfx::holdStill(g, 0.f, false);
     };
     auto rocks = [&](const P3 &at, float r, int count, float lift) {
-        const C4 stone = stoneTone(g, at);
+        const C4 stone = stoneTone(g, space, at);
         for (int i = 0; i < n(float(count)); ++i) {
             const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, r);
-            nfx::add(g, nfx::Spark, at + P3(std::cos(a) * d, std::sin(a) * d, .2f),
+            space.add(g, nfx::Spark, at + P3(std::cos(a) * d, std::sin(a) * d, .2f),
                      P3(std::cos(a) * rnd(1.f, 4.f), std::sin(a) * rnd(1.f, 4.f), rnd(lift * .6f, lift)), stone, rnd(.16f, .34f),
                      int(rnd(700.f, 1300.f)), true);
         }
         for (int i = 0; i < n(float(count) * .7f); ++i) {
             const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, r);
-            nfx::add(g, nfx::Dust, at + P3(std::cos(a) * d, std::sin(a) * d, .3f), P3(std::cos(a), std::sin(a), rnd(.3f, 1.f)),
+            space.add(g, nfx::Dust, at + P3(std::cos(a) * d, std::sin(a) * d, .3f), P3(std::cos(a), std::sin(a), rnd(.3f, 1.f)),
                      stone, rnd(.35f, .6f), int(rnd(700.f, 1200.f)));
         }
     };
@@ -538,14 +543,14 @@ void spawnLook(GameController &g, const Cast &k)
         for (int i = 0; i < n(float(count)); ++i) {
             const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, r);
             const P3 out(std::cos(a), std::sin(a), 0.f);
-            nfx::add(g, nfx::Ember, at + out * d + P3(0.f, 0.f, rnd(0.f, .6f)), out * rnd(0.f, outward) + P3(0.f, 0.f, rnd(up * .4f, up)),
+            space.add(g, nfx::Ember, at + out * d + P3(0.f, 0.f, rnd(0.f, .6f)), out * rnd(0.f, outward) + P3(0.f, 0.f, rnd(up * .4f, up)),
                      rnd(0.f, 1.f) < .35f ? core : hot, rnd(.08f, .18f), int(rnd(400.f, 900.f)));
         }
     };
     auto smoke = [&](const P3 &at, float r, int count, const C4 &col) {
         for (int i = 0; i < n(float(count)); ++i) {
             const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, r);
-            nfx::add(g, nfx::Smoke, at + P3(std::cos(a) * d, std::sin(a) * d, rnd(0.f, 1.2f)), P3(rnd(-.3f, .3f), rnd(-.3f, .3f), rnd(.2f, .7f)),
+            space.add(g, nfx::Smoke, at + P3(std::cos(a) * d, std::sin(a) * d, rnd(0.f, 1.2f)), P3(rnd(-.3f, .3f), rnd(-.3f, .3f), rnd(.2f, .7f)),
                      col, rnd(.35f, .7f), int(rnd(900.f, 1700.f)));
         }
     };
@@ -553,12 +558,12 @@ void spawnLook(GameController &g, const Cast &k)
         for (int i = 0; i < n(float(count)); ++i) {
             const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, r);
             const P3 out(std::cos(a), std::sin(a), 0.f);
-            nfx::add(g, nfx::Splash, at + out * d + P3(0.f, 0.f, .3f), out * rnd(1.f, 4.f) + P3(0.f, 0.f, rnd(3.f, 7.f)),
+            space.add(g, nfx::Splash, at + out * d + P3(0.f, 0.f, .3f), out * rnd(1.f, 4.f) + P3(0.f, 0.f, rnd(3.f, 7.f)),
                      C4(.80f, .92f, 1.f, 1.f), rnd(.07f, .13f), int(rnd(600.f, 1000.f)), true);
         }
         for (int i = 0; i < n(3.f + r); ++i) {
             const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, r);
-            nfx::add(g, nfx::Ring, at + P3(std::cos(a) * d, std::sin(a) * d, .05f), P3(0.f, 0.f, 0.f), C4(.85f, .95f, 1.f, 1.f), 1.f, int(rnd(500.f, 900.f)));
+            space.add(g, nfx::Ring, at + P3(std::cos(a) * d, std::sin(a) * d, .05f), P3(0.f, 0.f, 0.f), C4(.85f, .95f, 1.f, 1.f), 1.f, int(rnd(500.f, 900.f)));
             nfx::holdStill(g, 0.f, false);
         }
     };
@@ -566,18 +571,19 @@ void spawnLook(GameController &g, const Cast &k)
         const P3 gap = b2 - a;
         for (int i = 0; i < n(float(count)); ++i) {
             const float s = rnd(0.f, 1.f);
-            nfx::add(g, nfx::Arc, a + gap * s + P3(rnd(-.35f, .35f), rnd(-.35f, .35f), rnd(-.35f, .35f)), P3(0.f, 0.f, 0.f),
+            space.add(g, nfx::Arc, a + gap * s + P3(rnd(-.35f, .35f), rnd(-.35f, .35f), rnd(-.35f, .35f)), P3(0.f, 0.f, 0.f),
                      rnd(0.f, 1.f) < .5f ? core : hot, rnd(.25f, .5f), int(rnd(90.f, 220.f)));
         }
     };
     auto motes = [&](const P3 &at, float r, int count, float up, int type) {
         for (int i = 0; i < n(float(count)); ++i) {
             const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, r);
-            nfx::add(g, type, at + P3(std::cos(a) * d, std::sin(a) * d, rnd(-.6f, 1.2f)), P3(rnd(-.3f, .3f), rnd(-.3f, .3f), rnd(up * .4f, up)),
+            space.add(g, type, at + P3(std::cos(a) * d, std::sin(a) * d, rnd(-.6f, 1.2f)), P3(rnd(-.3f, .3f), rnd(-.3f, .3f), rnd(up * .4f, up)),
                      rnd(0.f, 1.f) < .3f ? core : hot, rnd(.08f, .16f), int(rnd(600.f, 1200.f)));
         }
     };
     const P3 chest(o[0], o[1], o[2] + .4f);
+    if (!(t.flags & TkUltimate) && talentMotion(g,space,k,o,c,aim,side,base,chest,floorO,radius,reach,hot,core,q)) return;
     // 2.2.222: an ultimate's own flourish, on top of its look below (the player: "Make it super awesome and special"). Nova's
     // cube particles only, coloured by the ability, no self-lit Flash (no white flashes); the lights are flashLight's
     // capped pulses. The camera eases back a block and a half on the wind-up (the zoom drifts home by itself:
@@ -585,7 +591,7 @@ void spawnLook(GameController &g, const Cast &k)
     if (t.flags & TkUltimate) {
         const bool nearby = (c - camera).squaredLength() < 60.f * 60.f || (o - camera).squaredLength() < 60.f * 60.f;
         auto rumble = [&](float amount) {
-            if (nearby && (!g.m_player || !g.m_world.ceilingBetween(g.m_player->sightPosition(), plasma::Vector<3, Fixed>(c))))
+            if (!remote && nearby && (!g.m_player || !g.m_world.ceilingBetween(g.m_player->sightPosition(), space.world(c))))
                 g.m_screenShake = (std::max)(g.m_screenShake, amount);
         };
         const bool hop = k.pulse && k.reach <= 0.f && k.width <= 0.f; // one leap of a chain (from the last foe to the next)
@@ -596,25 +602,25 @@ void spawnLook(GameController &g, const Cast &k)
             for (int i = 0; i < n(22.f); ++i) {
                 const float a = rnd(0.f, 6.2831853f), d = rnd(1.4f, 2.6f);
                 const P3 from = P3(o[0], o[1], floorO + .2f) + P3(std::cos(a) * d, std::sin(a) * d, rnd(0.f, .4f));
-                nfx::add(g, nfx::Mote, from, (chest - from) * rnd(.6f, 1.f) + up * rnd(1.f, 2.5f), rnd(0.f, 1.f) < .3f ? core : hot, rnd(.10f, .18f),
+                space.add(g, nfx::Mote, from, (chest - from) * rnd(.6f, 1.f) + up * rnd(1.f, 2.5f), rnd(0.f, 1.f) < .3f ? core : hot, rnd(.10f, .18f),
                          int(rnd(600.f, 1000.f)));
             }
             ringAt(P3(o[0], o[1], floorO + .15f), 1.8f, nfx::Mote, hot, .12f, 700, -1.2f, .6f);
-            if (t.delayMs > 0 && g.m_cameraDistance > 1.5f && g.m_targetCameraDistance < g.m_cameraDistance + 1.f)
+            if (!remote && t.delayMs > 0 && g.m_cameraDistance > 1.5f && g.m_targetCameraDistance < g.m_cameraDistance + 1.f)
                 g.m_targetCameraDistance += 1.5f;
             // Where a spot-ahead ultimate will land: a faint ring of its colour on the ground (the player's own sign).
             if (t.shape == ShPoint && t.delayMs > 0)
                 for (int i = 0; i < 24; ++i) {
                     const float a = float(i) * 6.2831853f / 24.f;
                     P3 at = c + P3(std::cos(a), std::sin(a), 0.f) * radius;
-                    at[2] = groundUnder(g, at) + .12f;
-                    nfx::add(g, nfx::Mote, at, P3(0.f, 0.f, .25f), hot, .13f, t.delayMs + 200);
+                    at[2] = groundUnder(g, space, at) + .12f;
+                    space.add(g, nfx::Mote, at, P3(0.f, 0.f, .25f), hot, .13f, t.delayMs + 200);
                     nfx::holdStill(g, 0.f, false);
                 }
         } else if (!hop && t.pulses <= 6) {
             // A long storm of beats (the crown, the dome) only trembles; a single great blow shakes.
             rumble((t.flags & TkHop) && t.shape == ShRing ? .6f : t.pulses > 2 ? .22f : (std::min)(.9f, .35f + radius * .06f));
-            nfx::flashLight(g, c + P3(0.f, 0.f, 1.5f), P3(t.r, t.g, t.b) * .7f, (std::min)(10.f, radius * 1.8f), 420);
+            space.flashLight(g, c + P3(0.f, 0.f, 1.5f), P3(t.r, t.g, t.b) * .7f, (std::min)(10.f, radius * 1.8f), 420);
         }
         switch (k.technique) {
         case TkUltEarthsplitter: case TkUltAftershock: {
@@ -622,12 +628,12 @@ void spawnLook(GameController &g, const Cast &k)
             const bool first = k.technique == TkUltEarthsplitter;
             for (float s2 = 1.f; s2 < reach; s2 += first ? 1.1f : 2.2f) {
                 P3 at = o + aim * s2 + side * rnd(-.5f, .5f);
-                at[2] = groundUnder(g, at) + .05f;
-                nfx::add(g, nfx::Crack, at, P3(0.f, 0.f, 0.f), stoneTone(g, at), rnd(.8f, 1.3f), first ? 6000 : 2500);
+                at[2] = groundUnder(g, space, at) + .05f;
+                space.add(g, nfx::Crack, at, P3(0.f, 0.f, 0.f), stoneTone(g, space, at), rnd(.8f, 1.3f), first ? 6000 : 2500);
                 nfx::holdStill(g, rnd(0.f, 180.f), false);
                 if (first) nfx::later(g, int(s2 * 18.f));
                 for (int j = 0; j < (first ? 2 : 1); ++j) {
-                    nfx::add(g, nfx::Shard, at + up * .3f, side * rnd(-3.f, 3.f) + up * rnd(4.f, first ? 10.f : 5.f), stoneTone(g, at), rnd(.22f, .4f),
+                    space.add(g, nfx::Shard, at + up * .3f, side * rnd(-3.f, 3.f) + up * rnd(4.f, first ? 10.f : 5.f), stoneTone(g, space, at), rnd(.22f, .4f),
                              int(rnd(700.f, 1100.f)), true);
                     if (first) nfx::later(g, int(s2 * 18.f));
                 }
@@ -641,7 +647,7 @@ void spawnLook(GameController &g, const Cast &k)
                 const float a = rnd(0.f, 6.2831853f);
                 P3 at = c + P3(std::cos(a), std::sin(a), 0.f) * rnd(.5f, radius);
                 at[2] = floorC + .05f;
-                nfx::add(g, nfx::Crack, at, P3(0.f, 0.f, 0.f), stoneTone(g, at), rnd(.7f, 1.2f), 4000);
+                space.add(g, nfx::Crack, at, P3(0.f, 0.f, 0.f), stoneTone(g, space, at), rnd(.7f, 1.2f), 4000);
                 nfx::holdStill(g, rnd(0.f, 180.f), false);
             }
             embers(c, radius * .5f, k.technique == TkUltRampageFinale ? 40 : 18, 5.f, 6.f);
@@ -656,12 +662,12 @@ void spawnLook(GameController &g, const Cast &k)
                     const int count = (std::max)(4, int(rr * 3.2f * q));
                     for (int i = 0; i < count; ++i) {
                         const float a = (float(i) + (ring % 2 ? .5f : 0.f)) * 6.2831853f / float(count);
-                        nfx::add(g, nfx::Mote, P3(c[0], c[1], floorC + .2f) + P3(std::cos(a) * rr, std::sin(a) * rr, zz), P3(0.f, 0.f, 0.f),
+                        space.add(g, nfx::Mote, P3(c[0], c[1], floorC + .2f) + P3(std::cos(a) * rr, std::sin(a) * rr, zz), P3(0.f, 0.f, 0.f),
                                  ring % 2 ? hot : gold, .16f, life);
                         nfx::holdStill(g, 0.f, false);
                     }
                 }
-                nfx::add(g, nfx::Mote, P3(c[0], c[1], floorC + .2f + r * .75f), P3(0.f, 0.f, 0.f), gold, .3f, life);
+                space.add(g, nfx::Mote, P3(c[0], c[1], floorC + .2f + r * .75f), P3(0.f, 0.f, 0.f), gold, .3f, life);
                 nfx::holdStill(g, 0.f, false);
                 break;
             }
@@ -681,7 +687,7 @@ void spawnLook(GameController &g, const Cast &k)
                 for (int i = 0; i < n(gap.length() * 2.5f + 6.f); ++i) {
                     const float s2 = rnd(0.f, 1.f);
                     const P3 at = o + gap * s2 + up * (1.f + 2.4f * s2 * (1.f - s2) * 4.f);
-                    nfx::add(g, nfx::Mote, at, gap * .4f + up * rnd(-.5f, .5f), rnd(0.f, 1.f) < .5f ? gold : hot, rnd(.09f, .16f), int(rnd(300.f, 520.f)));
+                    space.add(g, nfx::Mote, at, gap * .4f + up * rnd(-.5f, .5f), rnd(0.f, 1.f) < .5f ? gold : hot, rnd(.09f, .16f), int(rnd(300.f, 520.f)));
                 }
                 ringAt(c + up * .6f, .5f, nfx::Spark, gold, .08f, 380, 5.f, 2.f);
             }
@@ -690,28 +696,28 @@ void spawnLook(GameController &g, const Cast &k)
             if (!k.pulse) {
                 // The arrow going up: a thread of light from the bow to the sky.
                 for (int i = 0; i < n(30.f); ++i)
-                    nfx::add(g, nfx::Ember, chest + up * rnd(.5f, 2.f), up * rnd(26.f, 34.f) + P3(rnd(-.3f, .3f), rnd(-.3f, .3f), 0.f), rnd(0.f, 1.f) < .5f ? core : hot,
+                    space.add(g, nfx::Ember, chest + up * rnd(.5f, 2.f), up * rnd(26.f, 34.f) + P3(rnd(-.3f, .3f), rnd(-.3f, .3f), 0.f), rnd(0.f, 1.f) < .5f ? core : hot,
                              rnd(.08f, .14f), int(rnd(500.f, 800.f)));
                 // A brighter, larger comet head than a meteor's.
                 const float wait = (std::max)(.3f, float(t.delayMs) * .001f);
                 const P3 from = c + P3(-aim[0] * 3.f, -aim[1] * 3.f, 26.f);
                 const P3 v2 = (c - from) * (1.f / wait);
                 for (int i = 0; i < n(18.f); ++i) {
-                    nfx::add(g, nfx::Mote, from + P3(rnd(-.4f, .4f), rnd(-.4f, .4f), rnd(-.4f, .4f)), v2, core, rnd(.35f, .55f), int(wait * 1000.f));
+                    space.add(g, nfx::Mote, from + P3(rnd(-.4f, .4f), rnd(-.4f, .4f), rnd(-.4f, .4f)), v2, core, rnd(.35f, .55f), int(wait * 1000.f));
                 }
                 break;
             }
             if (k.technique == TkUltComet) {
                 for (int i = 0; i < n(16.f); ++i) {
                     const float a = rnd(0.f, 6.2831853f);
-                    nfx::add(g, nfx::Shard, base + up * .3f, P3(std::cos(a), std::sin(a), 0.f) * rnd(3.f, 7.f) + up * rnd(5.f, 10.f), hot, rnd(.18f, .3f),
+                    space.add(g, nfx::Shard, base + up * .3f, P3(std::cos(a), std::sin(a), 0.f) * rnd(3.f, 7.f) + up * rnd(5.f, 10.f), hot, rnd(.18f, .3f),
                              int(rnd(900.f, 1400.f)), true);
                 }
                 ringAt(base, radius, nfx::Ripple, hot, 1.f, 900, 0.f, 0.f);
             } else
                 for (int i = 0; i < n(8.f); ++i) {
                     const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, radius);
-                    nfx::add(g, nfx::Ember, base + P3(std::cos(a) * d, std::sin(a) * d, rnd(4.f, 7.f)), P3(aim[0] * 3.f, aim[1] * 3.f, -22.f), hot, rnd(.07f, .11f), 320);
+                    space.add(g, nfx::Ember, base + P3(std::cos(a) * d, std::sin(a) * d, rnd(4.f, 7.f)), P3(aim[0] * 3.f, aim[1] * 3.f, -22.f), hot, rnd(.07f, .11f), 320);
                 }
             break;
         case TkUltPhantom: {
@@ -720,10 +726,10 @@ void spawnLook(GameController &g, const Cast &k)
             for (int a = 0; a < 3; ++a) {
                 const P3 at = P3(o[0], o[1], floorO) + aim * (length * (float(a) + .5f) / 3.f);
                 for (int i = 0; i < n(9.f); ++i)
-                    nfx::add(g, nfx::Mote, at + side * rnd(-.3f, .3f) + up * rnd(.1f, 1.8f), aim * .4f, hot, rnd(.10f, .16f), int(rnd(500.f, 800.f)));
+                    space.add(g, nfx::Mote, at + side * rnd(-.3f, .3f) + up * rnd(.1f, 1.8f), aim * .4f, hot, rnd(.10f, .16f), int(rnd(500.f, 800.f)));
             }
             for (int i = 0; i < n(length * 3.f); ++i)
-                nfx::add(g, nfx::Spark, chest + aim * rnd(0.f, length) + side * rnd(-1.2f, 1.2f), side * rnd(-4.f, 4.f) + up * 2.f, steel, rnd(.05f, .08f),
+                space.add(g, nfx::Spark, chest + aim * rnd(0.f, length) + side * rnd(-1.2f, 1.2f), side * rnd(-4.f, 4.f) + up * 2.f, steel, rnd(.05f, .08f),
                          int(rnd(250.f, 420.f)));
             break;
         }
@@ -734,9 +740,9 @@ void spawnLook(GameController &g, const Cast &k)
                 for (int i = 0; i < n(26.f); ++i) {
                     const float a = rnd(0.f, 6.2831853f), d = rnd(radius * .7f, radius * 1.4f);
                     const P3 from = base + P3(std::cos(a) * d, std::sin(a) * d, rnd(.3f, 2.f));
-                    nfx::add(g, nfx::Mote, from, (base + up * 1.2f - from) * 1.6f, hot, rnd(.10f, .16f), 600);
+                    space.add(g, nfx::Mote, from, (base + up * 1.2f - from) * 1.6f, hot, rnd(.10f, .16f), 600);
                 }
-                nfx::add(g, nfx::Mote, base + up * 1.2f, P3(0.f, 0.f, 0.f), C4(.10f, .04f, .18f, 1.f), .9f, 420);
+                space.add(g, nfx::Mote, base + up * 1.2f, P3(0.f, 0.f, 0.f), C4(.10f, .04f, .18f, 1.f), .9f, 420);
                 nfx::holdStill(g, 0.f, false);
             } else {
                 ringAt(base + up * 1.f, radius * .3f, nfx::Mote, hot, .2f, 900, 12.f, 2.f);
@@ -753,11 +759,11 @@ void spawnLook(GameController &g, const Cast &k)
                     const P3 from = land + P3(-aim[0] * 7.f, -aim[1] * 7.f, 20.f);
                     const P3 v2 = (land - from) * (1.f / (wait * .9f));
                     for (int i = 0; i < n(10.f); ++i)
-                        nfx::add(g, nfx::Ember, from + P3(rnd(-.4f, .4f), rnd(-.4f, .4f), rnd(-.4f, .4f)), v2, hot, rnd(.18f, .3f), int(wait * 900.f));
+                        space.add(g, nfx::Ember, from + P3(rnd(-.4f, .4f), rnd(-.4f, .4f), rnd(-.4f, .4f)), v2, hot, rnd(.18f, .3f), int(wait * 900.f));
                 }
                 const P3 from = c + P3(-aim[0] * 6.f, -aim[1] * 6.f, 16.f);
                 for (int i = 0; i < n(14.f); ++i)
-                    nfx::add(g, nfx::Ember, from + P3(rnd(-1.f, 1.f), rnd(-1.f, 1.f), rnd(-1.f, 1.f)), (c - from) * (1.f / wait), core, rnd(.5f, .8f), int(wait * 1000.f));
+                    space.add(g, nfx::Ember, from + P3(rnd(-1.f, 1.f), rnd(-1.f, 1.f), rnd(-1.f, 1.f)), (c - from) * (1.f / wait), core, rnd(.5f, .8f), int(wait * 1000.f));
                 break;
             }
             if (k.technique == TkUltMeteorFall) {
@@ -765,7 +771,7 @@ void spawnLook(GameController &g, const Cast &k)
                     const float a = rnd(0.f, 6.2831853f);
                     P3 at = c + P3(std::cos(a), std::sin(a), 0.f) * rnd(.5f, radius * .9f);
                     at[2] = floorC + .05f;
-                    nfx::add(g, nfx::Crack, at, P3(0.f, 0.f, 0.f), C4(.12f, .08f, .06f, 1.f), rnd(.8f, 1.4f), 7000);
+                    space.add(g, nfx::Crack, at, P3(0.f, 0.f, 0.f), C4(.12f, .08f, .06f, 1.f), rnd(.8f, 1.4f), 7000);
                     nfx::holdStill(g, rnd(0.f, 180.f), false);
                 }
                 rocks(base, radius, 20, 10.f);
@@ -773,7 +779,7 @@ void spawnLook(GameController &g, const Cast &k)
             } else
                 for (int i = 0; i < n(10.f); ++i) {
                     const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, radius);
-                    nfx::add(g, nfx::Haze, base + P3(std::cos(a) * d, std::sin(a) * d, .3f), P3(0.f, 0.f, rnd(.8f, 1.6f)), C4(1.f, .6f, .3f, 1.f), rnd(.4f, .7f), 900);
+                    space.add(g, nfx::Haze, base + P3(std::cos(a) * d, std::sin(a) * d, .3f), P3(0.f, 0.f, rnd(.8f, 1.6f)), C4(1.f, .6f, .3f, 1.f), rnd(.4f, .7f), 900);
                 }
             break;
         case TkUltTide: case TkUltEbb:
@@ -783,14 +789,14 @@ void spawnLook(GameController &g, const Cast &k)
                 const float speed = 26.f;
                 for (int i = 0; i < n(70.f); ++i) {
                     P3 at = o + side * rnd(-radius, radius) + aim * rnd(0.f, 1.5f);
-                    at[2] = groundUnder(g, at) + rnd(.2f, 2.8f);
-                    nfx::add(g, rnd(0.f, 1.f) < .5f ? nfx::Droplet : nfx::Splash, at, aim * speed * rnd(.85f, 1.05f) + up * rnd(1.f, 4.f),
+                    at[2] = groundUnder(g, space, at) + rnd(.2f, 2.8f);
+                    space.add(g, rnd(0.f, 1.f) < .5f ? nfx::Droplet : nfx::Splash, at, aim * speed * rnd(.85f, 1.05f) + up * rnd(1.f, 4.f),
                              C4(.70f, .88f, 1.f, 1.f), rnd(.12f, .22f), int(reach / speed * 1000.f * rnd(.8f, 1.f)));
                 }
                 for (int i = 0; i < n(10.f); ++i) {
                     P3 at = o + aim * rnd(2.f, reach) + side * rnd(-radius, radius);
-                    at[2] = groundUnder(g, at) + .05f;
-                    nfx::add(g, nfx::Ripple, at, P3(0.f, 0.f, 0.f), C4(.80f, .92f, 1.f, 1.f), 1.2f, 1200);
+                    at[2] = groundUnder(g, space, at) + .05f;
+                    space.add(g, nfx::Ripple, at, P3(0.f, 0.f, 0.f), C4(.80f, .92f, 1.f, 1.f), 1.2f, 1200);
                     nfx::holdStill(g, 0.f, false);
                     nfx::later(g, int(((at - o).length()) / speed * 1000.f));
                 }
@@ -804,23 +810,33 @@ void spawnLook(GameController &g, const Cast &k)
                 for (int i = 0; i < n(10.f); ++i) {
                     const float a = rnd(0.f, 6.2831853f);
                     P3 at = c + P3(std::cos(a), std::sin(a), 0.f) * rnd(0.f, radius);
-                    at[2] = groundUnder(g, at) + .05f;
-                    nfx::add(g, nfx::Crack, at, P3(0.f, 0.f, 0.f), stoneTone(g, at), rnd(.7f, 1.2f), t.delayMs + 2500);
+                    at[2] = groundUnder(g, space, at) + .05f;
+                    space.add(g, nfx::Crack, at, P3(0.f, 0.f, 0.f), stoneTone(g, space, at), rnd(.7f, 1.2f), t.delayMs + 2500);
                     nfx::holdStill(g, rnd(0.f, 180.f), false);
-                    nfx::add(g, nfx::Dust, at + up * .3f, P3(0.f, 0.f, .6f), stoneTone(g, at), .5f, 900);
+                    space.add(g, nfx::Dust, at + up * .3f, P3(0.f, 0.f, .6f), stoneTone(g, space, at), .5f, 900);
                     nfx::later(g, int(rnd(0.f, float(t.delayMs) * .8f)));
                 }
                 break;
             }
             if (k.technique == TkUltMountain) {
                 // The spire: stone stacked into a peak that stands while the fist comes down, then the fist.
-                const C4 stone = stoneTone(g, c);
+                const C4 stone = stoneTone(g, space, c);
+                const auto now=nfx::spikeClock();
+                const float clear=g.m_world.rayLength(space.world(base),up,16.f,false,true);
+                if(nfx::g_fists.size()<6 && clear>3.5f)
+                    nfx::g_fists.push_back({space.world(base),now,technique(TkUltMountain).thenMs,clear-3.5f});
+                for(int j=0;j<6 && nfx::g_spikes.size()<96;++j) {
+                    const float angle=j*1.256637f;
+                    const auto top=base+P3(std::cos(angle),std::sin(angle),0.f)*(j?1.56f:0.f);
+                    nfx::g_spikes.push_back({space.world(top),stone,(std::min)(clear,j?2.7f:5.65f),
+                        j?10.f:0.f,angle*57.29578f,now+j*14,j?1.85f:2.4f,950});
+                }
                 for (int layer = 0; layer < 7; ++layer) {
                     const float rr = radius * .7f * (1.f - float(layer) / 7.f), zz = float(layer) * .8f;
                     const int count = (std::max)(1, int((3.f + rr * 4.f) * q));
                     for (int i = 0; i < count; ++i) {
                         const float a = rnd(0.f, 6.2831853f), d = rr * std::sqrt(rnd(0.f, 1.f));
-                        nfx::add(g, nfx::Shard, base + P3(std::cos(a) * d, std::sin(a) * d, zz + .3f), P3(0.f, 0.f, 0.f), stone, rnd(.45f, .7f), 1100);
+                        space.add(g, nfx::Shard, base + P3(std::cos(a) * d, std::sin(a) * d, zz + .3f), P3(0.f, 0.f, 0.f), stone, rnd(.45f, .7f), 1100);
                         nfx::holdStill(g, rnd(0.f, 90.f), false);
                     }
                 }
@@ -828,7 +844,7 @@ void spawnLook(GameController &g, const Cast &k)
                 for (int i = 0; i < n(22.f); ++i) {
                     const P3 at = base + P3(rnd(-1.4f, 1.4f), rnd(-1.4f, 1.4f), 14.f + rnd(-1.f, 1.f));
                     // (thrown down slower than the fall would need: Shards fall with gravity, and stop on the ground.)
-                    nfx::add(g, nfx::Shard, at, P3(0.f, 0.f, -9.f / fall), stoneTone(g, c), rnd(.5f, .8f), int(fall * 1000.f) + 300, true);
+                    space.add(g, nfx::Shard, at, P3(0.f, 0.f, -9.f / fall), stoneTone(g, space, c), rnd(.5f, .8f), int(fall * 1000.f) + 300, true);
                 }
             } else {
                 shock(base, radius * 1.2f, C4(t.r, t.g, t.b, 1.f));
@@ -836,7 +852,7 @@ void spawnLook(GameController &g, const Cast &k)
                     const float a = rnd(0.f, 6.2831853f);
                     P3 at = c + P3(std::cos(a), std::sin(a), 0.f) * rnd(.5f, radius);
                     at[2] = floorC + .05f;
-                    nfx::add(g, nfx::Crack, at, P3(0.f, 0.f, 0.f), stoneTone(g, at), rnd(.9f, 1.4f), 6000);
+                    space.add(g, nfx::Crack, at, P3(0.f, 0.f, 0.f), stoneTone(g, space, at), rnd(.9f, 1.4f), 6000);
                     nfx::holdStill(g, rnd(0.f, 180.f), false);
                 }
             }
@@ -847,15 +863,18 @@ void spawnLook(GameController &g, const Cast &k)
                 for (int i = 0; i < 6; ++i) {
                     const float a = rnd(0.f, 6.2831853f), d = rnd(1.f, radius);
                     const P3 at = base + P3(std::cos(a) * d, std::sin(a) * d, 0.f);
-                    nfx::bolt(g, at + P3(rnd(-1.f, 1.f), rnd(-1.f, 1.f), 16.f), at, core, .5f, 320, i * 40);
+                    space.bolt(g, at + P3(rnd(-1.f, 1.f), rnd(-1.f, 1.f), 16.f), at, core, .5f, 320, i * 40);
                 }
                 break;
             }
-            if (hop) { nfx::bolt(g, o + up * .6f, c + up * .6f, core, .35f, 260); break; }
+            if (hop) { space.bolt(g, o + up * .6f, c + up * .6f, core, .35f, 260); break; }
             // The crown over the caster's head, renewed at every beat.
             for (int i = 0; i < 10; ++i) {
-                const float a = float(i) * 6.2831853f / 10.f + rnd(0.f, .3f);
-                nfx::add(g, nfx::Arc, chest + up * 2.1f + P3(std::cos(a), std::sin(a), 0.f) * .9f, P3(0.f, 0.f, 0.f), i % 2 ? core : hot, rnd(.25f, .4f), 600);
+                const float a = float(i) * 6.2831853f / 10.f;
+                const auto peak=chest+up*(i%2?2.03f:2.53f)+P3(std::cos(a),std::sin(a),0)*.9f;
+                const auto next=chest+up*(i%2?2.53f:2.03f)+P3(std::cos(a+.628319f),std::sin(a+.628319f),0)*.9f;
+                space.bolt(g,peak,next,hot,.054f,575);
+                space.add(g, nfx::Arc, chest + up * 2.1f + P3(std::cos(a), std::sin(a), 0.f) * .9f, P3(0.f, 0.f, 0.f), i % 2 ? core : hot, rnd(.25f, .4f), 600);
             }
             break;
         case TkUltLotus: case TkUltLotusBloom: {
@@ -866,7 +885,7 @@ void spawnLook(GameController &g, const Cast &k)
                 const float a = turn + float(petal) * 6.2831853f / 8.f;
                 for (int i = 0; i < n(3.f); ++i) {
                     const float d = rnd(.3f, 1.f) * radius;
-                    nfx::add(g, nfx::Spark, base + P3(std::cos(a) * d, std::sin(a) * d, rnd(4.f, 6.f)), P3(0.f, 0.f, -18.f), steel, rnd(.06f, .1f), 420, true);
+                    space.add(g, nfx::Spark, base + P3(std::cos(a) * d, std::sin(a) * d, rnd(4.f, 6.f)), P3(0.f, 0.f, -18.f), steel, rnd(.06f, .1f), 420, true);
                 }
             }
             if (k.technique == TkUltLotusBloom) ringAt(base + up * .4f, radius * .5f, nfx::Mote, hot, .16f, 800, 7.f, 1.f);
@@ -880,7 +899,7 @@ void spawnLook(GameController &g, const Cast &k)
             for (int i = 0; i < n(k.technique == TkUltExecution ? 26.f : 10.f); ++i) {
                 const float s2 = rnd(-1.f, 1.f);
                 const P3 at = c + up * (1.f + s2 * 1.1f) + side * ((1.f - s2 * s2) * .9f);
-                nfx::add(g, nfx::Spark, at, side * -3.f + up * (-s2 * 2.f), rnd(0.f, 1.f) < .5f ? hot : C4(.25f, .05f, .10f, 1.f), rnd(.06f, .1f), int(rnd(260.f, 420.f)));
+                space.add(g, nfx::Spark, at, side * -3.f + up * (-s2 * 2.f), rnd(0.f, 1.f) < .5f ? hot : C4(.25f, .05f, .10f, 1.f), rnd(.06f, .1f), int(rnd(260.f, 420.f)));
             }
             if (k.technique == TkUltExecution) rumble(.45f);
             break;
@@ -891,7 +910,7 @@ void spawnLook(GameController &g, const Cast &k)
             for (int i = 0; i < n(14.f); ++i) {
                 const float a = rnd(0.f, 6.2831853f), d = r * rnd(.6f, 1.f);
                 const P3 out(std::cos(a), std::sin(a), 0.f), round(-std::sin(a), std::cos(a), 0.f);
-                nfx::add(g, nfx::Spark, chest + out * d + up * rnd(-.3f, .8f),
+                space.add(g, nfx::Spark, chest + out * d + up * rnd(-.3f, .8f),
                          k.technique == TkUltTempest ? round * rnd(10.f, 14.f) + up * 1.f : out * rnd(14.f, 18.f) + up * 1.f, steel, rnd(.06f, .1f),
                          int(rnd(200.f, 320.f)));
             }
@@ -904,7 +923,7 @@ void spawnLook(GameController &g, const Cast &k)
                 const float r = radius;
                 for (int i = 0; i < 36; ++i) {
                     const float a = float(i) * 6.2831853f / 36.f;
-                    nfx::add(g, nfx::Mote, base + P3(std::cos(a) * r, std::sin(a) * r, .1f), P3(0.f, 0.f, 0.f), hot, .14f, life);
+                    space.add(g, nfx::Mote, base + P3(std::cos(a) * r, std::sin(a) * r, .1f), P3(0.f, 0.f, 0.f), hot, .14f, life);
                     nfx::holdStill(g, 0.f, false);
                     nfx::later(g, i * 12);
                 }
@@ -913,7 +932,7 @@ void spawnLook(GameController &g, const Cast &k)
                         const float a0 = float(tri) * 3.14159265f / 3.f + float(e2) * 2.0943951f, a1 = a0 + 2.0943951f;
                         const P3 p0 = base + P3(std::cos(a0), std::sin(a0), 0.f) * (r * .85f), p1 = base + P3(std::cos(a1), std::sin(a1), 0.f) * (r * .85f);
                         for (int i = 0; i < 8; ++i) {
-                            nfx::add(g, nfx::Mote, p0 + (p1 - p0) * (float(i) / 8.f) + up * .1f, P3(0.f, 0.f, 0.f), core, .12f, life);
+                            space.add(g, nfx::Mote, p0 + (p1 - p0) * (float(i) / 8.f) + up * .1f, P3(0.f, 0.f, 0.f), core, .12f, life);
                             nfx::holdStill(g, 0.f, false);
                             nfx::later(g, 430 + (tri * 3 + e2) * 60);
                         }
@@ -923,7 +942,7 @@ void spawnLook(GameController &g, const Cast &k)
             if (!k.pulse) break;
             for (int i = 0; i < n(20.f); ++i) {
                 const float a = rnd(0.f, 6.2831853f);
-                nfx::add(g, nfx::Mote, base + P3(std::cos(a), std::sin(a), 0.f) * radius, up * rnd(4.f, 9.f), rnd(0.f, 1.f) < .4f ? core : hot, rnd(.12f, .2f), int(rnd(500.f, 900.f)));
+                space.add(g, nfx::Mote, base + P3(std::cos(a), std::sin(a), 0.f) * radius, up * rnd(4.f, 9.f), rnd(0.f, 1.f) < .4f ? core : hot, rnd(.12f, .2f), int(rnd(500.f, 900.f)));
             }
             break;
         }
@@ -936,18 +955,18 @@ void spawnLook(GameController &g, const Cast &k)
                 const float a = rnd(-half, half), d = rnd(2.f, length);
                 const P3 dir(aim[0] * std::cos(a) - aim[1] * std::sin(a), aim[0] * std::sin(a) + aim[1] * std::cos(a), 0.f);
                 P3 at = o + dir * d;
-                at[2] = groundUnder(g, at) + .1f;
-                const C4 stone = stoneTone(g, at);
+                at[2] = groundUnder(g, space, at) + .1f;
+                const C4 stone = stoneTone(g, space, at);
                 for (int f = 0; f < 4; ++f) {
                     const float fa = float(f) * 1.5707963f + rnd(0.f, .4f);
                     const P3 finger = at + P3(std::cos(fa), std::sin(fa), 0.f) * (crush ? .25f : .6f);
                     for (int seg = 0; seg < 3; ++seg) {
-                        nfx::add(g, nfx::Shard, finger + up * (.3f + .45f * float(seg)), crush ? P3(0.f, 0.f, -2.f) : P3(0.f, 0.f, 0.f), stone, .32f,
+                        space.add(g, nfx::Shard, finger + up * (.3f + .45f * float(seg)), crush ? P3(0.f, 0.f, -2.f) : P3(0.f, 0.f, 0.f), stone, .32f,
                                  crush ? 500 : technique(TkUltGrasp).thenMs + 100);
                         if (!crush) nfx::holdStill(g, rnd(0.f, 90.f), false);
                     }
                 }
-                if (crush) nfx::add(g, nfx::Dust, at + up * .4f, P3(rnd(-1.f, 1.f), rnd(-1.f, 1.f), .8f), stone, .6f, 900);
+                if (crush) space.add(g, nfx::Dust, at + up * .4f, P3(rnd(-1.f, 1.f), rnd(-1.f, 1.f), .8f), stone, .6f, 900);
             }
             break;
         }
@@ -960,7 +979,7 @@ void spawnLook(GameController &g, const Cast &k)
                 const float fall = .9f;
                 const P3 from = c + P3(-aim[0] * 5.f, -aim[1] * 5.f, 18.f);
                 for (int i = 0; i < n(20.f); ++i) {
-                    nfx::add(g, nfx::Mote, from + P3(rnd(-.5f, .5f), rnd(-.5f, .5f), rnd(-.5f, .5f)), (c - from) * (1.f / fall), rnd(0.f, 1.f) < .5f ? core : gold,
+                    space.add(g, nfx::Mote, from + P3(rnd(-.5f, .5f), rnd(-.5f, .5f), rnd(-.5f, .5f)), (c - from) * (1.f / fall), rnd(0.f, 1.f) < .5f ? core : gold,
                              rnd(.3f, .5f), int(fall * 1000.f));
                     nfx::later(g, (std::max)(0, landsAt - int(fall * 1000.f)));
                 }
@@ -970,22 +989,89 @@ void spawnLook(GameController &g, const Cast &k)
                 // A star's last streak and its splash of light.
                 const P3 at = c + P3(rnd(-radius, radius) * .5f, rnd(-radius, radius) * .5f, 0.f);
                 for (int i = 0; i < n(10.f); ++i)
-                    nfx::add(g, nfx::Mote, at + up * rnd(2.f, 6.f), P3(0.f, 0.f, -20.f), rnd(0.f, 1.f) < .5f ? core : gold, rnd(.1f, .18f), 220);
+                    space.add(g, nfx::Mote, at + up * rnd(2.f, 6.f), P3(0.f, 0.f, -20.f), rnd(0.f, 1.f) < .5f ? core : gold, rnd(.1f, .18f), 220);
                 ringAt(P3(at[0], at[1], floorC + .3f), 1.2f, nfx::Mote, gold, .14f, 600, 4.f, 2.f);
             }
             break;
         default: break;
         }
     }
-    if (!k.pulse) {
-        if(k.technique==TkVolley) {
-            // Draw finishes first. Lift the flight from the bow, then let
-            // the field's first pulse bring the shafts down at the destination.
-            for(int i=-2;i<=2;++i)
-                nfx::add(g,nfx::Spark,chest+aim*.85f+P3(0,0,.68f),aim*9.f+P3(0,0,20)+side*float(i),
-                         C4(.88f,.82f,.58f,1.f),.09f,355);
-            return;
+    // Draw at the resolved strike cells, including each chain hop. No
+    // follow-up looks up a new location from the moving caster or camera.
+    if(k.pulse && k.technique==TkPetrify) {
+        if(k.reach>0.f || k.width>0.f) return; // only the actual target records
+        const auto stone=stoneTone(g,space,c);
+        const auto now=nfx::spikeClock();
+        for(int n=0;n<5 && nfx::g_spikes.size()<96;++n) {
+            const float a=n*1.256637f;
+            const auto edge=base+P3(.63f*std::cos(a),.63f*std::sin(a),-.05f);
+            nfx::g_spikes.push_back({space.world(edge),stone,1.25f+.31f*(n%3),-9.f,
+                a*57.29578f,now+n*27,.43f,1180});
         }
+        for(int n=0;n<14;++n) {
+            const auto v=P3(std::cos(n*2.4f),std::sin(n*2.4f),0);
+            space.add(g,nfx::Shard,c+v*.91f+P3(0,0,.18f*n),v*(-3.1f)+P3(0,0,2.f),stone,.17f,260,true);
+        }
+        return;
+    }
+    if(k.pulse && k.technique==TkEarthenWall) {
+        const auto now=nfx::spikeClock();
+        const float yaw=std::atan2(aim[1],aim[0])*57.29578f;
+        const int slabs=(std::max)(3,int(radius*1.1f));
+        for(int n=-slabs;n<=slabs;++n) {
+            auto low=c+side*(radius*float(n)/slabs);
+            low[2]=groundUnder(g,space,low)+.04f;
+            if(!g.m_world.getBlock(space.xCell(low[0]),space.yCell(low[1]),int(std::floor(low[2]))-1,nullptr).isSolid())continue;
+            const auto root=space.world(low);
+            // Refresh the standing slabs over successive hits. Recreating each
+            // column every pulse would make it sink and jump back up repeatedly.
+            const auto active=std::find_if(nfx::g_spikes.begin(),nfx::g_spikes.end(),[&](const nfx::Spike &old) {
+                return old.width==1.6f && P3(old.base-root).squaredLength()<.01f;
+            });
+            if(active!=nfx::g_spikes.end()) {
+                active->life=int(now-active->born)+1070;
+            } else if(nfx::g_spikes.size()<96) {
+                const auto stone=stoneTone(g,space,low);
+                nfx::g_spikes.push_back({root,stone,2.15f+.32f*std::cos(n*2.4f),6.f,
+                    yaw+90.f,now+std::abs(n)*26,1.6f,1070});
+                rocks(low,.5f,3,4.f);
+            }
+        }
+        return;
+    }
+    if(k.pulse && k.technique==TkSparkDash) {
+        const float d=(std::min)(reach,g.m_world.rayLength(space.world(chest),aim,reach,false,true));
+        const P3 dest=chest+aim*d;
+        const C4 cold(.52f,.92f,1.f,3.f);
+        for(float sign:{-1.f,1.f}) {
+            const auto bend=chest+aim*(.48f*d)+side*(sign*.59f)+P3(0,0,.25f*sign);
+            space.bolt(g,chest,bend,cold,.062f,160);
+            space.bolt(g,bend,dest,hot,.057f,145,45);
+        }
+        for(int n=1;n<=6;++n) {
+            const P3 point=chest+aim*(d*float(n)/6.f);
+            space.bolt(g,point+side*.4f,point-side*.4f,cold,.043f,105,26*n);
+        }
+        return;
+    }
+    if(k.pulse && k.technique==TkLightningStrike) {
+        const P3 up(0,0,1);
+        const auto height=g.m_world.rayLength(space.world(base),up,15.f,false,true);
+        const auto split=base+up*(height*.37f);
+        const C4 white(.90f,.96f,1.f,3.f),blue(.45f,.65f,1.f,3.f);
+        space.bolt(g,base+up*height,split,white,.21f,175);
+        space.bolt(g,split,base,white,.17f,200);
+        space.bolt(g,base,base+up*height,blue,.083f,140,135);
+        for(int n=0;n<6;++n) {
+            const auto foot=base+P3(std::cos(1.0472f*n),std::sin(1.0472f*n),0)*radius;
+            space.bolt(g,split,foot,blue,.06f,120,n*13);
+        }
+        space.flashLight(g,base+up,P3(.26f,.43f,.70f),5.5f,190);
+        space.add(g,nfx::Crack,base,P3(0,0,0),C4(.12f,.12f,.17f,1.f),radius*.7f,2050);
+        nfx::holdStill(g,0,false);
+        return;
+    }
+    if (!k.pulse) {
         // The cast: a short flourish on the caster (and a meteor's or a boulder's flight toward its spot).
         switch (t.look) {
         case LkMeteor: {
@@ -993,10 +1079,10 @@ void spawnLook(GameController &g, const Cast &k)
             const P3 from = c + P3(-aim[0] * 6.f, -aim[1] * 6.f, 16.f);
             const P3 v = (c - from) * (1.f / wait);
             for (int i = 0; i < n(26.f); ++i)
-                nfx::add(g, nfx::Ember, from + P3(rnd(-.6f, .6f), rnd(-.6f, .6f), rnd(-.6f, .6f)), v, rnd(0.f, 1.f) < .4f ? core : hot,
+                space.add(g, nfx::Ember, from + P3(rnd(-.6f, .6f), rnd(-.6f, .6f), rnd(-.6f, .6f)), v, rnd(0.f, 1.f) < .4f ? core : hot,
                          rnd(.25f, .5f), int(wait * 1000.f));
             for (int i = 0; i < n(10.f); ++i)
-                nfx::add(g, nfx::Smoke, from + v * rnd(0.f, wait * .9f), P3(0.f, 0.f, .3f), C4(.30f, .28f, .26f, 1.f), rnd(.4f, .7f), 1300);
+                space.add(g, nfx::Smoke, from + v * rnd(0.f, wait * .9f), P3(0.f, 0.f, .3f), C4(.30f, .28f, .26f, 1.f), rnd(.4f, .7f), 1300);
             break;
         }
         case LkRocks:
@@ -1006,16 +1092,16 @@ void spawnLook(GameController &g, const Cast &k)
                 // A thrown arc: up, then down onto the spot (the Spark type falls with gravity).
                 P3 v = (c - from) * (1.f / wait);
                 v[2] += 9.f * wait * .5f * 2.f;
-                const C4 stone = stoneTone(g, o);
+                const C4 stone = stoneTone(g, space, o);
                 for (int i = 0; i < n(10.f); ++i)
-                    nfx::add(g, nfx::Spark, from + P3(rnd(-.3f, .3f), rnd(-.3f, .3f), rnd(-.3f, .3f)), v, stone, rnd(.3f, .5f), int(wait * 1000.f));
+                    space.add(g, nfx::Spark, from + P3(rnd(-.3f, .3f), rnd(-.3f, .3f), rnd(-.3f, .3f)), v, stone, rnd(.3f, .5f), int(wait * 1000.f));
             } else rocks(P3(o[0], o[1], floorO + .1f), 1.5f, 8, 4.f);
             break;
         case LkWard: case LkBubbles:
             for (int i = 0; i < n(28.f); ++i) {
                 const float a = rnd(0.f, 6.2831853f), el = rnd(-1.2f, 1.2f);
                 const P3 dir(std::cos(a) * std::cos(el), std::sin(a) * std::cos(el), std::sin(el));
-                nfx::add(g, nfx::Mote, chest + dir * 1.6f, dir * .3f + P3(0.f, 0.f, t.look == LkBubbles ? .8f : .1f),
+                space.add(g, nfx::Mote, chest + dir * 1.6f, dir * .3f + P3(0.f, 0.f, t.look == LkBubbles ? .8f : .1f),
                          t.look == LkBubbles ? C4(.75f, .92f, 1.f, 4.f) : hot, t.look == LkBubbles ? rnd(.14f, .28f) : rnd(.08f, .14f), int(rnd(700.f, 1400.f)));
             }
             break;
@@ -1030,7 +1116,7 @@ void spawnLook(GameController &g, const Cast &k)
             const float length = (t.flags & TkLeap) ? reach : (std::min)(reach, 24.f);
             for (int i = 0; i < n(length * 2.f); ++i) {
                 const float s = rnd(0.f, length);
-                nfx::add(g, (t.flags & TkLeap) ? nfx::Mote : nfx::Ember, chest + aim * s + side * rnd(-.25f, .25f), aim * rnd(1.f, 3.f), hot,
+                space.add(g, (t.flags & TkLeap) ? nfx::Mote : nfx::Ember, chest + aim * s + side * rnd(-.25f, .25f), aim * rnd(1.f, 3.f), hot,
                          rnd(.06f, .12f), int(rnd(250.f, 550.f)));
             }
             if (t.flags & TkLeap) smoke(P3(o[0], o[1], floorO + .2f), 1.f, 5, C4(.55f, .52f, .48f, 1.f));
@@ -1046,17 +1132,17 @@ void spawnLook(GameController &g, const Cast &k)
         embers(c, radius * .6f, 30, 4.f, 5.f);
         smoke(c, radius * .5f, 8, C4(.30f, .28f, .26f, 1.f));
         shock(base, radius, hot);
-        nfx::flashLight(g, c, P3(t.r, t.g, t.b) * .7f, radius * 1.6f, 260);
+        space.flashLight(g, c, P3(t.r, t.g, t.b) * .7f, radius * 1.6f, 260);
         break;
     case LkShock:
         shock(P3(c[0], c[1], floorC + .1f), radius, hot);
-        ringAt(P3(c[0], c[1], floorC + .2f), radius * .8f, nfx::Dust, stoneTone(g, c), .45f, 800, 3.f, .5f);
+        ringAt(P3(c[0], c[1], floorC + .2f), radius * .8f, nfx::Dust, stoneTone(g, space, c), .45f, 800, 3.f, .5f);
         ringAt(P3(c[0], c[1], c[2]), radius * .5f, nfx::Spark, hot, .08f, 450, 7.f, 2.f);
         break;
     case LkQuake:
         shock(base, radius, C4(t.r, t.g, t.b, 1.f));
         rocks(base, radius * .8f, 18, 6.f);
-        nfx::add(g, nfx::Scorch, base, P3(0.f, 0.f, 0.f), C4(.10f, .08f, .07f, 1.f), (std::min)(3.f, radius * .5f), 5000);
+        space.add(g, nfx::Scorch, base, P3(0.f, 0.f, 0.f), C4(.10f, .08f, .07f, 1.f), (std::min)(3.f, radius * .5f), 5000);
         nfx::holdStill(g, rnd(0.f, 90.f), false);
         break;
     case LkSpikes: {
@@ -1067,25 +1153,25 @@ void spawnLook(GameController &g, const Cast &k)
             P3 at;
             if (line) at = o + aim * (1.2f + float(i) * 1.3f) + side * rnd(-.4f, .4f);
             else { const float a = rnd(0.f, 6.2831853f); at = c + P3(std::cos(a), std::sin(a), 0.f) * rnd(.5f, radius); }
-            at[2] = groundUnder(g, at) + .1f;
-            const C4 stone = stoneTone(g, at);
+            at[2] = groundUnder(g, space, at) + .1f;
+            const C4 stone = stoneTone(g, space, at);
             for (int j = 0; j < 3; ++j)
-                nfx::add(g, nfx::Spark, at + P3(rnd(-.2f, .2f), rnd(-.2f, .2f), .2f + .35f * float(j)), P3(rnd(-.5f, .5f), rnd(-.5f, .5f), rnd(5.f, 8.f)),
+                space.add(g, nfx::Spark, at + P3(rnd(-.2f, .2f), rnd(-.2f, .2f), .2f + .35f * float(j)), P3(rnd(-.5f, .5f), rnd(-.5f, .5f), rnd(5.f, 8.f)),
                          stone, rnd(.28f, .42f), int(rnd(650.f, 950.f)), true);
-            nfx::add(g, nfx::Dust, at + P3(0.f, 0.f, .3f), P3(rnd(-1.f, 1.f), rnd(-1.f, 1.f), .6f), stone, .5f, 900);
+            space.add(g, nfx::Dust, at + P3(0.f, 0.f, .3f), P3(rnd(-1.f, 1.f), rnd(-1.f, 1.f), .6f), stone, .5f, 900);
         }
         break;
     }
     case LkPillar:
         for (int i = 0; i < n(50.f); ++i) {
             const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, radius * .55f);
-            nfx::add(g, t.magical && t.tone == ToneIndigo ? nfx::Arc : nfx::Ember, base + P3(std::cos(a) * d, std::sin(a) * d, rnd(0.f, 1.f)),
+            space.add(g, t.magical && t.tone == ToneIndigo ? nfx::Arc : nfx::Ember, base + P3(std::cos(a) * d, std::sin(a) * d, rnd(0.f, 1.f)),
                      P3(0.f, 0.f, rnd(9.f, 16.f)), rnd(0.f, 1.f) < .4f ? core : hot, rnd(.12f, .24f), int(rnd(350.f, 650.f)));
         }
         if (t.tone == ToneIndigo) arcs(base + P3(0.f, 0.f, 14.f), base, 26);
-        nfx::add(g, nfx::Scorch, base, P3(0.f, 0.f, 0.f), C4(.07f, .06f, .05f, 1.f), (std::min)(2.5f, radius * .6f), 4000);
+        space.add(g, nfx::Scorch, base, P3(0.f, 0.f, 0.f), C4(.07f, .06f, .05f, 1.f), (std::min)(2.5f, radius * .6f), 4000);
         nfx::holdStill(g, rnd(0.f, 90.f), false);
-        nfx::flashLight(g, c + P3(0.f, 0.f, 2.f), P3(t.r, t.g, t.b) * .6f, radius * 2.f, 300);
+        space.flashLight(g, c + P3(0.f, 0.f, 2.f), P3(t.r, t.g, t.b) * .6f, radius * 2.f, 300);
         break;
     case LkBolt:
         if (t.shape == ShChain) arcs(o + P3(0.f, 0.f, .5f), c, 18);
@@ -1100,18 +1186,18 @@ void spawnLook(GameController &g, const Cast &k)
             const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, radius);
             const P3 at = base + P3(std::cos(a) * d, std::sin(a) * d, rnd(5.f, 8.f));
             if (t.tone == ToneWater)
-                nfx::add(g, nfx::Splash, at, P3(0.f, 0.f, -9.f), C4(.75f, .90f, 1.f, 1.f), rnd(.06f, .11f), 900, true);
+                space.add(g, nfx::Splash, at, P3(0.f, 0.f, -9.f), C4(.75f, .90f, 1.f, 1.f), rnd(.06f, .11f), 900, true);
             else
-                nfx::add(g, nfx::Spark, at, P3(aim[0] * 2.f, aim[1] * 2.f, -16.f), C4(.55f, .42f, .28f, 1.f), rnd(.08f, .12f), 500, true);
+                space.add(g, nfx::Spark, at, P3(aim[0] * 2.f, aim[1] * 2.f, -16.f), C4(.55f, .42f, .28f, 1.f), rnd(.08f, .12f), 500, true);
         }
         if (t.tone == ToneWater) splash(base, radius, 6);
-        else ringAt(base, radius * .7f, nfx::Dust, stoneTone(g, c), .3f, 600, .5f, .4f);
+        else ringAt(base, radius * .7f, nfx::Dust, stoneTone(g, space, c), .3f, 600, .5f, .4f);
         break;
     case LkSpiral:
         for (int i = 0; i < n(30.f); ++i) {
             const float a = rnd(0.f, 6.2831853f), d = rnd(radius * .4f, radius);
             const P3 out(std::cos(a), std::sin(a), 0.f), round(-std::sin(a), std::cos(a), 0.f);
-            nfx::add(g, t.tone == ToneWater ? nfx::Splash : nfx::Mote, base + out * d + P3(0.f, 0.f, rnd(.2f, 1.2f)),
+            space.add(g, t.tone == ToneWater ? nfx::Splash : nfx::Mote, base + out * d + P3(0.f, 0.f, rnd(.2f, 1.2f)),
                      round * rnd(4.f, 7.f) - out * rnd(1.f, 3.f) + P3(0.f, 0.f, t.tone == ToneWater ? 2.f : .3f), t.tone == ToneWater ? C4(.7f, .88f, 1.f, 1.f) : hot,
                      rnd(.09f, .16f), int(rnd(450.f, 800.f)));
         }
@@ -1125,10 +1211,10 @@ void spawnLook(GameController &g, const Cast &k)
             P3 at;
             if (round) { const float a = float(i) * 6.2831853f / float(pieces); at = c + P3(std::cos(a), std::sin(a), 0.f) * radius; }
             else at = c + side * (rnd(-1.f, 1.f) * radius);
-            at[2] = groundUnder(g, at) + .1f;
-            const C4 stone = stoneTone(g, at);
-            nfx::add(g, nfx::Spark, at + P3(0.f, 0.f, .2f), P3(rnd(-.3f, .3f), rnd(-.3f, .3f), rnd(4.f, 6.f)), stone, rnd(.35f, .5f), 700, true);
-            nfx::add(g, nfx::Dust, at + P3(0.f, 0.f, .4f), P3(rnd(-.6f, .6f), rnd(-.6f, .6f), .5f), stone, .5f, 900);
+            at[2] = groundUnder(g, space, at) + .1f;
+            const C4 stone = stoneTone(g, space, at);
+            space.add(g, nfx::Spark, at + P3(0.f, 0.f, .2f), P3(rnd(-.3f, .3f), rnd(-.3f, .3f), rnd(4.f, 6.f)), stone, rnd(.35f, .5f), 700, true);
+            space.add(g, nfx::Dust, at + P3(0.f, 0.f, .4f), P3(rnd(-.6f, .6f), rnd(-.6f, .6f), .5f), stone, .5f, 900);
         }
         break;
     }
@@ -1136,7 +1222,7 @@ void spawnLook(GameController &g, const Cast &k)
         for (int i = 0; i < n(26.f); ++i) {
             const float spread = std::tan((std::min)(70.f, k.width) * 3.14159265f / 180.f);
             const P3 dir = aim + side * rnd(-spread, spread) + P3(0.f, 0.f, rnd(-.08f, .12f));
-            nfx::add(g, nfx::Ember, chest + aim * .8f, dir * rnd(10.f, 15.f), rnd(0.f, 1.f) < .35f ? core : hot, rnd(.12f, .22f),
+            space.add(g, nfx::Ember, chest + aim * .8f, dir * rnd(10.f, 15.f), rnd(0.f, 1.f) < .35f ? core : hot, rnd(.12f, .22f),
                      int(reach / 12.f * 1000.f * rnd(.7f, 1.1f)));
         }
         smoke(chest + aim * (reach * .6f), 1.2f, 3, C4(.30f, .28f, .26f, 1.f));
@@ -1146,9 +1232,9 @@ void spawnLook(GameController &g, const Cast &k)
         rocks(base, radius * .7f, 16, 8.f);
         smoke(c, radius * .6f, 12, C4(.26f, .24f, .22f, 1.f));
         shock(base, radius * 1.2f, hot);
-        nfx::add(g, nfx::Scorch, base, P3(0.f, 0.f, 0.f), C4(.06f, .05f, .045f, 1.f), (std::min)(3.5f, radius * .7f), 7000);
+        space.add(g, nfx::Scorch, base, P3(0.f, 0.f, 0.f), C4(.06f, .05f, .045f, 1.f), (std::min)(3.5f, radius * .7f), 7000);
         nfx::holdStill(g, rnd(0.f, 90.f), false);
-        nfx::flashLight(g, c + P3(0.f, 0.f, 1.5f), P3(t.r, t.g, t.b) * .8f, radius * 2.2f, 380);
+        space.flashLight(g, c + P3(0.f, 0.f, 1.5f), P3(t.r, t.g, t.b) * .8f, radius * 2.2f, 380);
         break;
     case LkMotes:
         motes(c, radius * .6f, 16, 2.f, nfx::Mote);
@@ -1160,10 +1246,10 @@ void spawnLook(GameController &g, const Cast &k)
         for (int i = 0; i < n(26.f); ++i) {
             const float a = rnd(0.f, 6.2831853f), d = rnd(0.f, radius);
             const P3 out(std::cos(a), std::sin(a), 0.f);
-            nfx::add(g, nfx::Spark, base + out * d + P3(0.f, 0.f, .2f), -out * rnd(.5f, 2.f) + P3(0.f, 0.f, rnd(3.f, 6.f)),
+            space.add(g, nfx::Spark, base + out * d + P3(0.f, 0.f, .2f), -out * rnd(.5f, 2.f) + P3(0.f, 0.f, rnd(3.f, 6.f)),
                      C4(t.r * .8f, t.g * .9f, t.b * .6f, 1.f), rnd(.10f, .18f), int(rnd(600.f, 1000.f)), true);
         }
-        ringAt(base, radius * .9f, nfx::Dust, stoneTone(g, c), .35f, 700, -1.f, .3f);
+        ringAt(base, radius * .9f, nfx::Dust, stoneTone(g, space, c), .35f, 700, -1.f, .3f);
         break;
     case LkRunes: {
         // A circle of glyph points on the ground, and light rising from it.
@@ -1171,8 +1257,8 @@ void spawnLook(GameController &g, const Cast &k)
         for (int i = 0; i < points; ++i) {
             const float a = float(i) * 6.2831853f / float(points);
             const P3 at = base + P3(std::cos(a), std::sin(a), 0.f) * radius;
-            nfx::add(g, nfx::Mote, at + P3(0.f, 0.f, .2f), P3(0.f, 0.f, rnd(1.f, 2.f)), hot, .16f, 900);
-            nfx::add(g, nfx::Arc, at + P3(0.f, 0.f, .1f), P3(0.f, 0.f, 0.f), core, .3f, 220);
+            space.add(g, nfx::Mote, at + P3(0.f, 0.f, .2f), P3(0.f, 0.f, rnd(1.f, 2.f)), hot, .16f, 900);
+            space.add(g, nfx::Arc, at + P3(0.f, 0.f, .1f), P3(0.f, 0.f, 0.f), core, .3f, 220);
         }
         shock(base, radius, hot);
         motes(base, radius * .7f, 10, 2.5f, nfx::Mote);
@@ -1187,8 +1273,8 @@ void spawnLook(GameController &g, const Cast &k)
             for (int i = 0; i < n(reach * 2.5f); ++i) {
                 const float s = rnd(0.f, reach);
                 P3 at = o + aim * s + side * rnd(-radius, radius);
-                at[2] = groundUnder(g, at) + .2f;
-                nfx::add(g, nfx::Splash, at, aim * rnd(4.f, 8.f) + P3(0.f, 0.f, rnd(2.f, 5.f)), C4(.70f, .88f, 1.f, 1.f), rnd(.08f, .14f),
+                at[2] = groundUnder(g, space, at) + .2f;
+                space.add(g, nfx::Splash, at, aim * rnd(4.f, 8.f) + P3(0.f, 0.f, rnd(2.f, 5.f)), C4(.70f, .88f, 1.f, 1.f), rnd(.08f, .14f),
                          int(rnd(500.f, 900.f)), true);
             }
         } else {
@@ -1213,7 +1299,7 @@ void spawnLook(GameController &g, const Cast &k)
         for (int i = 0; i < n(20.f); ++i) {
             const float s = rnd(-1.f, 1.f);
             const P3 at = chest + aim * (1.4f + (1.f - s * s) * 1.2f) + side * (s * 2.f) + P3(0.f, 0.f, s * .6f);
-            nfx::add(g, nfx::Spark, at, side * (-s * 3.f) + aim * 2.f, rnd(0.f, 1.f) < .5f ? core : hot, rnd(.05f, .09f), int(rnd(200.f, 380.f)));
+            space.add(g, nfx::Spark, at, side * (-s * 3.f) + aim * 2.f, rnd(0.f, 1.f) < .5f ? core : hot, rnd(.05f, .09f), int(rnd(200.f, 380.f)));
         }
         break;
     case LkLowCut: {
@@ -1224,13 +1310,13 @@ void spawnLook(GameController &g, const Cast &k)
         for (int i = 0; i < count; ++i) {
             const float a = (-1.f + 2.f * float(i) / float(count > 1 ? count - 1 : 1)) * 1.15f;
             const P3 dir = aim * std::cos(a) + side * std::sin(a);
-            nfx::add(g, nfx::Spark, feet + dir * (reach * rnd(.5f, .95f)) + P3(0.f, 0.f, rnd(-.15f, .2f)),
+            space.add(g, nfx::Spark, feet + dir * (reach * rnd(.5f, .95f)) + P3(0.f, 0.f, rnd(-.15f, .2f)),
                      side * rnd(3.f, 6.f) + dir * 1.5f + P3(0.f, 0.f, rnd(.1f, .8f)), i % 3 ? core : hot, rnd(.07f, .12f),
                      int(rnd(240.f, 440.f)));
         }
         for (int i = 0; i < n(10.f); ++i) {
             const P3 at = feet + aim * rnd(1.f, reach * .8f) + side * rnd(-2.2f, 2.2f) - P3(0.f, 0.f, .3f);
-            nfx::add(g, nfx::Dust, at, P3(rnd(-.5f, .5f), rnd(-.5f, .5f), .6f), stoneTone(g, at), .3f, 520);
+            space.add(g, nfx::Dust, at, P3(rnd(-.5f, .5f), rnd(-.5f, .5f), .6f), stoneTone(g, space, at), .3f, 520);
         }
         break;
     }
@@ -1238,7 +1324,7 @@ void spawnLook(GameController &g, const Cast &k)
         if (t.shape == ShChain) {
             const P3 gap = c - o;
             for (int i = 0; i < n(gap.length() * 2.f); ++i)
-                nfx::add(g, nfx::Mote, o + P3(0.f, 0.f, .5f) + gap * rnd(0.f, 1.f), P3(0.f, 0.f, .2f), hot, rnd(.07f, .12f), int(rnd(300.f, 600.f)));
+                space.add(g, nfx::Mote, o + P3(0.f, 0.f, .5f) + gap * rnd(0.f, 1.f), P3(0.f, 0.f, .2f), hot, rnd(.07f, .12f), int(rnd(300.f, 600.f)));
         }
         ringAt(c, .4f, nfx::Spark, hot, .07f, 350, 4.f, 2.f);
         break;
@@ -1255,11 +1341,79 @@ void spawnCasts(GameController &g, Book &b)
     while (v.castSeen < b.castSerial) {
         ++v.castSeen;
         const Cast &k = b.casts[(v.castSeen - 1) % CastCount];
-        if (k.serial == v.castSeen) spawnLook(g, k);
+        if(k.serial!=v.castSeen)continue;
+        spawnLook(g,k);
+        if(!g.m_player || k.technique<0 || k.technique>=TechniqueTotal || k.technique==TkArcaneMissiles ||
+           g.m_player->m_interactions.size()>=3)continue;
+        const bool summary=k.pulse && technique(k.technique).shape==ShChain && (k.width>0.f || k.reach>0.f);
+        if(summary && k.technique!=TkUltStormCrown)continue;
+        Interaction request{};
+        request.type=InteractionTalk;
+        request.homeRevision=talent_relay::Request;
+        request.pickupKey=unsigned(g.m_world.getSeed());
+        request.position={int(k.technique)+(k.pulse?talent_relay::Impact:0),0,0};
+        talent_relay::Trace path;
+        path.serial=k.serial;
+        path.yaw=k.ax*k.ax+k.ay*k.ay<.01f?1.5707963f:std::atan2(k.ay,k.ax);
+        path.point[0]={k.ox,k.oy,k.oz};
+        path.point[1]={k.tx,k.ty,k.tz};
+        if(summary)path.links=0; // crown pulse without a target
+        else if(k.pulse && technique(k.technique).shape==ShChain) {
+            while(path.links<talent_relay::MaxLinks && v.castSeen<b.castSerial) {
+                const Cast &hop=b.casts[v.castSeen%CastCount];
+                const auto &end=path.point[path.links];
+                if(hop.serial!=v.castSeen+1 || hop.technique!=k.technique || !hop.pulse ||
+                   hop.reach>0.f || hop.width>0.f ||
+                   hop.ox!=end.x || hop.oy!=end.y || hop.oz!=end.z)break;
+                ++v.castSeen;
+                spawnLook(g,hop);
+                path.point[++path.links]={hop.tx,hop.ty,hop.tz};
+            }
+        }
+        if(!talent_relay::valid(path))continue;
+        static_assert(sizeof(path)<=sizeof(request.item.spirits));
+        std::memcpy(request.item.spirits,&path,sizeof(path));
+        g.m_player->m_interactions.push_back(request);
     }
 }
 } // namespace
 
+} // namespace skill_view
+bool talent_relay::receive(GameController &g,const ServerUpdates::ParticlePacket &p)
+{
+    if(p.type!=Cue)return false;
+    using namespace skill_tree;
+    if(!g.m_player || !(p.size>=0.f && p.size<=StaticFieldCue) || !std::isfinite(p.spread) ||
+       !(p.acceleration.squaredLength()<=64.f*64.f))return true;
+    unsigned long long id=0;
+    for(int j=0;j<4;++j) {
+        if(!(p.color[j]>=0.f && p.color[j]<=65535.f) || p.color[j]!=std::floor(p.color[j]))return true;
+        id|=static_cast<unsigned long long>(p.color[j])<<(16*j);
+    }
+    if(id==static_cast<unsigned long long>(g.m_player->m_id) ||
+       plasma::Vector<3,float>(g.m_cameraPosition-p.position).squaredLength()>65.f*65.f)return true;
+    if(p.size==StaticFieldCue) {
+        if(p.spread>=0.f && p.spread<4000.f && p.acceleration.squaredLength()==0.f)
+            showStaticField(g,static_cast<long long>(id),int(p.spread));
+        return true;
+    }
+    if(p.size!=std::floor(p.size) || std::abs(p.spread)>3.141593f || p.count<0 || p.count>30)return true;
+    Cast k;
+    k.serial=unsigned(p.count);
+    k.technique=short(int(p.size)&255);
+    if(k.technique>=TechniqueTotal || k.technique==TkArcaneMissiles)return true;
+    k.pulse=int(p.size)>=Impact;
+    const auto end=p.position+plasma::Vector<3,Fixed>(p.acceleration);
+    k.ox=p.position[0].raw;k.oy=p.position[1].raw;k.oz=p.position[2].raw;
+    k.tx=end[0].raw;k.ty=end[1].raw;k.tz=end[2].raw;
+    k.ax=std::cos(p.spread);k.ay=std::sin(p.spread);
+    const auto &t=technique(k.technique);
+    if(p.count==30 && (!k.pulse || k.technique!=TkUltStormCrown))return true;
+    if(!k.pulse || t.shape!=ShChain || p.count==30){k.reach=t.range;k.width=t.width;}
+    skill_view::spawnLook(g,k,true);
+    return true;
+}
+namespace skill_view {
 // ---- the hooks -------------------------------------------------------------------------------------
 bool replaces(GameController &g) { return g.m_player && g.m_player->m_playerData; }
 

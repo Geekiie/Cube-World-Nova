@@ -45,6 +45,8 @@
 #include "GuildParty.h"
 #include <functional>
 namespace cube { namespace guild {
+static std::string jobParty(const Job &,int);
+static bool readParty(World &,const std::string &,party::Roster &);
 namespace {
 std::string bookKey(const Creature &p){return traveler::key("nova/guild/v1/",p.m_legacySeal.data());}
 std::string claimKey(long long id){return "nova/guild/company/"+std::to_string(id);}
@@ -56,6 +58,26 @@ constexpr int ThemeShift=3, PreviousMaterialShift=8;
 int contractTheme(const Job &j){return ((j.flags>>ThemeShift)&7)-1;}
 bool galleryJob(int kind){return kind==Survey || kind==Rescue || kind==Delve || kind==Remedy;}
 bool migrateContract(World &w,Job &j) {
+    // A rejoining player may be regions away when the guild book first
+    // opens. Recheck carried destinations when their town streams in.
+    if(j.progress<j.needed && contractTheme(j)>=0 &&
+       (galleryJob(j.kind) || (j.kind==Supply && mineSpecimen(j.subject)>=0))) {
+        const int count=town_depths::floorCount(w,j.x,j.y);
+        if(count>0) {
+            const int target=std::clamp(j.floor,0,count-1);
+            const int theme=town_depths::floorTheme(w,j.x,j.y,target);
+            if(theme>=0 && theme<GalleryThemeCount && (target!=j.floor || theme!=contractTheme(j))) {
+                j.floor=target;
+                j.flags=(j.flags&~(7<<ThemeShift))|((theme+1)<<ThemeShift);
+                if(j.kind==Survey)j.flags&=~1;
+                if(j.kind==Remedy && feverHerb(theme) && j.subject!=feverHerb(theme)) {
+                    if(!(j.flags>>PreviousMaterialShift))j.flags|=j.subject<<PreviousMaterialShift;
+                    j.subject=feverHerb(theme);
+                }
+                return true;
+            }
+        }
+    }
     // Honor the small pile already requested in old books as well as the actual local herb.
     if(j.kind==Remedy && contractTheme(j)>=0 && j.progress<j.needed) {
         if(w.m_livingGeography && familyHealth(w,j.x,j.y)==0) {
@@ -582,15 +604,52 @@ void restoreHire(World &w,Creature &p,const Book &b) {
         }
     }
 }
-long long rescueId(const Creature &p,const Job &j,int index) {
-    unsigned seal=traveler::stamp(p.m_legacySeal.data());
-    return 0x4c00000000000000ll|(static_cast<long long>(seal)<<20)|
+// Party records already define who shares a single payout. Use the same
+// persistent group for the four actors and their trail, including when
+// the member who accepted the job is currently offline.
+party::Id crewKey(World &w,const Creature &p,const Job &j) {
+    party::Roster roster;
+    if(readParty(w,jobParty(j,j.kind==Supply?slot(Factor):4),roster)) {
+        const auto lead=party::group(roster,p.m_legacySeal);
+        if(lead!=party::Id{})return lead;
+    }
+    return p.m_legacySeal;
+}
+bool saveProgress(World &w,const Creature &p,const Book &b,int n) {
+    const auto &order=b.jobs[n];
+    party::Roster roster;
+    if(!readParty(w,jobParty(order,n),roster))return false;
+    if(party::group(roster,p.m_legacySeal)==party::Id{})return write(w,p,b);
+    return w.m_database.writeAtomically([&] {
+        if(!write(w,p,b))return false;
+        for(const auto &id:party::others(roster,p.m_legacySeal,{})) {
+            const auto key=traveler::key("nova/guild/v1/",id.data());
+            Book copy;BytesIO bytes;bool found=false;
+            if(key.empty() || !w.m_database.readOptional(key,bytes,found))return false;
+            if(!found)continue;
+            if(bytes.size()!=sizeof(copy))return false;
+            std::memcpy(&copy,bytes.data(),sizeof(copy));
+            auto &held=copy.jobs[n];
+            if(copy.version!=1 || held.kind!=order.kind || held.day!=order.day || held.x!=order.x ||
+               held.y!=order.y || held.floor!=order.floor || held.progress>=held.needed)continue;
+            if(order.kind==Rescue)held.flags=order.flags;
+            held.progress=(std::max)(held.progress,(std::min)(order.progress,held.needed));
+            if(!w.m_database.write(key,reinterpret_cast<const char*>(&copy),sizeof(copy)))return false;
+        }
+        return true;
+    });
+}
+long long rescueId(World &w,const Creature &p,const Job &j,int index) {
+    unsigned seal=traveler::stamp(crewKey(w,p,j).data());
+    const long long domain=j.kind==Supply?0x4c10000000000000ll:0x4c00000000000000ll;
+    return domain|(static_cast<long long>(seal)<<20)|
         ((wollay::landHash(unsigned(j.day),j.x,j.y)&0x3ffff)<<2)|index;
 }
 Creature *expeditionActor(World &w,Creature &p,const Job &j,int index,int theme,Point at) {
-    long long id=rescueId(p,j,index);if(auto *c=w.creatureByID(id))return c;
+    long long id=rescueId(w,p,j,index);if(auto *c=w.creatureByID(id))return c;
     auto *c=new Creature(id);c->reset();auto &d=c->m_entityData;
     const bool foe=index==1 || index==2;
+    const int specimen=j.kind==Supply?mineSpecimen(j.subject):-1;
     unsigned team=wollay::landHash(w.m_generationSeed+j.day,j.x,j.y);
     d.level=std::max(1,p.m_entityData.level)+(foe?2+j.floor:0);
     const int foes[]={RaceRockling,RaceSkeleton,RaceSpitter,RaceBarkBeetle,RaceFireBeetle,RaceFrightener};
@@ -600,23 +659,60 @@ Creature *expeditionActor(World &w,Creature &p,const Job &j,int index,int theme,
     Spawn outfitter;
     outfitter.level=d.level;outfitter.race=foe?foes[theme]:scouts[identity];
     outfitter.classType=foe?ClassWarrior:index==3?ClassWarrior:ClassRanger;
+    if(specimen>=0) {
+        outfitter.level=d.level=(std::max)(1,p.m_entityData.level);
+        outfitter.hostilityType=HostilityEnemy;
+        outfitter.questZone={j.x,j.y,town_depths::ActorMark|(j.floor<<8)|((theme+1)<<12)};
+        fieldcraft::identify(outfitter,specimen);
+    }
     fillAppearance(outfitter.race,outfitter.appearance,nullptr);w.equip(&outfitter,false);
+    if(specimen>=0) {
+        town_depths::dress(outfitter);fieldcraft::dress(outfitter);
+        c->m_specialSkills=outfitter.specialSkills;
+        d.specialization=outfitter.specialization;
+    }
     d.race=outfitter.race;d.classType=outfitter.classType;d.appearance=outfitter.appearance;
     d.equipment=outfitter.equipment;d.multipliers=outfitter.multipliers;
     d.hostilityType=foe?HostilityEnemy:HostilityFriendlyNpc;d.questZone={j.x,j.y,Actor|(foe?Pursuer:Survivor)};
     d.position=at;d.origin=at;
     const int address=-2-static_cast<int>((id^(id>>30))&0x3fffffff);
     d.spawnSlot={int(at[0])/256,int(at[1])/256,address};
-    d.multipliers.hp*=foe?2.f:4.f;d.hp=c->maxHP();c->m_despawnDistance=86.f;
+    d.multipliers.hp*=specimen>=0?1.f:foe?2.f:4.f;d.hp=c->maxHP();c->m_despawnDistance=86.f;
     c->m_behavior=new CombatBehavior(18);
-    if(foe) {
+    if(specimen>=0) {
+        d.questZone=outfitter.questZone;
+        strncpy_s(d.name,outfitter.name,_TRUNCATE);
+    } else if(foe) {
         c->m_aggro[p.m_id]=1.f;
-        c->m_aggro[rescueId(p,j,index==1?0:3)]=2.f;
+        c->m_aggro[rescueId(w,p,j,index==1?0:3)]=2.f;
     } else {
         strncpy_s(d.name,names[identity],_TRUNCATE);
-        c->m_aggro[rescueId(p,j,index==3?2:1)]=1.f;
+        c->m_aggro[rescueId(w,p,j,index==3?2:1)]=1.f;
     }
     w.m_creatures[id]=c;return c;
+}
+// A commission can name a field species missing from the floor's native
+// roster. Let a small group visit the main way for this order only. A
+// corpse cannot respawn every guild tick while its sample lies unclaimed.
+thread_local std::map<long long,unsigned> nextVisit;
+void specimenOrder(World &w,Creature &p,const Job &job) {
+    const int specimen=mineSpecimen(job.subject);
+    if(specimen<0 || !w.m_livingGeography)return;
+    int x,y,f;
+    if(!town_depths::locate(w,p.m_entityData.position,x,y,f) || x!=job.x || y!=job.y || f!=job.floor)return;
+    const int branch=1-rescueBranch(job.day,x,y);
+    Point home;
+    if(!town_depths::rescueGuide(w,x,y,f,branch,home) || !withinReach(p.m_entityData.position,home,50.f))return;
+    for(int n=1;n<=(std::min)(2,job.needed-job.progress);++n) {
+        const auto id=rescueId(w,p,job,n);
+        if(w.creatureByID(id))continue;
+        const auto prior=nextVisit.find(id);
+        if(prior!=nextVisit.end() && unsigned(w.getClock())-prior->second<300000u)continue;
+        Point feet;
+        if(!town_depths::lostPartyPoint(w,x,y,f,branch,n,feet))continue;
+        auto *visitor=expeditionActor(w,p,job,n,specimen/10,feet);
+        visitor->m_entityData.position[2]+=Fixed(visitor->m_entityData.appearance.size[2]*.5f);
+    }
 }
 void prepareScout(Creature &scout,const Job &j,int member) {
     if(!needsCare(j,member) || scout.m_entityData.hp<=0.f) return;
@@ -652,17 +748,26 @@ bool walkToOutpost(World &w,Creature &scout,Job &j,int member) {
     }
     return false;
 }
-std::string rescueFootKey(const Creature &owner,const Job &j,int member) {
-    return receiptKey(owner,j,4)+"/refuge-"+std::to_string(member);
+std::string rescueFootKey(World &w,const Creature &owner,const Job &j,int member) {
+    return traveler::key("nova/guild/v1/",crewKey(w,owner,j).data())+"/"+std::to_string(j.x)+"_"+std::to_string(j.y)+
+           "/"+std::to_string(j.day)+"/4/refuge-"+std::to_string(member);
 }
 bool restoreFoot(World &w,const Creature &p,const Job &j,int member,Point &foot,bool &found) {
     BytesIO bytes;
-    if(!w.m_database.readOptional(rescueFootKey(p,j,member),bytes,found))return false;
+    if(!w.m_database.readOptional(rescueFootKey(w,p,j,member),bytes,found))return false;
     if(!found)return true;
     int xyz[3]{};
     if(bytes.size()!=sizeof(xyz))return false;
     bytes.read(xyz,sizeof(xyz));
     foot={Fixed(xyz[0])+.5f,Fixed(xyz[1])+.5f,Fixed(xyz[2])+.05f};
+    // A saved foot may outlive the cave cell it stood in. Do not discard
+    // a valid distant stop merely because its section is still streaming.
+    if(auto *z=w.zone(xyz[0]/256,xyz[1]/256); z && z->m_fields && !z->m_depthTrimmed) {
+        int x,y,f;
+        if(!town_depths::locate(w,foot,x,y,f) || x!=j.x || y!=j.y || f!=j.floor ||
+           !w.getBlock(xyz[0],xyz[1],xyz[2]-1,z).isSolid() ||
+           w.isBlocked(foot+Point(0,0,1.2f),{.9f,.9f,2.3f},true))found=false;
+    }
     return true;
 }
 void rememberFoot(World &w,const Creature &owner,const Job &j,int member,Creature &scout) {
@@ -676,7 +781,7 @@ void rememberFoot(World &w,const Creature &owner,const Job &j,int member,Creatur
        !w.getBlock(block[0],block[1],block[2]-1,zone).isSolid() ||
        w.getBlock(block[0],block[1],block[2],zone).blockType()!=BlockAir)return;
     const int xyz[]={block[0],block[1],block[2]};
-    if(w.m_database.write(rescueFootKey(owner,j,member),reinterpret_cast<const char*>(xyz),sizeof(xyz))){
+    if(w.m_database.write(rescueFootKey(w,owner,j,member),reinterpret_cast<const char*>(xyz),sizeof(xyz))){
         scout.m_lastRescueFoot=d.position;scout.m_hasRescueFoot=true;
     }
 }
@@ -690,28 +795,47 @@ public:
         int x,y,f;
         if(!guide || guide->m_entityData.hp<=0 || !withinReach(d.position,guide->m_entityData.position,28.f) ||
            !town_depths::locate(*w,guide->m_entityData.position,x,y,f) || x!=order.x || y!=order.y || f!=order.floor){
-            scout->clearPath();d.acceleration={0,0,0};return false;
+            scout->clearPath();d.acceleration={0,0,0};
+            if((retry-=elapsed)<=0) {
+                retry=1000;
+                for(auto &pair:w->m_creatures) {
+                    const auto *ally=pair.second;
+                    if(!ally || ally==guide || ally->m_entityData.hostilityType!=HostilityPlayer ||
+                       ally->m_entityData.hp<=0 || ally->m_guildActive!=1 ||
+                       !withinReach(d.position,ally->m_entityData.position,25.f))continue;
+                    Book copy;
+                    if(!read(*w,*ally,copy))continue;
+                    const auto &job=copy.jobs[4];
+                    if(job.kind==Rescue && (job.flags&EscortFlag) && rescueId(*w,*ally,job,which)==scout->m_id) {
+                        owner=ally->m_id;follow.m_ownerId=owner;besideCamp=false;waypoint=rest=0;break;
+                    }
+                }
+            }
+            return false;
         }
-        Point seat;
-        if(town_depths::departurePoint(*w,order.x,order.y,order.floor,2,which,seat) &&
-           withinReach(guide->m_entityData.position,seat,12.f) && withinReach(d.position,seat,21.f)) {
+        if(!hasSeat)hasSeat=town_depths::departurePoint(*w,order.x,order.y,order.floor,2,which,seat);
+        if(hasSeat && withinReach(guide->m_entityData.position,seat,12.f) && withinReach(d.position,seat,21.f)) {
             if(!besideCamp){scout->clearPath();besideCamp=true;}
             return WalkPathBehavior::advance(scout,w,elapsed,&seat,1,waypoint,rest,1.6f);
         }
-        if(besideCamp){scout->clearPath();besideCamp=false;}
+        if(besideCamp){scout->clearPath();besideCamp=false;waypoint=rest=0;}
         return follow.Update(scout,w,elapsed,out);
     }
 private:
+    Point seat;bool hasSeat=false;
     long long owner;Job order;int which;CompanionBehavior follow;
-    int waypoint=0,rest=0;bool besideCamp=false;
+    int waypoint=0,rest=0,retry=0;bool besideCamp=false;
 };
 void lostParty(World &w,Creature &owner,Book &book,Job &j,ServerUpdates &out) {
     const int theme=contractTheme(j),branch=rescueBranch(j.day,j.x,j.y);
     if(theme<0 || theme>=GalleryThemeCount)return;
+    Point refuge;
+    if(!(j.flags&LeftRefuge) && town_depths::rescueGuide(w,j.x,j.y,j.floor,branch,refuge) &&
+       !withinReach(owner.m_entityData.position,refuge,64.f))return;
     const int previous=j.flags;
     long long speaker=0;
     for(int member:{0,3}) {
-        auto *scout=w.creatureByID(rescueId(owner,j,member));
+        auto *scout=w.creatureByID(rescueId(w,owner,j,member));
         if(!scout) {
             Point feet;
             bool saved=false;
@@ -721,7 +845,9 @@ void lostParty(World &w,Creature &owner,Book &book,Job &j,ServerUpdates &out) {
                 if((j.flags&LeftRefuge) && !restoreFoot(w,owner,j,member,feet,saved))continue;
                 if(!saved && !town_depths::lostPartyPoint(w,j.x,j.y,j.floor,branch,member,feet))continue;
             }
-            if(!withinReach(owner.m_entityData.position,feet,43.f))continue;
+            if(!withinReach(owner.m_entityData.position,feet,48.f))continue;
+            const auto *z=w.zone(int(feet[0])/256,int(feet[1])/256);
+            if(!z || z->m_depthTrimmed || !z->m_fields)continue;
             scout=expeditionActor(w,owner,j,member,theme,feet);
             scout->m_entityData.position[2]+=Fixed(scout->m_entityData.appearance.size[2]*.5f);
             scout->m_hasRescueFoot=saved;
@@ -755,7 +881,7 @@ void lostParty(World &w,Creature &owner,Book &book,Job &j,ServerUpdates &out) {
     }
     for(int i:{1,2}) {
         if(j.flags&(1<<i))continue;
-        auto *foe=w.creatureByID(rescueId(owner,j,i));
+        auto *foe=w.creatureByID(rescueId(w,owner,j,i));
         if(!foe) {
             Point feet;
             if(!town_depths::lostPartyPoint(w,j.x,j.y,j.floor,branch,i,feet) ||
@@ -764,10 +890,10 @@ void lostParty(World &w,Creature &owner,Book &book,Job &j,ServerUpdates &out) {
             foe->m_entityData.position[2]+=Fixed(foe->m_entityData.appearance.size[2]*.5f);
         }
         if(foe->m_entityData.hp<=0)j.flags|=1<<i;
-        else for(int member:{0,3})if(needsCare(j,member))foe->m_aggro.erase(rescueId(owner,j,member));
+        else for(int member:{0,3})if(needsCare(j,member))foe->m_aggro.erase(rescueId(w,owner,j,member));
     }
     if(trailStage(j,0)==3 && trailStage(j,3)==3)j.progress=1;
-    if((previous!=j.flags || j.progress) && write(w,owner,book) && j.progress && speaker)
+    if((previous!=j.flags || j.progress) && saveProgress(w,owner,book,4) && j.progress && speaker)
         say(w,owner,speaker,Relieved,j,out);
 }
 void rescue(World &w,Creature &p,Book &b,Job &j,ServerUpdates &out){
@@ -794,7 +920,7 @@ void rescue(World &w,Creature &p,Book &b,Job &j,ServerUpdates &out){
         auto *foe=expeditionActor(w,p,j,i,theme,enemy);
         if(foe->m_entityData.hp<=0)j.flags|=1<<i;
         else if(w.m_livingGeography)for(int member:{0,3})if(needsCare(j,member))
-            foe->m_aggro.erase(rescueId(p,j,member));
+            foe->m_aggro.erase(rescueId(w,p,j,member));
     }
     bool complete=false;
     if(w.m_livingGeography && (j.flags&6)==6) {
@@ -809,7 +935,7 @@ void rescue(World &w,Creature &p,Book &b,Job &j,ServerUpdates &out){
         }
     } else if(!w.m_livingGeography && scouts[0]->m_entityData.hp>0 && (j.flags&6)==6 &&
               withinReach(p.m_entityData.position,at,6) && !j.progress){j.progress=1;complete=true;}
-    if((j.flags!=oldFlags || complete) && write(w,p,b) && complete)
+    if((j.flags!=oldFlags || complete) && saveProgress(w,p,b,4) && complete)
         say(w,p,scouts[0]->m_id,Relieved,j,out);
 }
 }
@@ -1028,20 +1154,24 @@ void inspectSurvey(World &w,const Zone &zone,Creature &p,const Zone::Object &des
     if(w.m_client || !zone.m_cavernRelief || !surveyFind(desk.unused38) ||
        p.m_entityData.hostilityType!=HostilityPlayer || p.m_entityData.hp<=0)return;
     const int f=surveyFloor(desk.unused38),theme=surveyTheme(desk.unused38);
-    if(f>=zone.m_depthPlan.count || zone.m_depthPlan.themes[f]!=theme ||
-       !town_depths::inSurvey(w,p.m_entityData.position,zone.m_depthTownX,zone.m_depthTownY,f))return;
-    const auto eye=p.m_entityData.position+Point(0,0,1);
-    const auto sample=desk.position+Point(0,0,1);
-    if(!w.inRange(eye,sample,false,5.5f))return;
+    if(zone.m_depthTrimmed || zone.m_depthTownX<0 || f>=zone.m_depthPlan.count ||
+       zone.m_depthPlan.themes[f]!=theme || !w.canTouch(p.sightPosition(),desk,5.f))return;
+
+    // Physical readings do not require a guild seal, a contract, or an
+    // excavated annex. Only credit a matching order once, on the host.
     Book b;
-    if(!read(w,p,b))return;
-    auto &job=b.jobs[slot(Cartographer)];
-    if(job.kind==Survey && job.x==zone.m_depthTownX && job.y==zone.m_depthTownY && job.floor==f && !job.progress) {
-        job.progress=1;
-        if(!write(w,p,b))return;
+    if(p.m_legacySeal!=traveler::Seal{} && read(w,p,b)) {
+        auto &job=b.jobs[slot(Cartographer)];
+        if(job.kind==Survey && job.x==zone.m_depthTownX && job.y==zone.m_depthTownY &&
+           job.floor==f && !job.progress) {
+            job.progress=1;
+            if(saveProgress(w,p,b,slot(Cartographer)))sendJournal(w,p,out);
+        }
     }
     Job reading;reading.kind=Survey;reading.floor=f;reading.flags=(theme+1)<<ThemeShift;
+    reading.x=zone.m_depthTownX;reading.y=zone.m_depthTownY;
     say(w,p,p.m_id,ReadSurvey,reading,out);
+    out.scarPassages.back().discoveries|=SurveyQuestion;
     out.scarPassages.back().position=desk.position;
     const int sounds[]={SoundMagic02,SoundMenuSelect,SoundWatersplash,SoundPickup,SoundDrop,SoundChannelHit};
     ServerUpdates::SoundPacket cue;cue.position=plasma::Vector<3,float>(desk.position);
@@ -1197,7 +1327,7 @@ int consignUnits(World &w,Creature &p,const Item &item){
         if(!inReach)continue;
         const int units=(std::min)(j.needed-j.progress,supper?1:int(item.level));
         j.progress+=units;
-        return write(w,p,b)?units:0;
+        return saveProgress(w,p,b,i)?units:0;
     }
     return false;
 }
@@ -1230,7 +1360,7 @@ void talk(World &w,Creature &p,Creature &npc,ServerUpdates &out){
         Book field;
         Creature *signer=&p;
         auto owns=[&](const Creature &traveler,const Job &order) {
-            return order.kind==Rescue && (npc.m_id==rescueId(traveler,order,0) || npc.m_id==rescueId(traveler,order,3));
+            return order.kind==Rescue && (npc.m_id==rescueId(w,traveler,order,0) || npc.m_id==rescueId(w,traveler,order,3));
         };
         if(!read(w,p,field))return;
         if(!owns(p,field.jobs[4]) && w.m_livingGeography) {
@@ -1248,13 +1378,13 @@ void talk(World &w,Creature &p,Creature &npc,ServerUpdates &out){
         if(owns(*signer,j)){
             if((j.flags&6)==6){
                 if(!w.m_livingGeography){
-                    if(!j.progress){j.progress=1;if(!write(w,*signer,field))return;}
+                    if(!j.progress){j.progress=1;if(!saveProgress(w,*signer,field,4))return;}
                     say(w,p,npc.m_id,Relieved,j,out);return;
                 }
-                int member=(npc.m_id==rescueId(*signer,j,0))?0:3;
+                int member=(npc.m_id==rescueId(w,*signer,j,0))?0:3;
                 if(needsCare(j,member)) {
                     j.flags|=scoutCare(member);
-                    if(!write(w,*signer,field))return;
+                    if(!saveProgress(w,*signer,field,4))return;
                     npc.m_entityData.currentAbility=AbilitySit;npc.m_entityData.timeSinceAbility=0;
                     npc.m_entityData.hp=std::max(npc.m_entityData.hp,npc.maxHP()*.40f);
                     if(j.flags&OuterRefuge) {
@@ -1272,7 +1402,7 @@ void talk(World &w,Creature &p,Creature &npc,ServerUpdates &out){
                 if(j.flags&EscortFlag){say(w,p,npc.m_id,FollowLanterns,j,out);return;}
                 j.flags|=EscortFlag;
                 if(j.flags&OuterRefuge)j.flags|=LeftRefuge;
-                if(!write(w,*signer,field))return;
+                if(!saveProgress(w,*signer,field,4))return;
                 if(signer!=&p)say(w,*signer,npc.m_id,TrailHome,j,out);
                 say(w,p,npc.m_id,TrailHome,j,out);
             }else say(w,p,npc.m_id,UnderAttack,j,out);
@@ -1340,10 +1470,10 @@ void casualty(World &w,const Creature &victim) {
         Book book;if(!read(w,*owner,book))continue;
         auto &j=book.jobs[4];
         if(j.kind!=Rescue || j.progress>=j.needed)continue;
-        for(int member:{0,3})if(victim.m_id==rescueId(*owner,j,member)) {
+        for(int member:{0,3})if(victim.m_id==rescueId(w,*owner,j,member)) {
             int prior=j.flags;
             j.flags|=scoutWound(member);j.flags&=~(scoutCare(member)|EscortFlag);
-            if(j.flags!=prior)write(w,*owner,book);
+            if(j.flags!=prior)saveProgress(w,*owner,book,4);
             return;
         }
     }
@@ -1384,9 +1514,14 @@ void spoil(World &w,Creature &creature,Creature *owner,std::set<Zone*> *changed)
         }
     }
     if(species>=0) {
+        const bool visiting=(creature.m_id>>52)==0x4c1;
+        if(visiting) {
+            if(nextVisit.size()>256)nextVisit.clear();
+            nextVisit[creature.m_id]=unsigned(w.getClock());
+        }
         const bool firstFind=owner && owner->m_playerData &&
             !owner->knowsFormula(fieldcraft::lesson(fieldcraft::FirstPattern+species,owner->m_entityData.classType));
-        if(elite || wantedSpecimen || firstFind || std::rand()%loot::SpecimenChance==0)
+        if(visiting || elite || wantedSpecimen || firstFind || std::rand()%loot::SpecimenChance==0)
             fieldcraft::drop(w,creature,owner,changed);
     }
     if(part>=0 && (elite || wantedPart || std::rand()%loot::TrophyChance==0))
@@ -1397,8 +1532,8 @@ void spoil(World &w,Creature &creature,Creature *owner,std::set<Zone*> *changed)
             if(!traveler||traveler->m_entityData.hostilityType!=HostilityPlayer||traveler->m_guildActive!=1)continue;
             Book rescueBook;if(!read(w,*traveler,rescueBook))continue;
             Job &j=rescueBook.jobs[4];if(j.kind!=Rescue)continue;
-            for(int i=1;i<=2;++i)if(creature.m_id==rescueId(*traveler,j,i)){
-                j.flags|=1<<i;write(w,*traveler,rescueBook);break;
+            for(int i=1;i<=2;++i)if(creature.m_id==rescueId(w,*traveler,j,i)){
+                j.flags|=1<<i;saveProgress(w,*traveler,rescueBook,4);break;
             }
         }
     }
@@ -1512,12 +1647,47 @@ unsigned mixHash(unsigned h,long long v){
     for(int i=0;i<8;++i){h^=unsigned((v>>(i*8))&255);h*=16777619u;}
     return h;
 }
+// A compass point names the next reachable objective. On a different
+// floor point to the way onward, never to a crew through solid rock.
+bool fieldWay(World &w,Creature &p,const Job &j,Point &at) {
+    int x,y,f;
+    if(!town_depths::locate(w,p.m_entityData.position,x,y,f) || x!=j.x || y!=j.y)return false;
+    if(f<j.floor) {
+        int level,count;
+        const int tag=town_depths::ActorMark|(f<<8)|town_depths::Sentinel;
+        return town_depths::keeperWay(w,{x,y,tag},at,level,count);
+    }
+    if(f>j.floor)return town_depths::departurePoint(w,x,y,f,0,0,at);
+    if(j.kind==Survey)return town_depths::surveyPoint(w,x,y,f,at);
+    if(!(j.flags&OuterRefuge)) {
+        if(j.flags&EscortFlag)return town_depths::departurePoint(w,x,y,f,2,0,at);
+        return town_depths::rescuePoint(w,x,y,f,at);
+    }
+    // Seek the live pursuers, a scout who needs care, then the bench.
+    // If someone fell behind, guide us back to their last safe footing.
+    for(int n:{1,2})if(!(j.flags&(1<<n))) {
+        if(const auto *foe=w.creatureByID(rescueId(w,p,j,n));foe && foe->m_entityData.hp>0) {
+            at=foe->m_entityData.position;return true;
+        }
+    }
+    for(int n:{0,3}) {
+        if(trailStage(j,n)==3 || (!needsCare(j,n) && needsCare(j,n==0?3:0)))continue;
+        bool known=false;
+        if(const auto *c=w.creatureByID(rescueId(w,p,j,n));c && c->m_entityData.hp>0) {
+            at=c->m_entityData.position;known=true;
+        } else if(j.flags&LeftRefuge)restoreFoot(w,p,j,n,at,known);
+        if(!known)continue;
+        if(!(j.flags&EscortFlag) || !withinReach(at,p.m_entityData.position,21.f))return true;
+    }
+    if(j.flags&EscortFlag)return town_depths::departurePoint(w,x,y,f,2,0,at);
+    return town_depths::rescueGuide(w,x,y,f,rescueBranch(j.day,x,y),at);
+}
 // One desk job (Book slot n) as a journal entry.
 void journalBook(World &w,Creature &p,const Job &j,int n,ServerUpdates &out,unsigned &hash) {
     unsigned state=NoticeYours;
     if(j.progress>=j.needed)state|=NoticeReady;
     if(j.reward>=17)state|=NoticeHard;
-    int mx=j.x,my=j.y;
+    int mx=j.x,my=j.y,mz=-32768;
     // Patch 750 (the player: a collect quest "still tells you the steps to find the materials"): goods to be found in
     // the wild are marked only where they are to be brought (the game shows that once the pack holds them).
     // Before, a herb order marked the nearest patch, and parts of a beast marked where the beast lives.
@@ -1533,16 +1703,22 @@ void journalBook(World &w,Creature &p,const Job &j,int n,ServerUpdates &out,unsi
         if(!quarrySpot(w,j.x,j.y,j.subject,mx,my)){mx=j.x;my=j.y;}
     } else if(j.kind==Supply) {
         hallDoor(w,j.x,j.y,mx,my); // a crew's supper: laid at the factor's desk
-    } // gallery work (Survey, Rescue): below the town tower, at the centre
+    } else if(j.kind==Survey || j.kind==Rescue) {
+        Point at;
+        if(fieldWay(w,p,j,at)) {mx=int(at[0]);my=int(at[1]);mz=std::clamp(int(at[2]),-32767,32767);}
+    }
     say(w,p,residentId(j.x,j.y,deskRole(n)),JournalEntry,j,out);
     auto &e=out.scarPassages.back();
     e.position=Point(Fixed(j.x),Fixed(j.y),Fixed(j.day));
     e.deepest=(static_cast<long long>(mx)<<32)|unsigned(my);
+    e.depth|=static_cast<long long>(mz+32768)<<32;
+    if(materials(j))e.move|=((j.flags>>PreviousMaterialShift)&0x7ff)<<16;
+    if(j.kind==Rescue && (j.flags&EscortFlag))e.move|=1<<28;
     e.anchor=static_cast<long long>(unsigned(j.reward))|(static_cast<long long>(state&255)<<32)|
              (static_cast<long long>((std::max)(0,j.needed)&255)<<40)|(static_cast<long long>(n)<<48)|
              (static_cast<long long>(255)<<56);
     for(long long v:{static_cast<long long>(n),static_cast<long long>(j.kind),static_cast<long long>(j.progress),
-                     static_cast<long long>(j.needed),e.deepest,static_cast<long long>(state)})hash=mixHash(hash,v);
+                     static_cast<long long>(j.needed),e.deepest,e.depth,static_cast<long long>(e.move),static_cast<long long>(state)})hash=mixHash(hash,v);
 }
 void buildJournal(World &w,Creature &p,const Book *book,ServerUpdates &out,unsigned &hash,int &count) {
     hash=2166136261u;count=0;
@@ -1725,6 +1901,7 @@ void tick(World &w,Creature &p,int ms,ServerUpdates &out){
         if(!j.kind)continue;active=true;
         if(j.progress>=j.needed)continue;
         gatherOrder(w,j,out,false);
+        if(j.kind==Supply)specimenOrder(w,p,j);
         if(j.kind==Survey || j.kind==Rescue){
             int x,y,f;if(!town_depths::locate(w,p.m_entityData.position,x,y,f)||x!=j.x||y!=j.y||f!=j.floor)continue;
             if(j.kind==Rescue){rescue(w,p,b,j,out);continue;}

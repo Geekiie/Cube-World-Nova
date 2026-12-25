@@ -98,6 +98,7 @@
 #include "cube/PartyDowned.h"
 #include "cube/FarmPlots.h"
 #include "cube/RoadStories.h"
+#include "cube/TalentRelay.h"
 #include "cube/SkillTreeWorld.h" // 2.2.18 skill trees
 #include "cube/ReachableDrops.h" // 2.2.18
 #include "cube/WeaponSpirits.h" // 2.2.39 kindred weapons
@@ -107,6 +108,90 @@
 
 #include "MoonGoods.h"
 namespace cube {
+void talent_relay::forward(World &w,Creature &actor,const Interaction &a,ServerUpdates &out)
+{
+    using namespace skill_tree;
+    const auto &e=actor.m_entityData;
+    if(w.m_client || actor.m_awaitingField || actor.m_downState || e.hp<=0.f ||
+       e.hostilityType!=HostilityPlayer || a.pickupKey!=unsigned(w.getSeed()))return;
+    const unsigned code=unsigned(a.position[0]), index=code&255u;
+    const unsigned ms=unsigned(w.getClock());
+    const auto sender=static_cast<unsigned long long>(actor.m_id);
+    ServerUpdates::ParticlePacket p;
+    p.type=Cue;p.count=0;p.size=float(code);
+    for(int j=0;j<4;++j)p.color[j]=float((sender>>(16*j))&65535u);
+    if(code==StaticFieldCue) {
+        const int elapsed=a.position[1];
+        if(e.classType!=ClassMage || e.specialization!=SpecializationElectric ||
+           elapsed<0 || elapsed>=4000 || a.position[2]!=0 ||
+           !admit(actor.m_talentRelayTick,ms,false,true))return;
+        p.position=e.position;p.spread=float(elapsed);p.acceleration={0.f,0.f,0.f};
+        out.particles.push_back(p);
+        return;
+    }
+    if(code>=2*Impact || index>=TechniqueTotal || index==TkArcaneMissiles ||
+       a.item.category!=ItemCategoryNone || a.item.spiritCount!=0)return;
+    Trace path;
+    static_assert(sizeof(path)<=sizeof(a.item.spirits));
+    std::memcpy(&path,a.item.spirits,sizeof(path));
+    if(!valid(path))return;
+    const bool pulse=(code&Impact)!=0;
+    const auto &t=technique(index);
+    const bool chain=pulse && t.shape==ShChain;
+    const bool crown=chain && index==TkUltStormCrown;
+    if((!chain && path.links!=1) || (!path.links && !crown))return;
+    if(pulse && !(t.flags&(TkHit|TkMend)))return;
+    // Admissible visuals are the class's active nodes plus their declared
+    // delayed phases (e.g. the third Sigil). No client-provided power or
+    // effect IDs are passed to combat, inventory or generic particles.
+    int count=0,links=chain?1+int(t.width):1;
+    const auto *nodes=catalog(count);
+    bool allowed=false,followUp=false;
+    for(int j=0;j<count;++j) {
+        const auto &node=nodes[j];
+        if(!isTechnique(node.ability) || !belongs(node,e.classType,e.specialization))continue;
+        if(chain && node.kind==KindUpgrade && node.ability==tid(index)) {
+            if(node.e1==FxAbExtra)links+=int(node.ranks*node.v1);
+            if(node.e2==FxAbExtra)links+=int(node.ranks*node.v2);
+        }
+        if(node.kind!=KindActive)continue;
+        int phase=techniqueIndex(node.ability);
+        for(int n=0;n<(pulse?3:1) && phase>=0 && phase<TechniqueTotal;++n) {
+            if(phase==int(index)) {allowed=true;followUp=n>0;break;}
+            phase=technique(phase).then;
+        }
+    }
+    if(!allowed || path.links>links)return;
+    const auto point=[&](int i) {
+        const auto &v=path.point[i];
+        return plasma::Vector<3,Fixed>(Fixed(v.x),Fixed(v.y),Fixed(v.z));
+    };
+    // Check every endpoint before spending the throttle or publishing any
+    // part of a chain. A set ground field can still pulse after its caster
+    // walks away; lines can also originate at an earlier wind-up position.
+    using Delta=plasma::Vector<3,float>;
+    const float drift=pulse?48.f:16.f;
+    if(Delta(point(0)-e.position).squaredLength()>drift*drift)return;
+    const bool field=pulse && (t.shape==ShPoint || t.shape==ShRing);
+    const float reach=field?64.f:(std::min)(55.f,t.range*1.5f+(t.shape==ShPoint?t.width:0.f)+7.f);
+    for(int i=0;i<path.links;++i) {
+        const float maxD=i?12.5f:reach;
+        if(Delta(point(i+1)-point(i)).squaredLength()>maxD*maxD ||
+           Delta(point(i+1)-e.position).squaredLength()>96.f*96.f)return;
+    }
+    if(!admit(actor.m_talentRelayTick,ms,pulse,false,followUp))return;
+    p.spread=path.yaw;
+    if(crown) {
+        // A separate caster flourish even on beats without a chain target.
+        p.position=point(0);p.acceleration={0.f,0.f,0.f};p.count=30;
+        out.particles.push_back(p);
+    }
+    for(int i=0;i<path.links;++i) {
+        p.count=int((path.serial+unsigned(i))%30u); // parity and motion cycles of length five and six
+        p.position=point(i);p.acceleration=Delta(point(i+1)-point(i));
+        out.particles.push_back(p);
+    }
+}
 
 namespace {
 // 2.2.39 (WeaponSpirits.h): what kind of great foe died, by the same tags as the kill's experience
@@ -953,6 +1038,15 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
     if (!m_client && hit.damage>0.f && prey>=0 && attacker && attacker->m_entityData.hostilityType==HostilityEnemy &&
         (!angling::smellsShoal(*attacker,*target) || attacker->m_shoalQuarry!=target->m_id))
         return;
+    // The folded disguise takes no damage and cannot be farmed with a
+    // lethal first strike. Local melee and remote projectile hits both
+    // unmask it here, before normal damage, loot and death bookkeeping.
+    if(ecology::dormant(target->m_entityData.questZone[2])) {
+        if(!m_client && attacker && updates && changedZones && hit.damage>0.f &&
+           hit.hitType==HitTypeDamage && !sting && attacker->m_entityData.hostilityType==HostilityPlayer)
+            ecology::wakeMaw(*this,*target,*attacker,false,*updates,*changedZones);
+        return;
+    }
     const int teams=nova::teamRelation(*this,attacker,target);
     if (teams==2 || (teams==0 && hit.damage>=0.0f) || (teams==1 && hit.damage<0.0f)) return;
     if (hit.damage >= 0 && hit.attackerId != target->m_id && !sting &&
@@ -1535,6 +1629,8 @@ bool World::areEnemies(Creature *creature, Creature *other)
        legends::passesTheCastle(*creature,*other) || town_depths::campTruce(*this,creature,other) ||
        wildcamps::spared(creature->m_entityData.questZone[2],other->m_entityData.questZone[2]))return false;
     if (arena::bystander(*creature,*other)) return false; // patch 740: the sand's foes leave the city's people be
+    if(ecology::dormant(creature->m_entityData.questZone[2]))return false;
+    if(ecology::dormant(other->m_entityData.questZone[2]))return false;
     const int teams=nova::teamRelation(*this,creature,other);
     if (teams>=0) return teams==1;
     if (creature->m_entityData.hostilityType == HostilityPet && other->m_entityData.hostilityType == HostilityPlayer)
@@ -2268,6 +2364,11 @@ bool World::isHostile(Creature *creature, Creature *other)
        legends::passesTheCastle(*creature,*other) || town_depths::campTruce(*this,creature,other) ||
        wildcamps::spared(creature->m_entityData.questZone[2],other->m_entityData.questZone[2]))return false;
     if (arena::bystander(*creature,*other)) return false; // patch 740: the sand's foes leave the city's people be
+    if(ecology::dormant(creature->m_entityData.questZone[2]))return false;
+    // Player weapons can test the disguise. Bystanders, summons and
+    // passive target acquisition never know it is an enemy.
+    if(ecology::dormant(other->m_entityData.questZone[2]))
+        return creature->m_entityData.hostilityType==HostilityPlayer;
     const int teams=nova::teamRelation(*this,creature,other);
     if (teams>=0) return teams==1;
     if (creature == other)
@@ -5220,6 +5321,11 @@ void World::setup(int seed, const std::string &name, LayoutSource layout, const 
     m_wonderLedger.reset();
     m_hiddenWays.reset();
     m_staticField={};
+    m_missileFlights.clear();
+    m_spellImpacts.clear();
+    m_projectiles.remove_if([](const BulletPacket &p){
+        return p.projectileType==ProjectileMagic || p.projectileType==ProjectileCloud;
+    });
     m_roadAmbushes.reset();
     m_rumors=rumors::newArchive();
     endless_tower::forget(*this);

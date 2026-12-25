@@ -1,3 +1,4 @@
+#include "cube/WindowRuns.h"
 #include "cube/WollayWard.h"
 #include "cube/TownFrontage.h"
 #include "cube/TradeFronts.h"

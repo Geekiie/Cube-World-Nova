@@ -1,5 +1,6 @@
 #include "cube/WollayLandGeneration.h"
 #include "cube/FoeBolt.h"
+#include "cube/KeeperView.h"
 #include "cube/WollayAtlas.h"
 #include "cube/WalkPathBehavior.h"
 #include "cube/CavernWorksites.h"
@@ -49,6 +50,7 @@
 #include "cube/WollayResidents.h"
 #include "cube/SettlementTier.h"
 #include "cube/World.h"
+#include "cube/SpellSounds.h"
 #include "cube/WorldBlocks.h"
 #include "cube/Spawn.h"
 #include "cube/RaceIds.h"
@@ -1648,7 +1650,8 @@ void addPopulation(World &w, Zone &z,int level) {
                 // Patch 713 (the player: "first floor there can be a couple. but after that there basically shouldn't
                 // be any"): below a linked town's first floor the parties are away too. On about one such floor
                 // in four a single adventurer who came down alone is still at a fire.
-                if(linked(z) && f>0)s->spawnRadius=(n==0 && m==0 && caverns::hash(p.seed,f,0x10e)%4u==0)?64.f:0.f;
+                if(linked(z) && f>0)s->spawnRadius=(n==0 && m==0 && caverns::hash(p.seed,f,0x10e)%4u==0 &&
+                                                  !warrenCamp(z,f,p,camp))?64.f:0.f;
             }
         }
     }
@@ -1812,7 +1815,7 @@ void addPopulation(World &w, Zone &z,int level) {
     }
     z.m_lakeshoreSpawnCount=int(z.m_spawns.size())-first;
 }
-void edit(Zone &z,int x,int y,int h,const Block &b,ServerUpdates *out) {
+void edit(Zone &z,int x,int y,int h,const Block &b,ServerUpdates *out,int day=-1) {
     if (!owns(z,x,y)) return;
     Field &field=z.m_fields[(y%256)*256+x%256];
     int idx=h-field.m_baseZ;
@@ -1821,7 +1824,7 @@ void edit(Zone &z,int x,int y,int h,const Block &b,ServerUpdates *out) {
     if (current.type==b.type && current.color==b.color) return;
     current=b;
     Zone::CubeChange delta;
-    delta.position={x,y,h}; delta.block=b; delta.day=-1;
+    delta.position={x,y,h}; delta.block=b; delta.day=day;
     z.m_modified=true;
     // A traveler arriving after the live cut receives the zone's recorded edits.
     z.recordBlock(delta);
@@ -1925,9 +1928,11 @@ void revealTreasury(Zone &z,int floor,ServerUpdates *out) {
 std::string cacheKey(const Zone &z) {
     return "nova/town-depths/cache/"+std::to_string(z.m_depthTownX)+"/"+std::to_string(z.m_depthTownY);
 }
-void apply(Zone &z,const Ledger &state,ServerUpdates *out) {
+void apply(Zone &z,const Ledger &state,ServerUpdates *out,bool recarving=false) {
     syncJourney(z,state,out);
-    syncWaystones(z,state,out);   // patch 712
+    // Recarving replaces terrain only. The retained waystones already have
+    // their live activation flags, which the temporary terrain ledger lacks.
+    if(!recarving)syncWaystones(z,state,out);
     for (int f=0;f<z.m_depthPlan.count;++f) {
         if ((state.clear & ~z.m_depthCleared) & (1<<f)) {
             openGate(z,f,out);
@@ -1999,6 +2004,7 @@ FloorFrame floorFrame(const Zone &z,int floor) {
     r.linked=linked(z);r.north=northOf(z,floor);r.origin=originOf(z,floor);
     return r;
 }
+#include "KeeperFrame.inl"
 int reachableFloors(World &w,int cx,int cy) {
     int count=townPlanAt(w,cx,cy).count;
     if(!w.m_livingGeography || !count) return count;
@@ -2064,26 +2070,82 @@ bool mimicLair(World &w,const Zone &z,int f,int kind,Point &foot,float &yaw) {
     yaw=best>0?std::atan2(-fx,fy)*57.29578f:0.f;
     return true;
 }
-bool lostPartyPoint(World &w,int cx,int cy,int f,int branch,int actor,Point &foot) {
-    if(f<0 || f>=MaxFloors || branch<0 || branch>1 || actor<0 || actor>3)return false;
+namespace {
+// The section at the tower is often streamed out by the time we reach
+// the lower stairs. Any loaded section of this town describes its layout.
+const Zone *rescueMap(World &w,int cx,int cy,int f) {
+    if(f<0 || f>=MaxFloors)return nullptr;
     const Zone *map=nullptr;
-    for(int dy=-1;dy<=1 && !map;++dy)for(int dx=-1;dx<=1 && !map;++dx){
-        const auto *part=w.zone(cx/256+dx,cy/256+dy);
-        if(part && part->m_cavernRelief && part->m_depthTownX==cx && part->m_depthTownY==cy &&
-           f<part->m_depthPlan.count)map=part;
+    sections(w,cx,cy,[&](Zone &z) {
+        if(!map && z.m_cavernRelief && f<z.m_depthPlan.count)map=&z;
+    });
+    return map;
+}
+bool refuge(const Zone &z,int f,int branch,int &u,int &v) {
+    const auto rock=relief(z,f);
+    if(!linked(z)) {
+        const auto &land=caverns::countryOf(rock);
+        const auto lamp=mine_country::wick(land,4+branch);
+        u=lamp.x+(branch?-6:6);v=lamp.y;
+        return true;
     }
-    if(!map)return false;
+    // Walk the actual, painted main way beyond the safe camp. The floor
+    // frame changes direction at every stair. Choose the same crossing
+    // whether or not the zone containing it has streamed in yet.
+    namespace L=caverns::landscape;
+    const auto &g=L::grid(rock,false);
+    const int edge=caverns::grand_stair::Foot+caverns::grand_stair::Reach;
+    const int start=edge+68+24*branch;
+    auto dry=[&](int x,int y) {
+        if(!g.inside(x,y))return false;
+        const auto &c=g.at(x,y);
+        return (c.flags&L::Open) && !(c.more&(L::Haven|L::Town)) &&
+               c.water<=c.ground && c.roof-c.ground>=5;
+    };
+    for(int n=0;n<80;++n) {
+        const int y=stairRow(z,f,start+n);
+        for(int i=0;i<g.w;++i) {
+            const int x=((i+1)/2)*(i&1?-1:1);
+            if(g.art.empty() || !g.inside(x,y))continue;
+            const unsigned art=g.art[std::size_t((y-g.y0)*g.w+x-g.x0)];
+            if(!(art&L::ArtRoute) || (art&(L::ArtHidden|L::ArtSeal|L::ArtLow)) || !dry(x,y))continue;
+            if(!dry(x-2,y) || !dry(x+2,y) || !dry(x,y-2) || !dry(x,y+2))continue;
+            u=x;v=y;return true;
+        }
+    }
+    // Earlier grids can lack painted route cells. Their patrol posts
+    // still belong to this floor, unlike the old tower-relative lamps.
+    int best=INT_MAX;
+    for(const auto &q:g.spots)if(q.kind==L::Post && dry(q.x,q.y)) {
+        const int row=stairAlong(z,f,q.y),dist=std::abs(row-start);
+        if(row>=edge+60 && dist<best){best=dist;u=q.x;v=q.y;}
+    }
+    return best!=INT_MAX;
+}
+}
+bool rescueGuide(World &w,int cx,int cy,int f,int branch,Point &p) {
+    const auto *map=rescueMap(w,cx,cy,f);
+    int u=0,v=0;
+    if(!map || !refuge(*map,f,branch,u,v))return false;
+    p={Fixed(ax(*map,f,u))+.5f,Fixed(cy+v)+.5f,Fixed(base(*map,f)+surface(*map,f,u,v)+1)};
+    return true;
+}
+bool lostPartyPoint(World &w,int cx,int cy,int f,int branch,int actor,Point &foot) {
+    if(branch<0 || branch>1 || actor<0 || actor>3)return false;
+    const Zone *map=rescueMap(w,cx,cy,f);
+    int a=0,b=0;
+    if(!map || !refuge(*map,f,branch,a,b))return false;
     const auto rock=relief(*map,f);
-    const auto &land=caverns::countryOf(rock);
-    const auto lamp=mine_country::wick(land,4+branch);
-    const int inward=branch?-1:1;
-    const int pads[][2]={{5,-1},{12,-4},{10,5},{6,3}};
-    const int u=lamp.x+inward*pads[actor][0],v=lamp.y+pads[actor][1];
-    for(int ring=0;ring<=4;++ring)for(int dy=-ring;dy<=ring;++dy)for(int dx=-ring;dx<=ring;++dx) {
+    const int pads[][2]={{-2,-1},{-3,4},{3,4},{2,-1}};
+    const int u=a+pads[actor][0],v=b+pads[actor][1]*(northOf(*map,f)?1:-1);
+    for(int ring=0;ring<=12;++ring)for(int dy=-ring;dy<=ring;++dy)for(int dx=-ring;dx<=ring;++dx) {
         if(std::max(std::abs(dx),std::abs(dy))!=ring)continue;
+        // Separate the four searches even when a boulder covers a pad.
+        if(((u+dx)<a)!=(actor<=1) || ((v+dy-b)*(northOf(*map,f)?1:-1)>1)!=(actor==1 || actor==2))continue;
         const int x=ax(*map,f,u+dx),y=cy+v+dy;
         auto *zone=w.zone(x/256,y/256);
-        if(!zone || zone->m_depthTownX!=cx || zone->m_depthTownY!=cy)continue;
+        if(!zone || zone->m_depthTownX!=cx || zone->m_depthTownY!=cy || zone->m_depthTrimmed ||
+           !zone->m_fields || f>=zone->m_depthPlan.count)continue;
         const auto floor=caverns::townColumn(rock,u+dx,v+dy);
         if(!floor.open || floor.water>floor.ground)continue;
         const int z=base(*zone,f)+floor.ground;
@@ -2098,19 +2160,18 @@ bool lostPartyPoint(World &w,int cx,int cy,int f,int branch,int actor,Point &foo
 }
 bool departurePoint(World &w,int cx,int cy,int f,int stage,int member,Point &p) {
     constexpr int steps[3][2]={{12,31},{-15,23},{-34,15}};
-    if(stage<0 || stage>=3 || f<0 || f>=MaxFloors) return false;
+    if(stage<0 || stage>=3)return false;
+    const auto *z=rescueMap(w,cx,cy,f);
+    if(!z)return false;
     int dx=steps[stage][0],dy=steps[stage][1]+(member==3?2:0);
-    int x=cx+sign(f)*dx,y=cy+dy;
-    auto *z=w.zone(x/256,y/256);
-    // Patch 712: on a linked lower floor the party leaves from its Landing.
-    if(f && z && z->m_depthTownX==cx && z->m_depthTownY==cy && linked(*z) && f<z->m_depthPlan.count) {
-        constexpr int camp[3][2]={{8,10},{-8,16},{-14,22}};
-        dx=camp[stage][0];dy=stairRow(*z,f,caverns::grand_stair::Foot+camp[stage][1]+(member==3?2:0));
-        x=cx+sign(f)*dx;y=cy+dy;
-        z=w.zone(x/256,y/256);
+    if(z->m_cavernLandscape && (!f || linked(*z))) {
+        // Two open seats beside the camp bench, clear of the tent and mat.
+        constexpr int camp[3][2]={{8,28},{-4,24},{-10,20}};
+        dx=camp[stage][0]+(member==3?2:0);
+        dy=stairRow(*z,f,caverns::grand_stair::Foot+camp[stage][1]);
     }
-    if(!z || z->m_depthTownX!=cx || z->m_depthTownY!=cy || f>=z->m_depthPlan.count) return false;
-    p={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(base(*z,f)+surface(*z,f,dx,dy)+1)}; return true;
+    p={Fixed(ax(*z,f,dx))+.5f,Fixed(cy+dy)+.5f,Fixed(base(*z,f)+surface(*z,f,dx,dy)+1)};
+    return true;
 }
 int floorCount(World &w,int cx,int cy) { return townPlanAt(w,cx,cy).count; }
 int floorTheme(World &w,int cx,int cy,int floor) {
@@ -2195,7 +2256,13 @@ void carveFloors(World &w,Zone &z,Field *fields,const std::vector<int> &opening)
     // keeper's doors, shut, and the lamps of the halls and stairs.
     const bool chained=linked(z);
     std::array<GateSite,MaxFloors> gates{};
-    if(chained)for(int f=0;f<z.m_depthPlan.count;++f)gates[std::size_t(f)]=gateSite(z,f);
+    if(chained)for(int f=0;f<z.m_depthPlan.count;++f) {
+        auto &gate=gates[std::size_t(f)];gate=gateSite(z,f);
+        // A residency recarve writes private field copies off-lock. Publish
+        // this immutable hint only during the original zone construction.
+        if(fields==z.m_fields && gate.valid && gateInZone(z,f,gate))
+            z.m_keeperRows[f]=z.m_depthTownY+gateRow(z,f,gate,caverns::link_stair::DoorNear+1);
+    }
     auto linkPass=[&](Field &field,int x,int y,int lx,int ly) {
         if(!chained)return;
         namespace K=caverns::link_stair;
@@ -2517,21 +2584,43 @@ void secureStair(Zone &z) {
         else if(y>0){keep(field,G-9-(u+9)/2,5,G-1);keep(field,G-27-(u+9)/2,5,open);}
     }
 }
-void furnishSurveyFinds(Zone &z) {
-    if(!z.m_cavernRelief || z.m_depthTownX<0)return;
+namespace {
+Point surveyStand(const Zone &z,int f,bool landing) {
+    const int u=landing?10:12;
+    const int v=landing?stairRow(z,f,caverns::grand_stair::Foot+16):44;
+    const int h=landing?1:(z.m_depthPlan.themes[f]==0?2:3);
+    return {Fixed(ax(z,f,u))+.5f,Fixed(z.m_depthTownY+v)+.5f,Fixed(base(z,f)+h)};
+}
+void addFinds(Zone &z,bool landing) {
+    if(!z.m_cavernRelief || z.m_depthTownX<0 || (landing && !linked(z)))return;
     for(int floor=0;floor<z.m_depthPlan.count;++floor) {
-        const int x=ax(z,floor,12),y=z.m_depthTownY+44;
-        if(!owns(z,x,y))continue;
+        const Point at=surveyStand(z,floor,landing);
+        if(!owns(z,int(at[0]),int(at[1])))continue;
         const int theme=z.m_depthPlan.themes[floor];
         const auto &find=guild::surveyFinds[theme];
         Zone::Object object;
         object.type=StaticObjectSack;
         object.rotation=theme==0 && sign(floor)<0?2:0;
-        object.position={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(base(z,floor)+(theme==0?2:3))};
+        object.position=at;
         object.size={find.width,find.depth,find.height};
-        object.unused38=guild::SurveyFindTag|(floor<<8)|theme;
+        object.unused38=guild::SurveyFindTag|(floor<<8)|theme|(landing?guild::LandingFind:0);
         z.m_objects.push_back(object);
     }
+}
+}
+void furnishSurveyFinds(Zone &z) { addFinds(z,false); }
+// The old annex can be inside virgin rock or isolated from today's linked
+// stairs. Keep its instrument usable, and put the working one beside camp.
+void furnishLandingFinds(Zone &z) { addFinds(z,true); }
+bool surveyPoint(World &w,int cx,int cy,int f,Point &p) {
+    bool found=false;
+    sections(w,cx,cy,[&](Zone &z){
+        if(!found && f>=0 && f<z.m_depthPlan.count) {
+            p=surveyStand(z,f,linked(z));
+            found=true;
+        }
+    });
+    return found;
 }
 void populate(World &w,Zone &z,const Region::Record &r) {
     if(z.m_depthTownX<0) return;
@@ -2570,6 +2659,10 @@ void populate(World &w,Zone &z,const Region::Record &r) {
         } else if(const auto *foe=themedFoe(z,s.questZone,s.race)) {
             const float scale=std::clamp(float(foe->scale)/100.f,.5f,4.5f);
             s.appearance.size*=scale;
+            if(s.race==RaceBiter)if(const auto rat=pack_hunt::rat(s.name)) {
+                pack_hunt::seat(s.appearance,pack_hunt::width(rat));
+                s.appearance.appearanceFlags|=(1<<AppearanceFlagBiteAttack)|(1<<AppearanceFlagQuadruped);
+            }
         }
         if(marked(s.questZone[2]) && roleOf(s.questZone[2])==Quartermaster) {
             // 2.2.8 (the player: "an 'herb seller' in the dungeon ... sells random materials and tools"):
@@ -3113,8 +3206,11 @@ void keeperFallen(World &w,const Creature &keeper,const Creature *killer,ServerU
     if(w.m_client || !w.m_livingGeography || !townSentinel(q[2]))return;
     const int f=floorOf(q[2]);
     // Only the fall that clears the floor (a later keeper of a cleared floor never stands again).
-    bool cleared=false;
-    sections(w,q[0],q[1],[&](Zone &z){if((z.m_depthCleared|z.m_depthPending)&(1<<f))cleared=true;});
+    bool cleared=false,sliding=false;
+    sections(w,q[0],q[1],[&](Zone &z){
+        if((z.m_depthCleared|z.m_depthPending)&(1<<f))cleared=true;
+        if(linked(z))sliding=true;
+    });
     if(cleared)return;
     Point way;int floor=0,floors=0;
     const bool known=keeperWay(w,q,way,floor,floors);
@@ -3129,7 +3225,7 @@ void keeperFallen(World &w,const Creature &keeper,const Creature *killer,ServerU
     motes.color={1.f,.86f,.52f,.95f};motes.type=WakeGlow;motes.count=36;motes.size=.32f;motes.spread=2.4f;
     motes.acceleration={0.f,0.f,2.6f};
     out.particles.push_back(motes);
-    if(known) {
+    if(known && !sliding) {
         // The sealed way opening: a low rumble and a rising shimmer of gold at it.
         ServerUpdates::SoundPacket rumble;
         rumble.position=plasma::Vector<3,float>(way);rumble.sound=SoundSlamGround;rumble.pitch=.55f;rumble.volume=1.f;
@@ -3495,7 +3591,9 @@ void burst(ServerUpdates &out,const Point &p,Color color,int count,int sound,flo
     out.particles.push_back(particle);
     ServerUpdates::SoundPacket effect;
     effect.position=plasma::Vector<3,float>(p);
-    effect.sound=sound; effect.volume=.52f; effect.pitch=pitch;
+    effect.sound=sound;
+    effect.volume=sound==spellsound::Waystone?.36f:sound==spellsound::Waygate?.28f:.52f;
+    effect.pitch=pitch;
     out.sounds.push_back(effect);
 }
 bool crossed(unsigned now,int elapsed,unsigned period,unsigned phase) {

@@ -70,6 +70,13 @@ inline void rememberArcSource(BulletPacket &p,long long id) {
     p.unused30|=int((bits>>60)<<8);
 }
 
+// A seeking missile uses the same two words and high nibble for the destination.
+inline long long destination(const BulletPacket &p) {
+    return static_cast<long long>(static_cast<unsigned long long>(unsigned(p.unused34)) |
+           (static_cast<unsigned long long>(unsigned(p.unused38)&0x0fffffffu)<<32) |
+           (static_cast<unsigned long long>((unsigned(p.unused30)>>8)&15u)<<60));
+}
+
 // speed (blocks/s; 0 stays put), the hit box (sizeInBlocks) and drawn size, the burst's reach in
 // blocks (0: none), the fuse (ms: it goes off or fizzles then; 0: never), the lob (upward speed added; it
 // then falls), whether it is powered (it bursts on touching a foe, with no direct hit first).
@@ -96,9 +103,29 @@ inline const Shape &shape(int kind)
         {0.f, .6f, 1.2f, 2.6f, 1, 0.f, true},    // Spike (fuse: 1 + jumps x 70 ms, see fuseOf)
         {110.f, .7f, 1.4f, 3.2f, 0, 0.f, true},  // Strike
         {14.f, .9f, 1.8f, 4.0f, 2600, 0.f, true},// Ball
+        {29.f, .30f, .68f, 0.f, 1300, 0.f, false},// Arcane
     };
     static_assert(sizeof(table) / sizeof(table[0]) == combo::SpellKindLast + 1, "one shape per kind");
     return table[kind < 0 || kind > combo::SpellKindLast ? 0 : kind];
+}
+inline float seekerScore(const plasma::Vector<3,float> &gap,const plasma::Vector<3,float> &aim,float reach) {
+    const float distance=gap.length();
+    const float flat=std::sqrt(gap[0]*gap[0]+gap[1]*gap[1]);
+    const float alignment=flat>.01f?(gap[0]*aim[0]+gap[1]*aim[1])/flat:0.f;
+    return distance-reach*.8f*alignment;
+}
+// Fixed-space subtraction before conversion keeps distant volleys precise.
+// Truncate at the near surface on long frames, never sail past a moving foe.
+inline bool seekerStep(BulletPacket &p,const plasma::Vector<3,Fixed> &to,float radius,int ms) {
+    using F=plasma::Vector<3,float>;
+    const F gap(to-p.position);
+    const float distance=gap.length();
+    if(distance<=radius)return true;
+    const float speed=shape(combo::SpellArcane).speed;
+    p.velocity=gap*(speed/distance);
+    const float travel=speed*.001f*(std::max)(0,ms);
+    p.position+=plasma::Vector<3,Fixed>(gap*((std::min)(travel,distance-radius)/distance));
+    return distance<=radius+travel;
 }
 inline float burstRadius(const BulletPacket &p) { return shape(kindOf(p)).burst; }
 // The fuse of this projectile (a spike waits its turn in the line: jumps x 70 ms).

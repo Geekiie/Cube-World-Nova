@@ -11,7 +11,7 @@ struct SurveyFind {
 };
 constexpr SurveyFind surveyFinds[]={
     {"zzzzzzzzzzzzz-assay-fork.cub",L"Sound the assay fork",
-     L"The prism cutters left an assay fork in the annex. Which tine still rings?",
+     L"The prism cutters left an assay fork below. Which tine still rings?",
      L"The pale tine rings twice. The blue tine gives a dull tap. A hairline runs down its foot.",
      "Assay fork: the blue tine cracked at the foot",2.05f,1.38f,2.16f},
     {"zzzzzzzzzzzzz-pump-cam.cub",L"Inspect the pump cam",
@@ -19,7 +19,7 @@ constexpr SurveyFind surveyFinds[]={
      L"Three teeth have polished tips. The fourth socket holds a snapped pin. The return stroke failed.",
      "Pump cam: the return tooth lost its pin",2.10f,1.38f,1.93f},
     {"zzzzzzzzzzzzz-flood-gauge.cub",L"Read the flood gauge",
-     L"The crews disagree on the old high-water mark. Read the brass gauge in the annex.",
+     L"The crews disagree on the old high-water mark. Read the brass gauge.",
      L"White silt fills the third notch. The fourth is clean. The old waterline stood three marks high.",
      "Flood gauge: white silt reaches the third notch",1.75f,1.17f,2.34f},
     {"zzzzzzzzzzzzz-graft-round.cub",L"Trace the graft rings",
@@ -36,10 +36,13 @@ constexpr SurveyFind surveyFinds[]={
      "Eclipse dial: the lone Wick star marks zero",2.10f,1.34f,2.21f}
 };
 constexpr int SurveyFindTag=0x53460000;
+// Landing instruments follow the historical fixed-object prefix.
+constexpr int LandingFind=0x8000;
 constexpr unsigned SurveyQuestion=1u<<31;
 inline bool surveyFind(int tag) {
-    return (tag&0xffff0000)==SurveyFindTag && (tag&255)<6 && ((tag>>8)&255)<14;
+    return (tag&0xffff0000)==SurveyFindTag && (tag&255)<6 && ((tag>>8)&127)<14;
 }
+inline bool landingFind(int tag) { return surveyFind(tag) && (tag&LandingFind); }
 inline int surveyTheme(int tag) { return tag&255; }
-inline int surveyFloor(int tag) { return (tag>>8)&255; }
+inline int surveyFloor(int tag) { return (tag>>8)&127; }
 } }

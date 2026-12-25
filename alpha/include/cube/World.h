@@ -667,6 +667,16 @@ public:
     std::map<long long, Zone::Airship *> m_airships;
     // Projectiles moved and resolved by world updates.
     std::list<BulletPacket> m_projectiles;
+    // Local skill ownership never crosses the wire. Remote missiles are visual only.
+    struct MissileFlight {
+        std::vector<long long> visited;
+        int redirects = 0;
+        float reach = 18.f, leap = 8.f;
+    };
+    std::map<const BulletPacket *, MissileFlight> m_missileFlights;
+    // Render-only contacts, including shots that finish within one simulation step.
+    // No network or save state. Only worlds attached to a local player collect them.
+    std::vector<BulletPacket> m_spellImpacts;
     SpriteManager m_spriteManager;
     Speech m_speech;
     int m_debugFlags; // Initially zero.

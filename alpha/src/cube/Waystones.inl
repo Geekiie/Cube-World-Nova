@@ -105,10 +105,7 @@ void touchWaystone(World &w,Zone &z,Creature &player,int index,ServerUpdates &ou
         else state.reserved[1]|=static_cast<unsigned char>(1u<<(f-8));
         if(!saveLedger(w,z.m_depthTownX,z.m_depthTownY,state))return;
         sections(w,z.m_depthTownX,z.m_depthTownY,[&](Zone &s){syncWaystones(s,state,&out);});
-        burst(out,o.position+Point(Fixed(0),Fixed(0),Fixed(2)),g.glow,34,SoundMagic02,1.12f,2.4f);
-        ServerUpdates::SoundPacket chime;
-        chime.position=plasma::Vector<3,float>(o.position);chime.sound=SoundLevelUp2;chime.pitch=1.3f;chime.volume=.6f;
-        out.sounds.push_back(chime);
+        burst(out,o.position+Point(Fixed(0),Fixed(0),Fixed(2)),g.glow,22,spellsound::Waystone,1.f,1.65f);
     }
     ServerUpdates::ScarPassage page{};
     page.reply=WaystonePage;page.player=player.m_id;page.worldSeed=w.getSeed();page.position=o.position;
@@ -137,7 +134,7 @@ bool waystoneTravel(World &w,Zone &z,Creature &player,int index,int destination,
         to={Fixed(ax(z,f,x))+.5f,Fixed(z.m_depthTownY+y)+.5f,Fixed(base(z,f)+h+1)};
     }
     const auto &g=paletteOf(relief(z,from));
-    burst(out,player.m_entityData.position+Point(Fixed(0),Fixed(0),Fixed(1)),g.glow,40,SoundMagic02,.7f,1.6f);
+    burst(out,player.m_entityData.position+Point(Fixed(0),Fixed(0),Fixed(1)),g.glow,30,spellsound::Waygate,.87f,1.6f);
     ServerUpdates::ScarPassage cue{};
     cue.worldSeed=w.getSeed();cue.player=player.m_id;cue.reply=WaystoneArrive;cue.position=to;cue.layer=destination;
     out.scarPassages.push_back(cue);
@@ -145,7 +142,7 @@ bool waystoneTravel(World &w,Zone &z,Creature &player,int index,int destination,
     player.m_entityData.velocity={0.f,0.f,0.f};player.m_entityData.acceleration={0.f,0.f,0.f};
     player.m_fallStartHeight=float(to[2]);
     const auto &there=destination?paletteOf(relief(z,destination-1)):g;
-    burst(out,to+Point(Fixed(0),Fixed(0),Fixed(1)),there.glow,40,SoundLevelUp2,1.5f,1.8f);
+    burst(out,to+Point(Fixed(0),Fixed(0),Fixed(1)),there.glow,30,spellsound::Waystone,.88f,1.8f);
     return true;
 }
 std::wstring waystoneFloorName(World &w,int viewerX,int viewerY,int floor) {

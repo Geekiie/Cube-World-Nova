@@ -491,15 +491,17 @@ void hit(World &w,Creature &c,Creature *attacker,bool killed) {
     }
     if (std::memcmp(&prior,&m,sizeof(m))!=0) writeSite(w,*z,m);
 }
-// The quiet disguise and the unmasked maw, for a zone's wayside site and a deep floor's lair alike.
-// `revealed` is the lair's remembered state; `persist` records a fresh discovery (true when saved).
-template<class Persist>
-static void tendMaw(World &w,Creature &c,Role r,Local &a,bool revealed,Persist persist,Creature *traveler,float best,
-                    const std::list<Creature *> &players,const sky::Sky &sky,ServerUpdates &out,std::set<Zone *> &changed) {
+// A threshold crossed on the road or in a cavern is not a command.
+// Remembered masks unfold when their site is reloaded, without replaying
+// an opener's grab. A fresh mask waits for a real hit or an explicit use.
+static void tendMaw(World &w,Creature &c,Role r,Local &a,bool revealed,Creature *traveler,float best,
+                    const std::list<Creature *> &players,ServerUpdates &out,std::set<Zone *> &changed) {
     auto &e=c.m_entityData;
     const auto cue=mawCue(e.questZone[2]);
-    if(cue!=MawRest && cue!=MawBraces && cue!=MawRears && mawAge(w.m_day,w.m_time,e.buildingModel,e.interactionState)>1400u)
+    if(cue!=MawRest && cue!=MawBraces && cue!=MawRears && cue!=MawGrabs &&
+       mawAge(w.m_day,w.m_time,e.buildingModel,e.interactionState)>1400u)
         signalMaw(w,c,r,MawRest);
+    revealed=revealed || state(e.questZone[2])==Revealed;
     if (!revealed && traveler && best<256.f && w.m_clock/3000!=(w.m_clock-500)/3000) {
         const auto &amulet=traveler->m_entityData.equipment.neck;
         if(amulet.modifier==ChimeMark && amulet.category==ItemCategoryNeck) {
@@ -507,50 +509,43 @@ static void tendMaw(World &w,Creature &c,Role r,Local &a,bool revealed,Persist p
             note.pitch=.89f;note.volume=.24f;out.sounds.push_back(note);
         }
     }
-    // One tell per approach: the first time a traveler comes within reach
-    // of the quiet disguise, its own fitting (knot, keystone, toe, weight,
-    // shutter or clasp) twitches once. Afterwards it only stirs rarely.
-    const unsigned clock=static_cast<unsigned>(w.getClock());
-    bool told=false;
-    if(!revealed && traveler && best<144.f &&
-       w.inRange(e.position,traveler->m_entityData.position,false,12.f)) {
-        if(a.hinted!=traveler->m_id || clock-a.hintedAt>90000u) {
-            a.hinted=traveler->m_id;a.hintedAt=clock;
-            signalMaw(w,c,r,MawStirs);
-            unseatMaw(c,r,false,out);
-        } else if(best>9.f && (w.getClock()/750)%16==int(c.m_id&15) &&
-                  w.getClock()/750!=(w.getClock()-500)/750) {
-            signalMaw(w,c,r,MawStirs);
-            unseatMaw(c,r,false,out);
+    if(!revealed) {
+        if(traveler)mawMusk(w,c,r,*traveler,out);
+        return;
+    }
+    change(c,r,Revealed);
+    const unsigned clock=unsigned(w.getClock());
+    if(cue==MawGrabs) {
+        halt(c);
+        const unsigned age=clock-a.grabbedAt;
+        if(age<370u)return;
+        // A pending grab can never retarget somebody else if the opener
+        // disconnects, escapes through a portal or gets revived elsewhere.
+        auto *p=w.creatureByID(a.opener);
+        const long long opener=a.opener;
+        a.opener=0;a.beat=0;a.toldAt=clock;
+        signalMaw(w,c,r,MawChomps);
+        mawNoise(out,e.position,mawVoice(r).crash,.74f,.98f);
+        if(p && a.caster==c.m_id && biting(age,opener,p->m_id,p->m_entityData.hp>0.f) &&
+           !p->m_downState && !p->m_awaitingField && p->m_entityData.hostilityType==HostilityPlayer &&
+           w.interactionLine(e.position,p->m_entityData.position,6.5f) && !w.ceilingBetween(e.position,p->m_entityData.position)) {
+            const auto &v=p->m_entityData;
+            Vec d(v.position-e.position);d[2]=0.f;
+            if(d.squaredLength()>.001f)d.normalize();
+            HitPacket bite;
+            bite.attackerId=c.m_id;bite.targetId=opener;bite.position=v.position;
+            bite.stunTime=325;bite.actionLockTime=430;
+            bite.direction=d*7.4f+Vec(0,0,4.2f);
+            // applyHit supplies the ordinary enemy level factor and resolves
+            // the owning client's defenses and downed-party rules.
+            bite.damage=(std::max)(1.f,p->maxHP()*(deepMaw(r)?.34f:.30f));
+            if(p==w.m_localPlayer)out.hits.push_back(bite);
+            w.applyHit(bite,&out,&changed);
         }
-        told=clock-a.hintedAt>=950u;
+        return;
     }
-    bool brushed=false;
-    if(!revealed && traveler) {
-        const Vec d(traveler->m_entityData.position-e.position);
-        const auto &size=e.appearance.size;
-        brushed=atDisguise(d[0],d[1],d[2],e.rotation[2],size[0],size[1],size[2],
-                           traveler->m_entityData.appearance.size[2]);
-    }
-    // 2.2.39: the waiting thing's musk drifts off it now and then.
-    if(!revealed && traveler)mawMusk(w,c,r,*traveler,out);
-    // 2.2.39: a quiet camp sleeps through the day (its hearth is cold ash) and comes alive
-    // only after dark, when its fire burns without light. By day only a blow wakes it.
-    const bool wakeful=r!=CampJaw || roosting(sky.minute);
-    // Proximity or a brush springs it only after that tell was visible.
-    // A blow still opens it at once (see hit()).
-    const bool discovered=!revealed && traveler && told && wakeful && awakes(best,danger(*traveler),brushed) &&
-        w.inRange(e.position,traveler->m_entityData.position,false,12.f);
-    if (discovered && persist()) revealed=true;
-    if (revealed) {
-        const bool opening=state(e.questZone[2])!=Revealed && (discovered || mawCue(e.questZone[2])==MawOpens);
-        change(c,r,Revealed);
-        if(opening) {
-            signalMaw(w,c,r,MawOpens);
-            unseatMaw(c,r,true,out);
-        }
-        workMaw(w,c,r,a,traveler,best,players,out,changed);
-    }
+    if((cue==MawChomps || cue==MawOpens) && clock-a.toldAt<920u){halt(c);return;}
+    workMaw(w,c,r,a,traveler,best,players,out,changed);
 }
 void step(World &w,Zone &z,const std::list<Creature *> &players,const sky::Sky &sky,ServerUpdates &out) {
     auto &a=z.m_ecology;
@@ -584,8 +579,7 @@ void step(World &w,Zone &z,const std::list<Creature *> &players,const sky::Sky &
             strike(w,*c,*other,out,changed); continue;
         }
         if (mimic(r)) {
-            tendMaw(w,*c,r,a,a.book.revealed!=0,[&]{Memory m=a.book;m.revealed=1;return writeSite(w,z,m);},
-                    traveler,best,players,sky,out,changed);
+            tendMaw(w,*c,r,a,a.book.revealed!=0,traveler,best,players,out,changed);
             continue;
         }
         if (r==Fawn && matures(a.book,w.m_day)) { change(*c,r,Grown); walk(w,*c,e.origin+Pos(6,0,0),out); continue; }

@@ -200,6 +200,8 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/CubeShader.h"
 #include "cube/widgets/InventoryWidget.h"
 #include "cube/widgets/SkillWidget.h"
+#include "cube/TalentRelay.h"
+#include "cube/StaticFieldView.h"
 #include "cube/SkillTreeView.h"  // 2.2.18 the skill book (SkillTreeView.inl)
 #include "cube/KillExperience.h" // 2.2.20 kill_xp::scaled (missions, catches: the world's difficulty)
 #include "cube/Frontier.h"
@@ -210,6 +212,7 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/Creature.h"
 #include "cube/Network.h"
 #include "cube/TownDepths.h"
+#include "cube/KeeperView.h"
 #include "cube/MineCorner.h"
 #include "cube/BasinCraft.h"
 #include "cube/ScarStrata.h"
@@ -304,6 +307,8 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/SettlementVoices.h" // the castle court and the works' keepers speak for themselves
 
 #include "PartyThreat.h"
+#include "NativeCues.inl"
+
 namespace cube {
 #include "BossEncounter.inl"
 void flushSurveyWrites(WorldMap &); // 2.2.15 (WorldMap.cpp): survey tile writes held back by loadZone
@@ -2781,6 +2786,7 @@ GameController::~GameController()
     delete[] m_chunks;
     delete m_roadGoddess;
     for (auto *lamp:m_regionLamps) delete lamp;
+    town_depths::shutter::discard(m_device);
     delete m_cubeSprite;
     delete m_buildCursorSprite;
     for (std::vector<Creature *>::iterator it = m_characters.begin(); it != m_characters.end(); ++it)
@@ -2894,9 +2900,29 @@ void GameController::changeWorld(int seed, const std::string &name, LayoutSource
     m_pendingRuneZone={-1,-1};
     m_world.enterRegions();
     m_remoteVoxelDeaths.clear();
-    m_world.m_projectiles.remove_if([](const BulletPacket &shot){return shot.projectileType==ProjectileBoomerang;});
-    m_projectiles.remove_if([](const BulletPacket &shot){return shot.projectileType==ProjectileBoomerang;});
-    m_serverUpdates.projectiles.remove_if([](const BulletPacket &shot){return shot.projectileType==ProjectileBoomerang;});
+    // Stop in-flight magic before the next world can reuse the target IDs.
+    // Character cooldowns, progression, spells learned and saved gear persist.
+    const auto leavingShot=[](const BulletPacket &shot) {
+        return shot.projectileType==ProjectileBoomerang || shot.projectileType==ProjectileMagic ||
+            shot.projectileType==ProjectileCloud;
+    };
+    m_world.m_missileFlights.clear();
+    m_world.m_spellImpacts.clear();
+    m_world.m_staticField={};
+    m_world.m_projectiles.remove_if(leavingShot);
+    m_projectiles.remove_if(leavingShot);
+    m_serverUpdates.projectiles.remove_if(leavingShot);
+    m_serverUpdates.particles.remove_if([](const auto &p){return p.type==talent_relay::Cue;});
+    element_arts::pendingArt()={};
+    attack_motion::chargeTravel()={};
+    skill_tree::poseMark()={};
+    if(auto *book=skill_tree::bookOf(*m_player)) {
+        book->fields={};
+        book->casts={};
+        book->castSerial=0;
+        book->poseAnimation=book->poseMs=book->poseLength=0;
+    }
+    static_field_view::resetDraws();
     // The previous socket can have queued a parcel immediately before it
     // closed. Only its host can settle the receipt. It will resend on rejoin.
     m_serverUpdates.pickedUpItems.remove_if([](const auto &packet) {
@@ -2908,7 +2934,8 @@ void GameController::changeWorld(int seed, const std::string &name, LayoutSource
     });
     m_player->m_interactions.remove_if([](const auto &action) {
         const unsigned family=action.homeRevision&0xffff0000u;
-        return family==vigil::Request;
+        return family==vigil::Request ||
+            (action.type==InteractionTalk && action.homeRevision==talent_relay::Request);
     });
     m_player->m_boomerangFlight=0;
     // 2.2.10: the menu world hands back the clock it found (MenuBackdrop.h holds its own sky).
@@ -6715,6 +6742,11 @@ void GameController::playSound(int sound, const plasma::Vector<3, Fixed> &positi
     if (m_player && position != m_cameraPosition && m_world.ceilingBetween(m_player->sightPosition(), position))
         return;
     volume *= 1.f - std::sqrt(earDistanceSq) / 100.f;
+    if (sound==cries::WolfHowl || (sound>=spellsound::ElectricCast && sound<=spellsound::ElectricThunder)) {
+        // One mixer on the client's audio submission thread. Host AI always runs independently.
+        static thread_local spellsound::CueMix mix;
+        if (!mix.allow(sound,GetTickCount64(),volume,speed)) return;
+    }
     if(workshop::voice(sound) && m_player) {
         const auto ear=m_player->sightPosition();
         const float distance=std::sqrt(distanceSquared(position,ear));
@@ -9506,8 +9538,24 @@ void GameController::update(int elapsed)
     // for itself, appeared. The press's share is kept here and played with the next frame's.
     static ServerUpdates pressed;
     m_frameMilliseconds = milliseconds;
-    if (m_player) // 2.2.19: an electric mage's static field shocks on its caster's client (ElementArts.h)
+    if (m_player && !worldChangePending()) {
         element_arts::tick(m_world, *m_player, milliseconds, updates);
+        // Guests send only the age of their aura. Keep interactions ahead
+        // of visual cues, retrying next frame when the queue is clear.
+        if(m_world.m_client) {
+            const auto &field=m_world.m_staticField;
+            auto &display=static_field_view::clockState();
+            if(field.caster!=m_player)display.refresh(-1);
+            else if(m_player->m_interactions.empty() && display.refresh(field.elapsed)) {
+                Interaction request{};
+                request.type=InteractionTalk;
+                request.homeRevision=talent_relay::Request;
+                request.pickupKey=unsigned(m_world.getSeed());
+                request.position={talent_relay::StaticFieldCue,field.elapsed,0};
+                m_player->m_interactions.push_back(request);
+            }
+        }
+    }
     std::unique_ptr<ServerUpdates> vigilGuestHits;
     if (m_localServer) {
         if(m_world.m_vigil && !m_world.m_client) {
@@ -11172,14 +11220,16 @@ void GameController::update(int elapsed)
                 }
             }
             if(silent)continue;
-            if(words==guild::ReadSurvey && e.move>=1 && e.move<=6) {
+            const int surveyIndex=(e.move&255)-1; // high byte is the floor's appearance
+            if(words==guild::ReadSurvey && surveyIndex>=0 && surveyIndex<6) {
                 if(speaking) {
                     m_livingFindAnchor=e.position;
-                    m_livingFindAnchor[2]+=Fixed(guild::surveyFinds[e.move-1].height*.72f);
+                    m_livingFindAnchor[2]+=Fixed(guild::surveyFinds[surveyIndex].height*.72f);
                     m_livingSpeechAtFind=true;
-                }
+                } else if(m_world.creatureByID(e.deepest) && !m_mapOpen)
+                    ui_feel::raven(L"Field notes",guild::line(e));
                 nova::fire(nova::FieldRecord,0,{&m_world,m_player,nullptr,this},
-                    {{"record","survey-reading"},{"words",guild::surveyFinds[e.move-1].note},
+                    {{"record","survey-reading"},{"words",guild::surveyFinds[surveyIndex].note},
                      {"layer",e.archiveDone},{"day",m_world.m_day},{"px",int(e.position[0])},
                      {"py",int(e.position[1])},{"pz",int(e.position[2])}});
             }
@@ -12381,6 +12431,7 @@ void GameController::update(int elapsed)
             continue;
         }
         if (m_player && m_world.ceilingBetween(m_player->sightPosition(), it->position)) continue;
+        if(talent_relay::receive(*this,*it))continue;
         if(tell::receive(*this,*it))continue; // 2.2.18: an enemy's telegraph mark -> ground decal (FoeTelegraphFx.h)
         if(concord_view::receive(*this,*it))continue; // 2.2.40: a co-op concord's sigil (ConcordView.inl)
         if(it->type==angling::HatchWing || it->type==angling::HatchSeed) {
@@ -12691,6 +12742,7 @@ void GameController::update(int elapsed)
         m_world.leaveZones();
     } else dirtyChunks.swap(m_world.m_journey.renderChunks);
     for (const auto &block:updates.blocks) {
+        if(block.day==town_depths::shutter::CollisionOnly)continue;
         const int x=block.position[0]/BlocksPerChunk,y=block.position[1]/BlocksPerChunk;
         for (int dx=-1;dx<=1;++dx) for (int dy=-1;dy<=1;++dy) {
             const int cx=x+dx,cy=y+dy;
@@ -13229,13 +13281,26 @@ void GameController::update(int elapsed)
         !shopping::takingCover(*partner) && cook_give::canOffer(*this,*partner);
     // A choice can close the strip during this frame. Consume its key
     // until next frame so it cannot also open a default trade or analyzer.
+    const bool mawUse=partner && ecology::dormant(partner->m_entityData.questZone[2]) &&
+        !cursorShown && !downedInput && !legacyInput && !campInput && !nextTurn && !m_mapOpen &&
+        !m_ringMenuOpen && !rumors::talkOpen() && !vigilPanel && ecology::canOpenMaw(m_world,*m_player,*partner);
     const bool vigilDialogFrame=m_world.m_vigil && rumors::talkOpen();
-    const bool vigilUse=m_world.m_vigil && !vigilDialogFrame && !cursorShown && !downedInput && !m_mapOpen && !m_ringMenuOpen &&
+    const bool vigilUse=!mawUse && m_world.m_vigil && !vigilDialogFrame && !cursorShown && !downedInput && !m_mapOpen && !m_ringMenuOpen &&
         vigil::input(*this,partner,campObject,m_inputs[InputKeyR],interactWasDown,m_inputs[InputKeyE]&&!pickUpWasDown,milliseconds);
     if(vigilPanel) {
         // This campfire already owns the pointer. Never offer the
         // underlying cooking station while seated or inspecting the bag.
         m_crosshair->setText(L"");
+    } else if(mawUse) {
+        m_crosshair->setText(controls::interactionPrompt("interact",ecology::mawVerb(ecology::role(partner->m_entityData.questZone[2]))));
+        if(m_inputs[InputKeyR] && !interactWasDown) {
+            Interaction use{};
+            use.type=InteractionUseObject;use.homeRevision=ecology::OpenMaw;
+            std::memcpy(&use.position[0],&partner->m_id,sizeof(partner->m_id));
+            use.position[2]=int(ecology::role(partner->m_entityData.questZone[2]));
+            use.pickupKey=unsigned(m_world.getSeed());
+            m_player->m_interactions.push_back(use);
+        }
     } else if(vigilUse) {
         // The host acknowledges the action with a personal receipt.
     } else if (updateChatMenu(*this,m_inputs[InputKeyR] && !interactWasDown)) {
@@ -13738,7 +13803,7 @@ void GameController::update(int elapsed)
     // map to teleport, the customization bench its panel with the inventory, a crafting station
     // toggles the crafting panel on its tab; anything else is used through the world (or closes a
     // finished conversation).
-    if (!vigilUse && !vigilDialogFrame && !mealPickup && !kitchenMenu && !rumors::talkOpen() && !tookWagon && !tookPrism && !tookTackle && !tookLadder && !tookFixture && !nextTurn && !downedInput && !downed::blocksRespawn(*this) && !vigil::observing(*this) && !legacyInput && !legacy::immobilized(*m_player) && !campInput && !campSlime &&
+    if (!mawUse && !vigilUse && !vigilDialogFrame && !mealPickup && !kitchenMenu && !rumors::talkOpen() && !tookWagon && !tookPrism && !tookTackle && !tookLadder && !tookFixture && !nextTurn && !downedInput && !downed::blocksRespawn(*this) && !vigil::observing(*this) && !legacyInput && !legacy::immobilized(*m_player) && !campInput && !campSlime &&
         !(partner && storyActor(partner->m_entityData.questZone[2])) && !m_ringMenuOpen && !cook_pot::isOpen() && m_inputs[InputKeyR] && !interactWasDown) {
         if (m_player->m_entityData.hp <= 0.0f) {
             wollay::markDeath(*this);
@@ -14306,6 +14371,18 @@ void GameController::update(int elapsed)
             continue;
         const auto &actor=it->creature->m_entityData;
         const bool isPortal=actor.questZone[2]==wollay::runePortalNode;
+        if (ecology::dormant(actor.questZone[2])) {
+            // Use the same ray and hand check as a real object. No enemy
+            // label, aim assist or proximity activation while it is folded.
+            const float hit=focusHit(m_world,m_cameraPosition,cursorRay,handRangeOrigin,actor.position,
+                actor.appearance.size*.5f,4.f);
+            if(hit>=0 && (hoverDistance<0 || hit<hoverDistance) && ecology::canOpenMaw(m_world,*m_player,*it->creature)) {
+                hoverDistance=hit;
+                m_interactionCreatureId=it->creature->m_id;
+                interactionHits.observe(hit,it->creature->m_id);
+            }
+            continue;
+        }
         if ((!wildlife(*it->creature) || actor.hostilityType==HostilityPet || choir::callable(*it->creature)) &&
             (actor.hostilityType==HostilityFriendlyNpc || actor.hostilityType==HostilityPet ||
              actor.hostilityType==HostilityPlayer || storyActor(actor.questZone[2]) || legends::kind(*it->creature)>=0)) {
@@ -15364,27 +15441,12 @@ void GameController::update(int elapsed)
                 break;
             }
         }
-        // 2.2.16: the movement key held picks the weapon's directional string (CombatCombos.h): back
-        // first, then forward, then a pure strafe.
-        int comboDirection = combo::DirNone;
-        {
-            const int stickX = m_moveStick[0], stickY = m_moveStick[1];
-            const bool back = m_inputs[InputKeyS] || stickY < -16000;
-            const bool ahead = m_inputs[InputKeyW] || stickY > 16000;
-            const bool left = m_inputs[InputKeyA] || stickX < -16000;
-            const bool right = m_inputs[InputKeyD] || stickX > 16000;
-            if (back && !ahead)
-                comboDirection = combo::DirBack;
-            else if (ahead && !back)
-                comboDirection = combo::DirForward;
-            else if (left != right)
-                comboDirection = left ? combo::DirLeft : combo::DirRight;
-        }
+        // Movement and aim stay independent of the weapon's attack sequence.
         // Patch 749: nor while a skill ability's stroke is being made (Technique::strokeMs): a held left button began
         // the next swing a few frames into the cut, and the swing took the figure back before the blade had moved.
         combo::drive(*m_player, m_world.getClock(), milliseconds, m_inputs[InputMouseLeft] != 0,
                      skillInput || skill_tree::strokeHeld(*m_player) ||
-                         (m_player->m_boomerangFlight && boomerang::equipped(*m_player)),closeFoe,comboDirection);
+                         (m_player->m_boomerangFlight && boomerang::equipped(*m_player)),closeFoe);
         if (!skillInput && m_player->m_entityData.currentAbility != AbilityIntercept && m_inputs[InputMouseLeft]) {
             if (m_player->m_entityData.equipment.pet.category == ItemCategoryPetFood) {
                 m_player->m_inventory.add(m_player->m_entityData.equipment.pet, -1);
@@ -15878,7 +15940,8 @@ void GameController::updateChunk(int x, int y)
     } skyShade(skyCut ? &skyWindow : nullptr);
     auto hidden = [&](int bx, int by, int z) { return skyCut && skyWindow.hides(bx, by, z); };
     auto typeAt = [&](int bx, int by, int z) -> unsigned char {
-        return hidden(bx, by, z) ? (unsigned char)BlockAir : window.block(m_world, bx, by, z).blockType();
+        const int type=window.block(m_world,bx,by,z).blockType();
+        return hidden(bx,by,z) || town_depths::shutter::movingPanel(type) ? BlockAir : type;
     };
 
     // The lowest and the highest block that shows a face. Where a column lies below its neighbours,
@@ -15916,7 +15979,7 @@ void GameController::updateChunk(int x, int y)
         for (int z = low - 1; z < top; z++) {
             const Block &cell = window.block(m_world, bx, by, z);
             unsigned char type = cell.type & BlockTypeMask;
-            if (type == BlockAir || sealedDeep(cell, z) || hidden(bx, by, z))
+            if (type == BlockAir || town_depths::shutter::movingPanel(type) || sealedDeep(cell, z) || hidden(bx, by, z))
                 continue;
             unsigned mask=0;
             if(isFaceOpen(type, typeAt(bx - 1, by, z)))mask|=1u;

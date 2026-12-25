@@ -137,6 +137,73 @@ void deepHit(World &w,Creature &c,bool killed) {
     else d.revealed=1;
     if(std::memcmp(&prior,&d,sizeof(d))!=0)writeDeep(w,k,d);
 }
+// A real use has the same hand reach on the client and the host. Always
+// check the actual creature and its current position, never a packet's aim.
+bool canOpenMaw(World &w,Creature &traveler,Creature &maw) {
+    const auto &e=maw.m_entityData,&p=traveler.m_entityData;
+    if(!dormant(e.questZone[2]) || p.hostilityType!=HostilityPlayer || !(p.hp>0.f && e.hp>0.f) ||
+       traveler.m_awaitingField || traveler.m_downState || p.stunTime>0 || p.actionLockTime>0 || p.rollTime>0)return false;
+    Vec gap(p.position-e.position);
+    const auto &size=e.appearance.size;
+    if(std::abs(gap[2])>(p.appearance.size[2]+size[2])*.5f+1.f)return false;
+    const float reach=3.4f+.5f*(std::max)(size[0],size[1]);
+    return gap.squaredLength()<=reach*reach && !w.ceilingBetween(p.position,e.position) &&
+           w.interactionLine(traveler.sightPosition(),e.position,reach+.75f);
+}
+void wakeMaw(World &w,Creature &c,Creature &p,bool opened,ServerUpdates &out,std::set<Zone *> &changed) {
+    auto &e=c.m_entityData;
+    const Role r=role(e.questZone[2]);
+    if(w.m_client || c.m_entityData.hp<=0 || !dormant(e.questZone[2]) || p.m_entityData.hostilityType!=HostilityPlayer ||
+       (opened && !canOpenMaw(w,p,c)))return;
+    Local *site=nullptr;
+    if(deepMaw(r)) {
+        if(!deepActor(c.m_id))return;
+        auto &memory=deepMemory(w);
+        const auto found=memory.lairs.find(c.m_id);
+        if(found==memory.lairs.end())return;
+        site=&memory.sites[c.m_id].behavior;
+        const auto &lair=found->second;
+        const auto key=deepKey(lair.townX,lair.townY,lair.floor,r);
+        auto prior=readDeep(w,key);
+        if(prior.revealed)opened=false;
+        else {prior.revealed=1;if(!writeDeep(w,key,prior))return;}
+    } else {
+        const auto &slot=e.spawnSlot;
+        auto *z=w.zone(slot[0],slot[1]);
+        if(!z || !readSite(w,*z))return;
+        site=&z->m_ecology;
+        auto prior=site->book;
+        if(prior.revealed)opened=false;
+        else {prior.revealed=1;if(!writeSite(w,*z,prior))return;}
+    }
+    // Claim the site before publishing either event. A second simultaneous
+    // user sees Revealed and cannot begin another grab or spawn new loot.
+    change(c,r,Revealed);
+    halt(c);
+    c.clearPath();
+    c.m_aggro[p.m_id]=1.f;
+    out.aggro.push_back({c.m_id,p.m_id,1.f,0});
+    site->caster=c.m_id;site->opener=opened?p.m_id:0;site->beat=0;
+    site->toldAt=site->grabbedAt=unsigned(w.getClock());
+    Vec dir(p.m_entityData.position-e.position);dir[2]=0;
+    const float length=dir.length();
+    if(length>.01f) {
+        dir/=length;
+        e.rotation[2]=std::atan2(-dir[0],dir[1])*57.2957795f;
+    }
+    signalMaw(w,c,r,opened?MawGrabs:MawOpens);
+    unseatMaw(c,r,true,out);
+    if(!opened)return;
+    // A short non-damaging tug seats the opener in the jaws. No teleports,
+    // no constant attachment and no state to transfer to a different world.
+    HitPacket grab;
+    grab.attackerId=c.m_id;grab.targetId=p.m_id;grab.position=p.m_entityData.position;
+    grab.damage=0.f;grab.stunTime=710;grab.actionLockTime=800;
+    grab.direction=-dir*std::clamp((length-1.32f)*5.3f,0.f,12.f)+Vec(0,0,2.3f);
+    if(&p==w.m_localPlayer)out.hits.push_back(grab);
+    w.applyHit(grab,&out,&changed);
+}
+
 void depthMimics(World &w,const std::list<Creature *> &players,const sky::Sky &sky,ServerUpdates &out) {
     if(w.m_client || !w.m_livingGeography || w.m_marketTerritories<7 || !w.m_database.isOpen())return;
     auto &memory=deepMemory(w);
@@ -202,9 +269,7 @@ void depthMimics(World &w,const std::list<Creature *> &players,const sky::Sky &s
         const auto k=deepKey(lair.townX,lair.townY,lair.floor,lair.form);
         const auto record=readDeep(w,k);
         auto &visit=sites[it->first];
-        tendMaw(w,*c,lair.form,visit.behavior,record.revealed!=0,[&]{
-                    DeepRecord d=readDeep(w,k);d.revealed=1;return writeDeep(w,k,d);},
-                traveler,best,players,sky,out,changed);
+        tendMaw(w,*c,lair.form,visit.behavior,record.revealed!=0,traveler,best,players,out,changed);
         answerDeepPhrase(w,*c,lair.form,record.revealed!=0,visit,out);
     }
     for(auto *zone:changed){zone->m_modified=true;out.items.emplace_back(*zone);}

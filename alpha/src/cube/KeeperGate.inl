@@ -1,20 +1,9 @@
-// Patch 712 (the player, 2026-12-07: "I explored the entire first floor of the dungeon, and I can't find the boss";
-// "If this is supposed to be the gate to go down to the next floor, it looks like shit. I was imagining really
-// cool, insanely massive custom modeled stone double doors that open when you kill the boss"; "I found the stairs
-// down to the next floor. It was back by the entrance ... I dont even know when it opened").
-//
-// The keeper's doors of a linked floor (GrandStair.inl link_stair, CavernLandscape.inl): a pair of carved stone
-// leaves, twenty-one wide, twenty-eight high and three thick, in the far wall of the keeper's arena, the only
-// way on. Behind them lies the door hall (on the last floor the treasury), and from it the two stairs down to
-// the next floor. They are terrain: carveFloors stands them closed, and when the floor's keeper falls the ring
-// cut across both leaves lights in the floor's own colour, and then the leaves grind apart into the jambs a
-// column at a time (the vault's phase fields of the zone carry the motion; the expedition vault does not exist
-// on a linked floor). The edits are recorded, so the doors stay open over a deepen and for a later traveler.
-// Included in town_depths after ExpeditionVault.inl.
-void burst(ServerUpdates &out,const Point &p,Color color,int count,int sound,float pitch,float spread);
+// The linked floor's sliding door occupies normal, solid terrain. The host
+// removes only the strips the leaves have vacated. Their meshes are independent
+// of the terrain batch so remeshing can never skip the visible movement.
 namespace keeper_gate {
 namespace K=caverns::link_stair;
-constexpr int Lit=1,Slides=K::DoorHalf+1,Open=Lit+Slides;
+static_assert(K::DoorHalf==shutter::Half && K::DoorTall==shutter::Height && K::DoorThick==shutter::Layers);
 inline Color blend(Color a,Color b,float t) {
     Color c;
     for(int i=0;i<3;++i)c[i]=static_cast<unsigned char>(std::clamp(int(std::lround(float(a[i])+(float(b[i])-float(a[i]))*t)),0,255));
@@ -32,26 +21,21 @@ inline bool rune(int o,int h) {
     if((o==1 && (h==12 || h==17)) || (o==2 && (h==13 || h==16)))return true;   // its barbs
     return o==8 && (h==14 || h==15);                          // a stud either side
 }
-// One block of the doors. a: across the opening (-DoorHalf..DoorHalf); h: 1..DoorTall over the threshold;
-// layer: 0 the hall's face, 1 the core, 2 the arena's face; phase: 0 shut, Lit the ring alight, then one
-// column open a phase until Open.
-inline Block leaf(const Gallery &g,int a,int h,int layer,int phase,unsigned seed) {
+// The two leaves divide the odd opening at the seam between columns 0 and 1.
+inline Color tile(const Gallery &g,int a,int h,int layer,unsigned seed) {
     const bool left=a<=0;
-    const int s=left?-a:a-1,width=left?K::DoorHalf+1:K::DoorHalf;
-    const int o=s-(phase>Lit?phase-Lit:0);
-    if(o<0)return air();
+    const int o=left?-a:a-1,width=left?K::DoorHalf+1:K::DoorHalf;
     const Color body=blend(g.wall,Color(176,170,160),.58f),trim=shade(body,.62f),iron=Color(70,68,78),
                 bronze=Color(196,160,92),groove=shade(body,.8f);
-    if(layer==1)return stone(shade(body,.7f),BlockBuilding);
-    if(rune(o,h))return phase>=Lit?stone(g.glow,13):stone(shade(blend(g.glow,body,.72f),.62f),BlockBuilding);
-    if(h<=1 || h>=K::DoorTall || o>=width-1)return stone(trim,BlockBuilding);
-    if(h==6 || h==7 || h==22 || h==23)
-        return stone((o%3==1 && (h==6 || h==23))?bronze:iron,BlockBuilding);
-    if(o==0)return stone(trim,BlockBuilding);
+    if(layer==1)return shade(body,.7f);
+    if(rune(o,h))return g.glow;
+    if(h<=1 || h>=K::DoorTall || o>=width-1)return trim;
+    if(h==6 || h==7 || h==22 || h==23)return (o%3==1 && (h==6 || h==23))?bronze:iron;
+    if(o==0)return trim;
     const float dx=float(o)+.5f,dy=float(h)-14.5f;
-    if(dx*dx+dy*dy<22.f)return stone(shade(body,.88f),BlockBuilding);   // the sunk field inside the ring
-    if(o==4 || o==7)return stone(groove,BlockBuilding);
-    return stone(variation(body,caverns::hash(seed,o*2+(left?0:1),h),5),BlockBuilding);
+    if(dx*dx+dy*dy<22.f)return shade(body,.88f);
+    if(o==4 || o==7)return groove;
+    return variation(body,caverns::hash(seed,o*2+(left?0:1),h),5);
 }
 }
 // A linked floor's gate: gateW is how far along the floor's own stair the row w=0 of the link lies (link_stair
@@ -78,7 +62,8 @@ void keeperGateColumn(Field &field,int bed,const Gallery &g,unsigned seed,int a,
     if(K::doorRow(w) && aa<=K::DoorHalf) {
         support(field,bed-1,bed+K::DoorTall+6);
         put(field,bed,stone((aa%4==0 || w==K::DoorNear+1)?trim:pale,BlockBuilding));
-        for(int h=1;h<=K::DoorTall;++h)put(field,bed+h,keeper_gate::leaf(g,a,h,w-K::DoorNear,0,seed));
+        for(int h=1;h<=K::DoorTall;++h)
+            put(field,bed+h,stone(keeper_gate::tile(g,a,h,w-K::DoorNear,seed),shutter::Panel));
         for(int h=K::DoorTall+1;h<=K::DoorTall+5;++h)put(field,bed+h,stone(h==K::DoorTall+1?trim:body,BlockBuilding));
     }
     // The hall's side of the wall the doors stand in: jambs, a lintel and a cornice, and a lit keystone.
@@ -123,57 +108,75 @@ bool gateInZone(const Zone &z,int f,const GateSite &s) {
         if(owns(z,ax(z,f,a),z.m_depthTownY+gateRow(z,f,s,K::DoorNear+k)))return true;
     return false;
 }
-void gatePanels(Zone &z,int f,const GateSite &s,int phase,ServerUpdates *out) {
+// A strip is persisted just once, at the moment it becomes passable. The
+// permanent clear bit wins even if the session ended part way through a slide.
+void retract(Zone &z,int f,int begin,int end,ServerUpdates *out) {
     namespace K=keeper_gate::K;
-    const auto plan=relief(z,f);
-    const auto &g=paletteOf(plan);
-    for(int k=0;k<K::DoorThick;++k) {
-        const int wy=z.m_depthTownY+gateRow(z,f,s,K::DoorNear+k);
-        for(int a=-K::DoorHalf;a<=K::DoorHalf;++a) {
-            const int wx=ax(z,f,a);
+    const int cy=z.m_keeperRows[f];
+    if(!cy)return;
+    for(int i=begin;i<end;++i)for(int a:{-i,i+1}) {
+        if(a>K::DoorHalf)continue;
+        const int wx=ax(z,f,a);
+        for(int wy=cy-1;wy<=cy+1;++wy) {
             if(!owns(z,wx,wy))continue;
-            for(int h=1;h<=K::DoorTall;++h)edit(z,wx,wy,base(z,f)+h,keeper_gate::leaf(g,a,h,k,phase,plan.seed),out);
+            const int day=out && end<shutter::Travel?shutter::CollisionOnly:-1;
+            for(int h=1;h<=K::DoorTall;++h)edit(z,wx,wy,base(z,f)+h,air(),out,day);
         }
     }
 }
-// The keeper has fallen: with no one to see it the doors simply stand open; otherwise the opening starts.
 void startGate(Zone &z,int f,ServerUpdates *out) {
-    const auto s=gateSite(z,f);
-    if(!s.valid || z.m_depthTrimmed || !gateInZone(z,f,s))return;
-    if(!out){gatePanels(z,f,s,keeper_gate::Open,nullptr);z.m_openingVaults&=~(1u<<f);return;}
+    if(!z.m_keeperRows[f] || z.m_depthTrimmed)return;
+    if(!out) {
+        retract(z,f,0,shutter::Travel,nullptr);
+        z.m_openingVaults&=~(1u<<f);
+        return;
+    }
     z.m_vaultPhase[f]=0;z.m_vaultClock[f]=0;z.m_openingVaults|=1u<<f;
 }
 void tickGates(Zone &z,unsigned now,ServerUpdates &out) {
-    namespace K=keeper_gate::K;
     for(int f=0;f<z.m_depthPlan.count;++f)if(z.m_openingVaults&(1u<<f)) {
-        const auto s=gateSite(z,f);
-        if(!s.valid){z.m_openingVaults&=~(1u<<f);continue;}
-        unsigned &last=z.m_vaultClock[f];
-        const int was=z.m_vaultPhase[f];
-        if(last && now-last<(was<=keeper_gate::Lit?1700u:300u))continue;
-        last=now?now:1u;
-        const int phase=++z.m_vaultPhase[f];
-        gatePanels(z,f,s,phase,&out);
-        const int cx=ax(z,f,0),cy=z.m_depthTownY+gateRow(z,f,s,K::DoorNear+1);
-        if(owns(z,cx,cy)) {
-            const Point at(Fixed(cx)+.5f,Fixed(cy)+.5f,Fixed(base(z,f)+12));
-            const auto &g=paletteOf(relief(z,f));
-            if(phase==keeper_gate::Lit)burst(out,at,g.glow,26,SoundMagic02,.5f,5.f);
-            else {
-                ServerUpdates::SoundPacket scrape;
-                scrape.position=plasma::Vector<3,float>(at);
-                scrape.sound=phase==keeper_gate::Lit+1 || phase>=keeper_gate::Open?SoundGate:SoundSlamGround;
-                scrape.pitch=phase>=keeper_gate::Open?.55f:.38f+.02f*float(phase);scrape.volume=phase>=keeper_gate::Open?1.f:.7f;
-                if(phase%2==0 || phase>=keeper_gate::Open)out.sounds.push_back(scrape);
-                // Dust from the threshold as the leaves drag.
-                ServerUpdates::ParticlePacket dust;
-                dust.position=Point(Fixed(cx)+.5f,Fixed(cy)+.5f,Fixed(base(z,f)+2));
-                dust.acceleration={0,0,.6f};dust.color={.74f,.70f,.62f,.7f};
-                dust.count=phase>=keeper_gate::Open?30:9;dust.size=.26f;dust.type=ParticleGlow;dust.spread=float(K::DoorHalf);
-                out.particles.push_back(dust);
+        const int cx=z.m_depthTownX,cy=z.m_keeperRows[f],bed=base(z,f);
+        if(!cy || z.m_depthTrimmed){z.m_openingVaults&=~(1u<<f);continue;}
+        const bool centre=owns(z,cx,cy);
+        unsigned &start=z.m_vaultClock[f];
+        auto &phase=z.m_vaultPhase[f];
+        auto sound=[&](int id,float pitch,float volume,int height) {
+            ServerUpdates::SoundPacket scrape;
+            scrape.position={float(cx)+.5f,float(cy)+.5f,float(bed+height)};
+            scrape.sound=id;scrape.pitch=pitch;scrape.volume=volume;
+            out.sounds.push_back(scrape);
+        };
+        if(!phase) {
+            start=now;phase=1;
+            if(centre) {
+                // A solid seam block cues the light on guests. Its regular
+                // block update is also part of a mid-animation zone snapshot.
+                const auto &g=paletteOf(relief(z,f));
+                edit(z,cx,cy,bed+1,stone(g.glow,shutter::Wake),&out,shutter::CollisionOnly);
+                sound(SoundMagic02,.54f,.72f,13);
             }
         }
-        if(phase>=keeper_gate::Open)z.m_openingVaults&=~(1u<<f);
+        const int was=phase-1,opened=shutter::cleared(now-start);
+        if(opened<=was)continue;
+        retract(z,f,was,opened,&out);
+        phase=static_cast<unsigned char>(1+opened);
+        if(centre) {
+            if(!was)sound(SoundGate,.48f,.85f,5);
+            if(opened==shutter::Travel)sound(SoundSlamGround,.58f,.58f,2);
+            // A few chips roll from the two shoes onto the arena threshold.
+            // No glowing cloud centred behind the gate or repeated explosions.
+            const auto &g=paletteOf(relief(z,f));
+            for(int d:{-1,1}) {
+                const int a=d<0?1-opened:std::min(shutter::Half,opened);
+                ServerUpdates::ParticlePacket grit;
+                grit.position={Fixed(ax(z,f,a))+.5f,Fixed(cy+(northOf(z,f)?-2:2))+.5f,Fixed(bed+1)+.22f};
+                grit.acceleration={d*sign(f)*.42f,0.f,.7f};
+                grit.color={g.wall[0]/510.f+.31f,g.wall[1]/510.f+.28f,g.wall[2]/510.f+.26f,.82f};
+                grit.count=opened==shutter::Travel?5:2;grit.size=.115f;grit.type=ParticleLitCube;grit.spread=.46f;
+                out.particles.push_back(grit);
+            }
+        }
+        if(opened==shutter::Travel)z.m_openingVaults&=~(1u<<f);
     }
 }
 // The floors whose waystones are awake (Waystones.inl): the first always, the others by the ledger's spare bytes.

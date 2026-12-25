@@ -1,5 +1,12 @@
 // Included next to the hall's existing outdoor messenger. The crow follows
 // the dated letter even after a zone unload, sleep, or a cold authority return.
+// Shared dimensions for the hall display and the two ends of the delivery.
+// The stand has 26 occupied layers at .08 per cell. The tray's floor
+// ends at layer six (.05 per cell), below the brass rim at its back.
+namespace roost {
+    constexpr float standWidth=1.52f, rail=26.f*.08f, shelf=1.55f, offset=.51f;
+    constexpr float trayWidth=1.10f, paper=shelf+6.f*.05f+.01f;
+}
 class DispatchFlight final:public Behavior {
 public:
     DispatchFlight(Point hall,bool turned,Dispatch letter):home(hall),turned(turned),paper(letter) {}
@@ -11,7 +18,7 @@ public:
         return age<RavenLeave?RavenPerched:RavenDeparting;
     }
     Point paperStand() const {
-        return home+Point(turned?4.67f:1.f,turned?1.f:4.67f,2.24f);
+        return home+Point(turned?(4.f+roost::offset):1.f,turned?1.f:(4.f+roost::offset),roost::paper);
     }
     Point paperPosition(long long age,const Point &bird) const {
         if(age<RavenLand)return bird;
@@ -29,7 +36,7 @@ public:
         struct Knot {int time;float u,v,z;};
         static const Knot route[]={
             {RavenLaunch,19,4,2.43f},{120000,23,1,6},{161000,18,-8,11},{210000,5,-11,9},
-            {249000,1,-2,5.1f},{RavenLand,1,4,3.75f},{RavenLeave,1,4,3.75f},
+            {249000,1,-2,5.1f},{RavenLand,1,4,roost::rail},{RavenLeave,1,4,roost::rail},
             {2710000,9,-2,10},{2770000,35,-26,16},{RavenEnd,72,-51,23}};
         int k=0;while(k<8 && age>route[k+1].time)++k;
         const auto &a=route[k],&b=route[k+1];

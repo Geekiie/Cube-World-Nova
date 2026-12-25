@@ -25,6 +25,8 @@
 #include "cube/GuildBoardView.h"
 #include "cube/SkillTreeView.h" // 2.2.18 the skill book (SkillTreeView.inl, below)
 #include "cube/SkillTreeFx.h"
+#include "cube/AbilityForms.h"
+#include "cube/VigilRosterArt.h"
 #include "cube/CookGive.h"
 #include "cube/SupplyRunView.h" // patch 733
 #include "cube/WaystoneMenu.h" // patch 712: the waystone menu and the teleport
@@ -96,6 +98,11 @@
 #include <unordered_map>   // 2.2.16: NovaFx.inl, the indoor lamp cache
 #include "cube/NovaFxIds.h" // 2.2.16: here, outside namespace cube (NovaFx.inl extends cube::fx)
 #include "cube/StandingGlow.h" // patch 712: a woken dungeon part's steady light
+#include "cube/ElementArtIds.h"
+#include "cube/TalentRelay.h"
+#include "cube/StaticFieldView.h"
+#include "cube/SpellFrame.h"
+#include "cube/Fieldstone.h"
 #include "cube/SpellCraft.h" // 2.2.18: spell kinds (their look, NovaFx.inl's impacts, the short beam)
 #include "cube/WeaponSpirits.h" // 2.2.39: kindred weapons' night glow and aura (WeaponGlow.inl)
 #include "cube/MageSchools.h" // 2.2.19: the four mage schools' colours
@@ -113,6 +120,7 @@
 #include "cube/RoleIcons.h"  // 2.2.222: the signs over the people who keep a place
 #include "cube/DungeonBossRuntime.h"
 #include "cube/TownDepths.h"
+#include "cube/KeeperView.h"
 #include "cube/FoeSpawns.h" // 2.2.222: the drawn creature range, for the host's spawns
 #include "cube/CavernWorksites.h"
 #include "cube/StaticFit.h"   // patch 729
@@ -173,9 +181,11 @@
 #include "MoonGoods.h"
 #include "MoonFerry.h"
 #include "cube/Spawn.h"
+#include "cube/WindowRuns.h"
 #include "cube/WindowPane.h"   // patch 732 (out here: it opens namespace cube itself)
 
 namespace cube {
+#include "KeeperDraw.inl"
 namespace compass { void draw(GameController &g); }
 #include "MoonPrint.inl"
 namespace boss_hud { Creature *opponent(GameController &); std::wstring name(World &,Creature &,bool); }
@@ -184,6 +194,7 @@ namespace {
 #include "GrapnelDraw.inl"
 #include "AirWaysDraw.inl" // 2.2.39: rope ladders, old lifts, ziplines and the air-dash streak
 #include "SpiritGlow.inl"
+#include "CofferDraw.inl"
 #include "MawDraw.inl"
 #include "RestraintDraw.inl"
 #include "TravelingCanvasDraw.inl"
@@ -701,6 +712,21 @@ void GameController::drawVoxelDeath(const VoxelDeath &death,float range)
         flash.duration=800;
         m_lights.push_back(flash);
     }
+}
+
+void talent_relay::showStaticField(GameController &g,long long caster,int elapsed)
+{
+    auto *actor=g.m_world.creatureByID(caster);
+    if(!actor || actor==g.m_player || actor->m_entityData.hostilityType!=HostilityPlayer ||
+       actor->m_entityData.hp<=0.f || !mage::electric(actor->m_entityData))return;
+    static_field_view::clockState().receive(caster,unsigned(g.m_world.getClock()),elapsed);
+}
+
+void static_field_view::resetDraws()
+{
+    clockState()={};
+    fx::g_spikes.clear();
+    fx::g_fists.clear();
 }
 
 // Renders one frame after update: swaps in completed chunk meshes, gathers visible chunks and lights, draws the sky or map or waiting screen, then clouds, chunks, creatures, objects, effects, water and interface. Light radii are in blocks; colors are RGB or RGBA in the range zero to one. Model turning rates use degrees per millisecond, and interface positions use pixels. The normal sky clear color is opaque blue; player-only screenshots use white.
@@ -2103,6 +2129,7 @@ void GameController::render()
         plasma::Vector<4,float> core,body,edge;
         mage::palette(foe::bolt::visualElement(*it),core,body,edge);
         foe::bolt::tint(it->unused38,core,body,edge);
+        if(spellcraft::kindOf(*it)==combo::SpellArcane)body=plasma::Vector<4,float>(.66f,.35f,1.f,1.f);
         light.color = plasma::Vector<3,float>(body[0],body[1],body[2])*(.5f * it->sizeInBlocks);
         light.position = it->position;
         light.radius = 16.0f;
@@ -2588,7 +2615,7 @@ void GameController::render()
             lights.push_back(light);
         }
         // Buff 9 (a fire spell's).
-        if (creature->findBuff(BuffInstantFire)) {
+        if (const auto *instant=creature->findBuff(BuffInstantFire)) {
             plasma::Matrix<float> turn;
             turn.identity();
             turn.rotateZ(creature->m_entityData.rotation[2]);
@@ -2598,7 +2625,8 @@ void GameController::render()
                 plasma::Vector<3, Fixed>(turn * plasma::Vector<3, float>(0.5f, 1.0f, data.appearance.size[2] * 0.3f));
             light.radius = 16.0f;
             light.distanceSquared = (float)(m_cameraPosition - light.position).squaredLength();
-            light.color = plasma::Vector<3, float>(0.6f, 0.4f, 0.0f);
+            light.color = instant->visualId==element_arts::Overcharge ? plasma::Vector<3,float>(.23f,.42f,.68f) :
+                          plasma::Vector<3,float>(.6f,.4f,0.f);
             lights.push_back(light);
         }
         // The lich and the deposits glow.
@@ -3665,11 +3693,19 @@ void GameController::render()
                 Zone *zone = m_world.zone(x, y);
                 if (!zone)
                     continue;
+                // Keep identical visibility radii. A display outside the
+                // horizontal range cannot pass the later 3D sphere test.
+                // Reject it before item sprite lookup and the shop rules.
+                const auto &camera=m_cameraPosition;
+                const long long limit=Fixed(entityFadeEnd+1.f).raw;
+                auto distant=[&](const auto &p) {
+                    return std::abs(p[0].raw-camera[0].raw)>limit || std::abs(p[1].raw-camera[1].raw)>limit;
+                };
                 int index = -1;
                 for (std::vector<Zone::ZoneItem>::iterator item = zone->m_items.begin(); item != zone->m_items.end();
                      item++) {
                     index++;
-                    if (item->hiddenTimeRemaining != 0)
+                    if (item->hiddenTimeRemaining != 0 || distant(item->position))
                         continue;
                     if (guild_board::herbHidden(*this, *item)) continue; // Patch 733
                     if(item->flags&(1<<ZoneItemFlagCivicCargo)) {
@@ -3785,6 +3821,7 @@ void GameController::render()
                 for (std::vector<Zone::Object>::iterator object = zone->m_objects.begin();
                      object != zone->m_objects.end(); object++) {
                     index++;
+                    if(distant(object->position))continue;
                     if(m_world.m_vigil&&vigil::absent(*m_world.m_vigil,object->unused38))continue;
                     if(m_world.m_vigil&&vigil::fixture(object->unused38)) {
                         const int k=vigil::slot(object->unused38);
@@ -3922,6 +3959,70 @@ void GameController::render()
     }
 
     // The creatures, farthest first (none behind the start menu's screens).
+    // Stone casts use the same rigid mineral body while forming, in flight and
+    // in a staff's vortex. Broken faces turn together around one local pivot.
+    const auto drawStone = [&](const plasma::Matrix<float> &body, fieldstone::Shape shape, float light) {
+        for (int i=0; i<shape.count; ++i) {
+            const auto &f=shape.pieces[i];
+            plasma::Matrix<float> model=body;
+            model.translate(f.x,f.y,f.z);
+            model.scale(f.w,f.d,f.h);
+            model.translate(-.5f,-.5f,-.5f);
+            m_shader->setMaterialColor(tint*plasma::Vector<4,float>(
+                shape.red*f.shade,shape.green*f.shade,shape.blue*f.shade,light));
+            m_shader->setMatrices(model,view,m_projectionMatrix);
+            m_cubeSprite->draw();
+        }
+        m_shader->setMaterialColor(tint);
+    };
+    const auto drawBoulder = [&](const plasma::Vector<3,float> &center,float diameter,float roll,
+                                 unsigned variant,float light) {
+        plasma::Matrix<float> body;
+        body.identity();
+        body.translate(center);
+        body.rotateZ(roll*.45f+variant%5u*47.f);
+        body.rotateX(roll);
+        body.scale(diameter,diameter,diameter);
+        drawStone(body,fieldstone::boulder(variant),light);
+    };
+    // Endpoints stay in draw space, with bends sampled continuously between
+    // them. A travelling arc never rotates or jitters its own source or target.
+    using ArcPoint=plasma::Vector<3,float>;
+    const auto drawArc = [&](ArcPoint a,ArcPoint b,float phase,float width,int links=4) {
+        const auto d=b-a;
+        if(d.squaredLength()<.00001f) return;
+        const auto u=d.normalized();
+        const auto side=u.cross(std::fabs(u[2])>.94f?ArcPoint(1,0,0):ArcPoint(0,0,1)).normalized();
+        const auto up=u.cross(side);
+        const float drift=(std::min)(.26f,d.length()*.13f);
+        ArcPoint from=a;
+        for(int n=1;n<=links;++n) {
+            const float k=float(n)/links;
+            const auto end=n==links ? b : a+d*k+
+                (side*std::sin(phase+n*2.7f)+up*std::cos(phase*.7f+n*3.4f))*drift;
+            const auto ray=end-from;
+            plasma::Matrix<float> part;
+            part.identity();
+            part.translate(from);
+            part.rotateTowards(ArcPoint(0,1,0),ray);
+            part.scale(width,ray.length()+.01f,width);
+            part.translate(-.5f,0,-.5f);
+            const bool hot=n%2;
+            m_shader->setMaterialColor(plasma::Vector<4,float>(hot?.84f:.45f,hot?.97f:.70f,1.f,3.f));
+            m_shader->setMatrices(part,view,m_projectionMatrix);
+            m_cubeSprite->draw();
+            from=end;
+        }
+        m_shader->setMaterialColor(tint);
+    };
+    const auto corona = [&](const ArcPoint &center,float radius,float pitch,float angle,float width,int steps) {
+        const auto point=[&](int n) {
+            const float a=n*(6.2831853f/steps)+angle;
+            return center+ArcPoint(radius*std::cos(a),radius*std::sin(a),pitch*std::sin(a*3.f+angle));
+        };
+        for(int n=0;n<steps;++n)
+            drawArc(point(n),point(n+1),angle*3.f+n,width,2);
+    };
     NOVA_SPAN(CreatureDraw);
     if(!m_drawPlayerOnly && !m_remoteVoxelDeaths.empty()) {
         const DWORD now=GetTickCount();
@@ -4000,19 +4101,65 @@ void GameController::render()
             mage::swirlColors(swirlSchool,startColor,endColor);
             const int material=foe::bolt::source(m_world,*creature);
             if(foe::bolt::colored(material)) {startColor=foe::bolt::tone(material);endColor=foe::bolt::tone(material,.72f,.22f);}
-            drawExpandingCubeSpiral(
-                data.position - plasma::Vector<3, Fixed>(plasma::Vector<3, float>(0.0f, 0.0f, radius * 0.5f)) +
-                    plasma::Vector<3, Fixed>(creature->m_drawnAim),
-                startColor, endColor, data.timeSinceAbility, view, m_projectionMatrix, radius,
-                (float)data.timeSinceAbility * 0.4f / (float)creature->attackDuration(), turns, count);
-            if (data.currentAbility == AbilityFireVortex || data.currentAbility == AbilityWaterVortex)
+            if (m_cubeSprite && swirlSchool==ElementEarth && !foe::bolt::colored(material)) {
+                // Loose stone climbs a pair of staggered arcs. No change of phase
+                // or abrupt jump in radius at anticipation -> contact.
+                const bool great=data.currentAbility==AbilityFireVortex || data.currentAbility==AbilityWaterVortex;
+                const auto center=spellcraft::Frame::draw(creature->m_drawnPosition,m_drawOriginX,m_drawOriginY)
+                                  +creature->m_drawnAim;
+                const float lift=std::clamp(float(data.timeSinceAbility)/(std::max)(1,creature->anticipationTime()),0.f,1.f);
+                const float settle=std::clamp(float(creature->attackDuration()-data.timeSinceAbility)/230.f,0.f,1.f);
+                const float spread=(.12f+.88f*lift)*settle;
+                const int rocks=great?13:8;
+                for(int n=0;n<rocks;++n) {
+                    const float f=float(n)/rocks;
+                    const float a=f*6.2831853f+data.timeSinceAbility*.0065f;
+                    const float r=(great?3.9f:2.25f)*(.74f+.26f*std::sin(7.f*a+f))*spread;
+                    const float z=(great?3.4f:2.f)*float(n*5%rocks)/rocks*spread;
+                    drawBoulder(center+plasma::Vector<3,float>(r*std::cos(a),r*std::sin(a),z-.45f),
+                                (.22f+.09f*(n%4))*spread,data.timeSinceAbility*.18f+f*99.f,unsigned(n),.83f);
+                }
+            } else if(m_cubeSprite && swirlSchool==ElementElectric && !foe::bolt::colored(material)) {
+                const auto center=spellcraft::Frame::draw(creature->m_drawnPosition,m_drawOriginX,m_drawOriginY)
+                                  +creature->m_drawnAim;
+                const float a=data.timeSinceAbility*.0055f;
+                const float r=(data.currentAbility==AbilityFireVortex?4.6f:2.5f)*
+                    std::clamp(float(data.timeSinceAbility)/(std::max)(1,creature->anticipationTime()),.05f,1.f);
+                corona(center,r,.24f,a,.052f,12);
+                for(int n=0;n<5;++n) {
+                    const float phase=a+n*1.25664f;
+                    drawArc(center+ArcPoint(r*std::cos(phase),r*std::sin(phase),-.3f),
+                            center+ArcPoint(.55f*std::cos(phase+.78f),.55f*std::sin(phase+.78f),2.f),phase,.08f,6);
+                }
+            } else {
                 drawExpandingCubeSpiral(
-                    data.position - plasma::Vector<3, Fixed>(plasma::Vector<3, float>(0.0f, 0.0f, radius)) +
+                    data.position - plasma::Vector<3, Fixed>(plasma::Vector<3, float>(0.0f, 0.0f, radius * 0.5f)) +
                         plasma::Vector<3, Fixed>(creature->m_drawnAim),
-                    startColor, endColor, data.timeSinceAbility, view, m_projectionMatrix, radius * 2.0f,
-                    (float)data.timeSinceAbility * 0.4f / (float)creature->attackDuration(), turns * 0.5f, count * 2);
+                    startColor, endColor, data.timeSinceAbility, view, m_projectionMatrix, radius,
+                    (float)data.timeSinceAbility * 0.4f / (float)creature->attackDuration(), turns, count);
+                if (data.currentAbility == AbilityFireVortex || data.currentAbility == AbilityWaterVortex)
+                    drawExpandingCubeSpiral(
+                        data.position - plasma::Vector<3, Fixed>(plasma::Vector<3, float>(0.0f, 0.0f, radius)) +
+                            plasma::Vector<3, Fixed>(creature->m_drawnAim),
+                        startColor, endColor, data.timeSinceAbility, view, m_projectionMatrix, radius * 2.0f,
+                        (float)data.timeSinceAbility * 0.4f / (float)creature->attackDuration(), turns * 0.5f, count * 2);
+            }
         }
 
+        int fieldAge=-1;
+        if(creature==m_player) {
+            if(creature==m_world.m_staticField.caster)fieldAge=m_world.m_staticField.elapsed;
+        } else if(data.hostilityType==HostilityPlayer && data.hp>0.f && mage::electric(data)) {
+            fieldAge=static_field_view::clockState().age(creature->m_id,unsigned(m_world.getClock()));
+        }
+        if(m_cubeSprite && fieldAge>=0) {
+            const auto feet=spellcraft::Frame::draw(creature->m_drawnPosition,m_drawOriginX,m_drawOriginY)
+                            -ArcPoint(0,0,.5f*data.appearance.size[2]-.20f);
+            const int age=fieldAge;
+            const float pulse=float(age%500)/500.f;
+            corona(feet,5.5f,.12f,age*.00055f,.031f,18);
+            if(pulse<.76f)corona(feet,5.5f*(.1f+1.18f*pulse),.23f,-age*.0022f,.049f,12);
+        }
         // 2.2.15: the revive ring over a downed traveler or companion (PartyDowned.h).
         if (creature->m_downState == downed::Down &&
             isSphereVisible(creature->m_drawnPosition, data.appearance.size[2] + 2.0f, creatureRange))
@@ -5114,45 +5261,108 @@ void GameController::render()
                                  (0.5f * plasma::Vector<3, float>((float)hands->sizeX(), (float)hands->sizeY(),
                                                                   (float)hands->sizeZ())));
                 }
-                drawImpact(origin, data.attackRotation.normalized() * growth, data.rotation, innerColor, middleColor,
-                           outerColor, data.timeSinceAbility, view, m_projectionMatrix, 1.0f, growth, 1.0f, 80, false);
+                if (m_cubeSprite && mage::elementOf(data)==ElementEarth &&
+                    !foe::bolt::colored(foe::bolt::source(m_world,*creature))) {
+                    const float offset=plasma::Vector<3,float>(origin-creature->sightPosition()).squaredLength();
+                    if(!std::isfinite(offset) || offset>144.f) origin=creature->sightPosition();
+                    const auto center=spellcraft::Frame::draw(origin,m_drawOriginX,m_drawOriginY);
+                    const float t=std::clamp(float(data.timeSinceAbility)/(std::max)(1,creature->anticipationTime()),0.f,1.f);
+                    const auto point=center+creature->m_drawnAim*(.25f+.30f*t);
+                    drawBoulder(point,.13f+.34f*t,t*135.f,unsigned(creature->m_id),.91f);
+                    for(int n=0;n<3;++n) {
+                        const float a=2.094395f*n+t*4.7f;
+                        const float r=(1.f-t)*.51f+.08f;
+                        drawBoulder(point+plasma::Vector<3,float>(std::cos(a)*r,std::sin(a)*r,-r*.62f),
+                                    .12f,t*210.f+n*45.f,unsigned(n),.76f);
+                    }
+                } else if (m_cubeSprite && mage::elementOf(data)==ElementElectric &&
+                           !foe::bolt::colored(foe::bolt::source(m_world,*creature))) {
+                    const float offset=ArcPoint(origin-creature->sightPosition()).squaredLength();
+                    if(!std::isfinite(offset) || offset>144.f)origin=creature->sightPosition();
+                    const auto hand=spellcraft::Frame::draw(origin,m_drawOriginX,m_drawOriginY);
+                    const auto tip=hand+creature->m_drawnAim*.56f;
+                    const float t=data.timeSinceAbility*.009f;
+                    corona(tip,.09f+.28f*growth,.095f,t,.036f,7);
+                    drawArc(hand,tip,t,.055f);
+                } else {
+                    drawImpact(origin, data.attackRotation.normalized() * growth, data.rotation, innerColor, middleColor,
+                               outerColor, data.timeSinceAbility, view, m_projectionMatrix, 1.0f, growth, 1.0f, 80, false);
+                }
             }
 
-            // The buffs that show: rings of cubes around the creature in their colours (buff 6 arcing over
-            // it).
+            // Scale to the wearer, including remote characters. Build in camera-relative
+            // space before converting from Fixed so strafing never quantizes the effect.
+            const float width=(std::max)(.25f,data.appearance.size[0]);
+            const float height=(std::max)(.45f,data.appearance.size[2]);
+            plasma::Matrix<float> frame;
+            bool painted=false;
+            const auto paint=[&](float x,float y,float z,float w,float d,float h,
+                                 float yaw,float tilt,unsigned rgb) {
+                if(!m_cubeSprite || w<.004f || h<.004f || d<.004f)return;
+                if(!painted) {
+                    frame.identity();
+                    const auto &p=creature->m_drawnPosition;
+                    frame.translate(float(p[0]+m_drawOriginX),float(p[1]+m_drawOriginY),float(p[2])-creature->m_stepOffset);
+                    frame.rotateZ(creature->m_drawnRotation[2]);
+                    painted=true;
+                }
+                auto model=frame;
+                model.translate(x*width,y*width,z*height);
+                if(yaw)model.rotateZ(yaw);
+                if(tilt)model.rotateY(tilt);
+                model.scale(w*width,d*width,h*height);
+                model.translate(-.5f,-.5f,-.5f);
+                m_shader->setMatrices(model,view,m_projectionMatrix);
+                m_shader->setMaterialColor(drawColor*plasma::Vector<4,float>(
+                    float((rgb>>16)&255)/255.f,float((rgb>>8)&255)/255.f,float(rgb&255)/255.f,1.f));
+                m_cubeSprite->draw();
+            };
+            const float seconds=float(startTime%600000)*.001f;
+            if(data.hp>0 && data.currentAbility!=AbilityNone && data.timeSinceAbility>=0 &&
+               (creature->m_stealth<=0.f || creature==m_player)) {
+                const int duration=(std::max)(1,int(creature->attackDuration()));
+                if(data.timeSinceAbility<duration)
+                    ability_forms::cast(data.currentAbility,float(data.timeSinceAbility)/float(duration),seconds,paint);
+            }
+
             for (std::list<Creature::Buff>::iterator buff = creature->m_buffs.begin(); buff != creature->m_buffs.end();
                  ++buff) {
                 plasma::Vector<3, Fixed> feet =
                     creature->m_drawnPosition -
                     plasma::Vector<3, Fixed>(plasma::Vector<3, float>(0.0f, 0.0f, creature->m_stepOffset));
+                if(data.hp<=0 || buff->timeRemaining<=0)continue;
+                const float integrity=buff->visualId==element_arts::GraniteSkin ?
+                    buff->strength/(std::max)(1.f,creature->maxHP()*.30f):1.f;
+                if(ability_forms::status(buff->type,buff->visualId,integrity,buff->timeRemaining,seconds,paint))continue;
                 switch (buff->type) {
                 case BuffManashield:
                     drawArcingCubeShell(feet, plasma::Vector<4, float>(0.2f, 0.2f, 1.0f, 1.0f),
                                         plasma::Vector<4, float>(0.2f, 0.75f, 1.0f, 1.0f), startTime, view,
-                                        m_projectionMatrix, m_player->m_entityData.appearance.size[0] + 0.5f, 0.05f,
+                                        m_projectionMatrix, width + 0.5f, 0.05f,
                                         40);
                     break;
                 case BuffInstantFire:
+                    if(m_cubeSprite && buff->visualId==element_arts::Overcharge) {
+                        const auto center=spellcraft::Frame::draw(creature->m_drawnPosition,m_drawOriginX,m_drawOriginY);
+                        const float a=startTime*.008f;
+                        for(float sign:{-1.f,1.f}) {
+                            const ArcPoint point(.78f*sign,.07f*std::cos(a),.28f+.18f*std::sin(a*sign));
+                            drawArc(center+point,center+ArcPoint(.46f*sign,.15f,-.68f),a*sign,.043f,5);
+                            drawArc(center+point,center+ArcPoint(.37f*sign,.04f,.62f),a,.037f,3);
+                        }
+                        break;
+                    }
                     drawRisingCubeRing(feet, plasma::Vector<4, float>(1.0f, 0.0f, 0.0f, 1.0f),
                                        plasma::Vector<4, float>(1.0f, 1.0f, 0.0f, 1.0f), startTime, view,
-                                       m_projectionMatrix, m_player->m_entityData.appearance.size[0], 0.1f, 20);
-                    break;
-                case BuffInstantShoot:
-                    drawRisingCubeRing(feet, plasma::Vector<4, float>(1.0f, 0.0f, 1.0f, 1.0f),
-                                       plasma::Vector<4, float>(1.0f, 0.5f, 1.0f, 1.0f), startTime, view,
-                                       m_projectionMatrix, m_player->m_entityData.appearance.size[0], 0.1f, 20);
-                    break;
-                case BuffGuaranteedCritical:
-                    drawRisingCubeRing(feet, plasma::Vector<4, float>(0.0f, 0.0f, 0.0f, 1.0f),
-                                       plasma::Vector<4, float>(0.5f, 0.0f, 1.0f, 1.0f), startTime, view,
-                                       m_projectionMatrix, m_player->m_entityData.appearance.size[0], 0.1f, 20);
+                                       m_projectionMatrix, width, 0.1f, 20);
                     break;
                 }
             }
+            if(painted)m_shader->setMaterialColor(drawColor);
 
-            // The abilities 24 and 25: a short pale spiral one block along the attack direction, as wide as
+            // A charged shot: a short pale spiral one block along the attack direction, as wide as
             // half the charge.
-            if (data.currentAbility == AbilityChargedShot || data.currentAbility == AbilitySalvo)
+            if (data.currentAbility == AbilityChargedShot)
                 drawImpact(data.position + plasma::Vector<3, Fixed>(data.attackRotation.normalized()),
                            data.attackRotation.normalized(), data.rotation,
                            plasma::Vector<4, float>(0.5f, 0.5f, 1.0f, 1.0f),
@@ -5377,6 +5587,8 @@ void GameController::render()
     // The particles: each a cube, turned, sized and transformed by its matrix; types 0 and 4 take the
     // light of their block (at least 0.2) and fade, the others are opaque.
     m_device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    if(m_player && m_world.m_livingGeography)
+        town_depths::shutter::draw(*this,view,tint);
     #include "OreFaces.inl"
     NOVA_SPAN(ParticleDraw);
     std::vector<const Particle*> fishingRipples;
@@ -5700,7 +5912,8 @@ void GameController::render()
         case ProjectileMagic: {
             // A spiral six times its size along the flight, in fire colours or, for an owner of specialization
             // 1, in blue; no sprite.
-            plasma::Vector<3, float> along = projectile->velocity.normalized() * projectile->visualSize * 6.0f;
+            const auto along = projectile->velocity.squaredLength() > 1.e-8f ?
+                projectile->velocity.normalized() * projectile->visualSize * 6.0f : plasma::Vector<3,float>(0.f,0.f,0.f);
             plasma::Vector<4, float> innerColor(1.0f, 0.0f, 0.0f, 1.0f);
             plasma::Vector<4, float> middleColor(1.0f, 0.25f, 0.0f, 1.0f);
             plasma::Vector<4, float> outerColor(1.0f, 0.5f, 0.0f, 1.0f);
@@ -5717,13 +5930,50 @@ void GameController::render()
                 const int spellKind = spellcraft::kindOf(*projectile);
                 if (spellKind == combo::SpellRing || projectile->velocity.squaredLength() < 0.0001f)
                     continue;
+                if(m_cubeSprite && spellKind==combo::SpellArcane) {
+                    using Color=plasma::Vector<4,float>;
+                    const auto center=spellcraft::Frame::draw(projectile->position,m_drawOriginX,m_drawOriginY);
+                    const auto dir=projectile->velocity.normalized();
+                    const auto side=dir.cross(std::fabs(dir[2])>.95f?ArcPoint(1,0,0):ArcPoint(0,0,1)).normalized();
+                    const auto up=dir.cross(side);
+                    // A pearl core and two braided, tapering streams. Clamp the
+                    // length at launch so the tails never reach behind the wand.
+                    const float time=float(projectile->currentTime);
+                    const float length=(std::min)(1.34f,time*.029f);
+                    for(int n=0;n<9;++n) {
+                        const float t=.125f*n;
+                        const float turn=.024f*time-3.9f*t+(n%2?3.14159f:0.f);
+                        const float r=n?.19f-.12f*t:0.f;
+                        plasma::Matrix<float> gem;
+                        gem.identity();
+                        gem.translate(center-dir*(length*t)+(side*std::cos(turn)+up*std::sin(turn))*r);
+                        gem.rotateTowards(ArcPoint(0.f,1.f,0.f),dir);
+                        gem.rotate(45.f+time*.32f,0.f,1.f,0.f);
+                        const float k=n?.16f-.095f*t:.23f;
+                        gem.scale(k,k*1.75f,k);gem.translate(-.5f,-.5f,-.5f);
+                        m_shader->setMaterialColor(tint*(!n?Color(1.f,.91f,1.f,2.f):
+                            n%2?Color(.69f,.28f,1.f,2.f):Color(.35f,.84f,1.f,2.f)));
+                        m_shader->setMatrices(gem,view,m_projectionMatrix);
+                        m_cubeSprite->draw();
+                    }
+                    m_shader->setMaterialColor(tint);
+                    continue;
+                }
                 const bool water = projectile->element == ElementWater ||
                                    (projectile->element == 0 && innerColor[2] > 0.5f);
                 // 2.2.19: an earth spell is a tumbling rock in a dust spiral; an electric one a white-hot core
                 // crackling with short strokes (drawn here, its dust and sparks are NovaFx.inl's).
                 const bool physical=foe::bolt::colored(material) && foe::bolt::surface(material)!=foe::bolt::Magic;
-                if (m_cubeSprite && (physical || (projectile->element == ElementEarth && !foe::bolt::colored(material))) &&
-                    spellKind != combo::SpellSpike) {
+                if (m_cubeSprite && projectile->element==ElementEarth && !foe::bolt::colored(material)) {
+                    const auto center=spellcraft::Frame::draw(projectile->position,m_drawOriginX,m_drawOriginY);
+                    const float light=(std::max)(.36f,m_world.cubeLight(int(projectile->position[0]),
+                        int(projectile->position[1]),int(projectile->position[2]),0,0)/255.f);
+                    const float diameter=std::clamp(projectile->visualSize*.77f,.44f,2.1f);
+                    const unsigned variant=unsigned(projectile->ownerId)+unsigned(spellKind);
+                    drawBoulder(center,diameter,projectile->currentTime*.29f,variant,light);
+                    continue; // trails and broken chips come from the particle system
+                }
+                if (m_cubeSprite && physical && spellKind != combo::SpellSpike) {
                     const float rock = (std::max)(0.35f, projectile->visualSize * 0.42f);
                     for (int piece = 0; piece < 3; ++piece) {
                         plasma::Matrix<float> stone;
@@ -5731,7 +5981,7 @@ void GameController::render()
                         stone.translate(plasma::Vector<3, float>(projectile->position +
                                         plasma::Vector<3, Fixed>(m_drawOriginX, m_drawOriginY, Fixed(0))));
                         const float k = piece ? 0.62f - 0.12f * piece : 1.0f;
-                        if (physical && foe::bolt::surface(material)==foe::bolt::Liquid) {
+                        if (foe::bolt::surface(material)==foe::bolt::Liquid) {
                             const auto flight=projectile->velocity.normalized();
                             stone.translate(flight*(-piece*rock*.72f));
                             stone.rotateTowards(plasma::Vector<3,float>(0.f,1.f,0.f),flight);
@@ -5745,31 +5995,40 @@ void GameController::render()
                         const float lightHere = m_world.cubeLight((int)projectile->position[0], (int)projectile->position[1],
                                                                   (int)projectile->position[2], 0, 0) / 255.0f;
                         const float illumination=(std::max)(.35f,lightHere);
-                        const auto paint=physical?foe::bolt::tone(material,piece==2?.72f:1.f,0.f,illumination):
-                            plasma::Vector<4,float>(piece==2?.36f:.47f,piece==2?.30f:.39f,piece==2?.24f:.30f,illumination);
+                        const auto paint=foe::bolt::tone(material,piece==2?.72f:1.f,0.f,illumination);
                         m_shader->setMaterialColor(tint*paint);
                         m_shader->setMatrices(stone, view, m_projectionMatrix);
                         m_cubeSprite->draw();
                     }
                     m_shader->setMaterialColor(tint);
-                    if(physical) continue;
+                    continue;
                 }
                 if (!foe::bolt::colored(material) && m_cubeSprite && projectile->element == ElementElectric) {
-                    const float orb = (std::max)(0.18f, projectile->visualSize * 0.24f);
-                    m_shader->setMaterialColor(plasma::Vector<4, float>(tint[0], tint[1], tint[2], 14.0f));
-                    for (int strand = 0; strand < 4; ++strand) {
-                        plasma::Matrix<float> zap;
-                        zap.identity();
-                        zap.translate(plasma::Vector<3, float>(projectile->position +
-                                      plasma::Vector<3, Fixed>(m_drawOriginX, m_drawOriginY, Fixed(0))));
-                        const float flicker = float((projectile->currentTime / 40 + strand * 7) % 12);
-                        zap.rotate(flicker * 30.0f + strand * 47.0f, 0.2f + 0.3f * strand, 1.0f, 0.5f);
-                        zap.scale(orb * .08f, orb * (.82f + .14f * (strand % 2)), orb * .08f);
-                        zap.translate(-0.5f, -0.5f, -0.5f);
-                        m_shader->setMatrices(zap, view, m_projectionMatrix);
-                        m_cubeSprite->draw();
+                    const auto center=spellcraft::Frame::draw(projectile->position,m_drawOriginX,m_drawOriginY);
+                    const float a=projectile->currentTime*.017f;
+                    if(spellKind==combo::SpellBall) {
+                        const float radius=.68f+.057f*std::sin(a*.52f);
+                        corona(center,radius,.35f,a*.41f,.061f,9);
+                        corona(center,radius*.83f,.56f,-a*.32f,.046f,7);
+                        for(int n=0;n<4;++n) {
+                            const float phase=a*.41f+1.5708f*n;
+                            drawArc(center,center+ArcPoint(radius*std::cos(phase),radius*std::sin(phase),
+                                .27f*std::cos(phase*2.f)),phase,.085f);
+                        }
+                    } else {
+                        const auto dir=projectile->velocity.normalized();
+                        const bool fork=spellKind==combo::SpellChain || spellKind==combo::SpellJump;
+                        const float extent=spellKind==combo::SpellStrike?5.5f:fork?2.9f:1.65f;
+                        const float travel=float(projectile->currentTime)*projectile->velocity.length()*.001f;
+                        const auto trail=center-dir*(std::min)(travel+.22f,extent);
+                        drawArc(trail,center,a,fork?.083f:.10f,5);
+                        if(fork || spellKind==combo::SpellStrike) {
+                            const auto branch=dir.cross(std::fabs(dir[2])>.95f?ArcPoint(1,0,0):ArcPoint(0,0,1)).normalized();
+                            for(float sign:{-1.f,1.f})
+                                drawArc((trail+center)*.5f,trail+branch*(.47f*sign),a+sign,.044f,3);
+                        }
                     }
-                    m_shader->setMaterialColor(tint);
+                    continue;
                 }
                 const bool ownSchool = projectile->element == ElementEarth || projectile->element == ElementElectric;
                 if (!ownSchool && (spellKind == combo::SpellChain || spellKind == combo::SpellJump)) {
@@ -5832,43 +6091,57 @@ void GameController::render()
         sprite->draw();
     }
 
+    if(m_cubeSprite && !fx::g_fists.empty()) {
+        const auto now=fx::spikeClock();
+        for(size_t n=0;n<fx::g_fists.size();) {
+            const auto &f=fx::g_fists[n];
+            const int age=int(now-f.born);
+            if(age>f.fall+200) {
+                fx::g_fists[n]=fx::g_fists.back();
+                fx::g_fists.pop_back();
+                continue;
+            }
+            ++n;
+            const float t=std::clamp(float(age)/(std::max)(1,f.fall),0.f,1.f);
+            const float size=3.45f*std::clamp(1.f-(age-f.fall)*.005f,0.f,1.f);
+            plasma::Matrix<float> body;
+            body.identity();
+            body.translate(spellcraft::Frame::draw(f.base,m_drawOriginX,m_drawOriginY));
+            body.translate(0,0,f.height*(1.f-t*t));
+            body.rotateZ(52.f*(1.f-t));
+            body.scale(size,size,size);
+            drawStone(body,fieldstone::fist(),.85f);
+        }
+    }
     // Stone spikes left by earth spikes (NovaFx.inl): a tapering stack of rock driven up out of the ground.
     if (m_cubeSprite && !fx::g_spikes.empty()) {
         const long long now = fx::spikeClock();
         for (size_t n = 0; n < fx::g_spikes.size();) {
             const fx::Spike &spike = fx::g_spikes[n];
             const float age = float(now - spike.born);
-            if (age > 1250.0f) { fx::g_spikes[n] = fx::g_spikes.back(); fx::g_spikes.pop_back(); continue; }
+            if (age > spike.life) { fx::g_spikes[n] = fx::g_spikes.back(); fx::g_spikes.pop_back(); continue; }
             ++n;
+            if(age<0.f || !isSphereVisible(spike.base,4.f,entityFadeEnd))continue;
             // Up in a tenth of a second with a small overshoot, standing, then sinking back.
             float out = age < 110.0f ? age / 110.0f * 1.08f : age < 190.0f ? 1.08f - 0.08f * (age - 110.0f) / 80.0f : 1.0f;
-            if (age > 850.0f) out = 1.0f - (age - 850.0f) / 400.0f;
+            const float sink=(std::min)(400.f,.34f*spike.life);
+            if (age > spike.life-sink) out = (spike.life-age)/sink;
             const float H = spike.height;
             const float lightHere = (std::max)(0.35f, m_world.cubeLight((int)spike.base[0], (int)spike.base[1],
                                                                        (int)spike.base[2], 0, 0) / 255.0f);
-            static const float widths[5] = {0.78f, 0.62f, 0.46f, 0.30f, 0.15f};
-            for (int side = 0; side < 3; ++side) {
-                const float k = side ? 0.5f : 1.0f; // the spike and two shards leaning out beside it
-                for (int piece = 0; piece < 5; ++piece) {
-                    plasma::Matrix<float> stone;
-                    stone.identity();
-                    stone.translate(plasma::Vector<3, float>(spike.base[0], spike.base[1], spike.base[2]) +
-                                    plasma::Vector<3, float>(plasma::Vector<3, Fixed>(m_drawOriginX, m_drawOriginY, Fixed(0))));
-                    stone.rotateZ(spike.turn + side * 137.0f);
-                    if (side) stone.translate(0.42f, 0.0f, 0.0f);
-                    stone.rotateY(side ? 24.0f : spike.lean);
-                    const float h = H * k * 0.2f;
-                    stone.translate(0.0f, 0.0f, (out - 1.0f) * H * k + h * (piece + 0.5f) - 0.05f);
-                    stone.rotateZ(piece * 19.0f);
-                    stone.scale(widths[piece] * k, widths[piece] * k, h * 1.04f);
-                    stone.translate(-0.5f, -0.5f, -0.5f);
-                    const float shade = (piece & 1 ? 0.86f : 1.0f) * (side ? 0.9f : 1.0f);
-                    m_shader->setMaterialColor(tint * plasma::Vector<4, float>(spike.tone[0] * shade, spike.tone[1] * shade,
-                                                                              spike.tone[2] * shade, lightHere));
-                    m_shader->setMatrices(stone, view, m_projectionMatrix);
-                    m_cubeSprite->draw();
-                }
-            }
+            const auto anchor=spellcraft::Frame::draw(spike.base,m_drawOriginX,m_drawOriginY);
+            plasma::Matrix<float> body;
+            body.identity();
+            body.translate(anchor);
+            body.translate(0.f,0.f,(out-1.f)*H-.02f);
+            body.rotateZ(spike.turn);
+            body.rotateY(spike.lean);
+            body.scale(spike.width,spike.width,H);
+            auto face=fieldstone::crag();
+            face.red=face.red*.66f+spike.tone[0]*.34f;
+            face.green=face.green*.66f+spike.tone[1]*.34f;
+            face.blue=face.blue*.66f+spike.tone[2]*.34f;
+            drawStone(body,face,lightHere);
         }
         m_shader->setMaterialColor(tint);
     }
@@ -7313,6 +7586,31 @@ void GameController::renderStaticEntity(const Zone::ObjectState &entity, float d
     if (regionalLamp) {
         const auto land=wollay::landAt(m_world.m_generationSeed,int(entity.position[0]),int(entity.position[1]),m_world.m_compactSettlements,m_world.m_livingGeography);
         sprite=m_regionLamps[ecology::lightStyle(land.biome,land.country)];
+    }
+    // Named dungeon floors use a pair of cached parts, hinged at the
+    // physical back edge. Keep the normal interaction and server clock.
+    if(entity.type==StaticObjectChest) {
+        if(const auto *casework=coffer::at(m_world,entity.position,sprite)) {
+            const float scale=entity.size[0]/coffer::W;
+            static_fit::note(entity,scale*coffer::D,scale*(coffer::H+coffer::L));
+            plasma::Matrix<float> box;
+            box.identity();
+            box.translate(float(m_drawOriginX+entity.position[0]),float(m_drawOriginY+entity.position[1]),float(entity.position[2]));
+            box.rotateZ(float(entity.rotation*90));
+            box.scale(scale,scale,scale);
+            box.translate(-coffer::W*.5f,-coffer::D*.5f,0.f);
+            int light=m_world.cubeLight(int(entity.position[0]),int(entity.position[1]),int(entity.position[2]),0,0);
+            if(light<24)light=(std::max)(light,m_world.cubeLight(int(entity.position[0]),int(entity.position[1]),int(entity.position[2])+1,0,0));
+            m_shader->setMaterialColor(plasma::Vector<4,float>(tint[0],tint[1],tint[2],light/255.f*tint[3]));
+            m_shader->setMatrices(box,view,projection);
+            casework->chest->draw();
+            box.translate(0.f,coffer::D,coffer::H);
+            box.rotateX(-openness(entity,.001f)*80.f);
+            box.translate(0.f,-coffer::D,0.f);
+            m_shader->setMatrices(box,view,projection);
+            casework->skull->draw();
+            return;
+        }
     }
     // A chest (type 10): the body, then sprite 11 as the lid (below).
     if (entity.type == StaticObjectChest) {

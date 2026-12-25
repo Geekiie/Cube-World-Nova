@@ -953,6 +953,10 @@ void resolve(Creature &c)
         m.style = SInsect;
         m.special = NoSkill;
     }
+    if (pack_hunt::dungeonRat(c) && !bossTier(c)) {
+        m.style=SAmbusher;
+        m.special=Pounce;
+    }
     m.primary = m.special;
     unsigned h = unsigned(c.m_id) * 2654435761u ^ unsigned(c.m_id >> 32) * 40503u;
     m.rng = h ? h : 1u;
@@ -1239,7 +1243,7 @@ inline int skillCooldown(Creature &c, Mind &m, unsigned char skill)
     return jitter(m, int(float(base[skill < SkillCount ? skill : 0]) * scale), .85f, 1.3f);
 }
 
-void enrage(Creature &c, Mind &m, ServerUpdates *out)
+void enrage(World &w, Creature &c, Creature &t, Mind &m, ServerUpdates *out)
 {
     auto &e = c.m_entityData;
     if (m.flags & Enraged)
@@ -1253,7 +1257,7 @@ void enrage(Creature &c, Mind &m, ServerUpdates *out)
     cue(out, e.position, SoundCharge2, .5f, 1.f);
     float pitch = 1.f; // 2.2.18: its own cry (FoeCries.h)
     const int voice = cries::callOf(c, pitch);
-    cue(out, e.position, voice, pitch, .9f);
+    if (voice!=cries::WolfHowl || pack_hunt::call(w,c,t,out))cue(out,e.position,voice,pitch,.9f);
 }
 
 // The creature no longer fights: undo an enrage and forget the fight (CombatBehavior, no target).
@@ -1331,6 +1335,10 @@ bool interrupted(Creature &c, Mind &m, int elapsed, ServerUpdates *out)
 // Allies within 24 blocks hear a roar and join against the target (a bounded scan).
 void rally(World &w, Creature &c, Creature &target)
 {
+    // The wolf's voice already sent its bounded alert. Do not also run
+    // the broad, unoccluded reinforcement scan for the same cry.
+    float pitch=1.f;
+    if(cries::voiceOf(c,pitch)==cries::WolfHowl)return;
     if (!spend(w, 1, ScansPerTick))
         return;
     int called = 0;
@@ -1417,7 +1425,7 @@ int tellLengthBase(Creature &c, unsigned char skill)
     case Charge: return boss ? 800 : 950;
     case Leap: return boss ? 650 : 750;
     case Bounce: return 450;
-    case Pounce: return 520;
+    case Pounce: return pack_hunt::WindupMs;
     case Spit: return 650;
     case Web: return 750;
     case Roar: return 800;
@@ -1501,6 +1509,7 @@ void beginSkill(World &w, Creature &c, Creature &t, Mind &m, const Scene &s, Ser
         tell::Claw, tell::Beat, tell::Gulp, tell::DrainBody, tell::Vanish, tell::LeapBody, tell::SweepBody
     };
     static_assert(sizeof(gestures) / sizeof(*gestures) == SkillCount, "one gesture per tactics special");
+    if(m.special==Pounce)m.mark=t.m_entityData.position;
     tell::bodyMotion(out, c, gestures[m.special], m.phaseLen);
     switch (m.special) {
     case Blink: {
@@ -1649,7 +1658,13 @@ Verdict runSkill(World &w, Creature &c, Creature &t, Mind &m, const Profile &p, 
     if (m.step == 0 && m.special != ShieldWall) {
         if (m.special != Dive) {
             halt(e);
-            face(e, v);
+            if (m.special==Pounce) {
+                // Fix the take-off line before the flash, leaving a late roll
+                // or a sideways step free to carry the player out of it.
+                if (m.phaseMs<m.phaseLen-pack_hunt::CommitMs)m.mark=v.position;
+                e.binaryToggles.faceAim=true;
+                e.attackRotation=Vec(m.mark-e.position);
+            } else face(e, v);
         }
         if (interrupted(c, m, elapsed, out))
             return Hold;
@@ -1701,11 +1716,21 @@ Verdict runSkill(World &w, Creature &c, Creature &t, Mind &m, const Profile &p, 
             m.phaseLen = 2000;
             cue(out, e.position, SoundSmashJump, 1.4f, .8f);
             break;
-        case Pounce:
-            m.mark = launch(c, t, m, .25f, 11.f, 7.f);
-            m.phaseLen = 1400;
-            cue(out, e.position, SoundSwingSlow, .9f, 1.f);
+        case Pounce: {
+            // Knockback decays in WorldUpdate. Instead commit a world-space
+            // arc, and advance it with the same clock used for the jaws.
+            const Vec gap(m.mark-e.position);
+            const bool rat=pack_hunt::dungeonRat(c)!=pack_hunt::Other;
+            const auto jump=pack_hunt::launch(gap[0],gap[1],
+                (e.appearance.size[0]+v.appearance.size[0])*.5f,rat);
+            m.mark=e.position;
+            m.dirX=jump.dx;m.dirY=jump.dy;m.phaseLen=jump.ms;
+            m.flags|=Airborne;
+            e.velocity=e.retreat=Vec(0,0,0);
+            tell::bodyMotion(out,c,tell::JawSnap,jump.ms,rat?.86f:1.14f);
+            cue(out, e.position, SoundSwingSlow, rat?1.32f:.9f, rat?.6f:.85f);
             break;
+        }
         case Spit:
         case Web: {
             // Break the line of sight and the glob never leaves.
@@ -1884,25 +1909,66 @@ Verdict runSkill(World &w, Creature &c, Creature &t, Mind &m, const Profile &p, 
         return Hold;
     }
     case Pounce: {
-        bool struck = false;
-        foesAround(w, c, t, [&](Creature &o) {
-            if (struck)
-                return;
-            const auto &ov = o.m_entityData;
-            const float x = float(ov.position[0] - e.position[0]), y = float(ov.position[1] - e.position[1]);
-            if (std::sqrt(x * x + y * y) > (e.appearance.size[0] + ov.appearance.size[0]) * .5f + 1.1f ||
-                std::fabs(float(ov.position[2] - e.position[2])) > 2.f)
-                return;
-            struck = blow(w, c, o, base * 1.5f, 600, Vec(m.dirX * 8.f, m.dirY * 8.f, 5.f), out);
-        });
-
-        if (struck) {
-
-            followUp(c, m, 2); // and it mauls
+        const bool rat=pack_hunt::dungeonRat(c)!=pack_hunt::Other;
+        const float portion=float(m.phaseMs)/(std::max)(1,m.phaseLen);
+        const float run=pack_hunt::along(portion);
+        const float span=std::sqrt(m.dirX*m.dirX+m.dirY*m.dirY);
+        const float inv=span>.001f?1.f/span:0.f;
+        const Vec facing(m.dirX*inv,m.dirY*inv,0);
+        const Pos from=e.position;
+        const float arc=pack_hunt::height(portion,rat);
+        const Pos next=m.mark+Pos(Vec(m.dirX*run,m.dirY*run,arc+.04f));
+        const Vec delta(next-from);
+        halt(e);
+        if(span>.001f)e.attackRotation=facing;
+        // A stun or outside displacement must not turn into a teleport
+        // back onto an obsolete attack line.
+        if(e.stunTime>0 || delta.length()>2.f+.04f*elapsed) {
+            finishSkill(c,m,p,750);
             return Hold;
         }
-        if ((onGround(c) && m.phaseMs > 220) || m.phaseMs > m.phaseLen)
-            finishSkill(c, m, p, 1100);
+        e.velocity=e.retreat=Vec(0,0,0);
+        bool struck=false,contact=false,wall=false;
+        pack_hunt::sweep(delta[0],delta[1],delta[2],[&](float f) {
+            Pos step=from+Pos(delta*f);
+            const auto &size=e.appearance.size;
+            // Test the entire body against voxels, doors and scenery on
+            // every substep. Adjust for one stair, never a wall or a pit.
+            const Fixed floor=m.mark[2]-Fixed(size[2]*.5f);
+            int ground=int(floor+Fixed(1.2f));
+            const int minZ=int(floor-Fixed(1.85f));
+            while(ground>=minZ && !w.getBlock(int(step[0]),int(step[1]),ground,0).isSolid())--ground;
+            if(ground<minZ || float(Fixed(ground+1)-floor)>1.1f) {wall=true;return false;}
+            step[2]=(std::max)(step[2],Fixed(ground+1)+Fixed(.04f+.5f*size[2]));
+            if(w.isBlocked(step,size,true)) {
+                // A short hop under a lintel can flatten, but may not
+                // enter a wall. Test the lower body envelope too.
+                step[2]=Fixed(ground+1)+Fixed(.04f+.5f*size[2]);
+                if(std::abs(float(step[2]-e.position[2]))>.34f || w.isBlocked(step,size,true)) {
+                    wall=true;return false;
+                }
+            }
+            e.position=step;
+            foesAround(w,c,t,[&](Creature &o) {
+                if(contact || !targetable(o) || !w.isHostile(&c,&o))return;
+                const auto &ov=o.m_entityData;
+                const Vec d(ov.position-step);
+                if(!pack_hunt::reaches(d[0],d[1],d[2],(size[0]+ov.appearance.size[0])*.5f,
+                    (size[2]+ov.appearance.size[2])*.5f,rat) ||
+                   !w.inRange(step,ov.position,true,d.length()+.45f))return;
+                // Consume this crossing even on a dodge. A slow tick or
+                // the trailing body cannot hit again after the roll ends.
+                contact=true;
+                struck=blow(w,c,o,base*(rat?1.25f:1.5f),rat?360:600,
+                    facing*(rat?5.f:8.f)+Vec(0,0,rat?2.5f:5.f),out);
+            });
+            return !contact;
+        });
+        if(struck)followUp(c,m,rat?1:2);
+        else if(contact || wall || portion>=1.f) {
+            if(wall)dust(out,feet(c),4,.45f);
+            finishSkill(c,m,p,wall?1050:880);
+        }
         return Hold;
     }
     case Spit:
@@ -2462,9 +2528,13 @@ Verdict react(World &w, Creature &c, Creature &t, Mind &m, const Profile &p, con
         // 2.2.18: its own call (a gnoll's yip-howl, a goblin's shriek, a wolf's howl; FoeCries.h).
         float pitch = 1.f;
         const int voice = cries::callOf(c, pitch);
-        cue(out, e.position, voice, pitch, 1.f);
-        motes(out, head(c), 1.f, .85f, .3f, 6, .14f, .5f, 1.f);
-        rally(w, c, t);
+        const bool howl=voice==cries::WolfHowl;
+        if (!howl || pack_hunt::call(w,c,t,out)) {
+            cue(out, e.position, voice, pitch, 1.f);
+            motes(out, head(c), 1.f, .85f, .3f, 6, .14f, .5f, 1.f);
+            if (!howl)rally(w, c, t);
+            else tell::bodyMotion(out,c,tell::Cry,560,.85f);
+        }
     }
     if (m.reactCd > 0)
         return Pass;
@@ -2677,7 +2747,7 @@ Verdict drive(World &w, Creature &c, Creature &t, int elapsed, ServerUpdates *ou
         if ((m.bossPhase == 0 && health < .66f) || (m.bossPhase == 1 && health < .33f)) {
             ++m.bossPhase;
             if (m.bossPhase >= 2) {
-                enrage(c, m, out);
+                enrage(w, c, t, m, out);
                 rally(w, c, t);
             }
             if (m.surfaceSpecial || e.race == RaceBiter) {
@@ -2700,7 +2770,7 @@ Verdict drive(World &w, Creature &c, Creature &t, int elapsed, ServerUpdates *ou
     } else if (!boss && !(m.flags & Enraged) && m.phase != Special && m.phase != Flee &&
                (st.enrage < 0.f ? enrages(c, m.family) && health < .3f : health < st.enrage)) {
         // 2.2.16: a style's own threshold (orcs, gnolls and werewolves at half health; golems never).
-        enrage(c, m, out);
+        enrage(w, c, t, m, out);
     }
     // A boss's phase roar borrowed the special slot; give it back once the roar is over.
     if ((m.flags & Called) && m.phase != Special) {

@@ -75,6 +75,9 @@ int districtLights(const Zone &,int floor,const Point &viewer,CrossingLamp *out,
 void build(World &, Zone &, const Region::Record &);
 void populate(World &, Zone &, const Region::Record &);
 void furnishSurveyFinds(Zone &);
+void furnishLandingFinds(Zone &);
+bool surveyPoint(World &,int townX,int townY,int floor,Point &);
+bool rescueGuide(World &,int townX,int townY,int floor,int branch,Point &);
 // Clears the tower stair corridor after every generation pass (2.2.6).
 void secureStair(Zone &);
 // 2.2.6 depth residency: a landscape town's carved floors are stored only while a traveler

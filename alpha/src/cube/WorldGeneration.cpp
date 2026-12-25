@@ -10104,6 +10104,7 @@ void World::generateZone(int x, int y)
     ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);
     // Patch 770: crumbs of the open country that the passes above left in the air go (LooseGround.inl).
     if (seatedGround ) loose_ground::sweep(*this,*zone);
+    town_depths::furnishLandingFinds(*zone);
     // The zone's saved changes.
     if (!m_client && !m_name.empty()) {
         std::stringstream key;

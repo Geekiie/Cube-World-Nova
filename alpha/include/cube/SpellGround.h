@@ -9,7 +9,7 @@ namespace cube::spell_ground {
 using Point=plasma::Vector<3,Fixed>;
 using Direction=plasma::Vector<3,float>;
 template<class W> bool surface(W &w,Point &at,int level,int up=1,int down=1) {
-    const int x=int(std::floor(float(at[0]))),y=int(std::floor(float(at[1])));
+    const int x=int(std::floor(toBlocks(at[0]))),y=int(std::floor(toBlocks(at[1])));
     if(x<0 || y<0 || !w.getField(x,y))return false;
     for(int floor=level+up;floor>=level-down;--floor) {
         // Patch 700 (the player: "I'm pressing it and half the time it doesn't come out"): any open cell over
@@ -55,7 +55,7 @@ template<class W> std::vector<Point> fissure(W &w,const Point &origin,const Dire
     return places;
 }
 template<class W> bool overhead(W &w,Point target,float rise,Point &start) {
-    const int x=int(std::floor(float(target[0]))),y=int(std::floor(float(target[1])));
+    const int x=int(std::floor(toBlocks(target[0]))),y=int(std::floor(toBlocks(target[1])));
     if(x<0 || y<0 || !w.getField(x,y) ||
        w.getBlock(x,y,int(std::floor(float(target[2]))),nullptr).isSolid())return false;
     const float headroom=w.rayLength(target,Direction(0,0,1),rise,false,true);

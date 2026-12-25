@@ -120,6 +120,7 @@
 #include "cube/DropSelection.h"
 #include "cube/ReachableDrops.h" // 2.2.18
 #include "cube/SpellCraft.h" // 2.2.18
+#include "cube/SkillTreeWorld.h"
 #include "cube/MageSchools.h" // 2.2.19
 #include "cube/SpellSounds.h"
 #include "cube/CrownShop.h"
@@ -150,6 +151,7 @@
 #include "cube/CavernRefrain.h"
 #include "cube/HouseDoors.h"
 #include "cube/WindowPane.h"   // patch 732: lattice windows stop bodies and shots
+#include "cube/WindowRuns.h"
 #include "cube/WindowRule.h"   // patch 737: what counts as a window (WindowPanes.inl)
 #include "cube/NpcCalm.h"      // patch 732: a townsperson who cannot get through stands instead of shuffling
 #include "cube/CookOrders.h"
@@ -162,6 +164,8 @@
 #include "cube/FoeTactics.h"   // 2.2.18: foe::pendingStagger for the telegraphed strikes
 #include "cube/FoeTelegraph.h"
 #include "cube/FoeCries.h"
+#include "cube/PackCall.h"
+#include "cube/TalentRelay.h"
 #include "cube/FoeSpeed.h"     // 2.2.18b: each enemy's own pace
 #include "cube/FleePace.h"     // patch 714: what runs away runs slower than a traveler walks
 #include "cube/TravelWays.h"   // 2.2.40: river boats, portage, wagon rides, hidden ways
@@ -2665,6 +2669,21 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     lifeway::command(*this,*creature,interaction,*outgoing);
                 continue;
             }
+            if(interaction.type==InteractionTalk && interaction.homeRevision==talent_relay::Request) {
+                if(!m_client && outgoing)talent_relay::forward(*this,*creature,interaction,*outgoing);
+                continue;
+            }
+            if(interaction.type==InteractionUseObject && interaction.homeRevision==ecology::OpenMaw) {
+                if(!m_client && outgoing && interaction.pickupKey==unsigned(getSeed())) {
+                    long long id=0;
+                    std::memcpy(&id,&interaction.position[0],sizeof(id));
+                    auto *maw=creatureByID(id);
+                    if(maw && int(ecology::role(maw->m_entityData.questZone[2]))==interaction.position[2] &&
+                       ecology::canOpenMaw(*this,*creature,*maw))
+                        ecology::wakeMaw(*this,*maw,*creature,true,*outgoing,changedZones);
+                }
+                continue;
+            }
             if(interaction.type==InteractionTalk && interaction.homeRevision==raids::ReadWord) {
                 if(!m_client)raids::receive(*this,*creature,interaction);
                 continue;
@@ -4883,6 +4902,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 // (FoeCries.h). The rand() draw above stays.
                 if (m_livingGeography && creature->m_entityData.hostilityType == HostilityEnemy)
                     sound.sound = cries::roarOf(*creature, sound.pitch);
+                if(sound.sound==cries::WolfHowl) {
+                    auto *target=creatureByID(creature->maxAggroTarget());
+                    if(!target || !pack_hunt::call(*this,*creature,*target,outgoing))break;
+                }
                 outgoing->sounds.push_back(sound);
             }
             break;
@@ -7522,6 +7545,13 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
     std::list<std::list<BulletPacket>::iterator> spent;
     for (std::list<BulletPacket>::iterator it = m_projectiles.begin(); it != m_projectiles.end(); it++) {
         BulletPacket &projectile = *it;
+        if(spellcraft::kindOf(projectile)==combo::SpellArcane) {
+            if(skill_tree::missiles::advance(*this,projectile,milliseconds,*outgoing)) {
+                m_missileFlights.erase(&projectile);
+                spent.push_back(it);
+            }
+            continue;
+        }
         // 2.2.19: an art's strike from the sky waits its turn (ElementArts.h: a negative age) before it falls.
         if (projectile.projectileType == ProjectileMagic && projectile.currentTime < 0 && spellcraft::kindOf(projectile)) {
             projectile.currentTime += milliseconds;
@@ -7532,7 +7562,15 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (projectile.projectileType == ProjectileMagic) {
             if (spellcraft::falls(projectile)) // 2.2.18: the staff's lobbed eruption falls
                 projectile.velocity[2] -= seconds * 22.0f;
-            else if(projectile.powered) projectile.velocity[2]-=seconds*16.f;
+            else if(projectile.powered) {
+                // A placed fissure waits on its sampled cell. Ball Lightning drifts
+                // at its original height, rather than sinking during its long fuse.
+                const auto kind=spellcraft::kindOf(projectile);
+                if(kind==combo::SpellSpike || kind==combo::SpellRing)
+                    projectile.velocity=plasma::Vector<3,float>(0.f,0.f,0.f);
+                else if(kind!=combo::SpellBall)
+                    projectile.velocity[2]-=seconds*16.f;
+            }
         } else if (projectile.projectileType == ProjectileBoomerang) {
             Creature *owner = creatureByID(projectile.ownerId);
             const bool ownerLost=!owner || owner->m_entityData.hp<=0.f || owner->m_boomerangFlight!=projectile.unused34;
@@ -7885,6 +7923,13 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             }
             if (!finished && !blocked)
                 continue;
+#ifndef CUBE_SERVER
+            // This contact can predate the very first draw, especially for a
+            // ground slam or a chain hop. Snapshot it before water turns to cloud.
+            if (m_localPlayer && projectile.projectileType==ProjectileMagic &&
+                m_spellImpacts.size()<128 && !(fuse && burstReach<=0.f))
+                m_spellImpacts.push_back(projectile);
+#endif
             // A spell or a powered shot bursts: a sound, then it hits every hostile creature within five
             // blocks.
             if (projectile.projectileType == ProjectileMagic || projectile.powered) {

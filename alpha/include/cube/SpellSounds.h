@@ -3,14 +3,16 @@
 // water"; "add an earth mage type and an electric mage type"). Fire keeps Alpha's fireball and fire-hit, water
 // Alpha's watersplash; a heavy water blast adds a slosh and the patter of falling drops, a fire blast a deep
 // whoomp; earth and electric have their own casts and impacts: a stone scrape, a gravel crunch and a rumble;
-// a rising crackle, a buzzing zap and a thunder crack.
+// a static snap, a short discharge and a thunder crack.
 //
-// Synthesised once on the client into memory (Audio::pcmSound) with FoeCries' small synthesiser, like the
+// Prepared once on the client into memory (Audio::pcmSound) with FoeCries' small synthesiser, like the
 // enemies' cries: no file, no packet change (an ordinary SoundPacket.sound; an old build plays nothing for an
 // id it does not know), no rand() (FoeCries' own xorshift).
 #pragma once
 #include "cube/BulletPacket.h"
+#include "cube/SpellCueIds.h"
 #include "cube/FoeCries.h"
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -18,24 +20,11 @@
 namespace cube {
 namespace spellsound {
 
-// SoundPacket.sound ids (clear of Alpha's sounds, the cries at 0x6c40 and the other Nova voices).
-enum Sound {
-    WaterSlosh = 0x6d00, // a heavy water blast breaking: a wet slap and a falling slosh
-    WaterPatter,         // drops raining back down after a splash crown
-    EarthCast,           // a stone scrape and a low heave as earth is torn up
-    EarthCrunch,         // a rock bursting: a thump and a gravel crunch
-    EarthRumble,         // the ground heaving: a long low rumble with stones knocking
-    ElectricCast,        // a rising charge with crackles
-    ElectricZap,         // a buzzing snap
-    ElectricThunder,     // a thunder crack rolling away
-    FireWhoomp,          // a fire blast's deep whoomp and crackle
-    Last
-};
 inline bool sound(int id) { return id >= WaterSlosh && id < Last; }
 inline const char *name(int id)
 {
     static const char *const names[] = {"water-slosh", "water-patter", "earth-cast", "earth-crunch", "earth-rumble",
-                                        "electric-cast", "electric-zap", "electric-thunder", "fire-whoomp"};
+                                        "electric-cast", "electric-zap", "electric-thunder", "fire-whoomp", "storm-roll", "waystone", "waygate"};
     static_assert(sizeof(names) / sizeof(names[0]) == Last - WaterSlosh, "one name per sound");
     return sound(id) ? names[id - WaterSlosh] : "";
 }
@@ -58,6 +47,25 @@ inline int castOf(int element)
     default: return 0;
     }
 }
+
+// One budget per listener. A chain can deliver a packet per link in a frame.
+// Keep the first strike's stereo location and let its tail decay between casts.
+struct CueMix {
+    unsigned long long until[4]{};
+    bool allow(int id, unsigned long long now, float &gain, float &pitch)
+    {
+        const bool howl=id==cries::WolfHowl;
+        if (!howl && (id<ElectricCast || id>ElectricThunder)) return true;
+        const int k=howl ? 3 : id-ElectricCast;
+        if (now<until[k] || (k==1 && now<until[2]) || gain<=.012f) return false;
+        constexpr unsigned gap[] = {72,96,245,1200};
+        constexpr float trim[] = {.56f,.61f,.68f,.72f};
+        until[k]=now+gap[k];
+        gain=(std::min)(gain,1.f)*trim[k];
+        pitch=std::clamp(pitch,howl?.82f:.93f,howl?1.12f:1.06f);
+        return true;
+    }
+};
 
 namespace make {
 using namespace cries::synth;
@@ -170,59 +178,15 @@ inline std::vector<short> earthRumble()
     }
     return finish(out);
 }
-// A rising charge with crackles.
-inline std::vector<short> electricCast()
-{
-    auto out = frames(.6f);
-    Rng r;
-    Osc o, o2;
-    Reso b;
-    for (unsigned i = 0; i < out.size(); ++i) {
-        const float t = at(i);
-        const float f = curve(t, {{0.f, 90.f}, {.5f, 340.f}});
-        float x = (o.saw(f) * .5f + o2.pulse(f * 2.01f, .3f) * .25f) * env(t, .05f, .6f, .12f) * .6f;
-        const float crack = r.u() < .035f + .1f * t ? r.n() * 2.2f : 0.f;
-        x += b.run(crack, 3400.f, 2600.f) * 1.2f;
-        out[i] = x;
-    }
-    return finish(out);
-}
-// A buzzing snap.
-inline std::vector<short> electricZap()
-{
-    auto out = frames(.4f);
-    Rng r;
-    Osc o;
-    Reso b, h;
-    for (unsigned i = 0; i < out.size(); ++i) {
-        const float t = at(i);
-        const float n = r.n();
-        float x = h.run(n, 4200.f, 3500.f) * std::exp(-t / .012f) * 3.f;
-        const float buzz = o.saw(curve(t, {{0.f, 180.f}, {.3f, 120.f}})) * (.6f + .4f * (r.u() < .3f ? 1.f : 0.f));
-        x += b.run(buzz, 1500.f, 1200.f) * std::exp(-t / .09f) * 1.6f;
-        x += (r.u() < .05f * std::exp(-t / .1f) ? n * 1.5f : 0.f);
-        out[i] = x;
-    }
-    return finish(out);
-}
-// A thunder crack rolling away.
-inline std::vector<short> electricThunder()
-{
-    auto out = frames(1.6f);
-    Rng r;
-    Reso c, roll;
-    Low l, l2;
-    for (unsigned i = 0; i < out.size(); ++i) {
-        const float t = at(i);
-        const float n = r.n();
-        float x = c.run(n, 2400.f, 4000.f) * std::exp(-t / .03f) * 3.5f;
-        x += n * std::exp(-t / .008f) * 1.2f;
-        const float swell = env(t, .05f, 1.6f, 1.1f) * (.7f + .3f * std::sin(Pi2 * 2.3f * t + 1.f));
-        x += roll.run(l.run(l2.run(n, .2f), .06f), 70.f + 40.f * std::exp(-t), 60.f) * 10.f * swell;
-        out[i] = x;
-    }
-    return finish(out);
-}
+// Short dry arc, discharge, close strike, and the more distant weather roll.
+// Defined in the client translation unit containing NativeCues.inl.
+std::vector<short> electricCast();
+std::vector<short> electricZap();
+std::vector<short> electricThunder();
+std::vector<short> stormRoll();
+std::vector<short> waystone();
+std::vector<short> waygate();
+
 // A fire blast's deep whoomp and crackle.
 inline std::vector<short> fireWhoomp()
 {
@@ -253,6 +217,9 @@ inline std::vector<short> of(int id)
     case ElectricZap: return electricZap();
     case ElectricThunder: return electricThunder();
     case FireWhoomp: return fireWhoomp();
+    case StormRoll: return stormRoll();
+    case Waystone: return waystone();
+    case Waygate: return waygate();
     default: return {};
     }
 }

@@ -284,7 +284,7 @@ inline void step(GameController &g,int ms) {
         const float answer=!s.underground?0.f:s.family<0?.6f:acoustics::resonance(s.family);
         const float drips=!s.underground || s.family<0?0.f:acoustics::dripping(s.look)?.16f+.42f*s.pool.strength:
                           acoustics::resonance(s.family)>=1.f?.45f*s.pool.strength:0.f;
-        const float caveTargets[]={gain*drips*(1.f-.5f*rough),
+        const float caveTargets[]={gain*.86f*drips*(1.f-.5f*rough),
                                    s.underground?gain*.28f*s.greenLevel:0.f}; // patch 729: quieter, and the bed itself is sparse calls
         static const char *const caveBeds[]={"field-cave-drips.wav","field-cave-insects.wav"};
         for(int i=0;i<2;++i) {

@@ -6,7 +6,7 @@ namespace cube::ecology {
 constexpr int MawWindupMs = 1500; // three half-second ecology updates
 // 2.2.39: MawRears is the wind-up of a revealed maw's one big special (its ground mark is drawn by
 // tell::strike); the client poses the slam itself once MawSpecialMs have passed.
-enum MawCue { MawRest, MawStirs, MawOpens, MawBraces, MawStrikes, MawRears };
+enum MawCue { MawRest, MawStirs, MawOpens, MawBraces, MawStrikes, MawRears, MawGrabs, MawChomps };
 constexpr int MawSpecialMs = 1800;
 // A quiet disguise breathes very slowly, and holds its breath for a while after any stir or cue
 // (a traveler has just come near). Client only (MawDraw.inl); the phase is the actor's own.

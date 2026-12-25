@@ -1011,6 +1011,7 @@ void questGoodsTick(GameController &g) {
         const unsigned flag = bit; bit <<= 1;
         if (!guild::noticeGathered(j) || remaining(j) <= 0 || (state(j) & guild::NoticeReady)) continue;
         if (count < 16) q.wanted[count++] = guild::noticeMaterial(j);
+        if (oldSubject(j) && count < 16) q.wanted[count++] = oldSubject(j);
         if (carried(g, j) >= remaining(j)) inHand |= flag;
     }
     q.count = count;

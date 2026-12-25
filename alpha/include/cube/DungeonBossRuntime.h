@@ -14,6 +14,7 @@
 //   their race's appearance and gear.
 // Host and client; no rand(), nothing saved (a floor's spawns keep their slots and order).
 #include "cube/DungeonBosses.h"
+#include "cube/PackHunt.h"
 #include "cube/DungeonBodyFit.h" // patch 753
 #include "cube/TownDepths.h"
 #include "cube/EndlessTower.h" // 2.2.40: its guardians fight with these moves
@@ -144,13 +145,33 @@ inline const Boss *bossNamed(const char *name)
     auto it = i.find(key15(name));
     return it == i.end() ? nullptr : it->second;
 }
+// The original generated row describes a troll-shaped model. Retain its
+// table slot, encounter role, contact box and lookup for existing saves.
+inline bool goblinBrute(const Body *b)
+{
+    return b && b->base && std::strcmp(b->base,"den-goblin-brute")==0;
+}
+inline int spawnRace(const Body &b) { return goblinBrute(&b)?RaceGoblinMale:b.foe.race; }
+inline void seatBrute(Creature::Appearance &a)
+{
+    a.headModel=SpriteGoblinHeadM03;
+    a.chestModel=SpriteBody2Slot0;
+    a.handsModel=SpriteGoblinHand;
+    a.feetModel=SpriteFoot;
+    a.headPosition={0.f,1.25f,4.55f};
+    a.chestPosition={0.f,-.45f,-2.1f};
+    a.handsPosition={6.85f,1.50f,2.65f};
+    a.feetPosition={3.15f,.16f,-7.50f};
+    a.headScale=.74f; a.chestScale=.72f; a.handsScale=.756f; a.feetScale=.731f;
+    a.appearanceFlags|=1<<AppearanceFlagUnarmored;
+}
 // The body a creature wears, from its synced tag and name (a themed floor's actor or a boss's summon).
 inline const Body *bodyOf(const plasma::Vector<3, int> &home, int race, const char *name)
 {
     const int tag = home[2];
     if (!town_depths::combatActor(tag) && (tag & ~0xff) != SummonTag && tag != endless_tower::KeeperTag) return nullptr;
     const Body *b = bodyNamed(name);
-    return b && b->foe.race == race ? b : nullptr;
+    return b && (b->foe.race==race || (race==RaceGoblinMale && goblinBrute(b))) ? b : nullptr;
 }
 inline const Body *bodyOf(const Creature &c)
 {
@@ -225,9 +246,15 @@ inline void shape(const Body &b, Creature::Appearance &a, Equipment *gear)
     keep(a.wingsModel, PWing, SpriteBatHand);
     keep(a.shoulderModel, PShoulder, SpriteTrollArm);
     a.hairModel = SpriteNone;
+    if(goblinBrute(&b))seatBrute(a);
+    if(const auto r=pack_hunt::rat(b.foe.name))pack_hunt::seat(a,pack_hunt::width(r));
     if (gear) *gear = Equipment();
 }
-template <class S> inline void shapeSpawn(const Body &b, S &spawn) { shape(b, spawn.appearance, &spawn.equipment); }
+template <class S> inline void shapeSpawn(const Body &b, S &spawn)
+{
+    if(goblinBrute(&b))spawn.race=RaceGoblinMale;
+    shape(b,spawn.appearance,&spawn.equipment);
+}
 
 // 2.2.19: an Alpha person's weapons for its duty (a goblin archer's bow, a crypt shieldbearer's sword and shield, a
 // shaman's staff), over World::equip's roll (no rand(): its armour and item modifiers stay). Only races that hold

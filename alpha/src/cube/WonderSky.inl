@@ -7,7 +7,7 @@
 //    cold grey fog over the low country, thinner on high ground.
 //  - fogHaze(): how far a fog night lets the eye reach (scales the haze).
 //  - spawn(): a great fall's fire across the sky, its blast (thunder from
-//    weather-thunder.wav, later with distance) and the glow over its crater
+//    the distant thunder roll, later with distance) and the glow over its crater
 //    until the shower ends; under an aurora the light-built stones' sparkle
 //    and the faint path of motes toward them; on a Veil night the spirit
 //    lanterns from a vanished hamlet down to the mist bridge; on a fog night
@@ -117,7 +117,7 @@ static void spawn(GameController &g,bool cavernAir,bool underwater) {
         if(rumbles[i].at>now){++i;continue;}
         const Rumble r=rumbles[i];
         rumbles[i]=rumbles[--pending];
-        const int roll=gain>0.f?g.m_audio->soundId("weather-thunder.wav"):0;
+        const int roll=gain>0.f?spellsound::load(*g.m_audio, spellsound::StormRoll):0;
         if(roll)g.m_audio->play(roll,gain*r.volume,r.pan,r.pitch,false);
     }
     if(!w.m_livingGeography || !w.m_hasMarketWard || !g.m_player || g.m_mapOpen || g.m_drawPlayerOnly)return;

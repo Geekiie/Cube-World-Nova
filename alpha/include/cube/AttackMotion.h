@@ -45,6 +45,7 @@ inline Profile profile(int key)
     case element_arts::ChainLightning: return {A::Bolt,E::Spark,290,710};
     case element_arts::Thunderclap: return {A::Clap,E::Spark,210,705};
     case element_arts::StormCall: return {A::Sky,E::Spark,290,950};
+    case element_arts::Overcharge: return {A::Open,E::Spark,170,635};
     case element_arts::BallLightning: return {A::Orb,E::Spark,290,880};
     case element_arts::StaticField: return {A::Orbit,E::Spark,455,965};
 

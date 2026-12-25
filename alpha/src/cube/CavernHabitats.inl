@@ -1,6 +1,16 @@
 // The physical terrain masks belong to the painted grid. The encounter name is significant:
 // a Bog Frog borrows an Onionling rig and a Root Shellback borrows a Wolf rig.
 namespace habitat_land = caverns::landscape;
+// Expedition tents out in the Warrens have been commandeered. Leave the
+// signed landing, its turn and the approach to the waystone in peace.
+constexpr float CampWatchRadius=71.f;
+bool warrenCamp(const Zone &z,int f,const caverns::Plan &p,const habitat_land::Spot &fire) {
+    if(!f || !p.linked || p.look!=24)return false; // Goblin Warrens
+    const auto &g=habitat_land::grid(p,false);
+    const auto &c=g.at(fire.x,fire.y);
+    return (c.flags&habitat_land::Open) && !(c.more&(habitat_land::Haven|habitat_land::Town)) &&
+        stairAlong(z,f,fire.y)>caverns::grand_stair::Foot+caverns::grand_stair::Reach;
+}
 unsigned preferredHabitat(const Spawn &s) {
     using namespace habitat_land;
     const std::string_view title=s.fullTitle.empty()?std::string_view(s.name):std::string_view(s.fullTitle);
@@ -52,7 +62,7 @@ bool habitatFoot(const habitat_land::Grid &g,int x,int y,unsigned kind) {
 // Project the selected encounter onto physical habitat, close enough for a traveler at the site
 // to activate it. A bank species on a dry mesa can shelter in a dry crevice. Never disable a slot.
 bool settleHabitat(Zone &z,Spawn &s,int floor,const caverns::Plan &p,int targetX,int targetY,int radius,
-                   std::vector<cavern_social::Neighbor> &neighbors) {
+                   std::vector<cavern_social::Neighbor> &neighbors,bool camp=false) {
     using namespace habitat_land;
     const auto &g=grid(p,false);
     if(g.ecology.empty())return false;
@@ -67,6 +77,17 @@ bool settleHabitat(Zone &z,Spawn &s,int floor,const caverns::Plan &p,int targetX
         const auto mask=habitatsAt(g,x,y);
         const auto &c=g.at(x,y);
         if(!mask || mask&HabitatHaven || (!g.art.empty() && (g.art[(y-g.y0)*g.w+x-g.x0]&ArtSeal)))return;
+        if(camp) {
+            // Outside the tent and crate footprints, on the same open shelf.
+            // Keep a view of the fire even on a camp cut into a winding route.
+            const int dx=x-ox,dy=y-oy,d=dx*dx+dy*dy;
+            if(d<64 || d>169 || !(mask&HabitatDry) || std::abs(c.ground-g.at(ox,oy).ground)>2 ||
+               stairAlong(z,floor,y)<caverns::grand_stair::Foot+caverns::grand_stair::Reach+12)return;
+            for(int t=1;t<8;++t) {
+                const auto &step=g.at(ox+dx*t/8,oy+dy*t/8);
+                if(!(step.flags&Open) || std::abs(step.ground-c.ground)>3 || step.more&(Town|Haven))return;
+            }
+        }
         const int depth=int(c.water)-c.ground;
         const int head=c.roof-std::max<int>(c.water,c.ground);
         if(head<5 || (depth>0 && kind!=HabitatFlight && (kind!=HabitatBank || depth>2)))return;
@@ -81,6 +102,10 @@ bool settleHabitat(Zone &z,Spawn &s,int floor,const caverns::Plan &p,int targetX
     };
     weigh(ox,oy);
     // The offset scatters a brood through cover while retaining its shared territory.
+    if(camp)for(int d=8;d<=12;d+=2)for(int j=-6;j<=6;j+=2)for(int side:{-1,1}) {
+        weigh(ox+side*d,oy+j);
+        weigh(ox+j,oy+side*d);
+    }
     const int samples=radius>30?240:100;
     for(int i=0;i<samples;++i) {
         const unsigned h=caverns::hash(key,i,141);
@@ -108,6 +133,7 @@ void settleFloorBands(Zone &z,int first,int end,int floor,const caverns::Plan &p
     std::vector<cavern_social::Neighbor> neighbors;
     neighbors.reserve(residents.size());
     auto assign=[&](int x,int y,int members,float radius) {
+        const bool camp=radius==CampWatchRadius;
         cavern_social::Group lead{};
         int homeX=x,homeY=y;
         for(int k=0;k<members && !residents.empty();++k) {
@@ -120,14 +146,22 @@ void settleFloorBands(Zone &z,int first,int end,int floor,const caverns::Plan &p
                 const auto social=cavern_social::group(s.name);
                 if(k && (k>=lead.size || social.family!=lead.family))continue;
                 // Nestmates share their roost or cover. A den keeps its hunter by its own feeding ground.
-                const int score=dx*dx+dy*dy-((habitatsAt(g,x,y)&home)?1800:0);
+                // Use the floor's own raiders and missile troops first.
+                const bool goblin=camp && std::strncmp(s.name,"Goblin ",7)==0;
+                const bool ranged=goblin && (std::strncmp(s.name,"Goblin Archer",13)==0 ||
+                                              std::strncmp(s.name,"Goblin Slinger",14)==0);
+                const int score=dx*dx+dy*dy-((habitatsAt(g,x,y)&home)?1800:0)-
+                                (goblin?4000000:0)-(goblin && ranged==(k==1)?1000000:0);
                 if(score<lowest){best=it;lowest=score;}
             }
             if(best==residents.end())break;
             Spawn &s=**best;
             const int radiusAtSite=k?13:22;
-            if(!settleHabitat(z,s,floor,p,homeX,homeY,radiusAtSite,neighbors))break;
-            if(!k){lead=cavern_social::group(s.name);homeX=neighbors.back().x;homeY=neighbors.back().y;}
+            if(!settleHabitat(z,s,floor,p,homeX,homeY,radiusAtSite,neighbors,camp))break;
+            if(!k) {
+                lead=cavern_social::group(s.name);
+                if(!camp){homeX=neighbors.back().x;homeY=neighbors.back().y;}
+            }
             s.spawnRadius=radius;
             residents.erase(best);
         }
@@ -171,6 +205,24 @@ void settleFloorBands(Zone &z,int first,int end,int floor,const caverns::Plan &p
             if(best->zx==z.m_position[0] && best->zy==z.m_position[1])assign(x,y,band,radius);
         }
     };
+    // Borrow a patrol from the nearest enrolled post before other sites lay
+    // claim to it. No new spawn ordinals, equipment rolls or respawn keys.
+    if(p.look==24 && floor>0 && p.linked) {
+        const auto actual=postsFor(z,floor);
+        if(!actual.empty()) {
+            ground.clear();
+            for(int n=0;n<7;++n) {
+                const auto &post=actual[(3*n+floor)%actual.size()];
+                supply(post[0],post[1],1);
+            }
+            for(size_t n=0;n<actual.size() && n<30;++n)supply(actual[n][0],actual[n][1],2);
+            for(const auto &spot:g.spots)if(spot.kind==Nest)supply(spot.x,spot.y,3);
+            for(int i=0;i<g.camps;++i) {
+                const auto &camp=g.camp[i];
+                if(warrenCamp(z,floor,p,camp))guard(camp.x,camp.y,2,CampWatchRadius);
+            }
+        }
+    }
     for(const auto &reach:g.journey)guard(reach.x,reach.y,2+(reach.kind%3==2),80.f+reach.kind);
     for(const auto &site:g.approach)guard(site.x,site.y,2,76.f);
     // Keep moving scouts and feeding pairs part-way along the long walks between the signal fires.

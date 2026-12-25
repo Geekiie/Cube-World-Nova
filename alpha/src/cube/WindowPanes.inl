@@ -26,10 +26,7 @@ inline bool fitted(World &w, int x, int y, int za, int zb) {
                 if (!o) continue;
                 if (o->type != StaticObjectDoor && o->type != StaticObjectBigDoor && o->type != StaticObjectWindow &&
                     o->type != StaticObjectCastleWindow && o->type != StaticObjectGate && !house_doors::is(*o)) continue;
-                if (std::fabs(float(o->position[0]) - (float(x) + .5f)) > 2.6f ||
-                    std::fabs(float(o->position[1]) - (float(y) + .5f)) > 2.6f) continue;
-                if (float(o->position[2]) > float(zb) + 1.5f || float(o->position[2]) + o->size[2] < float(za) - 1.5f) continue;
-                return true;
+                if(overlaps(*o,x,y,za,zb,house_doors::is(*o)))return true;
             }
         }
     return false;
@@ -48,13 +45,7 @@ inline bool glaze(World &w, int x, int y, int za, int zb, int axis) {
     Field *f = zone ? w.getField(x, y, zone) : nullptr;
     if (!f || !f->m_blocks || za < f->m_baseZ || zb >= f->m_baseZ + f->m_size) return false;
     if (za <= 1 || za < f->m_groundZ - 3 || pane(f->m_blocks[za - f->m_baseZ]) || fitted(w, x, y, za, zb)) return false;
-    for (int z = za; z <= zb; ++z) {
-        Block &b = f->m_blocks[z - f->m_baseZ];
-        if (!airBlock(b)) return false;
-        b.type |= PaneBit;
-    }
-    zone->m_windowFrames.push_back({x, y, za, static_cast<unsigned char>(zb - za + 1), static_cast<unsigned char>(axis)});
-    return true;
+    return mark(*zone,*f,x,y,za,zb,axis);
 }
 
 // Searches one column; false when it must be searched again once more zones are loaded.
@@ -63,7 +54,10 @@ inline bool column(World &w, Zone &zone, int x, int y) {
     if (!f || f->m_size < 3 || !f->m_blocks) return true;
     const int n = f->m_size;
     bool complete = true, around = false, asked = false;
-    for (int k = 1; k + 1 < n;) {
+    // No run below this height can pass the ground check. Deep town
+    // columns may carry hundreds of underground cells beneath their shop.
+    const int first=(std::max)(1,(std::max)(2,f->m_groundZ-3)-f->m_baseZ);
+    for (int k = first; k + 1 < n;) {
         if (!wallBlock(f->m_blocks[k - 1]) || !airBlock(f->m_blocks[k])) { ++k; continue; }
         const int a = k;
         int b = k;

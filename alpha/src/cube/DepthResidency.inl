@@ -114,7 +114,7 @@ void deepen(World &w,Zone &z) {
         // same floor bits were already set on the surface-only zone.
         z.m_depthCleared=0;
         z.m_depthSurveys=0;
-        apply(z,state,nullptr);
+        apply(z,state,nullptr,true);
     }
     secureStair(z);
     remesh(w,z);

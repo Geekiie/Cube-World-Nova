@@ -136,9 +136,11 @@ bool patrolPlace(World &w,Zone &z,Spawn &s) {
             // First try the established site, then nearby cells with the same physical habitat.
             // Keep a vetted territory as the first choice. A newly loaded adjoining sector can
             // already have living residents; search real habitat farther out when they occupy it.
-            const int spread=i<40?7:i<85?18:i<112?34:52;
+            const bool watch=s.spawnRadius==CampWatchRadius && geology.look==24;
+            const int spread=watch?(i<40?3:7):i<40?7:i<85?18:i<112?34:52;
             x=i==0?anchorX:anchorX+int(key%unsigned(2*spread+1))-spread;
             y=i==0?anchorY:anchorY+int((key>>10)%unsigned(2*spread+1))-spread;
+            if(watch && stairAlong(z,f,y)<caverns::grand_stair::Foot+caverns::grand_stair::Reach+12)continue;
             if(!habitatFoot(*living,x,y,wanted) && (i<80 || !habitatFoot(*living,x,y,habitat_land::HabitatDry)))continue;
         }
         const int u=deep?x/2:x,v=deep?y/2:y;

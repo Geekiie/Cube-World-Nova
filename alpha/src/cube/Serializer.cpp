@@ -371,7 +371,9 @@ void Serializer::loadZone(World *world, Zone *zone)
     // A pitched camp follows the fixed world objects and is saved separately. A save made
     // between any two fixed generators has the same prefix whether a tent is up or packed.
     const int fixedEnd=zone->m_travelCampBase<0?objectsNow:std::min(zone->m_travelCampBase,objectsNow);
-    const int tailMarks[]={zone->m_ancientFirstObject,zone->m_landmarkFirstObject,zone->m_reachFirstObject,zone->m_towerFirstObject,zone->m_wildPlaceFirstObject};
+    int beforeLandings=fixedEnd;
+    while(beforeLandings>0 && guild::landingFind(zone->m_objects[beforeLandings-1].unused38))--beforeLandings;
+    const int tailMarks[]={beforeLandings,zone->m_ancientFirstObject,zone->m_landmarkFirstObject,zone->m_reachFirstObject,zone->m_towerFirstObject,zone->m_wildPlaceFirstObject};
     int fixedAll=fixedEnd;
     bool savedWithTail=false;
     for(const int mark:tailMarks) {

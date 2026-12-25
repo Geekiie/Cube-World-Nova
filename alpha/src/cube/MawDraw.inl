@@ -64,18 +64,27 @@ bool drawWaysideMaw(World &world,Creature &c,CubeShader *shader,Sprite *cube,
     const float age=float(ecology::mawAge(world.m_day,world.m_time,e.buildingModel,e.interactionState));
     const float stir=cue==ecology::MawStirs && age<920.f?std::sin(age*3.14159f/920.f):0.f;
     float rise=!awake?0.f:cue==ecology::MawOpens?std::clamp(age/950.f,0.f,1.f):1.f;
+    const bool grabbing=cue==ecology::MawGrabs,biting=cue==ecology::MawChomps;
+    if(grabbing)rise=std::clamp(age/265.f,0.f,1.f);
     rise=rise*rise*(3.f-2.f*rise);
     // The big special (MawRears) draws a deeper heave over its longer wind-up, then the same slam.
     const bool special=cue==ecology::MawRears;
     float brace=cue==ecology::MawBraces?std::clamp(age/1030.f,0.f,1.f):
         special?1.25f*std::clamp(age/float(ecology::MawSpecialMs-300),0.f,1.f):0.f;
     float strike=cue==ecology::MawStrikes?1.f-std::clamp(age/670.f,0.f,1.f):0.f;
+    // The opener is drawn into both reaching arms. Clamp on the host's
+    // second cue rather than assuming a frame rate or a local hit time.
+    const float clasp=grabbing?rise:biting?1.f-std::clamp(age/405.f,0.f,1.f):0.f;
+    if(grabbing)brace=1.26f*rise;
+    if(biting)strike=std::sin(1.5708f*std::clamp(age/81.f,0.f,1.f))*(1.f-std::clamp((age-151.f)/390.f,0.f,1.f));
     if(special && age>=float(ecology::MawSpecialMs)) {
         brace=0.f;strike=1.f-std::clamp((age-float(ecology::MawSpecialMs))/670.f,0.f,1.f);
     }
     const float gait=awake && !brace && !strike && std::hypot(e.velocity[0],e.velocity[1])>.25f?
         std::sin(c.m_walkPhase):0.f;
     auto *shell=world.m_spriteManager.sprite(e.appearance.chestModel);
+    const auto *casework=hoard && !awake?coffer::at(world,e.position,shell):nullptr;
+    if(casework)shell=casework->lower.get();
     if(!cube || !shell || !shell->sizeX() || !shell->sizeY() || !shell->sizeZ())return false;
     static const int fittings[]={
         nova::modelSlot("zzz-nova-motion","58-tent-knot.cub",-1),nova::modelSlot("zzz-nova-motion","59-keystone-chevron.cub",-1),
@@ -102,9 +111,9 @@ bool drawWaysideMaw(World &world,Creature &c,CubeShader *shader,Sprite *cube,
     auto block=[&](const plasma::Matrix<float> &frame,V at,V span,const C &shade){
         auto pose=frame;pose.translate(at);pose.scale(span[0],span[1],span[2]);draw(cube,pose,tint*shade);
     };
-    const float lunge=hoard?1.60f*strike:0.f;
+    const float lunge=clasp*.59f+(hoard?(biting?.41f:1.60f)*strike:0.f);
     auto back=base;back.translate(0.f,lunge-.10f*rise,lift+heave-recoil);
-    back.rotateX(rise*(hoard?-15.f:-4.f)+brace*5.f-strike*8.f);
+    back.rotateX(rise*(hoard?-15.f:-4.f)+brace*(grabbing?-21.f:5.f)+strike*(biting?20.f:-8.f));
     back.rotateZ(180.f);
     back.scale(quiet[0]*(1.f-.17f*rise)*(1.f+.006f*breath)/shell->sizeX(),
                quiet[1]*(1.f-.12f*rise)*(1.f+.006f*breath)/shell->sizeY(),
@@ -113,7 +122,7 @@ bool drawWaysideMaw(World &world,Creature &c,CubeShader *shader,Sprite *cube,
     // Attachments are carved in the coordinate system of each quiet shell.
     // Even while walking or lifting, each pin remains on the cloth, wood or stone.
     const V pins[]={{9,3,8},{14,.7f,27},{11,6,3},{22,4,17},{16,2.5f,11},{13,.1f,12},{13,.1f,12},{14,.7f,27}};
-    if(auto *part=world.m_spriteManager.sprite(fittings[i])) {
+    if(!casework)if(auto *part=world.m_spriteManager.sprite(fittings[i])) {
         auto joint=back;joint.translate(pins[i]);
         if(form==ecology::HouseJaw)joint.rotateZ(-42.f*stir-12.f*brace);
         else if(form==ecology::TreeJaw)joint.rotateX(18.f*stir+brace*21.f);
@@ -230,8 +239,9 @@ bool drawWaysideMaw(World &world,Creature &c,CubeShader *shader,Sprite *cube,
         limb(footModel,{side*size[0]*.32f,lunge*.74f+side*gait*.24f-.08f,footHeight*.50f+.17f*kick},
              {size[0]*.29f*limbRise,size[1]*.42f*limbRise,footHeight},side*gait*12.f,0);
         const float width=size[0]*.26f*limbRise;
-        limb(handModel,{side*(size[0]*.37f+.19f*strike),lunge+fore*.65f*limbRise+reach*(jawSlide*.60f+.40f*strike-.18f*brace),
-                    size[2]*.25f*limbRise+heave*.36f}, {width,width*1.43f+jawSlide*.54f,width*1.15f},
+        limb(handModel,{side*(size[0]*(.37f-.18f*clasp)+.19f*strike),
+                    lunge+fore*.65f*limbRise+reach*(jawSlide*.60f+.40f*strike-.18f*brace)+clasp*.93f,
+                    size[2]*.25f*limbRise+heave*.36f+clasp*.41f}, {width,width*1.43f+jawSlide*.54f+clasp*.92f,width*1.15f},
              -10.f-24.f*brace+31.f*strike,side*(7.f+12.f*strike));
     }
     if(!awake || cue!=ecology::MawStrikes || strike<=0.f || form==ecology::HouseJaw || hoard)return true;
