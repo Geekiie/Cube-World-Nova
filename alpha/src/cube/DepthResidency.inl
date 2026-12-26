@@ -89,6 +89,9 @@ void deepen(World &w,Zone &z) {
     }
     // The floors are carved off the locks, on the copy, exactly as at generation.
     carveFloors(w,z,copy.get(),opening);
+    // Replay only the original seats. The live object, loot and spawn
+    // lists can have changed while the traveler was away.
+    for(const auto &seat:z.m_depthAmber)seatAmber(copy.get(),seat);
     w.enterRegionsAndZones();
     for(int i=0;i<256*256;++i) {
         Field &f=z.m_fields[i];

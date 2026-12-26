@@ -308,6 +308,14 @@ void Serializer::loadZone(World *world, Zone *zone)
     bool oldCrown=m_loadedVersion==1 && zone->m_crownHomeCount>0;
     const int missingCrew=m_loadedVersion<4?zone->m_harborCrewCount:0;
     int generatedSpawns=int(zone->m_spawns.size())-missingCrew-zone->m_redWatch.count-(oldCrown ? zone->m_crownHomeCount : 0);
+    // The new gallery and reservoir guards are the last generated spawns.
+    // Older saves have the complete previous prefix. Compare it before the
+    // other historical gaps so matching counts never shift a roaming pack.
+    if(spawnCount<generatedSpawns) {
+        int end=int(zone->m_spawns.size());
+        while(end>0 && (zone->m_spawns[end-1]->creatureId>>48)==0x4741)--end;
+        generatedSpawns-=int(zone->m_spawns.size())-end;
+    }
     bool beforeDepths=m_loadedVersion<3 && zone->m_depthFixedCount && spawnCount==generatedSpawns-zone->m_depthFixedCount;
     const bool beforeCove=zone->m_lakeshoreSpawnCount>0 && spawnCount==generatedSpawns-zone->m_lakeshoreSpawnCount;
     // 2.2.10: a zone saved before its rare elites (RareElites.h) were appended to the base spawns.
@@ -371,9 +379,14 @@ void Serializer::loadZone(World *world, Zone *zone)
     // A pitched camp follows the fixed world objects and is saved separately. A save made
     // between any two fixed generators has the same prefix whether a tent is up or packed.
     const int fixedEnd=zone->m_travelCampBase<0?objectsNow:std::min(zone->m_travelCampBase,objectsNow);
-    int beforeLandings=fixedEnd;
+    // The reservoir follows the gallery fittings and landing finds.
+    // Accept saves written before these tails, without shifting earlier slots.
+    int beforeGalleries=fixedEnd;
+    while(beforeGalleries>0 && zone->m_objects[beforeGalleries-1].unused38==0x52535652)--beforeGalleries;
+    while(beforeGalleries>0 && zone->m_objects[beforeGalleries-1].unused38==0x47416c79)--beforeGalleries;
+    int beforeLandings=beforeGalleries;
     while(beforeLandings>0 && guild::landingFind(zone->m_objects[beforeLandings-1].unused38))--beforeLandings;
-    const int tailMarks[]={beforeLandings,zone->m_ancientFirstObject,zone->m_landmarkFirstObject,zone->m_reachFirstObject,zone->m_towerFirstObject,zone->m_wildPlaceFirstObject};
+    const int tailMarks[]={beforeGalleries,beforeLandings,zone->m_ancientFirstObject,zone->m_landmarkFirstObject,zone->m_reachFirstObject,zone->m_towerFirstObject,zone->m_wildPlaceFirstObject};
     int fixedAll=fixedEnd;
     bool savedWithTail=false;
     for(const int mark:tailMarks) {
@@ -698,7 +711,7 @@ void Serializer::saveZone(const Zone *zone)
         m_stream->write(&zone->m_spawns[i]->deathDay, sizeof(zone->m_spawns[i]->deathDay));
     }
     int count = zone->m_travelCampBase >= 0 ? zone->m_travelCampBase : int(zone->m_objects.size());
-    // The pump and anvil follow all original persistent fixed slots. Their
+    // The pump and its fittings follow all original persistent fixed slots. Their
     // one changing condition is covered by the signed cave record on restore.
     if(zone->m_countryFirstObject>=0)count=(std::min)(count,zone->m_countryFirstObject);
     if(zone->m_townLifeFirst>=0)count=(std::min)(count,zone->m_townLifeFirst);

@@ -17,17 +17,90 @@ struct PumpBay {
 const Block sumpWater(Color(52,101,137),BlockWater|inside);
 const Block sumpBars(Color(111,119,104),BlockBuilding|inside);
 
+// The stair starts at the back wall of the drained bay. Everything
+// beyond the landing is below the existing mine, including its lava bed.
+void floodvault(Zone &z,const PumpBay &p) {
+    const unsigned key=landHash(0x2c86,p.x,p.y);
+    const Block abyss(Color(33,96,122),BlockWater|inside);
+    const Block iron(Color(57,70,76),BlockBuilding|inside);
+    const Block copper(Color(169,103,62),BlockBuilding|inside);
+    const Block light(Color(104,232,211),13|inside);
+    const Block glow(Color(244,163,78),13|inside);
+    for(int d=17;d<=131;++d)for(int x=-52;x<=149;++x) {
+        const auto c=reservoir::shape(x,d,key);
+        if(!c.open)continue;
+        const int wx=p.x+x,wy=p.y-d;
+        const int grain=int(landHash(key,wx/2,wy/2)%12);
+        Column col(z,wx,wy,p.bed+c.floor,p.bed+c.ceiling);
+        auto at=[&](int h)->Block&{return col.at(p.bed+h);};
+        at(c.floor)=c.road?
+            Block(Color(89+grain,100+grain,101+grain),BlockRoad|inside):
+            Block(Color(47+grain,70+grain,81+grain),BlockRock|inside);
+        // The machine room reaches over the first treads. Its exposed cap
+        // must not qualify as a vein of breakable ore in the next pass.
+        at(c.ceiling)=d<=31?iron:roof;
+        for(int h=c.floor+1;h<c.ceiling;++h)at(h)=h<=c.water?abyss:dry;
+        // A burnished drainage strip leads down from the wheel. Light
+        // wells border the switchback, set flush so a pet can walk it too.
+        if(c.road && d<=47) {
+            if(std::abs(x)==2)at(c.floor)=d%7==1?light:copper;
+            else if(d%4==1)at(c.floor)=bridge;
+        }
+        if(c.pier>=0) {
+            const auto core=reservoir::pipes[c.pier];
+            const int dx=std::abs(core.x-x),dy=std::abs(core.d-d);
+            for(int h=c.floor+1;h<c.ceiling;++h) {
+                const int lip=std::min(h-c.floor,c.ceiling-h);
+                const int span=2+c.pier%2+std::max(0,6-lip)/2;
+                const int ring=std::max(dx,dy)+(std::min(dx,dy)+1)/2;
+                if(ring<=span)at(h)=(lip==3 || lip==5)?copper:iron;
+                if(ring==span && (!dx || !dy) && lip>5)at(h)=h%6==0?light:bridge;
+            }
+        }
+        if(c.shard>0) {
+            int cap=std::min(c.ceiling-2,c.floor+c.shard+3);
+            for(int h=c.floor+1;h<=cap;++h)
+                at(h)=h==cap?light:Block(Color(52+grain,103+(h-c.floor)*4,129+grain),BlockRock|inside);
+        }
+        // The two surviving pressure bells stand on three pairs of
+        // buttresses. The smaller one is broken open above the west cache.
+        for(int which=0;which<2;++which) {
+            auto center=reservoir::caches[which];
+            const int dx=x-center.x,dy=d-center.d,rr=dx*dx+dy*dy;
+            if(rr>169)continue;
+            const int dist=int(std::sqrt(float(rr)));
+            const bool post=(std::abs(dx)>=8 && std::abs(dx)<=10 && std::abs(dy)<=1) ||
+                (std::abs(std::abs(dx)-5)<=1 && std::abs(std::abs(dy)-8)<=1);
+            const bool broken=!which && dx>1 && dy<3;
+            if(dist==11 || dist==6)at(c.floor)=((dx+dy)%7==0)?glow:copper;
+            for(int h=c.floor+1;h<c.ceiling;++h) {
+                const int k=h+33;
+                if(post && k<=16 && (!broken || k<6))at(h)=k==4?glow:k%5==0?copper:iron;
+                if(broken)continue;
+                if(dist>=8 && dist<=10 && k>=14 && k<=16)at(h)=k==15?copper:iron;
+                if(k>=7 && k<=17) {
+                    const int radius=k<=9?6:k<=14?5:18-k;
+                    if(dist==radius)at(h)=k==8 || k==13?glow:copper;
+                    if(dist==0 || (dist<=1 && k==7))at(h)=iron;
+                }
+                if(k>17 && dist==0)at(h)=k%3==0?copper:iron;
+                if(k==16 && (!dx || !dy) && dist<=9)at(h)=iron;
+            }
+        }
+    }
+}
 void pumpGallery(Zone &z,const PumpBay &p) {
     // Two descending sides lead back to the ordinary foundry floor. The
     // ledge behind the grate has a full three blocks of usable standing room.
     for(int dx=-5;dx<=5;++dx)for(int dy=-7;dy<=-5;++dy) {
-        const int foot=p.bed-PumpBay::step(dx);
+        // The old gallery slopes west. Its floor at -6 is two below
+        // datum, so meet it with a half landing at -5 on all three rows.
+        const int foot=p.bed-(dx==-5?1:PumpBay::step(dx));
         Column col(z,p.x+dx,p.y+dy,foot,p.bed+3);
         col.at(foot)=Block(Color(102,99,91),BlockRoad|inside);
         for(int h=foot+1;h<=p.bed+3;++h)col.at(h)=dry;
     }
-    // The grate remains the only entrance. Give the horn and its operator
-    // room for a side view of the work, leaving both upright gate jambs intact.
+    // The grate and its upright jambs separate the upper room from the new stair.
     for(int dx=-5;dx<=5;++dx)for(int dy=-17;dy<=-8;++dy) {
         const bool gate=dy==-8 && std::abs(dx)<=1;
         const bool wall=std::abs(dx)==5 || dy==-17 || (dy==-8 && !gate);
@@ -46,6 +119,17 @@ void pumpGallery(Zone &z,const PumpBay &p) {
         if(std::abs(dx)==5 && (dy==-13 || dy==-11))
             col.at(p.bed-1)=Block(Color(125,142,142),BlockRock|inside);
     }
+    // Close the sides of the stair where it passes the old room's
+    // far lip. A mineable seam can extend two cells into ordinary stone
+    // here from above the cap. Leave any occupied upper gallery untouched.
+    for(int dx:{-3,3})for(int d=18;d<=20;++d) {
+        Column cheek(z,p.x+dx,p.y-d,p.bed-2,p.bed+3);
+        for(int h=p.bed-2;h<=p.bed+3;++h) {
+            auto &b=cheek.at(h);
+            if(b.type==roof.type)b=Block(Color(92,89,86),BlockRock|inside);
+        }
+    }
+    floodvault(z,p);
     p.wetCells([&](int x,int y,int zed,int,bool grate) {
         Column col(z,x,y,zed,zed);col.at(zed)=grate?sumpBars:sumpWater;
     });

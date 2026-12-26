@@ -12,13 +12,49 @@ void furnishFoundryPump(World &w,Zone &zone) {
     }
     zone.m_pumpIndex=int(zone.m_objects.size());
     zone.m_objects.push_back(hand);
-    // The working anvil occupies the far end of the inspection shelf.
-    // Its entry has a physical grate, roof and side jambs while the sump is full.
-    Zone::Object anvil;
-    anvil.type=StaticObjectAnvil;anvil.rotation=1;
-    anvil.position={Fixed(p.x)+.5f,Fixed(p.y)-11.5f,Fixed(p.bed-2)};
-    anvil.size={2.4f,1.15f,1.35f};
-    zone.m_objects.push_back(anvil);
+}
+
+// The reservoir follows the last historic fixed slots. Both caches use
+// normal stocked chest persistence and the ordinary co-op spill path.
+void stockReservoir(World &w,Zone &zone) {
+    const auto bay=PumpBay::from(zone);
+    for(int i=0;i<2;++i) {
+        const auto p=reservoir::caches[i];
+        const int x=bay.x+p.x,y=bay.y-p.d;
+        const int level=encounterLevel(w.m_generationSeed,x,y,i?3:1,w.m_compactSettlements,w.m_livingGeography);
+        Zone::Object chest;
+        chest.type=StaticObjectChest;chest.unused38=0x52535652;
+        chest.active=StaticObjectStockedChest;chest.rotation=i?1:3;
+        chest.size={3.f,2.f,2.f};
+        chest.position={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(bay.bed+reservoir::grade(p.d)+1)};
+        chest.inventory.m_inventoryTabs.resize(5);
+        chest.inventory.add(w.randomItem(level,i?ItemRarityPurple:ItemRarityBlue));
+        chest.inventory.add(w.randomItem(level,i?ItemRarityBlue:ItemRarityGreen));
+        zone.m_objects.push_back(chest);
+    }
+}
+
+// Splitting the patrols between the two banks lets a traveler choose
+// a route. No surface or upper-floor residents are converted.
+void furnishReservoir(World &w,Zone &zone) {
+    const auto bay=PumpBay::from(zone);
+    struct Post {int x,d,race;};
+    constexpr Post watch[]={
+        {-6,51,RaceBat},{-13,58,RaceBat},{-19,67,RaceBarkBeetle},
+        {-25,77,RaceInsectGuard},{-14,90,RaceSpitter},{11,98,RaceCrab},
+        {18,61,RaceRockling},{33,73,RaceRockling},{44,81,RaceGolem},
+        {62,65,RaceSkeleton},{69,64,RaceSkeleton},{94,78,RaceSpitter},
+        {72,106,RaceSeaCrab},{87,102,RaceSeaCrab},{102,82,RaceCyclops}
+    };
+    for(const auto &guard:watch) {
+        const int x=bay.x+guard.x,y=bay.y-guard.d;
+        auto *s=new Spawn;
+        s->race=guard.race;s->hostilityType=HostilityEnemy;s->spawnRadius=55.f;
+        s->position={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(bay.bed+reservoir::grade(guard.d)+1)};
+        s->level=encounterLevel(w.m_generationSeed,x,y,guard.race==RaceCyclops?3u:unsigned(guard.d%4),
+                                w.m_compactSettlements,w.m_livingGeography);
+        zone.m_spawns.push_back(s);
+    }
 }
 
 void useFoundryPump(World &w,Zone &zone,Creature &player,const Interaction &action,ServerUpdates &out) {

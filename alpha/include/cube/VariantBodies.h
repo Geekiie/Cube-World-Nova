@@ -245,8 +245,10 @@ inline void dress(const Creature &c, SpriteManager &manager, Sprite *&head, Spri
         if (body->base[0]) {
             const Slots &own = dungeonSlots(*body);
             auto put = [&](Sprite *&drawn, int part) {
-                if (!drawn || own[part] < 0) return;
-                drawn = sprite(manager, own[part]);
+                // This rig's mask owns its sockets. The stand-in's native
+                // model can be absent or still streaming on this peer.
+                drawn = (body->shape.parts & (1u << part)) && own[part] >= 0 ?
+                    sprite(manager, own[part]) : nullptr;
             };
             put(head, Head);
             put(chest, Body);

@@ -40,6 +40,7 @@
 #include "cube/SmithTempers.h"
 #include "cube/SurfaceShrines.h"
 #include "cube/WollayCaves.h"
+#include "cube/Reservoir.h"
 #include "cube/WollayHeights.h"
 #include "cube/RedWatch.h"
 #include "cube/TravelCamp.h"
@@ -83,6 +84,8 @@
 #include "cube/MorningMist.h"
 #include "cube/WollayLocal.h"
 #include "cube/ShoreSurface.h"
+#include "cube/WaterSeam.h"
+#include "WaterFacets.inl"
 #include "cube/CoilBreach.h"
 #include "cube/TravelingCanvas.h"
 #include "cube/TownRumors.h" // 2.2.15: the townsfolk's lead markers
@@ -130,6 +133,7 @@
 #include "cube/CavernRelief.h"   // 2.2.15: the stair veil (caverns::grand_stair)
 #include "cube/FloorSkyLine.h"
 #include "cube/UnderlandLight.h"
+#include "cube/CavernPools.h"
 #include "cube/MineCounter.h"
 #include "cube/CavernHitLight.h"
 #include "cube/CavernVisibility.h"
@@ -147,6 +151,8 @@
 #include "cube/LivingCompanions.h"
 #include "cube/WorldBlocks.h"
 #include "cube/Chunk.h"
+#include "StreamMesh.inl"
+#include "cube/Petrify.h"
 #include "cube/CubeShader.h"
 #include "cube/Noise.h"
 #include "cube/Sprite.h"
@@ -442,6 +448,7 @@ struct FrameLight {
     // 2.2.16: a fire or lamp that stays put (campfire, fire lamp, street lamp, hearth): the one that may
     // cast point shadows (NovaShadows.inl).
     bool steady=false;
+    bool cavernPool=false; // fitted to the terrain, already shaped and spaced
 };
 // 2.2.17 (the player: "hard to see whats going on. Especially fighting green enemies and my character is also
 // green"): a faint rim on the faces a creature turns away from the eye (WorldVertexShader c103), warm
@@ -593,9 +600,10 @@ static void drawShoreSurface(IDirect3DDevice9 *device,World &world,
     std::vector<StarVertex> vertices;
     river::drawCurrents(world,camera,ox,oy,riverFloor,daylight,vertices);
     auto stripe=[&](const Point (&quad)[4],int z,D3DCOLOR color) {
-        shore::patch(quad,[&](int x,int y){return water(x,y,z);},
-            [&](Point a,Point b,Point c) {
-                for(auto p:{a,b,c})vertices.push_back({V(float(p.x+ox),float(p.y+oy),z+.025f),color});
+        water_seam::drape(quad,z,riverFloor<0,[&](int x,int y){return water(x,y,z);},
+            [&](int x,int y){return open_water::surface(world.getField(x,y))+1;},
+            [&](Point p,double dz) {
+                vertices.push_back({V(float(p.x+ox),float(p.y+oy),float(z+.025+dz)),color});
             });
     };
     for(const Particle *p:ripples) {
@@ -801,6 +809,8 @@ void GameController::render()
 
     // The chunks whose new meshes are complete: a remesh shares its time stamp with the other chunks
     // of the same pass, and a pass is shown only when none of its chunks is still waiting.
+    auto &retired=terrain_screen::retired();
+    retired.drain();
     std::map<int, int> pending;
     const bool walkingView=m_world.m_livingGeography && !m_world.getName().empty() && !m_mapOpen &&
         !m_drawPlayerOnly && !m_startScreen->isVisible() && !worldChangePending();
@@ -825,13 +835,19 @@ void GameController::render()
             EnterCriticalSection(&chunk.lock);
             if(chunk.retireFront) {
                 if(!chunk.chunkBuffers.empty())++traceFrame.retired;
-                for(auto *old:chunk.chunkBuffers)delete old;
-                chunk.chunkBuffers.clear(); chunk.plants.clear(); chunk.lampPlants=0;
+                retired.take(chunk.chunkBuffers,chunk.plants);
+                chunk.lampPlants=0;
                 chunk.drawPosition={-1,-1};
                 chunk.publishedMesh.store(0,std::memory_order_relaxed);
                 chunk.retireFront=false;
             }
-            if(chunk.remeshTime && chunk.needsRemesh) ++pending[chunk.remeshTime];
+            // Keep each edit atomic, including large town floor swaps. Stage
+            // uploads over several frames, then publish the whole ready set.
+            if(chunk.remeshTime) {
+                if(chunk.needsRemesh)++pending[chunk.remeshTime];
+                else for(const auto *fresh:chunk.newChunkBuffers)
+                    if(!fresh->uploaded()){++pending[chunk.remeshTime];break;}
+            }
             LeaveCriticalSection(&chunk.lock);
             if (!walkingView || visibleSquared<=0.f || x<0 || y<0 || x>=ChunksPerWorld || y>=ChunksPerWorld ||
                 chunk.hasPublishedMesh(x,y)) continue;
@@ -930,9 +946,10 @@ void GameController::render()
     const float birdVolume=plantsUnderground?0.f:smoothRamp(daylight/.3f);
     const float owlVolume=plantsUnderground?0.f:smoothRamp((.45f-daylight)/.3f);
     waterfall_air::tick(*this); // great falls: spray, mist and roar (WaterfallAir.inl)
-    // 2.2.17: the chunk thread no longer touches the device; a finished mesh's buffers are created
-    // here when it is published, up to about 1.6 MB of vertices a frame (the first mesh always), so
-    // a burst of meshes after a teleport or a remesh spreads over a few frames.
+    // Budget upload time as well as vertex count. Always allow the first
+    // upload, even when a single dense chunk exceeds the entire budget.
+    using UploadClock=std::chrono::steady_clock;
+    UploadClock::duration timeUploading{};
     int chunkUploadVertices = 0, chunkUploads = 0;
     NOVA_SPAN(ChunkScan);
     for (int x = m_chunkOrigin[0]; x < m_chunkOrigin[0] + m_viewDistance; x++) {
@@ -941,23 +958,24 @@ void GameController::render()
                 continue;
             Chunk *chunk = &m_chunks[(y % m_viewDistance) * m_viewDistance + x % m_viewDistance];
             EnterCriticalSection(&chunk->lock);
-            if (!chunk->retireFront && chunk->position==plasma::Vector<2,int>(x,y) && (!chunk->remeshTime || pending.find(chunk->remeshTime)==pending.end())) {
-                bool uploadable = true;
+            if (!chunk->retireFront && chunk->position==plasma::Vector<2,int>(x,y) && !chunk->needsRemesh) {
+                bool uploadable = !chunk->remeshTime || pending.find(chunk->remeshTime)==pending.end();
                 if (chunk->newChunkBuffers.size() != 0) {
                     int waiting = 0;
                     for (const ChunkBuffer *fresh : chunk->newChunkBuffers)
                         if (!fresh->uploaded()) waiting += fresh->vertexCount;
-                    // A chunk remeshed for a block edit (remeshTime, published with its neighbours
-                    // together) is never held back, so an edit shows no seam.
-                    if (waiting && chunkUploads && !chunk->remeshTime && chunkUploadVertices + waiting > 200000)
+                    if (waiting && chunkUploads && (chunkUploads>=10 || chunkUploadVertices+waiting>160000 ||
+                                                    timeUploading>=std::chrono::microseconds(1400)))
                         uploadable = false; // next frame; the old mesh keeps drawing meanwhile
                     else if (waiting) {
                         NOVA_SCOPE(ChunkUpload);
+                        const auto startUpload=UploadClock::now();
                         ++chunkUploads;
                         chunkUploadVertices += waiting;
                         bool ok = true;
                         for (ChunkBuffer *fresh : chunk->newChunkBuffers)
                             ok = fresh->upload(m_device) && ok;
+                        timeUploading+=UploadClock::now()-startUpload;
                         if (!ok) {
                             // A failed buffer (device lost, out of memory): drop the mesh and
                             // mesh the chunk again later, as a failed upload on the chunk thread did.
@@ -977,13 +995,12 @@ void GameController::render()
                     chunk->boundsMin=chunk->nextMin; chunk->boundsMax=chunk->nextMax;
                     chunk->center=(chunk->boundsMin+chunk->boundsMax)*Fixed(.5);
                     chunk->radius=plasma::Vector<3,float>(chunk->center-chunk->boundsMax).length()*1.5f;
-                    for (auto *old:chunk->newChunkBuffers) delete old;
-                    chunk->newChunkBuffers.clear();
+                    chunk->remeshTime=0;
                     chunk->plants.swap(chunk->newPlants);
+                    retired.take(chunk->newChunkBuffers,chunk->newPlants);
                     chunk->lampPlants=0;
                     for (const Plant &grown : chunk->plants)
                         if (grown.flags & (1 << PlantFlagEmissive)) ++chunk->lampPlants;
-                    chunk->newPlants.clear();
                     chunk->publishedMesh.store(Chunk::meshKey(chunk->position[0],chunk->position[1]),
                                                std::memory_order_relaxed);
                 }
@@ -1391,6 +1408,17 @@ void GameController::render()
             toward(fogColor,rose.air,violet.air);
         }
     }
+    // Keep the weather and eclipse passes above the glade's local horizon.
+    const auto glades=openCountry?glade::at(m_world.m_generationSeed,weatherX,weatherY):glade::Country{};
+    if(glades.mix>0.f && !authoredWeather && skyState.weather!=sky::Weather::RedMoon) {
+        const float weight=glades.mix*(.52f+.23f*(1.f-daylight));
+        lightWash(skyColor0,weight,{.29f,.66f,.80f},{.055f,.053f,.18f});
+        lightWash(skyColor1,weight,{.49f,.71f,.90f},{.085f,.12f,.28f});
+        lightWash(skyColor2,weight,{.84f,.80f,.96f},{.26f,.22f,.44f});
+        lightWash(frontLight,weight*.65f,{.99f,.91f,.84f},{.30f,.39f,.50f});
+        lightWash(backLight,weight*.7f,{.39f,.53f,.65f},{.14f,.18f,.34f});
+        lightWash(fogColor,weight*.75f,{.58f,.72f,.82f},{.12f,.16f,.31f});
+    }
     if(cloudBank>0.f) {
         // A full ceiling leaves about half the clear-noon light on turf, walls and actors.
         // 2.2.6: the overcast is a neutral grey (it was a dark blue-grey) and settles sooner.
@@ -1483,27 +1511,27 @@ void GameController::render()
     if(mineAir || basinAir)
         region_light::depthAir(mineAir?viewerZone->m_depthPlan.themes[mineFloor]:viewerZone->m_scarBiome,
                                m_world.m_clock,frontLight,backLight,fogColor);
-    // Patch 768 (the player: in "the firefly hollow or glowing areas ... there should be a lot more dark areas, where the darks
-    // are pretty dark"): a glowing land's floor air is dimmer too, its haze by up to 40% and its two lights by up to
-    // 30% (UnderlandLight.h gloom), so the ground between its glows falls toward black; its lamps, glow plants and
-    // fireflies are lights of their own and keep their strength.
-    // Patch 771: by the look's own haze (UnderlandLight.h contrast), which a pale land (salt, ice, glass) has below
-    // zero, so its air brightens instead.
+    // Read the same deal as the generator, including the seed salt of
+    // already explored worlds. Hold the style across streaming zone seams.
+    int floorLook=-1;
     if(mineAir && viewerZone->m_cavernLandscape && viewerZone->m_depthTownX>=0) {
-        struct Seen { int x=-1,y=0,salt=0,count=0,floor=-1; float haze=0.f; };
-        static Seen seen;
-        const int dealt=town_depths::dealSalt(viewerZone->m_depthPlan);
-        if(seen.x!=viewerZone->m_depthTownX || seen.y!=viewerZone->m_depthTownY || seen.salt!=dealt ||
-           seen.count!=viewerZone->m_depthPlan.count || seen.floor!=mineFloor) {
-            seen.x=viewerZone->m_depthTownX; seen.y=viewerZone->m_depthTownY; seen.salt=dealt;
-            seen.count=viewerZone->m_depthPlan.count; seen.floor=mineFloor;
-            const int look=deep_floors::themeOf(deep_floors::townKey(seen.x,seen.y,seen.salt),mineFloor,seen.count);
-            seen.haze=look>=0?underland_light::contrast(look).haze:0.f;
-        }
-        for(int i=0;i<3;++i) {
-            fogColor[i]=(std::min)(1.f,fogColor[i]*(1.f-.40f*seen.haze));
-            frontLight[i]=(std::min)(1.f,frontLight[i]*(1.f-.30f*seen.haze));
-            backLight[i]=(std::min)(1.f,backLight[i]*(1.f-.30f*seen.haze));
+        const auto &p=viewerZone->m_depthPlan;
+        const auto key=deep_floors::townKey(viewerZone->m_depthTownX,viewerZone->m_depthTownY,town_depths::dealSalt(p));
+        struct Deal {unsigned key=0; int count=0,floor=-1,look=-1;};
+        static Deal last;
+        if(last.key!=key || last.count!=p.count || last.floor!=mineFloor)
+            last={key,p.count,mineFloor,deep_floors::themeOf(key,mineFloor,p.count)};
+        floorLook=last.look;
+    }
+    const auto &gallery=cavern_pools::style(floorLook,mineAir?viewerZone->m_depthPlan.themes[mineFloor]:
+        basinAir?viewerZone->m_scarBiome:0);
+    const bool galleryAir=cavernAir && (mineAir || basinAir) && !m_drawPlayerOnly;
+    if(galleryAir) {
+        const float gloom=underland_light::contrast(floorLook).dark;
+        for(int c=0;c<3;++c) {
+            // Make stone facing the key read against its unlit returns.
+            frontLight[c]*=gallery.key;
+            backLight[c]*=.79f-.17f*gloom;
         }
     }
     // The vertex shader multiplies both directional and ambient light by material alpha.
@@ -1530,6 +1558,10 @@ void GameController::render()
         for (int channel=0;channel<3;++channel)
             terrainAmbient[channel]+=stars*(moon[channel]*cloudCover-terrainAmbient[channel]);
     }
+    if(!cavernAir && glades.mix>0.f && !authoredWeather && skyState.weather!=sky::Weather::RedMoon) {
+        const float glow=glades.mix*(1.f-daylight)*(1.f-.55f*cloudBank);
+        terrainAmbient[0]+=.046f*glow;terrainAmbient[1]+=.065f*glow;terrainAmbient[2]+=.049f*glow;
+    }
     const float regionHaze=!cavernAir && !underwater && !m_mapOpen?
         region_light::finish(tint,moonBounce,terrainAmbient,daylight):region_light::closed();
     if (cavernAir) {
@@ -1549,19 +1581,28 @@ void GameController::render()
         // 2.2.17: an unloaded place keeps the last known light direction too (placeKnown above).
         static bool caveLight=false;
         if(placeKnown) caveLight=archiveAir || impactAir || mineAir || basinAir;
-        if(caveLight)lightDirection={.38f,-.55f,.74f};
+        static plasma::Vector<3,float> direction(.38f,-.55f,.74f);
+        if(placeKnown && galleryAir) {
+            const float angle=gallery.azimuth*.017453293f;
+            direction={.71f*std::cos(angle),.71f*std::sin(angle),.7042f};
+        } else if(placeKnown)direction={.38f,-.55f,.74f};
+        if(caveLight)lightDirection=direction;
     }
     // 2.2.12: a themed town floor under its own sky takes its dome, air and light (FloorSky.inl).
     const auto floorSky=floor_sky::survey(*this,viewerZone,mineAir && cavernAir,mineFloor,underwater);
     if(floorSky.active)
         floor_sky::grade(floorSky,skyColor0,skyColor1,skyColor2,frontLight,backLight,fogColor,terrainAmbient,lightDirection);
 
-    if(cavernAir && !underwater) {
-        // Keep the hue of the gallery. Both the distance blend and the
-        // backdrop behind unfinished meshes must end in the same dark air.
+    if(cavernAir && !underwater && !floorSky.active) {
+        // Keep distant masonry visible as a silhouette in the local air.
+        // Matching the clear colour to the fog also hides streaming edges.
         const float peak=(std::max)({.045f,fogColor[0],fogColor[1],fogColor[2]});
-        for(int c=0;c<3;++c)
-            skyColor0[c]=skyColor1[c]=skyColor2[c]=fogColor[c]=fogColor[c]*.045f/peak;
+        const float amount=galleryAir?gallery.haze:.045f;
+        for(int c=0;c<3;++c) {
+            const float air=fogColor[c]/peak;
+            const float tint=galleryAir?.78f*air+.22f*cavern_pools::channel(gallery.accent,c):air;
+            skyColor0[c]=skyColor1[c]=skyColor2[c]=fogColor[c]=amount*tint;
+        }
     }
     bool castleRoom=false;
     if(viewerZone && !m_mapOpen && !cavernAir && !underwater) {
@@ -2129,7 +2170,7 @@ void GameController::render()
         plasma::Vector<4,float> core,body,edge;
         mage::palette(foe::bolt::visualElement(*it),core,body,edge);
         foe::bolt::tint(it->unused38,core,body,edge);
-        if(spellcraft::kindOf(*it)==combo::SpellArcane)body=plasma::Vector<4,float>(.66f,.35f,1.f,1.f);
+        if(spellcraft::kindOf(*it)==combo::SpellArcane)body=plasma::Vector<4,float>(.66f,.35f,1.f,1.f)*spellcraft::orbitFade(*it);
         light.color = plasma::Vector<3,float>(body[0],body[1],body[2])*(.5f * it->sizeInBlocks);
         light.position = it->position;
         light.radius = 16.0f;
@@ -2139,6 +2180,10 @@ void GameController::render()
     NOVA_SPAN(CavernLights);
     const int mineLamps=!NOVA_ON(CavernLights)?0:mineAir && viewerZone->m_depthPlan.themes[mineFloor]!=2?9:7;
     if(mineAir) for(int side=0;side<mineLamps;++side) {
+        // The landmark beacons are already in the floor survey below.
+        // Keep just the stair and crossing lamps on these floors.
+        if(viewerZone->m_cavernLandscape && (viewerZone->m_depthPlan.themes[mineFloor]==2?
+           side>=4:(side==2 || side==3 || side>=6)))continue;
         const auto lamp=town_depths::crossingLamp(*viewerZone,mineFloor,side);
         if(!isSphereVisible(lamp.position,lamp.radius,range))continue;
         FrameLight spill;
@@ -2912,7 +2957,25 @@ void GameController::render()
                         shelf(u,sign*(heights::roomWidth(u)-1),2,8.f,{.24f,.43f,.46f});
                     }
                     for(int u:{61,75})shelf(u,-4,3,6.f,{.70f,.45f,.21f});
-                    lit(ox+65,cy-16,zone->m_pumpBed,5.f,{.55f,.36f,.18f});
+                    const int bed=zone->m_pumpBed;
+                    const int pump=zone->m_pumpIndex;
+                    lit(ox+69,cy+5,bed+6,11.f,{.68f,.42f,.19f});
+                    const bool open=pump>=0 && pump<int(zone->m_objects.size()) &&
+                                    zone->m_objects[pump].active==StaticObjectActive;
+                    lit(ox+69,cy-6,bed+1,open?11.f:6.f,open?plasma::Vector<3,float>(.19f,.76f,.74f):
+                                                              plasma::Vector<3,float>(.17f,.24f,.31f));
+                    lit(ox+65,cy-16,bed,6.f,{.65f,.39f,.15f});
+                    if(float(m_cameraPosition[2])<bed+6) {
+                        auto lamp=[&](int x,int d,int h,float radius,plasma::Vector<3,float> tint) {
+                            lit(ox+69+x,cy-d,bed+h,radius,tint);
+                        };
+                        for(int d:{24,38,48})lamp(0,d,reservoir::grade(d)+3,11.f,{.18f,.58f,.60f});
+                        for(auto p:reservoir::caches)lamp(p.x,p.d,-28,21.f,{.92f,.50f,.16f});
+                        for(auto p:reservoir::groves)lamp(p.x,p.d,-32,22.f,{.13f,.67f,.71f});
+                        for(auto p:reservoir::pipes)lamp(p.x-4,p.d,-20,22.f,{.28f,.35f,.68f});
+                        lamp(40,79,-27,18.f,{.29f,.60f,.58f});
+                        lamp(71,107,-30,16.f,{.17f,.35f,.57f});
+                    }
                 }
             }
             if(zone->m_redWatch.count && redwatch::lit(m_world,*zone)) {
@@ -3083,7 +3146,21 @@ void GameController::render()
     }
     if(NOVA_ON(FloraLights)) {
         NOVA_SCOPE(FloraLights);
-        region_light::addLights(*this,lights,range,viewerZone,mineAir,mineFloor);
+        region_light::addLights(*this,lights,range);
+    }
+    if(NOVA_ON(CavernLights) && !m_drawPlayerOnly && !m_mapOpen) {
+        NOVA_SCOPE(CavernLights);
+        const bool scarPools=basinAir && viewerZone->m_scarLandscape;
+        const bool active=galleryAir && (mineAir || scarPools);
+        // Preserve the Abyss layer's progressively dimmer lighting.
+        float gain=1.f;
+        if(scarPools && wollay::abyss::world(m_world)) {
+            const auto depth=viewerZone->m_scarInstance?viewerZone->m_scarInstance:viewerZone->m_scarBasin;
+            if(depth>=wollay::abyss::Start)
+                gain=wollay::abyss::layers[wollay::abyss::layerOf(depth)].dim*
+                     wollay::abyss::stageDim(wollay::abyss::viewStage());
+        }
+        region_light::floorLights(*this,lights,range,active?viewerZone:nullptr,mineAir?mineFloor:-1,gallery,gain);
     }
     if(NOVA_ON(MeteorSky)) {
         NOVA_SCOPE(MeteorSky);
@@ -3121,7 +3198,7 @@ void GameController::render()
     }
     if(lampDark>0.f) {
         NOVA_SCOPE(LampGlow);
-        for(auto &light:lights) if(!light.flash) lamp_glow::shape(&light.color[0],light.radius,
+        for(auto &light:lights) if(!light.flash && !light.cavernPool) lamp_glow::shape(&light.color[0],light.radius,
             mineAir && cavernAir ? lampDark*.32f : lampDark);
     }
     // 2.2.19 (RENDER C, white flashes): a point light whose colour or reach is not a number lights every
@@ -3138,7 +3215,7 @@ void GameController::render()
             const bool finite=std::isfinite(light.radius) && std::isfinite(light.color[0]) && std::isfinite(light.color[1]) &&
                 std::isfinite(light.color[2]) && std::isfinite(light.distanceSquared);
             if(!finite || !(light.radius>0.f)) { if(!finite) ++flash_trace::state().sanitized; continue; }
-            if(firstLanding && !light.flash) {
+            if(firstLanding && !light.flash && !light.cavernPool) {
                 const float x=float(light.position[0]-Fixed(viewerZone->m_depthTownX));
                 const float y=float(light.position[1]-Fixed(landingY));
                 const float blend=std::clamp((39.f-std::hypot(x,y))/15.f,0.f,1.f);
@@ -3148,7 +3225,13 @@ void GameController::render()
             for(int k=0;k<3;++k) light.color[k]=std::clamp(light.color[k],0.f,2.5f);
             light.radius=(std::min)(light.radius,128.f);
         if(castleRoom && !light.flash)light.color*=.66f;
-            if(mineAir && cavernAir) {
+            if(light.cavernPool) {
+                // The survey already separates pools. Apply only a safety
+                // ceiling here; a flash must never extinguish a stationary lamp.
+                light.radius=(std::min)(26.f,light.radius);
+                const float peak=(std::max)({light.color[0],light.color[1],light.color[2]});
+                if(peak>1.46f)light.color*=1.46f/peak;
+            } else if(mineAir && cavernAir) {
                 // Limit both the footprint and the total energy near a lamp.
                 // Preserve hue and fade the contribution of overlapping sources.
                 light.radius=(std::min)(light.radius,light.flash?9.f:15.f);
@@ -3156,6 +3239,7 @@ void GameController::render()
                 const float peak=(std::max)({light.color[0],light.color[1],light.color[2]});
                 for(size_t j=0;j<kept && energy<2.f;++j) {
                     const auto &other=lights[j];
+                    if(other.cavernPool)continue;
                     const float d2=plasma::Vector<3,float>(light.position-other.position).squaredLength();
                     if(d2>=other.radius*other.radius)continue;
                     const float w=1.f-std::sqrt(d2)/other.radius;
@@ -3541,6 +3625,31 @@ void GameController::render()
     // world pass (FloorSky.inl, CubeShader::SkyCut); the blocks and collision are unchanged.
     const bool skyCut=floorSky.active && !m_drawPlayerOnly;
     if(skyCut) m_shader->setSkyCut(floor_sky::cut(*this,floorSky,m_projectionMatrix,view));
+    // Build the view only from opaque terrain in the current draw. No
+    // queries, GPU readbacks, cached visibility or simulation-side flags.
+    terrain_screen::View screening;
+    const bool collectPanels=walkingView && !skyCut;
+    int savedSlices=0, savedPlants=0, savedItems=0, savedObjects=0, savedBodies=0;
+    auto screened=[&](const plasma::Vector<3,Fixed> &at,float radius,int &saved) {
+        if(!collectPanels)return false;
+        const auto d=at-m_cameraPosition;
+        if(!screening.hidden(float(d[0]),float(d[1]),float(d[2]),radius))return false;
+        ++saved;return true;
+    };
+    auto inView=[&](const Chunk &chunk,const terrain_screen::Mesh &mesh,bool water) {
+        // The full chunk can span the surface and several floors. Test
+        // the selected solid or water range independently in draw space.
+        const auto &bounds=water?mesh.liquid:mesh.rock;
+        if(bounds.hi<bounds.lo)return true;
+        const float x=float(Fixed(chunk.drawPosition[0]*32)+m_drawOriginX);
+        const float y=float(Fixed(chunk.drawPosition[1]*32)+m_drawOriginY);
+        for(const auto &plane:m_frustum) {
+            float z=float(mesh.baseZ+(plane[2]<0.f?bounds.lo:bounds.hi));
+            if(plane[0]*(x+(plane[0]<0.f?0.f:32.f))+plane[1]*(y+(plane[1]<0.f?0.f:32.f))+
+               plane[2]*z+plane[3]<-1.5f) {++savedSlices;return false;}
+        }
+        return true;
+    };
     NOVA_SPAN(TerrainDraw);
     // Patch 700 (the player: "The new render distance is perfect, but now the game is running at a lower
     // framerate"): most of the chunks the longer reach added are far ones that hold no lamp and draw
@@ -3565,6 +3674,8 @@ void GameController::render()
                  buffer != chunk->chunkBuffers.end(); buffer++) {
                 if (!(*buffer)->solidCount)
                     continue;
+                const auto *mesh=static_cast<const terrain_screen::Mesh *>(*buffer);
+                if(!inView(*chunk,*mesh,false))continue;
                 // The chunk's origin is its coordinates times BlocksPerChunk (shifted by 5).
                 plasma::Matrix<float> chunkModel;
                 chunkModel.identity();
@@ -3572,6 +3683,14 @@ void GameController::render()
                                      (float)(Fixed(chunk->drawPosition[1] << 5) + m_drawOriginY), (float)(*buffer)->baseZ);
                 m_shader->setMatrices(chunkModel, view, m_projectionMatrix);
                 (*buffer)->draw(m_device,false,[]{ ::cube::nova_perf::countDraw(); });
+                if(collectPanels && !mesh->panels.empty()) {
+                    const float origin[]={float(Fixed(chunk->drawPosition[0]*32)-m_cameraPosition[0]),
+                                          float(Fixed(chunk->drawPosition[1]*32)-m_cameraPosition[1]),
+                                          float(Fixed(mesh->baseZ)-m_cameraPosition[2])};
+                    if(std::abs(origin[0]+16.f)<108.f && std::abs(origin[1]+16.f)<108.f &&
+                       origin[2]<92.f && origin[2]>-346.f)
+                        for(const auto &wall:mesh->panels)screening.offer(wall,origin);
+                }
             }
             if(rainFilm>.005f)m_shader->setRainFilm({0,0,0,0});
             // The chunk's plants, near enough.
@@ -3638,6 +3757,9 @@ void GameController::render()
                                                                       Fixed(sprite->sizeZ() * 0.5f * plant->scale)),
                                          radius, plantFadeEnd))
                         continue;
+                    const float breadth=(std::max)(radius,float(sprite->sizeY())*plant->scale);
+                    if(screened(plant->position+plasma::Vector<3,Fixed>(Fixed(0),Fixed(0),Fixed(sprite->sizeZ()*.5f*plant->scale)),
+                                breadth+.5f,savedPlants))continue;
                     float distanceSquared =
                         plasma::Vector<3, float>(
                             plant->position +
@@ -3730,6 +3852,8 @@ void GameController::render()
                                                         Fixed(0), Fixed(0), Fixed(sprite->sizeZ() * 0.5 * item->scale)),
                                          radius, entityFadeEnd))
                         continue;
+                    const float itemExtent=float((std::max)({sprite->sizeX(),sprite->sizeY(),sprite->sizeZ()}))*item->scale;
+                    if(screened(position,itemExtent*1.5f+1.f,savedItems))continue;
                     plasma::Matrix<float> itemModel;
                     itemModel.identity();
                     itemModel.translate((float)(position[0] + m_drawOriginX), (float)(position[1] + m_drawOriginY),
@@ -3852,6 +3976,12 @@ void GameController::render()
                                              plasma::Vector<3, Fixed>(Fixed(0), Fixed(0), Fixed(wardBell ? 7.5 : object->size[2] * 0.5)),
                                          extent + 1.0f, objectFadeEnd))
                         continue;
+                    // Animated machinery, interactables with large attachments
+                    // and active traps can reach far beyond a base footprint.
+                    if(!object->active && !object->unused38 && extent<5.f &&
+                       object->type!=StaticObjectFireTrap && object->type!=StaticObjectCampfire &&
+                       screened(object->position+plasma::Vector<3,Fixed>(Fixed(0),Fixed(0),Fixed(object->size[2]*.5f)),
+                                extent+1.5f,savedObjects))continue;
                     // A burning fire trap spits flames to its front.
                     if (object->type == StaticObjectFireTrap && object->active) {
                         plasma::Vector<3, float> flame(8.0f, 0.0f, 0.0f);
@@ -4054,6 +4184,24 @@ void GameController::render()
     std::sort(creatures.begin(), creatures.end(), [](const CreatureDistance &a, const CreatureDistance &b) {
         return a.distanceSquared > b.distanceSquared;
     });
+    // Set the material for the model draw only. All constituent sprites,
+    // including armour, share the same moving mineral boundary.
+    struct StoneSurface {
+        IDirect3DDevice9 *device=nullptr;
+        StoneSurface(IDirect3DDevice9 *d,const Creature &actor,Fixed ox,Fixed oy) {
+            const float amount=petrify::cover(actor);
+            if(amount<=0.f)return;
+            const auto &at=actor.m_drawnPosition;
+            const auto &size=actor.m_entityData.appearance.size;
+            const float erosion=std::clamp((490.f-petrify::remaining(actor))/250.f,0.f,1.f);
+            const float values[2][4]={{float(at[0]+ox),float(at[1]+oy),float(at[2]),amount},
+                                       {1.f/(std::max)(.25f,size[2]),erosion,0.f,0.f}};
+            device=d;device->SetVertexShaderConstantF(105,values[0],2);
+        }
+        ~StoneSurface(){
+            if(device){const float clear[4]={};device->SetVertexShaderConstantF(105,clear,1);}
+        }
+    };
     std::list<Creature *> stealthyCreatures;
     for (std::vector<CreatureDistance>::iterator it = creatures.begin(); it != creatures.end(); it++) {
         Creature *creature = it->creature;
@@ -4715,7 +4863,7 @@ void GameController::render()
 
         // The creature's colour: its light, blue while slowed and tinted by its buffs.
         plasma::Vector<4, float> color(1.0f, 1.0f, 1.0f, light);
-        if (data.slowedTime > 0)
+        if (data.slowedTime > 0 && !petrify::remaining(*creature))
             color *= plasma::Vector<4, float>(0.5f, 0.5f, 1.5f, 1.0f);
         for (std::list<Creature::Buff>::iterator buff = creature->m_buffs.begin(); buff != creature->m_buffs.end();
              ++buff) {
@@ -4842,8 +4990,17 @@ void GameController::render()
             creature->m_drawFade = (std::min)(arrived, within);
         }
         if(vigilOpacity<1.f)creature->m_drawFade=(std::min)(creature->m_drawFade,vigilOpacity);
-        // A creature in stealth is drawn with the translucent ones later.
-        if (creature->m_stealth > 0.0f || creature->m_drawFade < .995f) {
+        // Only skip the body submission. Work beats, ability clocks, lights,
+        // long-reach effects, HUD markers and world simulation stay independent.
+        const auto &bodySize=data.appearance.size;
+        const float breadth=(std::max)({bodySize[0],bodySize[1],bodySize[2]});
+        if(creature!=m_player && data.hp>0.f && data.currentAbility==AbilityNone &&
+           data.questZone[2]!=wollay::runePortalNode && data.race!=RaceDragon &&
+           breadth<4.f && !creature->m_opponentId && !angling::showingTackle(*creature) &&
+           !petrify::remaining(*creature) &&
+           screened(creature->m_drawnPosition,1.6f*breadth+2.f,savedBodies)) {
+            creatureRim(m_device,nullptr,nullptr,0.f,false);
+        } else if (creature->m_stealth > 0.0f || creature->m_drawFade < .995f) {
             if (creature->m_drawFade > .02f)
                 stealthyCreatures.push_back(creature);
             creatureRim(m_device,nullptr,nullptr,0.f,false);   // 2.2.17: drawn (with its rim) later
@@ -4873,12 +5030,41 @@ void GameController::render()
             }
             BodyVoxelPose::Capture capture(m_drawPlayerOnly?nullptr:&animation.m_bodyVoxels,
                                            m_drawOriginX,m_drawOriginY,drawColor);
+            StoneSurface stone(m_device,*creature,m_drawOriginX,m_drawOriginY);
             if(!drawWaysideMaw(m_world,*creature,m_shader,m_cubeSprite,poseView,m_projectionMatrix,m_drawOriginX,m_drawOriginY,drawColor) &&
                legend!=legends::Serpent && !drawRidgeDragon(*this,*creature,poseView,drawColor,hideHead))
                 animation.addSprites(m_shader, poseView, m_projectionMatrix, &m_world.m_spriteManager,
                                      impactPose.hold ? 0 : m_frameMilliseconds,
                                      drawColor, m_drawOriginX, m_drawOriginY, hideHead,
                                      m_world.creatureByID(creature->m_companionId));
+        }
+        // Chips climb in as the stone sets and fall from the receding edge
+        // on release. Actor-relative time makes late arrivals see the same phase.
+        if(const int left=petrify::remaining(*creature); left>0 && creature->m_drawFade>=.995f &&
+           creature->m_stealth<=0.f && !m_drawPlayerOnly && (left<370 || left>petrify::Hold-240)) {
+            const bool release=left<370;
+            const float phase=release?1.f-left/370.f:(petrify::Hold-left)/240.f;
+            const auto &body=creature->m_drawnPosition;
+            const float height=bodySize[2],radius=(std::max)(bodySize[0],bodySize[1])*.56f;
+            for(int chip=0;chip<16;++chip) {
+                float t=std::clamp(phase*1.42f-.14f*(chip%4),0.f,1.f);
+                if(t<=0 || t>=1)continue;
+                const float angle=2.4f*chip+float(creature->m_id&7);
+                const float h=release?(.42f-.14f*(chip%4)-.66f*t*t):(-.53f+.8f*t+.06f*(chip%4));
+                const float distance=radius*(release?.74f+.88f*t:1.55f-.92f*t);
+                const float width=(.066f+.013f*(chip%3))*4.f*t*(1.f-t);
+                plasma::Matrix<float> flake;flake.identity();
+                flake.translate(float(body[0]+m_drawOriginX)+distance*std::cos(angle),
+                                float(body[1]+m_drawOriginY)+distance*std::sin(angle),
+                                float(body[2])+height*(std::max)(-.49f,h));
+                flake.rotateZ(81.f*chip+t*113.f);flake.rotateX(190.f*t);
+                flake.scale(width,width*.79f,width*1.36f);flake.translate(-.5f,-.5f,-.5f);
+                m_shader->setMatrices(flake,view,m_projectionMatrix);
+                const float v=.46f+.13f*(chip%3);
+                m_shader->setMaterialColor({v,v*.95f,v*.84f,light});
+                m_cubeSprite->draw();
+            }
+            m_shader->setMaterialColor(drawColor);
         }
         if(wollay::groveCaster(data.questZone[2]) && creature->m_groveRayUntil>GetTickCount64() &&
            animation.m_rightWeaponSprite && animation.m_hasSpriteUpdate && !m_drawPlayerOnly) {
@@ -5056,7 +5242,10 @@ void GameController::render()
                                float(animation.m_handsSprite->sizeZ()));
                 const float span=toolSpan>0.f && !farmLoad && !crossingLoad?toolSpan:atSeam?9.f:quayLoad?8.f:(consignment==2 || consignment==4 || oreLoad)?7.f:5.f;
                 float scale=innBowl?5.f/load->sizeX():(charcoal?5.f:farmLoad || roadBundle || crossingLoad?8.f:span)/float((std::max)({load->sizeX(),load->sizeY(),load->sizeZ()}));
-                hand.scale(scale,scale,scale);
+                // The right palm is a mirrored left hand. Animation restores
+                // normal culling after drawing it, so undo the reflection at
+                // the grip before attaching the actual goods and tools.
+                hand.scale(-scale,scale,scale);
                 hand.translate(-load->sizeX()*.5f,-load->sizeY()*.5f,0);
                 m_shader->setMatrices(hand,view,m_projectionMatrix);
                 m_shader->setMaterialColor(drawColor);
@@ -5939,17 +6128,19 @@ void GameController::render()
                     // A pearl core and two braided, tapering streams. Clamp the
                     // length at launch so the tails never reach behind the wand.
                     const float time=float(projectile->currentTime);
-                    const float length=(std::min)(1.34f,time*.029f);
+                    const bool orbit=spellcraft::orbiting(*projectile);
+                    const float fade=spellcraft::orbitFade(*projectile);
+                    const float length=orbit?.61f*fade:(std::min)(1.34f,time*.029f);
                     for(int n=0;n<9;++n) {
                         const float t=.125f*n;
                         const float turn=.024f*time-3.9f*t+(n%2?3.14159f:0.f);
-                        const float r=n?.19f-.12f*t:0.f;
+                        const float r=n?(.19f-.12f*t)*(orbit?.7f*fade:1.f):0.f;
                         plasma::Matrix<float> gem;
                         gem.identity();
                         gem.translate(center-dir*(length*t)+(side*std::cos(turn)+up*std::sin(turn))*r);
                         gem.rotateTowards(ArcPoint(0.f,1.f,0.f),dir);
                         gem.rotate(45.f+time*.32f,0.f,1.f,0.f);
-                        const float k=n?.16f-.095f*t:.23f;
+                        const float k=(n?.16f-.095f*t:.23f)*(orbit?.82f*fade:1.f);
                         gem.scale(k,k*1.75f,k);gem.translate(-.5f,-.5f,-.5f);
                         m_shader->setMaterialColor(tint*(!n?Color(1.f,.91f,1.f,2.f):
                             n%2?Color(.69f,.28f,1.f,2.f):Color(.35f,.84f,1.f,2.f)));
@@ -6493,6 +6684,7 @@ void GameController::render()
              buffer != chunk->chunkBuffers.end(); buffer++) {
             if ((*buffer)->solidCount==(*buffer)->vertexCount)
                 continue;
+            if(!inView(*chunk,*static_cast<const terrain_screen::Mesh *>(*buffer),true))continue;
             visibleWater=true;
             plasma::Matrix<float> waterModel;
             waterModel.identity();
@@ -6513,6 +6705,11 @@ void GameController::render()
         LeaveCriticalSection(&chunk->lock);
     }
     if(skyCut) m_shader->skyCutFixed();   // 2.2.12: the shore film is fixed-function too
+    static const wchar_t *visibilityReport=_wgetenv(L"NOVA_VISIBILITY_REPORT");
+    if(visibilityReport && *visibilityReport && walkingView) {
+        static std::ofstream log(std::filesystem::path(visibilityReport),std::ios::app);
+        if(log)log<<GetTickCount64()<<'\t'<<savedSlices<<'\t'<<savedPlants<<'\t'<<savedItems<<'\t'<<savedObjects<<'\t'<<savedBodies<<'\n';
+    }
     if(visibleWater && !underwater && !m_drawPlayerOnly)
         drawShoreSurface(m_device,m_world,m_cameraPosition,m_drawOriginX,m_drawOriginY,
                          view,m_projectionMatrix,fishingRipples,lights,cavernAir?.06f:daylight,mineAir && cavernAir?mineFloor:cavernAir?-2:-1);
@@ -6550,7 +6747,7 @@ void GameController::render()
         const float light=creatureSkyLight(*creature);
         bool hideHead = creature == m_player && isCameraAtFocus();
         plasma::Vector<4, float> color(1.0f, 1.0f, 1.0f, light);
-        if (data.slowedTime > 0)
+        if (data.slowedTime > 0 && !petrify::remaining(*creature))
             color *= plasma::Vector<4, float>(0.5f, 0.5f, 1.5f, 1.0f);
         for (std::list<Creature::Buff>::iterator buff = creature->m_buffs.begin(); buff != creature->m_buffs.end();
              ++buff) {
@@ -6563,6 +6760,7 @@ void GameController::render()
         m_shader->setWhite(screenSafeWhite((std::max)(releaseCue(*creature,m_world),keeperFlash(*creature,m_cameraPosition)),*creature,m_cameraPosition));
         creatureRim(m_device,creature,m_player,daylight,m_world.m_livingGeography && !m_drawPlayerOnly);
         if (creature->m_stealth > 0.0f || creature->m_drawFade < .995f) {
+            StoneSurface stone(m_device,*creature,m_drawOriginX,m_drawOriginY);
             m_device->SetRenderState(D3DRS_COLORWRITEENABLE, 0);
             if(!drawWaysideMaw(m_world,*creature,m_shader,m_cubeSprite,view,m_projectionMatrix,m_drawOriginX,m_drawOriginY,drawColor) &&
                !drawRidgeDragon(*this,*creature,view,drawColor,hideHead))
@@ -6685,11 +6883,9 @@ void GameController::render()
         // Patch 722 (the player: "It's stuck in a box now, you moved the region text, and shrunk the compass"):
         // the minimap, the compass and the region's name stand where Alpha has them again, as before
         // patch 487 boxed them in.
-        // 2.2.17 (the player: the minimap's size should follow the big map's zoom with every size in
-        // between, and all the way out show the continent): a living world's minimap takes its
-        // size and reach from the shared zoom on one smooth curve (WorldMap::miniView); the
-        // underground chart uses the same size (WollayMapDisplay.cpp). Other worlds keep Alpha's
-        // three steps.
+        // Zoom varies the amount of world inside a fixed HUD footprint.
+        // Both the cave chart and the living terrain use WorldMap::miniView.
+        // Other worlds still select one of Alpha's three zoom levels.
         if (!caveMap && m_world.m_livingGeography) {
             const WorldMap::MiniView mini = WorldMap::miniView(m_mapZoom); // patch 722: follows the big map's zoom again
             m_worldMap.render(m_player->m_entityData.position, width - 240, height - 170, width, height,
@@ -6811,7 +7007,7 @@ void GameController::render()
                             m_world.m_spriteManager.sprite(SpriteCompass2), 0.0f);
         }
         // The other players' heads along the top, by the party's life bars, each swaying out of step.
-        int buffTop=companion ? (std::max)(135,compass::petSeat(m_windowWidth).y+55) : 135;
+        int buffTop=companion ? (std::max)(135,compass::petSeat(m_windowWidth).y+compass::PetBottom) : 135;
         int member = 0;
         int phase = 0;
         for(auto &entry:party_roster::layout(m_world,m_player,m_windowWidth,m_windowHeight)) {

@@ -67,7 +67,7 @@ enum Craft { Mail, Ring, Amulet, Meal, Draught, Boots, Gloves, Mantle };
 struct Pattern { const wchar_t *name; Craft craft; int herb,level; };
 constexpr Pattern book[] = {
     {L"Trailrunner boots",Boots,0,2},{L"Echo pendant",Amulet,1,3},{L"Honeyed seedcakes",Meal,2,2},
-    {L"Nettle poultice",Draught,3,1},{L"Clearwater tonic",Draught,4,2},{L"Scrivener's signet",Ring,5,5},
+    {L"Nettle bandage",Draught,3,1},{L"Clearwater tonic",Draught,4,2},{L"Scrivener's signet",Ring,5,5},
     {L"Lodestone gauntlets",Gloves,6,7},{L"Tidebreak mantle",Mantle,7,6},{L"Veilweave coat",Mail,8,9},
     {L"Wayfarer's wraps",Gloves,9,6},{L"Knucklebone collar",Amulet,10,10},{L"Elmward cuirass",Mail,11,6},
     {L"Firekeeper's cordial",Draught,12,7},{L"Rainsong broth",Meal,13,8},{L"Ferryman's boots",Boots,14,9},

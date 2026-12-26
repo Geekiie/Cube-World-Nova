@@ -8,6 +8,7 @@ class GameController;
 class Creature;
 struct ServerUpdates;
 namespace skill_view {
+int assignedIcon(GameController &,int ability);
 bool replaces(GameController &);                 // the book stands in for Alpha's skill screen
 void tick(GameController &, int milliseconds, ServerUpdates &); // every frame, open or not
 void prepareAlphaButtons(GameController &);       // bind the native PLX templates to the active book

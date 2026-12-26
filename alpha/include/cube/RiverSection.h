@@ -11,6 +11,25 @@ constexpr int BankReach=7,BankPad=BankReach+15;
 inline int bankDistance(int x,int y) {
     x=std::abs(x);y=std::abs(y);return 3*(std::max)(x,y)+(std::min)(x,y);
 }
+// Fade a deep cut back into the original hillside within the surveyed
+// shoulder. At the outer seam both the displacement and its slope are zero.
+inline int bankLimit(int soil,int cut,int distance) {
+    if(cut>=soil || distance<=33)return cut;
+    if(distance>=63)return soil;
+    float t=float(distance-33)/30.f;
+    return cut+int((soil-cut)*t*t*(3.f-2.f*t)+.5f);
+}
+// A distant hollow entering a square search window used to lower a
+// rectangular patch of water all at once. Keep the nearby pool level,
+// attenuate outliers at the rim, and leave the bank-only survey unbounded.
+inline float poolSample(float own,float g,int x,int y,int radius) {
+    if(own>=1.e8f || own<=g)return g;
+    const int d=x*x+y*y,rr=radius*radius;
+    if(d<=rr/3)return g;
+    if(d>=rr)return own;
+    const float t=float(d-rr/3)/float(rr-rr/3);
+    return g+(own-g)*t*t*(3.f-2.f*t);
+}
 inline float bankBlend(float native,int distance) {
     if(distance>=3*BankReach)return -1.f;
     return .68f*(1.f-float(distance)/(3*BankReach))+.32f*std::clamp(native,0.f,1.f);

@@ -47,6 +47,34 @@ inline const Body *rodent(IDirect3DDevice9 *device,int kind) {
         }
         for(int y=-6;y<0;++y)body.block(-3,y,5,3,y,5,y==-6?gold:0x902b41);
     }
+    // The surface broods share a skeleton, not an interchangeable pelt.
+    // Use the sheltered space between the ears, preserving the jaw hinge.
+    if(kind==8) { // Coin snatcher. An earring and two stolen coins on a cord.
+        face.rim(7,0,2,2,gold);
+        face.stroke(-2,2,2,-4,0,-2,dark);
+        for(int x:{-5,-3}) {
+            face.rim(x,1,-2,1,gold);
+            face.put(x,1,-2,pearl);
+        }
+    } else if(kind==9) { // Grain rat. A broken awn caught in its fur.
+        face.stroke(-1,-1,3,3,-2,9,0xc19c4e);
+        for(int i=0;i<3;++i) {
+            face.stroke(i,-2,5+i,i+2,-2,5+i,0xf5d581);
+            face.stroke(i,-2,5+i,i-1,-3,6+i,0xe5b055);
+        }
+    } else if(kind==10) { // Cellar rat. Torn ear and a ridge of coarse guard hairs.
+        face.block(-8,-3,5,-6,0,7,0);
+        for(int x=-2;x<=2;++x)face.stroke(x,0,4,x,-4,6-std::abs(x%2),dark);
+    } else if(kind==11) { // Drain rat. Wet lashes and reeds tucked behind the ear.
+        for(int i=-1;i<=1;++i) {
+            face.stroke(4,-2,2,7+i,-5,8-std::abs(i),0x748044);
+            face.stroke(-4,5,-1,-10,5+i,-4+i,light);
+        }
+    } else if(kind==12) { // Brass rat. A narrow pierced ear cuff and split dorsal plate.
+        face.block(-7,-2,5,-4,0,6,gold);
+        face.put(-5,1,5,pearl);
+        for(int y=-6;y<=1;y+=3)body.bevel(0,y,4,3,2,2,shade(gold,y==-3?68:88));
+    }
     // Slender front digits and longer rear pads with three pale claws.
     paw.bevel(0,0,1,2,2,2,pelt);
     paw.block(-1,0,-2,1,2,-1,ear);

@@ -126,7 +126,7 @@ bool CubeShader::initialize()
         // 2.2.17 (GameControllerRender.cpp creatureRim): no creature rim (VS c103) until a creature sets it.
         m_device->SetVertexShaderConstantF(103, none[0], 1);
         // 2.2.20 (GameControllerRender.cpp roomFill): no room light (VS c104) until the world pass sets it.
-        m_device->SetVertexShaderConstantF(104, none[0], 1);
+        m_device->SetVertexShaderConstantF(104, none[0], 3); // room fill and inactive stone surface
     }
     // 2.2.11: the light arrays moved above plasma's widget registers (c0..c27), all sixteen used.
     m_pointLightPositions = 44;

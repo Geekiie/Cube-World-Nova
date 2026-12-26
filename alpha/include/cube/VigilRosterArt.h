@@ -599,11 +599,47 @@ struct Body {
 };
 using Cache=std::map<IDirect3DDevice9 *,std::map<int,Body>>;
 inline Cache &shelf() {static Cache cache;return cache;}
-inline void release(IDirect3DDevice9 *device) {shelf().erase(device);}
+using Fittings=std::map<IDirect3DDevice9 *,std::map<Sprite *,std::map<int,Piece>>>;
+inline Fittings &fittings(){static Fittings all;return all;}
+inline void release(IDirect3DDevice9 *device) {fittings().erase(device);shelf().erase(device);}
 
 #include "cube/VigilPeople.inl"
 #include "cube/BurrowRat.inl"
 #include "cube/GoblinBrute.inl"
+
+// Native parts stay centred on their original joint. The painter receives
+// occupied (not padded) extents in joint-local cells. Preserve attachment
+// markers even when a horn or hood runs directly through their coordinates.
+// Used only on render-thread parts whose lifetime follows the sprite manager.
+template<class Paint>
+inline Sprite *fitted(Sprite *src,int code,int pad,Paint paint) {
+    if(!src || !src->m_voxels || pad<0 || pad>16)return src;
+    const int w=src->sizeX(),d=src->sizeY(),h=src->sizeZ();
+    if(w<=0 || d<=0 || h<=0 || w>96 || d>96 || h>96 || w*d*h>112000)return src;
+    auto &slot=fittings()[src->m_device][src][code];
+    if(slot)return slot.get();
+    Clay g(w+2*pad,d+2*pad,h+2*pad);
+    int x0=w,x1=-w,y0=d,y1=-d,z0=h,z1=-h;
+    auto index=[&](int x,int y,int z){return ((z+pad)*g.d+y+pad)*g.w+x+pad;};
+    for(int z=0;z<h;++z)for(int y=0;y<d;++y)for(int x=0;x<w;++x) {
+        const auto &v=src->voxel(x,y,z);
+        if(src->isEmpty(&v,false))continue;
+        g.cells[index(x,y,z)]=v;
+        x0=(std::min)(x0,x);x1=(std::max)(x1,x);
+        y0=(std::min)(y0,y);y1=(std::max)(y1,y);
+        z0=(std::min)(z0,z);z1=(std::max)(z1,z);
+    }
+    if(x1<0)return src;
+    paint(g,x0-w/2,x1-w/2,y0-d/2,y1-d/2,z0-h/2,z1-h/2);
+    for(int z=0;z<h;++z)for(int y=0;y<d;++y)for(int x=0;x<w;++x) {
+        const auto &v=src->voxel(x,y,z);
+        if((v[0] || v[1] || v[2]) && src->isEmpty(&v,false))g.cells[index(x,y,z)]=v;
+    }
+    slot=g.bake(src->m_device);
+    return slot.get();
+}
+
+#include "cube/HabitatCrests.inl"
 
 inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *sprites) {
     if(!marked(t) || !source)return nullptr;
@@ -634,6 +670,7 @@ inline const Body *dress(int t,unsigned stage,Sprite *source,SpriteManager *spri
     Clay foot(7,11,f==Form::Spider?15:7);
     carve(face,jaw,body,k,p,phase);
     districtMarks(face,body,jaw,k,phase,p);
+    crests::kin(face,body,k,p);
     if(k==191) {
         for(int s:{-1,1}) {
             face.stroke(5*s,2,3,2*s,5,-3,gold);

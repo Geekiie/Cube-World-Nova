@@ -16,6 +16,7 @@
 #include <iterator>
 #include "cube/Audio.h"
 #include "cube/TownDepths.h"
+#include "cube/DepthEncounter.h"
 #include "cube/WollayLegends.h"
 #include "cube/WorldBlocks.h"
 #include "cube/WorldDimensions.h"
@@ -327,7 +328,7 @@ int threatTo(World &w,Creature &player) {
         seen[foe->m_id]=e;
         if(d2>44.f*44.f || now-e.active>LiveMs)continue;
         const int tag=foe->m_entityData.questZone[2];
-        const bool boss=foe->isBoss() || (foe->m_entityData.appearance.appearanceFlags&(1<<AppearanceFlagTinted)) ||
+        const bool boss=depth_encounter::bossScore(*foe) ||
                         elites::legend(tag) || (elites::elite(tag) && elites::leader(tag)) ||
                         town_depths::townSentinel(tag) || (quests::actor(tag) && quests::roleOf(tag)==quests::Boss);
         threat=(std::max)(threat,boss?2:1);

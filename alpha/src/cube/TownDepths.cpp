@@ -1,3 +1,4 @@
+#include "AmberGarden.h"
 #include "cube/WollayLandGeneration.h"
 #include "cube/FoeBolt.h"
 #include "cube/KeeperView.h"
@@ -5,6 +6,7 @@
 #include "cube/WalkPathBehavior.h"
 #include "cube/CavernWorksites.h"
 #include "cube/UnderlandLight.h"
+#include "cube/CavernPools.h"
 #include "cube/CaveFoliage.h"
 #include "cube/FoeContrast.h"
 #include <cwctype>
@@ -16,6 +18,7 @@
 #include "cube/Fieldcraft.h"
 #include "cube/Mycology.h"
 #include "cube/TownDepths.h"
+#include "cube/DepthEncounter.h"
 #include "DepthRun.h"
 #include "cube/CavernRefrain.h"
 #include "cube/Lifeways.h"
@@ -979,7 +982,7 @@ template<class F> void sections(World &world,int cx,int cy,F fn) {
 #include "GalleryShift.inl"
 #include "Underfolk.inl"
 Behavior *keeperRange();   // 2.2.8, KeeperRange.inl
-void actor(Zone &z,int f,int x,int y,int race,const char *name,Role role,int level,const int *moveTo=nullptr) {
+void actor(Zone &z,int f,int x,int y,int race,const char *name,Role role,int level,const int *moveTo=nullptr,bool champion=false) {
     // Where the actor stands: the country seats, the keeper's den, and (2.2.6) the
     // first floor's wild ground away from its settlement or a given route point.
     int fx=x,fy=y,denSlotX=x,denSlotY=y;
@@ -1038,7 +1041,7 @@ void actor(Zone &z,int f,int x,int y,int race,const char *name,Role role,int lev
     }
     s->race=race;
     s->setName(name);
-    if(z.m_cavernRelief && role==Wanderer && name[0]) {
+    if(z.m_cavernRelief && role==Wanderer && name[0] && !champion) {
         unsigned key=caverns::hash(relief(z,f).seed,x,y);
         // 2.2.11: a themed floor keeps to its theme's beasts; only a theme of the habitat's own
         // country (native) is home to that habitat's field species.
@@ -1215,7 +1218,7 @@ void stockMiner(Spawn &s,int floor) {
 // of its roster creatures (DungeonBosses.h: 4-8 a biome, each with a body of its own), by the spawn's swarm /
 // hunter / brute slot, varied by `n`; a retired theme keeps its three 2.2.11 foes.
 const deep_floors::Foe &castFoe(const Zone &z,int f,const deep_floors::Theme &t,int slot,int n) {
-    if(const auto *b=dungeon_bosses::foeFor(lookOf(z,f),slot,n))return b->foe;
+    if(const auto *b=depth_encounter::packFoe(lookOf(z,f),slot,n))return b->foe;
     return t.foes[std::clamp(slot,0,2)];
 }
 void addPopulation(World &w, Zone &z,int level) {
@@ -1722,7 +1725,7 @@ void addPopulation(World &w, Zone &z,int level) {
             // 2.2.19 (the player: "they ALL fight pretty similar ... They all just feel like wild creatures"): a post's
             // pack is a mixed group of the biome's 8-14 kinds by duty (DungeonBosses.h Role): a front-liner with a
             // spitter or caster behind it, a guard with a mender, a brute with its swarm, a pair of ambushers... A
-            // side hoard holds one of the biome's elites or its mini-boss with a mid-liner and a ranged escort.
+            // side hoard holds one of the biome's elites with a mid-liner and a ranged escort.
             if(look && !posts.empty()) {
                 const auto *habitat=cave_wildlife::habitat(lookOf(z,f));
                 const unsigned wildlifeSeed=caverns::hash(unsigned(z.m_depthTownX),z.m_depthTownY,f);
@@ -1754,7 +1757,7 @@ void addPopulation(World &w, Zone &z,int level) {
                         // Every other ordinary post shows the next resident species of this biome.
                         // Escorts and guarded hoards retain their assigned tactical duties.
                         if(!hard && m==0 && k%2==0)if(const auto *biome=dbr::biomeOf(lookOf(z,f))) {
-                            foe=&dbr::foes[biome->foeFirst+(wildlifeSeed%biome->foeCount+k/2)%biome->foeCount].foe;
+                            if(const auto *lead=depth_encounter::commonLead(*biome,wildlifeSeed+unsigned(k/2)))foe=&lead->foe;
                         }
                         // Mix one ordinary Alpha creature into two posts in three.
                         // Leave the rotating roster lead, hoards and their escorts intact.
@@ -1787,10 +1790,11 @@ void addPopulation(World &w, Zone &z,int level) {
                     for(int m=0;m<pack && guards<16;++m) {
                         if(int(z.m_spawns.size())-castStart>=224)break;
                         const deep_floors::Foe *foe=m==0 && role>0?tiered(role):nullptr;
+                        const bool champion=role==2 && foe;
                         if(!foe)foe=&castFoe(z,f,*look,m==0?int(role>0?dbr::Elite:dbr::Hunter):m==1?int(dbr::Swarm):int(dbr::Ranged),q.x*7+q.y+m);
                         const int lift=role==2?(m==0?5:3):role==1?(m==0?3:2):1;
                         const auto previous=z.m_spawns.size();
-                        actor(z,f,q.x,q.y,foe->race,foe->name,Wanderer,rank+lift,point);
+                        actor(z,f,q.x,q.y,foe->race,foe->name,Wanderer,rank+lift,point,champion);
                         if(z.m_spawns.size()!=previous){z.m_spawns.back()->spawnRadius=PostRadius;++guards;}
                     }
                 }
@@ -2157,6 +2161,52 @@ bool lostPartyPoint(World &w,int cx,int cy,int f,int branch,int actor,Point &foo
         return true;
     }
     return false;
+}
+int journalStair(World &w,const Point &from,int floor,int goal,Point &way) {
+    namespace G=caverns::grand_stair;
+    namespace L=caverns::link_stair;
+    const auto *z=w.zone(int(from[0])/256,int(from[1])/256);
+    if(!z || floor<0 || floor>=z->m_depthPlan.count)return 0;
+    const int cx=z->m_depthTownX,cy=z->m_depthTownY;
+    const int x=int(from[0])-cx,y=int(from[1])-cy;
+    auto aim=[&](int dx,int dy,int h,int direction) {
+        way={Fixed(cx+dx)+.5f,Fixed(cy+dy)+.5f,Fixed(h+1)};
+        return direction;
+    };
+    if(z->m_cavernLandscape && !floor && onTownStair(w,from)) {
+        if(goal<0)return aim(0,stairRow(*z,0,G::Head),z->m_depthGrade,-1);
+        return aim(0,stairRow(*z,0,G::Foot+2),base(*z,0),1);
+    }
+    if(linked(*z)) {
+        // Both legs and the central flight use the LOWER floor's frame.
+        // Check the actual tread elevation: a gallery may pass directly
+        // above this XY, and the floor index can change partway down.
+        for(int lower=std::max(1,floor);lower<=floor+1 && lower<z->m_depthPlan.count;++lower) {
+            const int row=stairAlong(*z,lower,y),bed=base(*z,lower);
+            const bool leg=L::leg(x,row),turn=L::turnHall(x,row),lane=L::lane(x,row),hall=L::doorHall(x,row);
+            if(!leg && !turn && !lane && !hall)continue;
+            const int h=bed+(lane?G::tread(row):L::legRise(row));
+            if(std::abs(float(from[2])-h)>9.f)continue;
+            const int side=(x<0?-1:1)*((L::LegIn+L::LegOut)/2);
+            const int bend=(L::TurnNear+L::TurnFar)/2;
+            if(goal>=lower) {
+                if(hall || leg)return aim(side,stairRow(*z,lower,bend),bed+L::LegLevel,1);
+                if(turn && std::abs(x)>G::Half)return aim(0,stairRow(*z,lower,bend),bed+L::LegLevel,1);
+                return aim(0,stairRow(*z,lower,G::Foot+2),bed,1);
+            }
+            if(hall)break; // Already back at the upper floor.
+            if(lane)return aim(0,stairRow(*z,lower,bend),bed+L::LegLevel,-1);
+            if(turn && std::abs(x)<L::LegIn)return aim(side,stairRow(*z,lower,bend),bed+L::LegLevel,-1);
+            return aim(side,stairRow(*z,lower,L::LegTop+3),base(*z,lower-1),-1);
+        }
+    }
+    if(floor<=goal)return 0;
+    if(z->m_cavernLandscape && (!floor || linked(*z)))
+        return aim(0,stairRow(*z,floor,G::Foot-1),base(*z,floor)+G::tread(G::Foot-1),-1);
+    // Older floors have a mirrored side stair. Its lower landing is
+    // on the preceding floor's east side, opposite this floor's exit.
+    if(floor)return aim(sign(floor-1)*52,36,base(*z,floor),-1);
+    return aim(15,0,base(*z,0),-1);
 }
 bool departurePoint(World &w,int cx,int cy,int f,int stage,int member,Point &p) {
     constexpr int steps[3][2]={{12,31},{-15,23},{-34,15}};
@@ -3975,40 +4025,58 @@ CrossingLamp crossingLamp(const Zone &z,int floor,int side) {
 // The lit landmarks of a divided cup (crystal tips, wheel hubs, seed bands,
 // lantern gills, reading lamps) nearest the viewer, nearest first. Their
 // voxel light is baked; the client adds a small animated pool on top.
+#include "CavernSources.inl"
+
+// A negative floor selects the separate scar basin grid. Its origin and bed
+// are relative to the zone, whereas linked Deepway floors alternate east/west.
 int districtLights(const Zone &z,int floor,const Point &viewer,CrossingLamp *out,int capacity) {
-    if(!z.m_cavernRelief || z.m_depthTownX<0 || floor<0 || floor>=z.m_depthPlan.count || capacity<=0)return 0;
-    const int theme=z.m_depthPlan.themes[floor];
-    const int vx=(int(viewer[0])-z.m_depthTownX)*sign(floor),vy=int(viewer[1])-z.m_depthTownY;
-    if(z.m_cavernLandscape) {
-        // Nearest lit landmarks of the open floor, nearest first.
-        const auto &land=caverns::landscape::grid(relief(z,floor),false);
-        const auto *design=land.look>=0?floor_design::of(land.look):nullptr;
-        const auto &natural=galleries[theme].glow;
-        const Color glow=design?Color(design->shine[0],design->shine[1],design->shine[2]):natural;
-        // Patch 761: up to twelve, out to 90 blocks: the client fades each one in and out by its distance
-        // (RegionLight.inl), so none appears at once where a nearer one was dropped.
-        capacity=(std::min)(capacity,12);
-        int count=0,distance[12]={};
-        for(const auto &m:land.marks) {
-            if(!m.light)continue;
-            const int d=std::abs(m.lx-vx)+std::abs(m.ly-vy);
-            if(d>90)continue;
-            int slot;
-            if(count<capacity)slot=count++;
-            else if(d>=distance[capacity-1])continue;
-            else slot=capacity-1;
-            while(slot>0 && distance[slot-1]>d){out[slot]=out[slot-1];distance[slot]=distance[slot-1];--slot;}
-            distance[slot]=d;
-            const bool fire=m.kind==caverns::landscape::Fire || m.kind==caverns::landscape::Brazier;
-            const bool lantern=m.kind==caverns::landscape::HangLamp || m.kind==caverns::landscape::LampPost;
-            const Color source=fire?Color(241,166,91):lantern?Color(236,207,151):glow;
-            // The wick may stand eight or more blocks above the path. Measure
-            // the source-to-floor distance before allowing for a pool on the ground.
-            // Patch 761 (the player: the light "a bit too global"): a fifth less reach, so the pool lies round the thing.
-            const float radius=design?float(std::clamp(int(m.lz)-int(m.ground)+10,11,23)):
-                fire?11.f:lantern?8.5f:7.f;
-            out[slot]={{Fixed(ax(z,floor,m.lx))+.5f,Fixed(z.m_depthTownY+m.ly)+.5f,Fixed(base(z,floor)+m.lz)+.5f},
-                       {source[0]/255.f,source[1]/255.f,source[2]/255.f},radius};
+    const bool basin=floor==-1 && z.m_scarBasin>0 && z.m_scarLandscape;
+    if(capacity<=0 || (!basin && (!z.m_cavernRelief || z.m_depthTownX<0 ||
+       floor<0 || floor>=z.m_depthPlan.count)))return 0;
+    const int theme=basin?z.m_scarBiome:z.m_depthPlan.themes[floor];
+    const int cx=basin?z.m_position[0]*256+128:z.m_depthTownX;
+    const int cy=basin?z.m_position[1]*256+128:z.m_depthTownY;
+    const int dir=basin?1:sign(floor);
+    const int vx=(int(viewer[0])-cx)*dir,vy=int(viewer[1])-cy;
+    if(basin || z.m_cavernLandscape) {
+        namespace P=cavern_pools;
+        const auto plan=basin?caverns::scar(z.m_scarKey,z.m_scarBasin,true).rock:relief(z,floor);
+        const int bed=basin?z.m_scarBed:base(z,floor);
+        struct Map {
+            std::weak_ptr<const caverns::landscape::Grid> grid;
+            std::vector<P::Pool> pools;
+        };
+        static thread_local Map map;
+        auto land=map.grid.lock();
+        if(!land || !caverns::landscape::sameGrid(*land,plan,basin)) {
+            // Use the immutable published survey. Never build terrain in a
+            // lighting pass or pin an evicted floor just to keep its lights.
+            land=caverns::landscape::cachedGrid(plan,basin);
+            if(!land)return 0;
+            std::vector<P::Source> anchors;
+            gatherPools(*land,anchors);
+            P::arrange(P::style(land->look,theme),anchors,map.pools);
+            std::sort(map.pools.begin(),map.pools.end(),[](const P::Pool &a,const P::Pool &b) {
+                return a.at.y<b.at.y || (a.at.y==b.at.y && a.at.x<b.at.x);
+            });
+            map.grid=land;
+        }
+        capacity=(std::min)(capacity,P::Limit);
+        int count=0;
+        float distance[P::Limit];
+        const float x=float(viewer[0]-Fixed(cx))*dir,y=float(viewer[1]-Fixed(cy)),h=float(viewer[2]-Fixed(bed));
+        auto it=std::lower_bound(map.pools.begin(),map.pools.end(),vy-85,
+            [](const P::Pool &a,int row){return a.at.y<row;});
+        for(;it!=map.pools.end() && it->at.y<=vy+85;++it) {
+            const auto &a=it->at;
+            const float dx=a.x+.5f*dir-x,dy=a.y+.5f-y,dz=a.z+.5f-h;
+            const float d=dx*dx+dy*dy+dz*dz;
+            if(d>=84.f*84.f || (count==capacity && d>=distance[capacity-1]))continue;
+            int k=count<capacity?count++:capacity-1;
+            while(k && distance[k-1]>d) {out[k]=out[k-1];distance[k]=distance[k-1];--k;}
+            distance[k]=d;
+            out[k]={{Fixed(cx+dir*a.x)+.5f,Fixed(cy+a.y)+.5f,Fixed(bed+a.z)+.5f},
+                    {it->r,it->g,it->b},it->radius};
         }
         return count;
     }
@@ -4031,7 +4099,7 @@ int districtLights(const Zone &z,int floor,const Point &viewer,CrossingLamp *out
         while(slot>0 && distance[slot-1]>d){out[slot]=out[slot-1];distance[slot]=distance[slot-1];--slot;}
         distance[slot]=d;
         out[slot]={{Fixed(ax(z,floor,m.lx))+.5f,Fixed(z.m_depthTownY+m.ly)+.5f,Fixed(base(z,floor)+m.lz)+.5f},
-                   {glow[0]/255.f,glow[1]/255.f,glow[2]/255.f},7.f};
+                   {glow[0]/255.f,glow[1]/255.f,glow[2]/255.f},13.f};
     }
     return count;
 }
@@ -4569,6 +4637,7 @@ bool foeTint(World &w,const plasma::Vector<3,int> &home,int race,float &r,float 
 #include "ExpeditionFixtures.inl"
 #include "DungeonPoi.inl"   // 2.2.224: the points of interest's fixtures, puzzles and keys
 #include "CavernWorksites.inl"
+#include "AmberGardens.inl"
 #include "CaveFoliage.inl"     // 2.2.226: each dungeon look's own ground growth
 #include "DepthResidency.inl"
 #include "DepthRun.inl"

@@ -69,6 +69,8 @@ void growFoliage(World &w,Zone &z) {
             const unsigned variety=(h%5u?caverns::hash(seed^0x314be9u,patchX,patchY):h>>10)%100u;
             const int kind=CF::choose(stone,edge,seam,int(c.roof)-int(c.ground),drift,roll,variety);
             if(kind<0)continue;
+            // Keep loose fragments at the feet of the full-scale resin fans.
+            if(G.look==13 && (kind==2 || kind==5) && (h>>18)%5u)continue;
             // The footing must really be there: a natural top block with two blocks of air over it.
             const int top=bed+c.ground;
             const Block &ground=w.getBlock(wx,wy,top,&z);

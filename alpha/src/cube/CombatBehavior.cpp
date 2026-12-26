@@ -2,6 +2,7 @@
 #include "cube/ArenaGames.h"
 #include "cube/DefaultBlocks.h"
 #include "cube/CombatBehavior.h"
+#include "cube/CrabStrike.h"
 #include "cube/SmokeCover.h"
 #include "BombBurst.h"
 #include "BroodEgg.h"
@@ -376,6 +377,12 @@ bool CombatBehavior::Update(Creature *creature, World *world, int elapsed, Serve
     Creature::EntityData &enemy = target->m_entityData;
     plasma::Vector<3, float> offset(enemy.position - entity.position);
     float range = entity.appearance.size[0] * 2.0f + enemy.appearance.size[0];
+    if (crab_strike::large(entity)) {
+        // This pursuit compares centre distances in 3D. Account for the
+        // different centre heights of two creatures on the same surface.
+        const float planar=crab_strike::approach(entity.appearance.size[0],enemy.appearance.size[0]);
+        range=std::hypot(planar,.5f*(entity.appearance.size[2]-enemy.appearance.size[2]));
+    }
     bool inSight = world->inRange(entity.position, enemy.position, true, 200.0f);
     if(entity.questZone[2]==reef::Tag+reef::Sovereign && updates) {
         m_tideRest=(std::max)(0,m_tideRest-elapsed);
@@ -418,7 +425,7 @@ bool CombatBehavior::Update(Creature *creature, World *world, int elapsed, Serve
         entity.acceleration={m_detourX*56.f,m_detourY*56.f,0.f};
         entity.binaryToggles.fastMovement=true;return true;
     }
-    if (creature->isAttackingFromRange() && inSight &&
+    if (!crab_strike::large(entity) && creature->isAttackingFromRange() && inSight &&
         ((entity.currentAbility != AbilityExplosion && entity.currentAbility != AbilityCyclone &&
           entity.currentAbility != AbilityLava) ||
          entity.timeSinceAbility >= creature->anticipationTime()))
@@ -928,7 +935,9 @@ bool CombatBehavior::Update(Creature *creature, World *world, int elapsed, Serve
         creature->m_pathGoal[2] -= Fixed(enemy.appearance.size[2] * 0.5f - 0.1f);
         creature->m_pathStart = entity.position;
         creature->m_pathStart[2] -= Fixed(entity.appearance.size[2] * 0.5f - 0.1f);
-        creature->m_pathRadius = entity.appearance.size[0] + enemy.appearance.size[0];
+        creature->m_pathRadius = crab_strike::large(entity)
+            ? crab_strike::approach(entity.appearance.size[0],enemy.appearance.size[0])*.9f
+            : entity.appearance.size[0] + enemy.appearance.size[0];
         world->beginPathSearch(creature);
     }
     if (!creature->m_pathNodes.empty() && creature->m_pathStart != creature->m_pathGoal) {

@@ -721,6 +721,40 @@ void launchFromRack(Creature &player) {
 }
 #include "SharedCampDream.inl"
 
+// One unacknowledged pitch per traveler. A world save and its outstanding
+// charge commit together. Pending charges survive disconnection or a packed tent.
+static bool readRoll(World &w,const Creature &player,camp_roll::Ledger &ledger) {
+    auto key=traveler::key("nova/travel-camp/roll/v1/",player.m_legacySeal.data());
+    BytesIO data;bool found=false;
+    return !key.empty() && w.m_database.readOptional(key,data,found) &&
+           (!found || (data.take(ledger) && data.atEnd() && ledger.valid()));
+}
+static bool writeRoll(World &w,const Creature &player,const camp_roll::Ledger &ledger) {
+    auto key=traveler::key("nova/travel-camp/roll/v1/",player.m_legacySeal.data());
+    return !key.empty() && ledger.valid() &&
+           w.m_database.write(key,reinterpret_cast<const char *>(&ledger),sizeof(ledger));
+}
+static ServerUpdates::ScarPassage &rollNotice(World &w,const Creature &player,ServerUpdates &out,
+                                             camp_roll::Number id,int result) {
+    tellCamper(w,out,player,result);
+    auto &e=out.scarPassages.back();
+    e.depth=id;
+    e.discoveries=traveler::stamp(player.m_legacySeal.data());
+    return e;
+}
+void replayCampRoll(World &w,const Creature &player,ServerUpdates &out) {
+    camp_roll::Ledger ledger;
+    if(readRoll(w,player,ledger) && ledger.pending)rollNotice(w,player,out,ledger.last,CampPitched);
+}
+void acknowledgeCampRoll(World &w,const Creature &player,const Interaction &a) {
+    if(player.m_entityData.hostilityType!=HostilityPlayer || caller(a)!=player.m_legacySeal ||
+       a.position[1]!=w.getSeed())return;
+    camp_roll::Ledger ledger;
+    if(readRoll(w,player,ledger) && ledger.pending && ledger.last==camp_roll::number(a)) {
+        ledger.pending=0;
+        writeRoll(w,player,ledger);
+    }
+}
 void campTick(World &w, Creature &player, int elapsed, ServerUpdates &out)
 {
     if(player.m_reedGestureMs>0)player.m_reedGestureMs=(std::max)(0,player.m_reedGestureMs-elapsed);
@@ -774,7 +808,24 @@ void campTick(World &w, Creature &player, int elapsed, ServerUpdates &out)
 void operateCamp(World &w, Creature &player, const Interaction &action, ServerUpdates &out, std::set<Zone *> &changed)
 {
     if (w.m_client || !w.m_database.isOpen() || player.m_entityData.hostilityType!=HostilityPlayer ||
-        player.m_entityData.hp<=0 || caller(action)==CampOwnerSeal{}) return;
+        caller(action)==CampOwnerSeal{}) return;
+    ServerUpdates::ScarPassage *pitch=nullptr;
+    if(action.type==CampPitch) {
+        const auto id=camp_roll::number(action);
+        camp_roll::Ledger ledger;
+        if(action.homeRevision!=camp_roll::Pitch || id<=0 || action.position[1]!=w.getSeed() ||
+           caller(action)!=player.m_legacySeal || !readRoll(w,player,ledger))return;
+        if(ledger.pending) {
+            rollNotice(w,player,out,ledger.last,CampPitched);
+            if(id==ledger.last)return;
+        }
+        // Every refusal releases only this request. The notice is in a list,
+        // so later notices cannot invalidate the pointer before the commit.
+        pitch=&rollNotice(w,player,out,id,CampDeclined);
+        if(!ledger.accepts(id) || !camp_roll::kit(action.item) ||
+           action.item!=player.m_entityData.equipment.special)return;
+    }
+    if(player.m_entityData.hp<=0)return;
     const auto &p=player.m_entityData.position;
     Zone *z=action.type==InteractionUseObject?w.zone(action.position[0],action.position[1]):w.zone(int(p[0])/256,int(p[1])/256);
     if (!z || z->m_travelCampBase<0) return;
@@ -784,7 +835,7 @@ void operateCamp(World &w, Creature &player, const Interaction &action, ServerUp
     Camp *camp=nullptr;
     for (auto &c:camps) if (c.owner==caller(action)) camp=&c;
     if (action.type==CampPitch || action.type==CampLesson) {
-        if ((action.type==CampPitch && !campTool(tool,CampKit)) ||
+        if ((action.type==CampPitch && !pitch) ||
             (action.type==CampLesson && lifeway::instrument(tool)==lifeway::NoInstrument)) return;
         if (!camp) {
             if (camps.size()>=4096) return;
@@ -822,7 +873,13 @@ void operateCamp(World &w, Creature &player, const Interaction &action, ServerUp
            Size(guide->m_entityData.position-player.m_entityData.position).squaredLength()<=18.f*18.f)
             gained|=GuidePennant;
         ++camp->revision;
-        if (saveTies(w,*z,camps,*camp,gained,false)) showCamp(w,*z,*camp,&out);
+        const camp_roll::Ledger pending{pitch->depth,1};
+        if (w.m_database.writeAtomically([&] {
+            return writeRoll(w,player,pending) && saveTies(w,*z,camps,*camp,gained,false);
+        })) {
+            pitch->reply=CampPitched;
+            showCamp(w,*z,*camp,&out);
+        }
         return;
     }
     if (action.type==CampPlay) {
@@ -893,7 +950,7 @@ void operateCamp(World &w, Creature &player, const Interaction &action, ServerUp
         return;
     }
     if (role!=Kettle && role!=PetMat && host!=camp) return;
-    // 2.2.39: the camp's comforts (made once, kept with the traveller's camp roll between pitches).
+    // 2.2.39: the camp's comforts (made once, kept by the traveller between pitches).
     Comforts comfort;
     const bool comfortRead=readComforts(w,host->owner,comfort);
     if(!comfortRead) comfort=Comforts();

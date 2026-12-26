@@ -63,8 +63,22 @@ struct Roll { bool known=false; int rank=-1,done=0,joined=-1,hallX=0,hallY=0; };
 Roll mine;
 std::vector<ServerUpdates::ScarPassage> journal,journalIncoming;
 bool journalKnown=false;
-struct Destination {int x,y;bool ready;std::wstring title;};
+struct Destination {int x,y,z;bool ready;std::wstring title;};
 std::vector<Destination> destinations;
+bool searching=false;
+unsigned long long searchUntil=0;
+int waypointZ(const ServerUpdates::ScarPassage &e) {
+    const int height=int((e.depth>>32)&0xffff);
+    return height?height-32768:-100000;
+}
+const wchar_t *wayLabel(guild::JournalWay way) {
+    switch(way) {
+    case guild::JournalWay::Entrance:return L"Tower entrance";
+    case guild::JournalWay::Down:return L"Stairs down";
+    case guild::JournalWay::Up:return L"Stairs up";
+    default:return L"";
+    }
+}
 long long townKey(int x,int y){return (static_cast<long long>(x)<<32)|static_cast<long long>(unsigned(y));}
 unsigned state(const ServerUpdates::ScarPassage &e){return unsigned((e.anchor>>32)&255);}
 int reward(const ServerUpdates::ScarPassage &e){return int(e.anchor&0xffffffff);}
@@ -287,21 +301,28 @@ void refreshMarkers(GameController &g) {
     {
         std::vector<plasma::Vector<4,int>> markers;
         destinations.clear();
+        bool search=false;
         auto add=[&](int x,int y,int z,bool ready,const std::wstring &title){
             markers.push_back({x,y,z,ready?1:0});
-            destinations.push_back({x,y,ready,title});
+            destinations.push_back({x,y,z,ready,title});
         };
         for(const auto &j:journal) {
             const int mx=int(j.deepest>>32),my=int(j.deepest&0xffffffff);
-            const long long zc=(j.depth>>32)&0xffff;
-            const int mz=zc?int(zc)-32768:-100000;
+            const auto way=guild::journalWay(j.depth);
+            if(way==guild::JournalWay::Search){search=true;continue;}
+            if(way==guild::JournalWay::Waiting)continue;
             const unsigned st=unsigned((j.anchor>>32)&255);
             bool ready=(st&guild::NoticeReady)!=0;
             // Patch 750: goods to be found in the wild have no sign while they are looked for. Once the pack
             // holds them, the sign stands where they are to be brought, green as for finished work.
             if(!ready && guild::noticeGathered(j)){if(carried(g,j)<lacking(j))continue;ready=true;}
-            if(mx>0 && my>0)add(mx,my,mz,ready,guild::noticeTitle(j));
+            if(mx<=0 || my<=0)continue;
+            auto title=guild::noticeTitle(j);
+            if(*wayLabel(way))title=std::wstring(wayLabel(way))+L" - "+title;
+            add(mx,my,waypointZ(j),ready,title);
         }
+        if(search && !searching)searchUntil=GetTickCount64()+5200;
+        searching=search;
         // 2.2.16: the leads the traveler is looking into, gold like work under way.
         for(const auto &lead:rumors::investigations())
             add(lead.x,lead.y,lead.z>0?lead.z:-100000,false,lead.title);

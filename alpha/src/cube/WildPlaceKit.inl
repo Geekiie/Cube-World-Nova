@@ -46,7 +46,7 @@ struct Theme {
     int flora;
     int variant = 0;     // which of a layout's forms this land builds (a tree or a mushroom, a ship or an airship)
 };
-struct Feature { int what, u, v, h, arg; Rgb c; };
+struct Feature { int what, u, v, h, arg; Rgb c; bool perch = false; };
 
 struct Grid {
     static constexpr int R = 58, W = 2 * R + 1, Lo = -34, Hi = 72, N = Hi - Lo + 1;

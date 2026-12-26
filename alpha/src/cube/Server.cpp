@@ -18,6 +18,7 @@
 #include "cube/Elixirs.h" // patch 748: a potion's buff is the host's to give
 #include "cube/PartyDowned.h"
 #include "cube/SmokeCover.h"
+#include "cube/Petrify.h"
 #include "cube/VigilCombat.h"
 #include "cube/VigilDelivery.h"
 #include "cube/BuffPacket.h"
@@ -631,7 +632,12 @@ void Server::start()
                             if(!owner || (buff.sourceId!=creatureId && buff.sourceId!=owner->m_petId &&
                                 buff.sourceId!=owner->m_companionId)) { world->leaveRegions();break; }
                         }
-                        if (buff.buff.type == smoke_cover::Cast) {
+                        if(buff.buff.type==petrify::Cast || buff.buff.type==petrify::Stone) {
+                            // Only the owning mage can request a cast. The server
+                            // alone may supply a stone hold or its duration.
+                            if(buff.buff.type==petrify::Cast && buff.sourceId==creatureId &&
+                               buff.buff.sourceId==creatureId)buffs.push_back(buff);
+                        } else if (buff.buff.type == smoke_cover::Cast) {
                         if (buff.sourceId == creatureId && buff.targetId == creatureId && buff.buff.sourceId == creatureId)
                             buffs.push_back(buff);
                     } else if (buff.buff.type != smoke_cover::Veil && buff.buff.type!=legacy::Signal && buff.buff.type!=fieldcraft::PoseSignal && buff.buff.type!=remedies::Status && buff.buff.type!=cooking::MealBuff && elixir::buffKind(buff.buff.type)<0 &&

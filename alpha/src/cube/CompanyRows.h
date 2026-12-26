@@ -8,7 +8,7 @@ inline std::vector<Entry> layout(World &world,Creature *self,int width,int heigh
     auto list=members(world,self);
     std::vector<Entry> result;
     if(!self || list.empty())return result;
-    const int first=world.creatureByID(self->m_companionId)?compass::petSeat(width).y+114:163;
+    const int first=world.creatureByID(self->m_companionId)?compass::petSeat(width).y+compass::PetBottom+43:163;
     height-=buff_tray::reserve;
     for(int i=0;i<int(list.size());++i) {
         auto *owner=list[i];

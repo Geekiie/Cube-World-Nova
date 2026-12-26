@@ -162,6 +162,11 @@ inline void drawCurrents(World &w,const plasma::Vector<3,Fixed> &eye,double ox,d
     auto vertex=[&](double wx,double wy,double wz,D3DCOLOR color) {
         vertices.push_back({plasma::Vector<3,float>(float(wx+ox),float(wy+oy),float(wz)),color});
     };
+    auto facet=[&](const shore::Point (&quad)[4],int top,double z,D3DCOLOR color) {
+        water_seam::drape(quad,top,floor<0,[&](int x,int y){return s.at(x,y).top==top;},
+            [&](int x,int y){return s.at(x,y).top;},
+            [&](shore::Point p,double dz){vertex(p.x,p.y,z+dz,color);});
+    };
     auto crests=[&](const std::vector<river_motion::Strip> &water,bool distant) {
         for(const auto &crest:water) {
             const float reach=float((std::max)(std::abs(crest.x-x),std::abs(crest.y-y)));
@@ -174,8 +179,7 @@ inline void drawCurrents(World &w,const plasma::Vector<3,Fixed> &eye,double ox,d
                     for(auto p:{a,b,c,a,c,d})vertex(p.x,p.y,p.z,color);
                 } else {
                     const shore::Point quad[4]={{a.x,a.y},{b.x,b.y},{c.x,c.y},{d.x,d.y}};
-                    shore::patch(quad,[&](int xx,int yy){return s.at(xx,yy).top==crest.top;},
-                        [&](auto aa,auto bb,auto cc){for(auto p:{aa,bb,cc})vertex(p.x,p.y,a.z,color);});
+                    facet(quad,crest.top,a.z,color);
                 }
             });
         }
@@ -187,10 +191,7 @@ inline void drawCurrents(World &w,const plasma::Vector<3,Fixed> &eye,double ox,d
             const int alpha=int((23.f+16.f*daylight)*fade);if(alpha<3)return;
             const D3DCOLOR color=D3DCOLOR_ARGB(alpha,155,205,210);
             const shore::Point face[4]={{a.x,a.y},{b.x,b.y},{c.x,c.y},{d.x,d.y}};
-            shore::patch(face,[&](int xx,int yy){const auto &v=s.at(xx,yy);return v.top==flow.top;},
-                [&](shore::Point aa,shore::Point bb,shore::Point cc){
-                    for(auto p:{aa,bb,cc})vertex(p.x,p.y,a.z,color);
-                });
+            facet(face,flow.top,a.z,color);
         });
     }
     // Patch 697 (the player: "This falling water looks really bad"): a fall was two thin white ticks

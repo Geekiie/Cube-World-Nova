@@ -100,14 +100,20 @@
 #include "cube/ServerUpdates.h"
 #include "cube/CreatureRarity.h"
 #include "cube/WildCamps.h"
+#include "CanopyWatch.h"
 #include <string.h>
 
 #include "cube/SpriteIds.h"
 
+#include "GroveForms.h"
+namespace cube::town_depths {void growAmber(World &,Zone &);}
 #include "MoonGoods.h"
 namespace cube {
 
 #include "MoonWorld.inl"
+#include "StarfallBrood.inl"
+#include "MoonCanopy.inl"
+#include "FrostAndFire.inl"
 
 Dungeon::Dungeon(int sizeX, int sizeY, int sizeZ)
     : m_rotation(0),
@@ -8128,8 +8134,10 @@ void World::generateZone(int x, int y)
                     // time, the country's own turf on top. Rock bluffs, town ground, town
                     // approaches and a road's own bank are left as they are.
                     int level=channelGround.laidLevel(bx,by);
-                    if(level>=river::ChannelGrid::Unlaid || level<1 || cap.blockType()==BlockRock)continue;
+                    if(level>=river::ChannelGrid::Unlaid || level<1)continue;
+                    if(cap.blockType()==BlockRock && glade::at(m_generationSeed,bx,by).mix<=0.f)continue;
                     level+=int(wollay::landHash(unsigned(m_generationSeed)^0x6c616964u,bx/3,by/3)%2u);
+                    level=river::bankLimit(old,level,dist);
                     if(old<=level+1)continue;
                     const int cell=bx-baseX+(by-baseY)*256;
                     if(!approachFloors.empty() && approachFloors[cell]>=0)continue;
@@ -10062,6 +10070,8 @@ void World::generateZone(int x, int y)
             s->creatureId=lateSpawnKey(x,y,int(i));
             fillAppearance(s->race,s->appearance,0);
             equip(s,true);
+            // Roll ordinary gear first, preserving the random stream for all later spawns.
+            if(s->m_behavior)wildcamps::armLookout(*s);
         }
     }
     // Patch 723: shoals of the sea and the great lakes (WollayFishing.cpp openWaterShoals), after every older spawn.
@@ -10079,11 +10089,13 @@ void World::generateZone(int x, int y)
         }
     }
     // Patch 723: the late fixed spawns, which a population refresh keeps (LateSpawns.h).
+    bool gladeCountry=false;
     if(m_livingGeography && shownWorld() && zone->cell.kind==Region::Cell::StructureNone &&
        !nearbyTown && !nearPilgrim && !wollay::crownCivicGround(baseX+128,baseY+128)) {
         auto moon=glade::at(m_generationSeed,baseX+128,baseY+128);
         if(moon && (record.kind==Region::Record::SceneryNone || record.influence(Fixed(baseX+128),Fixed(baseY+128))<.25f)) {
             const auto first=zone->m_spawns.size();
+            gladeCountry=true;
             glade::Grove land{*this,*zone,baseX+128,baseY+128,0,std::max(1,int(record.level)),moon,
                                glade::hash(moon.key,x,y),glade::place(moon)};
             land.make();
@@ -10099,12 +10111,22 @@ void World::generateZone(int x, int y)
             }
         }
     }
+    wollay::furnishGalleries(*this,*zone);
+    if(gladeCountry)glade::hollows::furnish(*this,*zone);
     if(zone->m_spawns.size()>lateFirst && lateFirst>=std::size_t((std::max)(0,zone->m_baseSpawnCount)))
         zone->m_lateSpawns.assign(zone->m_spawns.begin()+lateFirst,zone->m_spawns.end());
+    if(m_livingGeography && m_marketTerritories>=7 && shownWorld() &&
+       zone->cell.kind==Region::Cell::StructureNone && !nearbyTown && !nearPilgrim &&
+       !wollay::crownCivicGround(baseX+128,baseY+128) && zone->m_depthTownX<0 && zone->m_houses.empty()) {
+        garden::plant(*this,*zone,baseX,baseY,obstructsRoad);
+        frontier_flora::populate(*this,*zone,baseX,baseY,obstructsRoad);
+    }
     ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);
     // Patch 770: crumbs of the open country that the passes above left in the air go (LooseGround.inl).
     if (seatedGround ) loose_ground::sweep(*this,*zone);
     town_depths::furnishLandingFinds(*zone);
+    town_depths::growAmber(*this,*zone);
+    if(zone->m_pumpAxisY>=0)wollay::stockReservoir(*this,*zone);
     // The zone's saved changes.
     if (!m_client && !m_name.empty()) {
         std::stringstream key;

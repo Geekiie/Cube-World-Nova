@@ -52,6 +52,8 @@ float4 rimLight : register(c103);
 // floor under the sky term (sun, back light and ambient times the baked light): walls take .70 of it,
 // ceilings .44, so the faces stay apart. Zero everywhere else (NovaShadows.inl zero(), CubeShader::initialize).
 float4 roomFill : register(c104);
+float4 stoneOrigin : register(c105); // centre in draw space, transition coverage
+float4 stoneScale : register(c106);  // inverse height, erosion phase
 // 2.2.17b (RopeSway.inl): up to six rope bridges near the camera sway as they are drawn; their blocks
 // (and so the walk) stay put. ropeClock: x the sway's phase (radians, wrapping every 7 s), y 1 while
 // any span is set. Per span: A the first end (xyz, draw space, its walked deck block) and the second
@@ -122,6 +124,13 @@ struct Output {
 Output main(float4 position : POSITION, float4 color : COLOR0)
 {
     Output output;
+    // WaterSeam.h packs quarter-block offsets above the ordinary
+    // face and emitter ranges. Restore the face before lighting it.
+    if (position.w >= 16) {
+        float level = floor(position.w * .125);
+        position.z += (level - 5) * .25;
+        position.w -= level * 8;
+    }
     // The mesher marks interior luminous voxel faces as 8..13.
     // The six underlying face directions are shared by ordinary faces.
     bool emitter = position.w >= 8 && position.w <= 13;
@@ -191,13 +200,28 @@ Output main(float4 position : POSITION, float4 color : COLOR0)
     lighting += pointLight;
     float cap = 1.2 + lampResponse.y;
     lighting = min(max(lighting, 0), cap);
-    float3 litColor = darknessColor.rgb * (1 - lighting) + lighting * color.rgb * materialColor.rgb;
+    float3 surface = color.rgb * materialColor.rgb;
+    [branch] if (stoneOrigin.w > 0) {
+        // Mottled granite on the figure itself. Quantise the veins and
+        // mineral inclusions in body space so camera motion cannot move them.
+        float3 bodyPos = worldPosition - stoneOrigin.xyz;
+        float3 cell = floor(bodyPos * 7.0 + .5);
+        float grit = frac(dot(cell, float3(.463, .291, .677)));
+        float band = frac(dot(cell, float3(.048, -.025, .147)) + .14 * grit);
+        float vein = step(.89, band);
+        float fissure = step(band, .10 + stoneScale.y * .10);
+        float3 granite = float3(.54,.51,.46) + .16 * floor(grit * 4) / 3 +
+                         .13 * vein - (.15 + .23 * stoneScale.y) * fissure;
+        float height = saturate(bodyPos.z * stoneScale.x + .5 + .12 * (grit - .5));
+        float coverage = smoothstep(0, .21, 1.21 * stoneOrigin.w - height);
+        surface = lerp(surface, granite, coverage);
+    }
+    float3 litColor = darknessColor.rgb * (1 - lighting) + lighting * surface;
     litColor += lampResponse.x * min(max(pointLight, 0), 1.5);
     // 2.2.16: the shares the pixel shader takes back where the shadow maps say the light is blocked.
     // 2.2.17: each share is exactly what the colour loses without that light, after the lighting cap
     // (2.2.16 subtracted the uncapped term, so a capped wall by a fire went black in its shadow
     // instead of keeping the ambient and the other lamps).
-    float3 surface = color.rgb * materialColor.rgb;
     float3 ray = worldPosition - shadowPoint.xyz;
     float3 shadowed = 0;
     [branch] if (shadowPoint.w > 0) {

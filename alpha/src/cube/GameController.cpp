@@ -14,6 +14,7 @@
 #include "cube/ZoneSurvey.h"
 #include "cube/CaveFoliage.h"
 #include "cube/OpenWaterSurface.h"
+#include "cube/WaterSeam.h"
 #include "cube/MountTravel.h"
 #include "cube/ServerAddress.h"
 #include "cube/Hosting.h"
@@ -34,7 +35,7 @@
 #include "BombBurst.h"
 #include "cube/OreMining.h"
 #include "cube/NovaFxIds.h" // 2.2.16: which effects fall (the particle update)
-#include "MoonGoods.h"
+#include "MoonIdentity.h"
 #include "MoonFerry.h"
 namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void resetFalls();}}
 #include "cube/PlainSight.h" // patch 713: work sounds are heard only from a source in sight
@@ -154,6 +155,7 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/ImpactFeel.h"
 #include "cube/FieldSound.h"
 #include "cube/MerchantBrowse.h"
+#include "CrossingStock.h"
 #include "cube/NightService.h"
 #include "cube/CrownShop.h"
 #include "cube/SmithTempers.h"
@@ -189,6 +191,7 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/widgets/VoxelWidget.h"
 #include "BenchWorn.h"
 #include "cube/Chunk.h"
+#include "StreamMesh.inl"
 #include "cube/FloorSkyLine.h"   // 2.2.12: floor skies' mesh cut (updateChunk)
 #include "cube/MenuStage.h"      // 2.2.222g: the stone circle on the menu lookout
 #include "cube/MeshWindow.h"     // 2.2.222g: the columns and corner sums of the chunk being meshed
@@ -212,6 +215,7 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/Creature.h"
 #include "cube/Network.h"
 #include "cube/TownDepths.h"
+#include "cube/DepthEncounter.h"
 #include "cube/KeeperView.h"
 #include "cube/MineCorner.h"
 #include "cube/BasinCraft.h"
@@ -311,6 +315,7 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 
 namespace cube {
 #include "BossEncounter.inl"
+namespace wollay { bool eraseGrave(GameController &,float,float); } // WollayMapDisplay.cpp
 void flushSurveyWrites(WorldMap &); // 2.2.15 (WorldMap.cpp): survey tile writes held back by loadZone
 // GameController's tuning values (anonymous: this file's own). Distances are in blocks, angles in
 // degrees, times in milliseconds, rates per millisecond (for blend and blendFactor, cube/Noise.h).
@@ -491,9 +496,6 @@ enum {
 enum {
     GliderAcceleration = 10
 }; // along the course
-enum {
-    AimHoldTime = 200
-}; // after an attack the player keeps facing the aim this long
 enum {
     RetreatSpeed = 20
 }; // horizontal, plus RetreatSkillSpeed times the skill's bonus
@@ -1717,6 +1719,8 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
     m_chunkThread = StartThread([this]() {
         static std::uint64_t lastSave;
         unsigned streetTurn=0;
+        int previousEye=0;
+        std::uint64_t eyeChanged=0;
         std::vector<NearbyChunk> slots;
         plasma::Vector<2,int> sortedOrigin;
         bool sorted=false;
@@ -1796,6 +1800,8 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                 }
                 // Sealed deep floors join a chunk's mesh only while the camera is below its ground.
                 const int eye = Chunk::eyeZ().load(std::memory_order_relaxed);
+                const auto eyeTime=session_clock::milliseconds();
+                if(eye!=previousEye){ previousEye=eye; eyeChanged=eyeTime; }
                 // 2.2.12: a floor sky's town lands remesh when its cut starts or stops (FloorSkyLine.h).
                 const uint64_t skyHide = Chunk::skyHide().load(std::memory_order_relaxed);
                 int waiting = 0, evicted = 0, unmeshable = 0, nearestWaiting = 0;
@@ -1815,7 +1821,10 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                         if (slot->chunk->position != plasma::Vector<2, int>(-1, -1))
                             slot->chunk->reset();
                     } else {
-                        const bool depthStale = slot->chunk->position == slot->zone && slot->chunk->depthSplit &&
+                        // On stairs, rebuild the near band first. Coalesce repeated
+                        // height changes at the far edge while retaining its front.
+                        const bool depthStale = (slot->distance<=49 || eyeTime-eyeChanged>=180) &&
+                                                slot->chunk->position == slot->zone && slot->chunk->depthSplit &&
                                                 (slot->chunk->wantsDeep(eye) != slot->chunk->meshedDeep ||
                                                  slot->chunk->bandStale(eye));
                         const bool skyStale = slot->chunk->position == slot->zone &&
@@ -2675,6 +2684,23 @@ GameController::GameController(IDirect3DDevice9 *device, CubeShader *shader, pla
                           m_staticLifeBarSmall, m_neutralLifeBarSmall});
     m_engine->initializeWidgets();
     m_engine->root()->initializeWidgets();
+    // gui.plx places the drops above the riding bar's original pivot.
+    // Anchor their actual bounding box once, with all five visible, so
+    // the row stays put when individual drops disappear and return.
+    if(m_ridingBar) {
+        for(auto *drop:m_ridingBar->m_children)drop->setVisible(true);
+        plasma::Vector<2,float> lo{},hi{};
+        plasma::Matrix<float> identity;identity.identity();
+        if(m_ridingBar->getBounds(lo,hi,identity) && hi[1]>lo[1] && hi[0]>lo[0]) {
+            auto *t=m_ridingBar->transformation();
+            const float scale=std::min({1.f,112.f/(hi[0]-lo[0]),float(compass::WaterHeight)/(hi[1]-lo[1])});
+            t->m_pivot=lo;
+            t->m_deformation.value().identity();
+            t->m_deformation.value().scale(scale,scale,1.f);
+            t->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
+        }
+        m_ridingBar->setVisible(false);
+    }
     delete database;
 }
 
@@ -2783,6 +2809,7 @@ GameController::~GameController()
     m_zoneGenerationRunning = false;
     JoinThread(m_zoneGenerationThread);
 
+    terrain_screen::retired().drain(true);
     delete[] m_chunks;
     delete m_roadGoddess;
     for (auto *lamp:m_regionLamps) delete lamp;
@@ -5408,7 +5435,14 @@ void GameController::handleButtonUp(int button)
         const auto at = m_engine->getPointer();
         const bool click = pin.rightDown && std::fabs(at[0] - pin.pressX) < 6.f && std::fabs(at[1] - pin.pressY) < 6.f;
         pin.rightDown = false;
-        if (m_mapOpen && click && GetTickCount64() - pin.seenMs < 400) {
+        // The underground chart has its own renderer and no pin-wheel timestamp.
+        // Match the drawn grave before trying the ground or manual pins below it.
+        const bool pinFrame=GetTickCount64()-pin.seenMs<400;
+        if (m_mapOpen && click && !(pin.wheel && pinFrame) && wollay::eraseGrave(*this,at[0],at[1])) {
+            pin.wheel=false;
+            playSound(SoundDrop,m_player->m_entityData.position,1.f,.8f);
+            saveCharacter(m_selectedCharacter,m_player);
+        } else if (m_mapOpen && click && pinFrame) {
             if (pin.wheel) pin.wheel = false;
             else if (pin.hoverPin || pin.hoverValid) {
                 pin.wheel = true; pin.wheelX = at[0]; pin.wheelY = at[1];
@@ -7291,18 +7325,21 @@ int receiveAll(SOCKET socket, char *buffer, int length, int flags)
 
 void Chunk::reset()
 {
+    std::list<ChunkBuffer *> stale;
+    std::list<Plant> stalePlants;
     EnterCriticalSection(&lock);
     retireFront=true;
+    needsRemesh=false;
+    remeshTime=0;
     position = plasma::Vector<2, int>(-1, -1);
-    for (std::list<ChunkBuffer *>::iterator it = newChunkBuffers.begin(); it != newChunkBuffers.end(); ++it)
-        delete *it;
-    newChunkBuffers.clear();
-    newPlants.clear();
+    stale.swap(newChunkBuffers);
+    stalePlants.swap(newPlants);
     vertexCount = 0;
     depthSplit = false;
     meshedDeep = true;
     skyKey = 0;
     LeaveCriticalSection(&lock);
+    for(auto *b:stale)delete b;
 }
 
 float roundHundredth(float value)
@@ -7943,6 +7980,14 @@ bool wildlife(const Creature &c)
     const int tag = c.m_entityData.questZone[2];
     const int race=c.m_entityData.race;
     if(tag==guild::RavenPerched && race==RaceCrow)return false;
+    if(const int k=glade::kind(tag);k>=0)return k<glade::Pella || k>glade::Sailor;
+    // A neutral animal has no villager dialogue. Keep tagged couriers,
+    // rescue targets, shopkeepers and other authored jobs on their own paths.
+    if(!tag && c.m_entityData.hostilityType==HostilityFriendlyNpc && c.m_entityData.classType<ClassItemVendor &&
+       (isPet(race) || race==RaceBullterrier || race==RaceMonkey || race==RaceRockling ||
+        (race>=RaceHornet && race<=RaceFrog) || (race>=RaceSpitter && race<=RacePenguin) ||
+        (race>=RaceBarkBeetle && race<=RaceSeaCrab) || (race>=RaceSapphireFish && race<=RaceSeahorse) ||
+        (race>=RaceShark && race<=RaceBlowfish)))return true;
     // Deposits, pottery and harvestable plants use the native creature representation.
     if (race>=RaceBush && race<=RaceVase) return true;
     // Patch 723 (the player, of the sky garden's Cloud Parrot answering "My chicken is adorable!": "Why is this
@@ -8388,6 +8433,7 @@ void GameController::openInteraction()
     }
     if (shopping::canServe(*m_player, *creature)) {
         legacy::stockCounter(*creature,m_world.m_day,m_player);
+        wollay::crossings::finishLots(creature->m_inventory,creature->m_entityData.questZone[2],creature->m_entityData.level);
         night_service::stockIfBare(*creature); // 2.2.17: a stall cook's or road trader's own goods
         wollay::stockPortCounter(*creature,m_world.m_day);
         const int mine=mine_counter::theme(creature->m_entityData.questZone[2]);
@@ -9334,8 +9380,9 @@ void GameController::update(int elapsed)
             }
             const auto &role=m_player->m_entityData;
             const int icon=schools::iconKey(role.classType,role.specialization,m_barAbilities[i]);
-            if (m_abilityIcons[icon]) {
-                int texture = m_abilityIcons[icon]->id();
+            const int bookIcon=i>=AbilityBarKey1 ? skill_view::assignedIcon(*this,m_barAbilities[i]) : -1;
+            if (bookIcon>=0 || m_abilityIcons[icon]) {
+                int texture = bookIcon>=0 ? bookIcon : m_abilityIcons[icon]->id();
                 smoothMeshShape(m_abilityButtons[i]->getShape())->m_texture = texture;
                 float saturation = m_player->canUseSkill(m_barAbilities[i]) ? 1.0f : 0.0f;
                 smoothMeshShape(m_abilityButtons[i]->getShape())->m_textureSaturation = saturation;
@@ -9375,8 +9422,7 @@ void GameController::update(int elapsed)
             for (std::map<long long, float>::iterator aggro = creature->m_aggro.begin();
                  aggro != creature->m_aggro.end(); aggro++) {
                 if (aggro->first == m_player->m_id) {
-                    if (creature->isBoss() ||
-                        (creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagTinted)))
+                    if (depth_encounter::bossScore(*creature))
                         bossFight = true;
                     inCombat = true;
                 }
@@ -10626,6 +10672,8 @@ void GameController::update(int elapsed)
                     [&](const BulletPacket &p){return boomerang::same(p,it->ownerId,it->unused34);}))continue;
             owner->m_boomerangSequence=owner->m_boomerangFlight=it->unused34;
             m_world.m_projectiles.push_back(*it);
+        } else if (it->ownerId != m_player->m_id && spellcraft::kindOf(*it)==combo::SpellArcane) {
+            spellcraft::receiveMissile(m_world.m_projectiles,*it);
         } else if (it->ownerId != m_player->m_id || (m_world.m_client && journey::thrownSpear(*it)))
             m_world.m_projectiles.push_back(*it);
     }
@@ -11348,6 +11396,23 @@ void GameController::update(int elapsed)
             m_player->m_entityData.velocity={0,0,0}; m_player->m_entityData.acceleration={0,0,0};
         }
         if(wollay::campNotice(e.reply)) {
+            if(e.reply==wollay::CampPitched || e.reply==wollay::CampDeclined) {
+                if(e.discoveries!=traveler::stamp(m_player->m_legacySeal.data()))continue;
+                const auto owner=traveler::key("nova/camp-orders/v1/",m_player->m_legacySeal.data());
+                const bool pitched=e.reply==wollay::CampPitched;
+                const auto save=[&](const std::string &key,BytesIO &marker) {
+                    return persistCharacter(m_selectedCharacter,m_player,false,key,&marker);
+                };
+                if(wollay::camp_roll::settle(m_charactersDatabase,owner,e.worldSeed,e.depth,pitched,
+                   m_player->m_entityData.equipment.special,m_player->m_inventory,save) && pitched) {
+                    m_inventoryWidget->updateRows();
+                    m_inventoryWidget->updateScrollButton();
+                    Interaction ack;ack.type=InteractionTalk;ack.homeRevision=wollay::camp_roll::Paid;
+                    wollay::camp_roll::stamp(ack,e.depth,e.worldSeed);
+                    if(wollay::signHomeAction(*this,ack))m_player->m_interactions.push_back(ack);
+                }
+                continue;
+            }
             if(e.reply==wollay::CampSupper) {
                 // 2.2.39: a supper shared from the kettle comforts a fireside rest like one's own.
                 if(campfire::rest().since) {
@@ -11568,16 +11633,19 @@ void GameController::update(int elapsed)
         text << (int)companion->m_entityData.hp << L"/" << (int)companion->maxHP();
         m_companionLifeBar->setText(L"text", text.str(), true);
         plasma::Transformation *transformation = m_companionLifeBar->transformation();
-        transformation->m_translation = plasma::Vector<2, float>(float(pet.x+40),float(pet.y-17)) - transformation->m_pivot.value();
+        transformation->m_translation = plasma::Vector<2, float>(float(pet.x+40),float(pet.y+compass::PetLife)) - transformation->m_pivot.value();
         m_companionLifeBar->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         m_companionLifeBar->setText(L"info", widenString(std::string(companion->m_entityData.name)), true);
         text.str(L"");
         const auto form=wollay::companionForm(m_world,*companion);
         text << L"LVL " << companion->m_entityData.level << L" ";
         // 2.2.39: a settled trail pet shows its variant (Cinder Wolf); a bonded slime its form.
+        const int companionTag=companion->m_entityData.questZone[2];
+        const auto species=glade::kind(companionTag)>=0 ? glade::visibleName(companionTag) :
+            m_world.speciesName(companion->m_entityData.race);
         if (form!=wollay::SlimeForm::Young) {
-            text << wollay::bondedName(form,wollay::slimeRace(companion->m_entityData.race),m_world.speciesName(companion->m_entityData.race));
-        } else text << m_world.speciesName(companion->m_entityData.race);
+            text << wollay::bondedName(form,wollay::slimeRace(companion->m_entityData.race),species);
+        } else text << species;
         m_companionLifeBar->setText(L"class", text.str(), true);
         m_companionLifeBarFill->transformation()->m_deformation.value().identity();
         m_companionLifeBarFill->transformation()->m_deformation.value().scale(
@@ -11587,7 +11655,7 @@ void GameController::update(int elapsed)
         text << companion->m_entityData.xp << L"/" << companion->maxExperience();
         m_companionExperienceBar->setText(L"text", text.str(), true);
         transformation = m_companionExperienceBar->transformation();
-        transformation->m_translation = plasma::Vector<2, float>(float(pet.x+40),float(pet.y+23)) - transformation->m_pivot.value();
+        transformation->m_translation = plasma::Vector<2, float>(float(pet.x+40),float(pet.y+compass::PetXP)) - transformation->m_pivot.value();
         m_companionExperienceBar->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         m_companionExperienceBarFill->transformation()->m_deformation.value().identity();
         float fill = (float)companion->m_entityData.xp / (float)companion->maxExperience() > 1.0f
@@ -11596,7 +11664,7 @@ void GameController::update(int elapsed)
         m_companionExperienceBarFill->transformation()->m_deformation.value().scale(fill, 1.0f, 1.0f);
         m_companionExperienceBarFill->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         transformation = m_ridingBar->transformation();
-        transformation->m_translation = plasma::Vector<2, float>(float(pet.x+40),float(pet.y+60)) - transformation->m_pivot.value();
+        transformation->m_translation = plasma::Vector<2, float>(float(pet.x+40),float(pet.y+compass::WaterTop)) - transformation->m_pivot.value();
         m_ridingBar->transformation()->attributesChanged(plasma::ATTRIBUTES_CHANGED_ALL);
         int segments = std::min((int)(m_player->m_ridingStamina * 5.0f + 0.9999f), 5);
         for (std::list<plasma::Node *>::iterator it = m_ridingBar->m_children.begin();
@@ -12723,6 +12791,11 @@ void GameController::update(int elapsed)
         if ((it->sound == SoundCraft || it->sound == SoundDropItem || it->sound == SoundMenuDropItem || it->sound == SoundLever ||
              it->sound == SoundDrop) && !plain_sight::heard(*this, plasma::Vector<3, Fixed>(it->position), 24.f))
             continue;
+        // This cue is issued only on an accepted, first crank, even with
+        // sound muted. A late join or a restored pump never replays it.
+        if(it->sound==wollay::FoundryPumpStroke && m_player &&
+           plasma::Vector<3,float>(m_player->m_entityData.position-plasma::Vector<3,Fixed>(it->position)).squaredLength()<22.f*22.f)
+            speakNearby(m_player->m_id,L"The water is dropping! A passage is opening across from the wheel.",true);
         playSound(it->sound, plasma::Vector<3, Fixed>(it->position), it->volume, it->pitch);
         if ((it->sound == SoundExplosion || it->sound == SoundPunch282) &&
             (!m_player || !m_world.ceilingBetween(m_player->sightPosition(), plasma::Vector<3, Fixed>(it->position))))
@@ -12736,11 +12809,17 @@ void GameController::update(int elapsed)
     // invalidations on single-player and replicated pilgrim council updates.
     // A floor change queues its chunk set under the zone lock. Release
     // that lock before taking any chunk lock or waiting for its publisher.
-    if(m_world.m_vigil) {
-        m_world.enterZones();
+    // Leave the entire invalidation set queued when the zone worker is
+    // relighting a border. Block packets still mark edits immediately.
+    static thread_local int deferredZoneReads=0;
+    const bool ready=m_world.tryEnterZones();
+    if(ready || ++deferredZoneReads>=12) {
+        // Bound the delay even if a continuously busy worker never idles.
+        if(!ready)m_world.enterZones();
         dirtyChunks.swap(m_world.m_journey.renderChunks);
         m_world.leaveZones();
-    } else dirtyChunks.swap(m_world.m_journey.renderChunks);
+        deferredZoneReads=0;
+    }
     for (const auto &block:updates.blocks) {
         if(block.day==town_depths::shutter::CollisionOnly)continue;
         const int x=block.position[0]/BlocksPerChunk,y=block.position[1]/BlocksPerChunk;
@@ -13063,7 +13142,11 @@ void GameController::update(int elapsed)
             if (campLesson) lifeway::lesson(*this,*partner); // 2.2.39: the keeper's regional song joins the repertoire
             Interaction action;
             action.type=static_cast<InteractionType>(campLesson?wollay::CampLesson:campPipe?wollay::CampPlay:wollay::CampPitch);
-            if (wollay::signHomeAction(*this,action)) m_player->m_interactions.push_back(action);
+            if (wollay::signHomeAction(*this,action)) {
+                if(!campKit || wollay::camp_roll::begin(m_charactersDatabase,
+                   traveler::key("nova/camp-orders/v1/",action.homeOwner),m_world.getSeed(),campTool,action))
+                    m_player->m_interactions.push_back(action);
+            }
         }
     }
     if (campInput) {
@@ -13495,7 +13578,7 @@ void GameController::update(int elapsed)
             // Patch 737: a guest room nobody has let to this traveller says so, with no key to press.
             if(inn_rental::lockedRoom(*this,*object))m_crosshair->setText(L"Locked");
             else if(tag==wollay::FoundryPump && object->active==StaticObjectActive)
-                m_crosshair->setText(object->transitionTime<2530?L"Draining the inspection bay":L"Inspection bay drained");
+                m_crosshair->setText(object->transitionTime<2530?L"Draining the pit...":L"The grate across the pit is open");
             else if(offered || tag==wollay::FoundryPump)m_crosshair->setText(controls::interactionPrompt("interact",objectVerb(*object).c_str()));
         } else if (!cursorShown && player.hp > 0 && m_hoveredGroundItem[0] >= 0) {
             auto *drop = m_world.item(m_hoveredGroundItem);
@@ -14217,11 +14300,13 @@ void GameController::update(int elapsed)
                 m_player->m_entityData.setToggles((1 << CreatureToggleFastMovement), !slowWalk);
             if (!walkHeld) {
                 unsigned char ability = m_player->m_entityData.currentAbility;
-                if (ability != AbilityPresentItem && ability != AbilitySit && ability != AbilityRidePet &&
+                // The last attack ID stays on the drawn weapon for combo selection.
+                // Release the walk and backpedal limits when its recovery ends.
+                if (ability != AbilityNone && ability != AbilityPresentItem && ability != AbilitySit && ability != AbilityRidePet &&
                     ability != AbilitySailBoat && ability != AbilityTeleportToCity && ability != AbilityOfferPetFood &&
                     ability != AbilityHealingStream && ability != AbilitySleep && ability != AbilityDrink &&
                     ability != AbilityEat && ability != AbilitySneak && ability != AbilitySwirlStrike) {
-                    if (m_player->m_entityData.timeSinceAbility < m_player->attackDuration() + AimHoldTime ||
+                    if (m_player->m_entityData.timeSinceAbility < m_player->attackDuration() ||
                         m_player->m_entityData.currentAbility == AbilityChargedShot ||
                         m_player->m_entityData.currentAbility == AbilitySalvo ||
                         m_player->m_entityData.currentAbility == AbilityChargeBoomerang ||
@@ -14936,7 +15021,10 @@ void GameController::update(int elapsed)
             m_world.m_livingGeography && m_world.m_marketTerritories>=7;
         const auto fauna=ecology::role(tag);
         std::wstring given;
-        if(boss || (subject.name[0] && ((m_world.m_vigil && vigil::marked(tag)) || reef::kind(tag)>=0 || person || depthBeast || fauna==ecology::Fawn ||
+        if(glade::kind(tag)>=0 && subject.hostilityType!=HostilityPlayer &&
+           !(subject.hostilityType==HostilityPet && subject.name[0]))
+            given=glade::visibleName(tag);
+        else if(boss || (subject.name[0] && ((m_world.m_vigil && vigil::marked(tag)) || reef::kind(tag)>=0 || person || depthBeast || fauna==ecology::Fawn ||
            ecology::roostSpirit(fauna) || subject.hostilityType==HostilityPet)))
             given=boss_hud::name(m_world,*it->creature,boss);
             if ((tag & ~0xff) == town_depths::SummonMark && !std::strncmp(subject.name, "Puffball Roller", 15))
@@ -15806,6 +15894,11 @@ void GameController::updateChunk(int x, int y)
         return;
     Chunk *chunk = &m_chunks[(y % m_viewDistance) * m_viewDistance + x % m_viewDistance];
 
+    // A change made while scanning columns or building visibility panels
+    // must stay dirty. Snapshot the stamp before taking any zone locks.
+    EnterCriticalSection(&chunk->lock);
+    const int startStamp=chunk->remeshTime;
+    LeaveCriticalSection(&chunk->lock);
     // Solid and water geometry retain their own emission order. The two
     // ranges share one upload and use the same quad index template.
     std::vector<std::vector<Vertex>> solidVertices,waterVertices;
@@ -15840,8 +15933,10 @@ void GameController::updateChunk(int x, int y)
         return true;
     };
     // A chunk at a zone's border relights 16 columns around it, a chunk that needs a remesh 4.
-    if (chunk->needsRemesh || x0 % BlocksPerZone == 0 || y0 % BlocksPerZone == 0 ||
-        x0 % BlocksPerZone == BlocksPerZone - BlocksPerChunk || y0 % BlocksPerZone == BlocksPerZone - BlocksPerChunk) {
+    // A change of eye height or cutaway alone cannot alter block lighting.
+    const bool initial=chunk->position!=plasma::Vector<2,int>(x,y) || !chunk->vertexCount;
+    if (chunk->needsRemesh || (initial && (x0 % BlocksPerZone == 0 || y0 % BlocksPerZone == 0 ||
+        x0 % BlocksPerZone == BlocksPerZone - BlocksPerChunk || y0 % BlocksPerZone == BlocksPerZone - BlocksPerChunk))) {
         int margin = chunk->needsRemesh ? 4 : 16;
         m_world.computeLight(x0 - margin, y0 - margin, x0 + BlocksPerChunk + margin, y0 + BlocksPerChunk + margin, 0,
                              0);
@@ -15889,7 +15984,9 @@ void GameController::updateChunk(int x, int y)
     const bool meshDeep = !depthSplit || (wasDeep ? eye < depthTop + 6 : eye < depthTop - 2);
     // A block left out: sealed (interior) and below the cut while the camera is above ground.
     // 2.2.6: below ground, deep interiors outside the eye's band (other stacked floors) are left out too.
-    const bool banded = meshDeep && depthSplit && eye < depthTop - 2;
+    // In the hysteresis strip at a stair lip we still need just one band.
+    // Only the pre-camera sentinel requests a completely unbounded mesh.
+    const bool banded = meshDeep && depthSplit && eye > -(1<<29);
     auto sealedDeep = [&](const Block &block, int z) {
         return z < deepCut && (block.type & (1 << BlockFlagInterior)) &&
                (!meshDeep || (banded && (z < eye - Chunk::DeepBand || z > eye + Chunk::DeepUp)));
@@ -16063,7 +16160,7 @@ void GameController::updateChunk(int x, int y)
             const size_t end=fresh?offsets[column+1]:cells.size();
             for(size_t n=fresh?offsets[column]:0;n<end;++n) {
                 const int z=cells[n].z;
-                const unsigned mask=cells[n].mask;
+                unsigned mask=cells[n].mask;
                 if(z<minZ || z>maxZ) {
                     // A newly exposed face needs different bounds. Retry on
                     // the next worker pass and leave the current mesh up.
@@ -16097,7 +16194,14 @@ void GameController::updateChunk(int x, int y)
                 // Water is tinted blue by its blue (from 0.1, 0.2, 1 to 0.3, 0.4, 1, RGBA), and its faces go to
                 // the water pass.
                 auto &faces = type==BlockWater ? waterVertices[slice] : solidVertices[slice];
+                water_seam::Surface surface;
                 if (type == BlockWater) {
+                    if ((mask&32u) && !block.isInterior()) {
+                        surface=water_seam::sample(bx,by,z+1,[&](int wx,int wy) {
+                            return open_water::surface(window.field(m_world,wx,wy))+1;
+                        });
+                        mask=surface.faces(mask);
+                    }
                     color = plasma::Vector<4, float>(0.1f, 0.2f, 1.0f, 1.0f) * (1.0f - color[2]) +
                             plasma::Vector<4, float>(0.3f, 0.4f, 1.0f, 1.0f) * color[2];
                 }
@@ -16208,6 +16312,13 @@ void GameController::updateChunk(int x, int y)
                                                      Normal(0, 0, 1),
                                                      shade(bx, by + 1, z + 1, color, Normal(0, 0, 1), false,cavernBounce)));
                 }
+                if(!surface.level()) {
+                    for(size_t i=faceStart;i<faces.size();++i) {
+                        auto &v=faces[i];
+                        v.normal=surface.tag(v.normal,v.position[0]-localX,v.position[1]-localY,
+                                             v.position[2]==z+1-sliceBase);
+                    }
+                }
                 if(type==13 && block.isInterior() && m_world.m_livingGeography && m_world.m_marketTerritories>=7) {
                     // Keep the emitter's own pigment through AO and encode its lit face
                     // in the unused high part of the normal byte. Mesh layout stays identical.
@@ -16296,8 +16407,9 @@ void GameController::updateChunk(int x, int y)
     int baseZ = minZ;
     for (int i = 0; i < slices; i++) {
         if (!solidVertices[i].empty() || !waterVertices[i].empty()) {
-            ChunkBuffer *buffer = new ChunkBuffer;
+            auto *buffer = new terrain_screen::Mesh;
             buffer->stage(solidVertices[i], waterVertices[i], baseZ);
+            buffer->index();
             built.push_back(buffer);
             vertexCount += buffer->vertexCount;
         }
@@ -16310,7 +16422,7 @@ void GameController::updateChunk(int x, int y)
     // The worker can lend out the zone lock mid-scan. An old mesh must
     // never clear a newer floor invalidation on its way to the renderer.
     // Keeping the old front and dirty flag also preserves grouped upload.
-    if(watchesCourt && courtStamp!=vigil::orchardRevision()) {
+    if(chunk->remeshTime!=startStamp || (watchesCourt && courtStamp!=vigil::orchardRevision())) {
         LeaveCriticalSection(&chunk->lock);
         for(ChunkBuffer *buffer:built)delete buffer;
         return;
@@ -16432,10 +16544,6 @@ void GameController::updateFormulas()
         if (item->level > m_player->m_entityData.level) continue;
         if (m_world.findFormula(*item, formula)) {
             if (formula.result.level > m_player->m_entityData.level) continue;
-            if (wollay::poultice(*item)) {
-                materials.push_back(formula);
-                continue;
-            }
             switch (item->category) {
             case ItemCategoryWeapon:
                 weapons.push_back(formula);
@@ -16720,6 +16828,9 @@ void GameController::updateWorldList()
 
 void GameController::useItem(ItemStack *stack)
 {
+    if(!stack || stack->quantity<=0 || !m_player || m_player->m_entityData.hp<=0)return;
+    if(stack->item.category==ItemCategoryConsumable &&
+       (m_player->m_entityData.currentAbility==AbilityDrink || m_player->m_entityData.currentAbility==AbilityEat))return;
     if(vigil::goods::personal(stack->item)) {
         if(m_world.m_vigil&&stack->quantity>0)vigil::useSupply(*this,stack->item);
         return;
@@ -16740,12 +16851,7 @@ void GameController::useItem(ItemStack *stack)
             m_player->m_entityData.timeSinceAbility = 0;
             m_player->m_entityData.rollTime = 0;
         }
-        --stack->quantity;
-        if (stack->quantity <= 0) {
-            stack->item.id = 0;
-            stack->item.category = ItemCategoryNone;
-            stack->quantity = 0;
-        }
+        stack->removeOne();
     }
 }
 
@@ -16838,7 +16944,12 @@ void GameController::writeItemInfo(
         else if (item->id==wollay::ReedPipe) lore=L"A cut reed with five worn finger holes. Miners play a note before trusting an unfamiliar stair.";
         else if (item->id==lifeway::LuteItem) lore=L"A round-backed lute with gut strings. Plays best where there are people to hear it.";
         else if (item->id==lifeway::DrumItem) lore=L"A goatskin hand drum, tight as a held breath. Keeps time for a whole square.";
-        else if (item->id==wollay::CampKit) lore=L"A bedroll, a tarp and a flint, tied up with cord.";
+        else if (item->id==wollay::CampKit) {
+            const auto key=controls::label(controls::binding("tool"));
+            hookLore=L"Equip and press "+std::wstring(key.begin(),key.end())+
+                     L" on open ground. Each camp uses one roll. Packing up keeps your supplies and upgrades.";
+            lore=hookLore.c_str();
+        }
         else if (item->id==journey::Hook) {
             const auto key=controls::label(controls::binding("tool"));
             const auto jump=controls::label(controls::binding("jump"));
@@ -16865,7 +16976,9 @@ void GameController::writeItemInfo(
         petBond=wollay::bondLore(*item);
         if (!petBond.empty()) lore=petBond.c_str();
     }
-    if (wollay::blossomTea(*item))
+    if (wollay::poultice(*item))
+        lore = L"A single-use dressing of crushed nettles. Heals wounds and helps you recover while resting.";
+    else if (wollay::blossomTea(*item))
         lore = L"Pale tea steeped from orchard blossom, sweet and calming.";
     else if (wollay::campTea(*item)) {
         static const wchar_t *const teas[] = {L"A bitter, earthy tea of woodland ginseng.",

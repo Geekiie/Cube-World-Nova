@@ -114,6 +114,7 @@
 #include "cube/TownRumors.h" // 2.2.15
 #include "cube/ShoreSense.h"
 #include "cube/MerchantBrowse.h"
+#include "CrossingStock.h"
 #include "cube/NightService.h"
 #include "cube/IdleWatch.h" // 2.2.18
 #include "cube/RestSeat.h"
@@ -166,6 +167,7 @@
 #include "cube/FoeCries.h"
 #include "cube/PackCall.h"
 #include "cube/TalentRelay.h"
+#include "cube/CrabStrike.h"
 #include "cube/FoeSpeed.h"     // 2.2.18b: each enemy's own pace
 #include "cube/FleePace.h"     // patch 714: what runs away runs slower than a traveler walks
 #include "cube/TravelWays.h"   // 2.2.40: river boats, portage, wagon rides, hidden ways
@@ -174,6 +176,64 @@
 
 namespace cube {
 #include "SmokeCover.inl"
+namespace petrify {
+static void send(Creature &foe,const Creature::Buff &effect,ServerUpdates &out) {
+    BuffPacket p{};
+    p.sourceId=p.targetId=foe.m_id;
+    p.buff=effect;
+    out.buffs.push_back(p);
+}
+
+void impact(World &w,Creature &caster,Creature &foe,int rank,int hop,ServerUpdates &out) {
+    if(foe.m_entityData.hostilityType!=HostilityEnemy)return;
+    if(w.m_client) {
+        // Report every landed link, including a lethal one. Only the host
+        // can validate a fallen enemy as a point along this cast.
+        BuffPacket p{};
+        p.sourceId=p.buff.sourceId=caster.m_id;
+        p.targetId=foe.m_id;
+        p.buff.type=Cast;
+        p.buff.visualId=static_cast<unsigned short>(hop);
+        p.buff.timeRemaining=rank;
+        out.buffs.push_back(p);
+        return;
+    }
+    if(foe.m_entityData.hp<=0.f)return;
+    const auto b=effect<Creature::Buff>(caster.m_id,rank,foe.isBoss() || foe.m_foe.markedBoss);
+    foe.setBuff(b);
+    if(b.visualId){foe.clearPath();stop(foe);}
+    send(foe,b,out);
+}
+
+// A local host takes guests' requests from out, a dedicated server from
+// incoming. Never forward the raw request to a client or put it on a foe.
+static void receive(World &w,ServerUpdates &packets,ServerUpdates &out) {
+    for(auto i=packets.buffs.begin();i!=packets.buffs.end();) {
+        if(i->buff.type!=Cast){++i;continue;}
+        const auto msg=*i;
+        i=packets.buffs.erase(i);
+        auto *caster=w.creatureByID(msg.sourceId);
+        auto *foe=w.creatureByID(msg.targetId);
+        const int hop=msg.buff.visualId,rank=msg.buff.timeRemaining;
+        if(!caster || caster->m_id!=msg.buff.sourceId || caster->m_downState ||
+           caster->m_entityData.hostilityType!=HostilityPlayer || caster->m_entityData.hp<=0.f ||
+           caster->m_entityData.classType!=ClassMage || caster->m_entityData.specialization!=skill_tree::SpecEarth ||
+           rank<0 || rank>2 || hop>rank)continue;
+        const auto now=unsigned(w.getClock());
+        const bool alive=foe && foe->m_entityData.hp>0.f;
+        auto at=caster->sightPosition();
+        if(alive) {
+            if(foe->m_entityData.hostilityType!=HostilityEnemy || !skill_tree::foeOf(w,*caster,foe))continue;
+            at=foe->sightPosition();
+        } else if(!caster->m_petrifyTrail || !caster->m_petrifyTrail->recent(msg.targetId,now,at))continue;
+        auto &gate=caster->m_skillCooldowns[skill_tree::tid(skill_tree::TkPetrify)];
+        auto line=[&](const auto &a,const auto &b,float reach){return w.inRange(a,b,true,reach);};
+        if(!path(caster->m_petrifyTrail).advance(msg.targetId,now,hop,rank,gate,
+                                               caster->sightPosition(),at,line))continue;
+        if(alive)impact(w,*caster,*foe,rank,hop,out);
+    }
+}
+} // namespace petrify
 plasma::Vector<2,float> World::riverCurrent(const plasma::Vector<3,Fixed> &position) {
     const int wx=int(position[0]),wy=int(position[1]);
     auto *waterZone=zone(wx/256,wy/256);
@@ -1318,6 +1378,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             legends::restoreMoonwake(*this,*creature,*outgoing);
             heights::restoreChoir(*this,*creature,*outgoing); // patch 726
             companion_bite::remind(*this,*creature,*outgoing);
+            wollay::replayCampRoll(*this,*creature,*outgoing);
         }
         // A mission resident dies when nobody fights it and its mission (the zone square's record) is
         // completed.
@@ -1527,6 +1588,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
     // this frame's hits, or a dedicated server's received ones, are resolved and taken out.
     if (!m_client) {
         smoke_cover::step(*this, milliseconds, *outgoing, incoming);
+        petrify::receive(*this,*outgoing,*outgoing);
+        if(incoming && incoming!=outgoing)petrify::receive(*this,*incoming,*outgoing);
         ore_mining::take(*this, outgoing->hits, *outgoing);
         if (incoming) ore_mining::take(*this, incoming->hits, *outgoing);
         // Patch 754: and the blows on cracked walls (CrackedWalls.h).
@@ -2467,6 +2530,21 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         Creature *creature = it->second;
         if (!creature)
             continue;
+        // Age stone even on a sleeping floor. Its snapshots are sent with
+        // the actual time left, so a late guest sees only the remaining hold.
+        if(!creature->m_buffs.empty()) {
+            for(auto it=creature->m_buffs.begin();it!=creature->m_buffs.end();++it) {
+                if(it->type!=petrify::Stone)continue;
+                const int prior=it->timeRemaining;
+                it->timeRemaining-=milliseconds;
+                if(it->timeRemaining<=0 || creature->m_entityData.hp<=0.f ||
+                   creature->m_entityData.hostilityType!=HostilityEnemy)creature->m_buffs.erase(it);
+                else if(!m_client && prior/600!=it->timeRemaining/600)petrify::send(*creature,*it,*outgoing);
+                break;
+            }
+        }
+        const bool stoneHeld=petrify::remaining(*creature)>0;
+        if(stoneHeld)petrify::stop(*creature);
         // Keep the same creature, health and encounter when the party descends.
         // A surface traveler in co-op immediately keeps that side of the fight active.
         const auto &layerBody = creature->m_entityData;
@@ -2577,7 +2655,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             (archiveSector==bellcasting::Sector &&
             wollay::bellCourtStep(*this,*creature,milliseconds,*outgoing,changedZones)) ||
             (archiveSector==-ash::Rooms && wollay::witnessStep(*this,*creature,milliseconds,*outgoing));
-        if(!(committedToCourt && archiveSector==-ash::Rooms))
+        if(!stoneHeld && !(committedToCourt && archiveSector==-ash::Rooms))
             fieldcraft::encounter(*this,*creature,milliseconds,*outgoing,changedZones);
         mycology::step(*this,*creature,milliseconds,*outgoing,changedZones);
         glade::step(*this,*creature,milliseconds,*outgoing,changedZones);
@@ -2644,6 +2722,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                         legends::restoreMoonwake(*this,*creature,*outgoing);
                         heights::restoreChoir(*this,*creature,*outgoing); // patch 726
                         companion_bite::remind(*this,*creature,*outgoing);
+                        wollay::replayCampRoll(*this,*creature,*outgoing);
                     }
                 }
             }
@@ -2686,6 +2765,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             }
             if(interaction.type==InteractionTalk && interaction.homeRevision==raids::ReadWord) {
                 if(!m_client)raids::receive(*this,*creature,interaction);
+                continue;
+            }
+            if(interaction.type==InteractionTalk && interaction.homeRevision==wollay::camp_roll::Paid) {
+                if(!m_client)wollay::acknowledgeCampRoll(*this,*creature,interaction);
                 continue;
             }
             if(interaction.type==InteractionTalk && interaction.homeRevision==companion_bite::Received) {
@@ -2797,6 +2880,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                     if(seller && night_service::serve(*this,*seller,*creature,*outgoing))break;
                     if(seller && wollay::knockPortCounter(*this,*creature,*seller,*outgoing))break;
                     if (seller && shopping::canServe(*creature, *seller) && !seller->m_opponentId) {
+                        wollay::crossings::finishLots(seller->m_inventory,seller->m_entityData.questZone[2],seller->m_entityData.level);
                         seller->m_shopServiceMs = 1600;
                         crownshop::view(*this,*creature,*seller,*outgoing);
                     }
@@ -3493,7 +3577,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             const unsigned frequency=gallery_attention::interval(separate || idleFar,creature->m_id);
             if(galleryReport.path && separate && creature->m_behaviorTime>=32 && creature->m_behaviorTime<frequency)
                 ++galleryReport.deferred;
-            if (!committedToCourt && creature->m_entityData.stunTime <= 0 && creature->m_behaviorTime >=frequency) {
+            if (!stoneHeld && !committedToCourt && creature->m_entityData.stunTime <= 0 && creature->m_behaviorTime >=frequency) {
                 if(!m_client && !creature->m_streetDuty && self.hostilityType==HostilityFriendlyNpc &&
                    street_watch::civicFamily(self.questZone[2]))
                     creature->m_streetDuty=street_watch::classify(self.classType);
@@ -3535,7 +3619,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (!m_client) {
             Creature::EntityData &entity = creature->m_entityData;
             entity.setToggles((1 << CreatureToggleDodge), false);
-            if (!creature->m_path.empty() && entity.stunTime <= 0 && creature->m_shopServiceMs==0 && creature->m_talkHoldMs<=0) {
+            if (!stoneHeld && !creature->m_path.empty() && entity.stunTime <= 0 && creature->m_shopServiceMs==0 && creature->m_talkHoldMs<=0) {
                 entity.setToggles((1 << CreatureToggleFaceAim), false);
                 if (followPath(creature, milliseconds)) {
                     finishPathSearch(creature);
@@ -3603,10 +3687,11 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 recovery = 0.0f;
         }
 
-        updateCombatArt(creature, milliseconds, outgoing, &changedZones);
+        if(stoneHeld)petrify::stop(*creature);
+        else updateCombatArt(creature, milliseconds, outgoing, &changedZones);
         // 2.2.18: an enemy's wind-up is shown (glint, ground mark, charge glow, flash), its strikes and stun
         // windows run (FoeTelegraph.inl).
-        if (!m_client && m_livingGeography && outgoing && creature->m_entityData.hostilityType == HostilityEnemy)
+        if (!stoneHeld && !m_client && m_livingGeography && outgoing && creature->m_entityData.hostilityType == HostilityEnemy)
             tell::native(*this, *creature, milliseconds, outgoing);
         // The ability in progress.
         switch (creature->m_entityData.currentAbility) {
@@ -4033,7 +4118,12 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             if (0.0f > mana)
                 mana = 0.0f;
             bool powered = power > 0.0f || creature->m_entityData.currentAbility == AbilitySwirlStrike;
-            if (!(time > windowStart && time <= windowEnd))
+            const bool crabJab=crab_strike::large(creature->m_entityData) &&
+                crab_strike::jab(creature->m_entityData.currentAbility);
+            // Catch a short claw window even if the next server tick would
+            // skip over it. The normal hit and dodge ledgers remain in charge.
+            if (!(time > windowStart && time <= windowEnd) &&
+                !(crabJab && time<=windowStart && time+milliseconds>windowEnd))
                 break;
 
             // The strike: where it lands and how far it reaches.
@@ -4109,9 +4199,17 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 center = position;
                 reach *= 3.0f;
             }
-            // A big creature's strike smashes the destructible blocks in its reach.
+            crab_strike::Claw claw{};
+            if (crabJab) {
+                claw=crab_strike::contact(creature->m_entityData,strikeAbility);
+                const auto forward=turning.transformDirection(plasma::Vector<3,float>(0.f,1.f,0.f));
+                center=position+plasma::Vector<3,Fixed>(Fixed(claw.dx(forward[0],forward[1])),
+                    Fixed(claw.dy(forward[0],forward[1])),Fixed(claw.z));
+                reach=claw.radius;
+            }
+            // A pinch closes on the target, leaving intervening cover intact.
             strikeAbility = creature->m_entityData.currentAbility;
-            if (!m_client && width > 4.0f && strikeAbility != AbilityExplosion && strikeAbility != AbilityQuake &&
+            if (!crabJab && !m_client && width > 4.0f && strikeAbility != AbilityExplosion && strikeAbility != AbilityQuake &&
                 strikeAbility != AbilityStomp) {
                 bool smashed = false;
                 int radius = (int)reach;
@@ -4206,7 +4304,10 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
                 float height = fabsf((float)(center[2] - targetPosition[2]));
                 if (!(targetSize[2] * 0.5f + creature->m_entityData.appearance.size[2] + reach > height))
                     continue;
-                if (!inRange(origin, targetPosition, true, 200.0f)) {
+                if (crabJab) {
+                    // A high ray from the shell could clear a wall at claw height.
+                    if (!crab_strike::clear(*this,claw,origin,targetPosition,targetSize[2],200.f))continue;
+                } else if (!inRange(origin, targetPosition, true, 200.0f)) {
                     // Patch 753: a tall body's middle is far over the head of a striker standing against it (six
                     // blocks up on a keeper twelve tall), and a ledge or a low roof between cut the blow off. The
                     // blow lands with a clear line to the body at the striker's own height instead.
@@ -5328,6 +5429,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         for (std::list<Creature::Buff>::iterator it2 = creature->m_buffs.begin(); it2 != creature->m_buffs.end();
              it2++) {
             Creature::Buff &buff = *it2;
+            if(buff.type==petrify::Stone)continue; // already advanced before layer culling
             buff.timeRemaining -= milliseconds;
             if (buff.timeRemaining <= 0) {
                 if (buff.type == smoke_cover::Veil) creature->m_stealth = 0.f;
@@ -5628,6 +5730,13 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         }
 
         NOVA_SPAN_END(CreatureAct);
+        if(stoneHeld) {
+            // Keep poison, cooldowns and aggro ticking above, but no steering,
+            // gravity, attack travel or collision pushes until the stone breaks.
+            petrify::stop(*creature);
+            creature->m_hitFlash*=std::exp(-.0075f*milliseconds);
+            continue;
+        }
         NOVA_SPAN(CreatureMove);
         // Movement: this step's share of the acceleration, none while stunned, no rising under
         // CreatureFlagPartlyAboveWater unless climbing.
@@ -5701,13 +5810,16 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         if (creature->m_entityData.hostilityType == HostilityEnemy && foe_speed::applies())
             speed = foe_speed::walk(*creature, speed);
         const auto &sail=creature->m_entityData;
+        // A mage can keep a weapon drawn for ten seconds after the cast.
+        // Reduce pace through the cast itself, including its recovery, on both peers.
         if(sail.classType==ClassMage && sail.hostilityType==HostilityPlayer &&
            (sail.currentAbility==AbilityFireSwirl || sail.currentAbility==AbilityWaterSwirl ||
             sail.currentAbility==AbilityFireVortex || sail.currentAbility==AbilityWaterVortex ||
             sail.currentAbility==AbilityFireball || sail.currentAbility==AbilityWaterSplash ||
             sail.currentAbility==AbilityFireSalvo || sail.currentAbility==AbilityWaterSalvo ||
             sail.currentAbility==AbilityWandFirebolt || sail.currentAbility==AbilityWandWaterDrop ||
-            sail.currentAbility==AbilityBraceletFirebolt || sail.currentAbility==AbilityBraceletWaterDrop)) speed*=.80f;
+            sail.currentAbility==AbilityBraceletFirebolt || sail.currentAbility==AbilityBraceletWaterDrop) &&
+           sail.timeSinceAbility<creature->attackDuration()) speed*=.80f;
         // 2.2.39 (charge attacks): a traveler gathering a grounded weapon art's charge walks at half pace (the
         // synced windup cue, so every client moves the charger alike).
         if(sail.hostilityType==HostilityPlayer && creature->m_journey.pose==journey::Windup && creature->m_journey.poseMs>0 &&
@@ -6087,6 +6199,8 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
             charge = creature->m_entityData.mp;
         if (creature->m_entityData.slowedTime != 0)
             speed *= 0.5f;
+        else if(!creature->m_buffs.empty())
+            speed*=petrify::pace(*creature);
         if (creature->m_entityData.sprintTime != 0)
             speed *= 1.5f;
         // Moving against the aim is up to half as fast.

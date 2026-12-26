@@ -189,8 +189,8 @@ void paint(GameController &g,const Strip &bar,bool focus) {
     const auto &jobs=guild_board::destinations;
     std::vector<Pin> pins;
     pins.reserve(members.size()+jobs.size());
-    auto add=[&](Kind kind,float x,float y,int index) {
-        const float distance=std::hypot(x,y);
+    auto add=[&](Kind kind,float x,float y,int index,float height=0.f) {
+        const float distance=std::hypot(std::hypot(x,y),height);
         if(distance<.5f || !std::isfinite(distance))return;
         pins.push_back({kind,wrap(bearing(x,y)-facing),distance,index});
     };
@@ -203,13 +203,21 @@ void paint(GameController &g,const Strip &bar,bool focus) {
     }
     for(size_t i=0;i<jobs.size();++i) {
         const auto &d=jobs[i];
-        add(d.ready?Kind::Ready:Kind::Quest,float(Fixed(d.x)-here[0]),float(Fixed(d.y)-here[1]),int(i));
+        const float height=d.z < -30000?0.f:float(Fixed(d.z)-here[2]);
+        add(d.ready?Kind::Ready:Kind::Quest,float(Fixed(d.x)-here[0]),float(Fixed(d.y)-here[1]),int(i),height);
     }
     arrange(pins,bar.reach,21.f);
     bar.frame(facing);
     for(const auto &p:pins)bar.mark(p);
     if(!focus)return;
     int line=0;
+    if(guild_board::searching) {
+        const auto now=GetTickCount64();
+        if(now<guild_board::searchUntil) {
+            const float fade=(std::min)(1.f,float(guild_board::searchUntil-now)/700.f);
+            bar.caption(L"Search this floor for the scouts",0,68.f+15*line++,10,skin::alpha(amber,fade));
+        }
+    }
     for(const auto &p:pins) {
         if(std::abs(p.angle)>5.f)continue;
         std::wstring title;

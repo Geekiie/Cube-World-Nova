@@ -35,6 +35,7 @@
 #include "cube/SkillTreeFx.h"
 #include "plasma/Vector.h"
 #include <algorithm>
+#include <list>
 #include <cmath>
 
 namespace cube {
@@ -75,6 +76,29 @@ inline long long destination(const BulletPacket &p) {
     return static_cast<long long>(static_cast<unsigned long long>(unsigned(p.unused34)) |
            (static_cast<unsigned long long>(unsigned(p.unused38)&0x0fffffffu)<<32) |
            (static_cast<unsigned long long>((unsigned(p.unused30)>>8)&15u)<<60));
+}
+
+// An orbiting Arcane missile has its own caster as the destination.
+// Arcane bypasses ordinary projectile slow effects, so its spare slow
+// word can pair that orbit with its release without changing the wire.
+constexpr int OrbitMs=4000;
+inline bool orbiting(const BulletPacket &p) {
+    return kindOf(p)==combo::SpellArcane && p.slowedTime>0 && destination(p)==p.ownerId;
+}
+inline float orbitFade(const BulletPacket &p) {
+    return orbiting(p)?std::clamp((float(OrbitMs)-float(p.currentTime))/320.f,0.f,1.f):1.f;
+}
+inline void receiveMissile(std::list<BulletPacket> &shots,const BulletPacket &p) {
+    if(p.slowedTime>0) {
+        for(auto &shot:shots) {
+            if(shot.ownerId!=p.ownerId || shot.slowedTime!=p.slowedTime || kindOf(shot)!=combo::SpellArcane)continue;
+            // Only the caster chooses a target. Replace the waiting visual
+            // in-place, ignoring duplicate or delayed copies of the orbit.
+            if(orbiting(shot) && !orbiting(p))shot=p;
+            return;
+        }
+    }
+    shots.push_back(p);
 }
 
 // speed (blocks/s; 0 stays put), the hit box (sizeInBlocks) and drawn size, the burst's reach in

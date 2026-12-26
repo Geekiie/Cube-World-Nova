@@ -63,6 +63,9 @@ bool claimCache(World &,const Zone &,const Point &position);
 bool mimicLair(World &,const Zone &,int floor,int kind,Point &foot,float &yaw);
 bool lostPartyPoint(World &,int townX,int townY,int floor,int branch,int actor,Point &foot);
 bool departurePoint(World &,int townX,int townY,int floor,int stage,int member,Point &);
+// A stair the traveler is on, or the way back to the preceding floor.
+// Returns -1 for up, 1 for down, 0 if the onward gate or job is next.
+int journalStair(World &,const Point &from,int floor,int goal,Point &);
 int floorCount(World &,int townX,int townY);
 int floorTheme(World &,int townX,int townY,int floor);
 // Patch 712: the floor's own look (deep_floors::themes; -1: an older plain floor), so a notice can call the floor by

@@ -7,6 +7,9 @@
 // (revision-7 zones only, after every older draw of the zone).
 #include "cube/WildCamps.h"
 #include "cube/CombatBehavior.h"
+#include "cube/CombatMoves.h"
+#include "cube/SmokeCover.h"
+#include "CanopyWatch.h"
 #include "cube/LookAtPlayerBehavior.h"
 #include "cube/RandomWalkBehavior.h"
 #include "cube/WollayDifficulty.h"
@@ -585,18 +588,24 @@ struct Camp {
         int lo, hi;
         if (!fits(x - 1, y - 1, x + 1, y + 1, lo, hi) || hi - lo > 3) return false;
         claimBox(x - 1, y - 1, x + 1, y + 1);
-        const int deck = hi + 6;
+        const int deck = hi + 6, front = toward(x, y);
         for (int dy = -1; dy <= 1; ++dy)
             for (int dx = -1; dx <= 1; ++dx) {
                 const int X = x + dx, Y = y + dy;
                 const bool corner = dx != 0 && dy != 0;
-                if (corner) for (int h = ground(X, Y) + 1; h <= deck + 3; ++h) put(X, Y, h, mat(post, X, Y, h, 4));
+                if (corner) for (int h = ground(X, Y) + 1; h < deck; ++h) put(X, Y, h, mat(post, X, Y, h, 4));
                 else for (int h = ground(X, Y) + 1; h < deck; ++h) cut(X, Y, h);
                 put(X, Y, deck, mat(plank, X, Y, deck, 5));
-                if (!corner && (dx != 0 || dy != 0) && !(dx == 0 && dy == -1)) put(X, Y, deck + 1, mat(post, X, Y, deck + 1, 4));
+                // The two rear posts carry the roof. Keep the firing side open:
+                // an arrow from a goblin's chest must clear the deck on a downhill shot.
+                const bool back = dx * DX[front] + dy * DY[front] < 0;
+                for (int h = deck + 1; h <= deck + 3; ++h) {
+                    if (back && (corner || h == deck + 1)) put(X, Y, h, mat(post, X, Y, h, 4));
+                    else cut(X, Y, h);
+                }
                 put(X, Y, deck + 4, mat(roof, X, Y, deck + 4, 6));
             }
-        towerX = x; towerY = y; towerZ = deck;
+        towerX = x + DX[front]; towerY = y + DY[front]; towerZ = deck;
         return true;
     }
     bool totem(int x, int y, int tall, const Tone &wood, const Tone &paint, const Tone &skull)
@@ -758,6 +767,15 @@ public:
         auto &e = c->m_entityData;
         if (!started) { started = true; yaw = e.rotation[2]; }
         if (role == Captive) return captive(*c, *w, ms, *out);
+        if (role == Lookout) {
+            if (w->m_client) return true;
+            const Vec drift(e.position - e.origin);
+            // Knockback, destroyed flooring and gravity still work. A dislodged
+            // defender fights on foot instead of trying to path up a tree.
+            if (drift[2] < -.5f || drift[0]*drift[0] + drift[1]*drift[1] > 4.f)
+                return fight.Update(c, w, ms, out);
+            return defend(*c, *w, ms, *out);
+        }
         tick -= ms;
         bool hot = false;
         if (tick <= 0) { tick = 450; hot = watch(*c, *w, *out); }
@@ -770,10 +788,84 @@ public:
         if (e.currentAbility == AbilitySit) e.currentAbility = AbilityNone;
         if (fight.Update(c, w, ms, out)) return true;
         if (look.Update(c, w, ms, out)) return true;
-        if (role == Lookout) { c->clearPath(); e.acceleration = {0, 0, 0}; return true; }
         return walk.Update(c, w, ms, out);
     }
+    bool lookout() const { return role == Lookout; }
 private:
+    // The regular Ranger AI strafes and rolls. Keep the bow, attack clock and
+    // host projectile code, but choose a clear downhill shot from a fixed post.
+    bool defend(Creature &c, World &w, int ms, ServerUpdates &out)
+    {
+        auto &e = c.m_entityData;
+        c.clearPath();
+        e.acceleration = {0, 0, 0};
+        e.binaryToggles.fastMovement = false;
+        reload -= ms;
+        tick -= ms;
+        if (e.stunTime > 0 || e.rollTime > 0 || tick > 0) return true;
+        if (e.currentAbility != AbilityNone) {
+            if (e.timeSinceAbility < c.attackDuration()) return true;
+            e.currentAbility = AbilityNone;
+        }
+        tick = 240;
+        Creature *target = nullptr;
+        float best = -1.f;
+        constexpr float reach = 34.f;
+        for (auto a = c.m_aggro.begin(); a != c.m_aggro.end();) {
+            const Creature *p = w.creatureByID(a->first);
+            if (!p || p->m_entityData.hp <= 0 ||
+                Vec(p->m_entityData.position - e.position).squaredLength() > reach * reach)
+                a = c.m_aggro.erase(a);
+            else ++a;
+        }
+        for (const auto &entry : w.m_creatures) {
+            Creature *p = entry.second;
+            if (!p || p->m_entityData.hp <= 0 || p->m_combatAboveTravelers) continue;
+            const auto &other = p->m_entityData;
+            const bool traveler = other.hostilityType == HostilityPlayer;
+            if (!traveler && other.hostilityType != HostilityPet) continue;
+            const float d2 = Vec(other.position - e.position).squaredLength();
+            if (d2 < .01f || d2 > reach * reach || smoke_cover::hidden(*p)) continue;
+            const auto a = c.m_aggro.find(p->m_id);
+            const float threat = a == c.m_aggro.end() ? 0.f : a->second;
+            if (!traveler && threat <= 0.f) continue;
+            float notice = reach * combat_moves::detection(c, *p);
+            if (p->m_stealth > 0.f) notice *= (std::max)(.1f, 1.f - p->m_stealth);
+            if (d2 > notice * notice) continue;
+            const float score = threat + 1.f - d2 / (reach * reach);
+            if (score > best && w.inRange(e.position, other.position, true, reach)) {
+                target = p;
+                best = score;
+            }
+        }
+        if (actor(e.questZone[2])) alert(c, w, out, target);
+        e.binaryToggles.faceAim = target != nullptr;
+        if (!target) {
+            c.m_opponentId = 0;
+            c.m_aggro.clear();
+            return true;
+        }
+        if (!c.m_opponentId) reload = 420 + int(static_cast<unsigned>(c.m_id) % 3u) * 240;
+        c.m_opponentId = target->m_id;
+        float &weight = c.m_aggro[target->m_id];
+        if (weight <= 0.f) {
+            weight = .5f;
+            AggroPacket packet;
+            packet.creatureId = c.m_id; packet.targetId = target->m_id; packet.aggro = weight;
+            out.aggro.push_back(packet);
+        }
+        Vec aim(target->m_entityData.position - e.position);
+        // Arrow speed 100, gravity 7.5. Commit to the line as the bow comes up.
+        aim[2] += .000375f * aim.squaredLength();
+        e.attackRotation = aim;
+        if (reload <= 0 && (e.flags & (1 << CreatureFlagOnGround))) {
+            e.charge = 0.f;
+            e.currentAbility = AbilityShoot;
+            e.timeSinceAbility = 0;
+            reload = 1460 + int(static_cast<unsigned>(c.m_id) % 5u) * 90;
+        }
+        return true;
+    }
     // Spreads a fight through the camp and notices a traveler walking in. Returns whether
     // this one is fighting.
     bool watch(Creature &c, World &w, ServerUpdates &out)
@@ -790,7 +882,7 @@ private:
             }
         }
         if (!foe) {
-            const float reach = role == Lookout ? 24.f : role == Sitter ? 7.f : 10.f;
+            const float reach = role == Sitter ? 7.f : 10.f;
             for (const auto &entry : w.m_creatures) {
                 Creature *p = entry.second;
                 if (!p || p->m_entityData.hostilityType != HostilityPlayer || p->m_entityData.hp <= 0) continue;
@@ -801,9 +893,14 @@ private:
                 break;
             }
         }
+        return alert(c, w, out, foe);
+    }
+    bool alert(Creature &c, World &w, ServerUpdates &out, Creature *foe)
+    {
+        auto &e = c.m_entityData;
         const int t = e.questZone[2];
         if (!foe) {
-            calm += 450;
+            calm += role == Lookout ? 240 : 450;
             if (calm > 20000 && stateOf(t) == Alert) e.questZone[2] = restate(t, Calm);
             return false;
         }
@@ -924,7 +1021,7 @@ private:
     CombatBehavior fight;
     LookAtPlayerBehavior look;
     RandomWalkBehavior walk;
-    int role, tick = 0, calm = 0, walked = 0;
+    int role, tick = 0, calm = 0, walked = 0, reload = 0;
     float yaw = 0.f;
     bool started = false;
 };
@@ -1272,6 +1369,26 @@ void lay(Camp &c)
 } // namespace
 
 // ---- Public ----
+void canopyLookout(Spawn &s)
+{
+    s.m_behavior = new CampWay(Lookout);
+}
+
+void armLookout(Spawn &s)
+{
+    const auto *way = dynamic_cast<const CampWay *>(s.m_behavior);
+    if (!way || !way->lookout()) return;
+    s.classType = ClassRanger;
+    s.appearance.appearanceFlags &= ~(1 << AppearanceFlagTinted);
+    s.equipment.weaponLeft = Item();
+    auto &bow = s.equipment.weaponRight;
+    bow.category = ItemCategoryWeapon;
+    bow.id = WeaponBow;
+    bow.material = ItemMaterialWood;
+    bow.level = s.level;
+    s.specialSkills.clear();
+}
+
 const wchar_t *placeName(int faction) { return faction >= 0 && faction < FactionCount ? factions[faction].place : L"a camp"; }
 
 const wchar_t *line(int t)
@@ -1415,6 +1532,7 @@ void dress(World &w, Spawn &s)
     auto &a = s.appearance;
     a.appearanceFlags &= ~(1 << AppearanceFlagTinted);
     const int role = roleOf(t);
+    if (role == Lookout) armLookout(s);
     if (role != Chief) return;
     const Folk &F = factions[factionOf(t) % FactionCount];
     const float f = F.chiefScale;

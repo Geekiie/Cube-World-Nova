@@ -165,19 +165,6 @@ static bool repairNote(World &w,const std::string &key,RepairNote &note) {
     return note.day>=0 && disputant(note.role) && std::memchr(note.name,0,sizeof(note.name));
 }
 bool same(WardPoint a, WardPoint b) { return a.u == b.u && a.v == b.v; }
-// The scout's morning post at the public entrance. Older towns: just inside the west gate.
-// Revision 7 gates face the town's roads and need not include the west, so the post is at
-// the far end of the straight west street out of the square, which every town has.
-WardPoint scoutPost(const TownPlan &p)
-{
-    if(!organic::active(p)) return {-p.extent+10,3};
-    const auto &n=organic::net(p);
-    int u=-30;
-    if(n.arm[0]>=0)
-        for(const auto &q:n.ways[size_t(n.arm[0])].pts) if(magnitude(q.v)<=3 && q.u<u) u=q.u;
-    return {u+4,3};
-}
-
 WardPoint local(const TownPlan &p, const Point &pos)
 {
     // The ward point as built (revision 7 lays the north row in a seeded order).
@@ -185,6 +172,25 @@ WardPoint local(const TownPlan &p, const Point &pos)
 }
 // The lane column (v=28) in front of a ward point, wherever its building stands.
 int laneU(const TownPlan &p,WardPoint at) { return wardPlan(p,at).u; }
+
+// The two rumour givers visit the public fronts of the shops, never the
+// stair or the counter itself. Project the shuffled buildings onto the flat
+// edges of the lane, leaving its centre for carts and the other residents.
+WardPoint visitorStop(const TownPlan &p,WardRole role,int time,bool sheltered)
+{
+    const bool scout=role==Scout;
+    if(sheltered || time<6*Hour || time>=18*Hour) return scout?wardSeatA:wardSeatB;
+    const WardPoint south[]={wardSquare,wardOven,wardMarket,{96,14}};
+    const WardPoint north[]={wardHome,wardInnDoor,wardForge,{98,39}};
+    int stops[4];
+    for(int i=0;i<4;++i) stops[i]=laneU(p,scout?south[i]:north[i]);
+    std::sort(stops,stops+4);
+    // Out and back in street order. Stagger departures so a visitor
+    // stopping to ask for a job can usually find someone at rest.
+    const int period=scout?Hour/5:Hour/4;
+    const int phase=((time+(scout?0:Hour/12))/period+int((p.key>>(scout?6:13))%6u))%6;
+    return {stops[phase<=3?phase:6-phase],scout?26:31};
+}
 
 Point place(const TownPlan &p, int base, WardPoint dest)
 {
@@ -375,7 +381,7 @@ private:
     WardRole role;
     int interval=0, workBeat=0, stockLook=-1;
     int decisionDay=-1, decision=-1, repairDay=-1, retryRepair=0;
-    int remembranceWatch=-1,lastAssayTap=-1;
+    int remembranceWatch=-1;
     bool lament=false,lastStand=false;
     bool carrying=false;
     int cargoWait=0,lastFreightMark=-1;
@@ -393,7 +399,6 @@ private:
     int lookClock=0;float lookYaw=0.f; // 2.2.11: a watcher's look about (Update)
     bool mineCrew(Creature &,World &,ServerUpdates &);
 
-    WardPoint lampDesk() const { return p.turn?WardPoint{-14,7}:WardPoint{7,-14}; }
     void route(Creature &c,WardPoint target);
     bool approach(Creature &c,World &w,ServerUpdates *out,WardPoint target);
 };
@@ -421,42 +426,17 @@ void Routine::route(Creature &c,WardPoint target)
     auto add=[&](WardPoint point) {
         if (pointCount<32 && (!pointCount || !same(path[pointCount-1],point))) path[pointCount++]=point;
     };
-    if(role==Scout && (same(target,lampDesk()) ||
-       (magnitude(here.u-lampDesk().u)<=2 && magnitude(here.v-lampDesk().v)<=2))) {
-        // Walk round the tower on its sixteen-block apron. The road's centre contains open stairs.
-        const auto desk=lampDesk(); const int side=desk.v<0?-16:16;
-        auto leg=[&](WardPoint end) {
-            auto last=pointCount?path[pointCount-1]:here;
-            while(pointCount<30) {
-                const int dx=end.u-last.u,dy=end.v-last.v,distance=largest(magnitude(dx),magnitude(dy));
-                if(distance<=24)break;
-                last={last.u+dx*24/distance,last.v+dy*24/distance};add(last);
-            }
-            add(end);
-        };
-        if(same(target,desk)){leg({here.u,side});leg({desk.u,side});leg(desk);}
-        else {leg({desk.u,side});leg({16,side});leg({16,28});leg({laneU(p,enter),28});leg(enter);leg(target);}
-        c.clearPath();return;
-    }
-    if(role==Scout && (target.u<=scoutPost(p).u+2 || here.u< -17)) {
-        WardPoint last=here;
-        auto leg=[&](WardPoint to) {
-            while(pointCount<30 && (magnitude(to.u-last.u)>30 || magnitude(to.v-last.v)>30)) {
-                int dx=to.u-last.u,dy=to.v-last.v,dist=largest(magnitude(dx),magnitude(dy));
-                last={last.u+dx*28/dist,last.v+dy*28/dist};add(last);
-            }
-            if(pointCount<32) add(to);
-            last=to;
-        };
-        if(target.u<0) {
-            if(here.u>=-17) {
-                leg(door(here));leg({last.u,28});leg({16,28});leg({16,15});leg({-16,15});leg({-16,2});
-            }
-            leg({target.u,2});leg(target);
+    // An older save can leave a scout at the west gate or by the tower.
+    // Walk out around the open stair before joining the regular street.
+    if(role==Scout && (here.u<0 || (here.u<=16 && here.v<15))) {
+        if(here.u<0) {
+            for(int u=here.u;u< -16 && pointCount<22;u+=24) add({u,2});
+            add({-16,15});add({8,15});
         } else {
-            leg({here.u,2});leg({-16,2});leg({-16,15});leg({16,15});leg({16,28});leg({laneU(p,enter),28});leg(enter);leg(target);
+            if(here.v<0) add({16,-14});
+            add({16,8});
         }
-        c.clearPath();return;
+        exit={16,28};
     }
     // Split long legs to respect the short native path-search range. Indoor
     // routes always leave by the doorway rather than aiming through a wall.
@@ -464,7 +444,7 @@ void Routine::route(Creature &c,WardPoint target)
         add(exit); add({laneU(p,exit),28});
         int u=laneU(p,exit);
         const int toward=laneU(p,enter);
-        while (std::abs(toward-u)>28 && pointCount<6) {
+        while (std::abs(toward-u)>28 && pointCount<29) {
             u += toward>u ? 28 : -28;
             add({u,28});
         }
@@ -738,9 +718,7 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
                    hour<18 ? WardPoint{73,22} : WardPoint{46,43};
             break;
         case Scout:
-            if(w.m_livingGeography && hour>=9 && hour<16)target=lampDesk();
-            else target=w.m_livingGeography && hour>=6 && hour<9 && !rain ?
-                scoutPost(p):wardSeatA;
+            target=visitorStop(p,Scout,w.m_time,rain || threatened);
             break;
         case Wayfarer: {
             const int watch=w.getClock()/6000;
@@ -750,7 +728,7 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
                 lament=loss!=nullptr;lastStand=loss && (loss->memories&legacy::LastStand);
             }
             const bool vigil=hour>=18 && hour<20 && lament;
-            target=vigil ? WardPoint{23,27} : wardSeatB;
+            target=vigil ? WardPoint{23,27} : visitorStop(p,Wayfarer,w.m_time,rain || threatened);
             auto &e=c->m_entityData;
             if(vigil && e.equipment.lamp.category!=ItemCategoryLamp){e.equipment.lamp=Item();e.equipment.lamp.category=ItemCategoryLamp;}
             e.binaryToggles.lampOn=vigil;
@@ -895,23 +873,6 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
         (role==Merchant && same(target,{46,44})))) flags|=AtInn;
     if (arrived && staffed && !rain && role==Merchant && stockPlace==OnDisplay &&
         same(target,wardMarket) && stock && stock->m_market.units) flags|=HasStock;
-    if (arrived && role==Scout && same(target,lampDesk()) && !c->m_opponentId) {
-        // The native ward rotation swaps local axes. Face the actual sample
-        // board on the south wall from either street plan.
-        const float dx=float(Fixed(p.cx+7)+.5f-c->m_entityData.position[0]);
-        const float dy=float(Fixed(p.cy-11)+.5f-c->m_entityData.position[1]);
-        c->m_entityData.rotation[2]=std::atan2(-dx,dy)*57.29578f;
-        const int clock=(w.getClock()&0x3fffffff)+int(c->m_id&511);
-        const int beat=clock%7800;
-        flags|=AtWork|HasStock;
-        if(beat<900)flags|=HasLoad;
-        if(beat>=900 && beat<1450 && clock/7800!=lastAssayTap) {
-            lastAssayTap=clock/7800;
-            const Point chip{Fixed(p.cx+7)+.5f,Fixed(p.cy-12)+.5f,Fixed(base+2)+.4f};
-            ServerUpdates::SoundPacket tap;tap.position=chip;tap.sound=workshop::Iron;tap.volume=.21f;tap.pitch=1.13f;
-            out->sounds.push_back(tap);puff(*out,chip,{.61f,.56f,.48f,.7f});
-        }
-    }
     if (arrived && same(target,residents[role].origin)) flags|=AtWork;
     if (rain || !staffed || (role==Merchant && stockPlace!=OnDisplay)) flags|=Sheltered;
     if (role==Merchant || role==Smith) {
@@ -958,14 +919,9 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
             puff(*out,chimney,{.60f,.59f,.56f,.6f});
         }
     }
-    // 2.2.11 (the player: "Give npc's things to do so they don't feel so robotic"): a revision-7 guard
-    // at the gate or the square, or the scout at the morning post, keeps watch: every 4-8 s they
-    // turn to look another way (up the street, along the wall, back over the square).
-    // 2.2.20 (the player: "A lot of npc's still do animations in place for no reason"): only those on watch.
-    // The apprentice, mender, porter and lampwright (2.2.17's potterers) no longer turn about on the
-    // spot every few seconds; they walk to their next spot every game ten minutes and stand there.
+    // Only the guard on watch turns in place. Visitors use the ordinary idle.
     if(organic::active(p) && arrived && !c->m_opponentId && c->m_entityData.hp>0 &&
-       ((role==Guard && (same(target,wardGate) || same(target,wardSquare))) || (role==Scout && same(target,scoutPost(p))))) {
+       role==Guard && (same(target,wardGate) || same(target,wardSquare))) {
         lookClock-=200;
         if(lookClock<=0) {
             // 2.2.21: hashed with the watcher's own id too, so two guards never turn as one.
@@ -2254,13 +2210,10 @@ void spawnWardResidents(World &w,Zone &z,const Region::Record &record)
         Point pos=place(town,base,person.origin);
         if (int(pos[0])/256!=z.m_position[0] || int(pos[1])/256!=z.m_position[1]) continue;
         auto *s=new Spawn;
-        // Keep the resident's original identity and home slot as the watch
-        // moves between the inn, the central tower and the public entrance.
-        const int hour=w.m_time/Hour;
-        if(w.m_livingGeography && person.role==Scout && hour>=6 && hour<16) {
-            if(hour>=11)pos=place(town,base,town.turn?WardPoint{-14,7}:WardPoint{7,-14});
-            else if(!wardRaining(w.m_generationSeed,w.m_day,w.m_time,town.cx,town.cy))
-                pos=place(town,base,scoutPost(town));
+        // Retain the home spawn's zone and identity on every visit.
+        if(person.role==Scout || person.role==Wayfarer) {
+            const bool wet=wardRaining(w.m_generationSeed,w.m_day,w.m_time,town.cx,town.cy);
+            pos=place(town,base,visitorStop(town,person.role,w.m_time,wet));
         }
         if(person.role==Apprentice && oreShiftHour(w,town))
             pos=mineStep(town,base,0);

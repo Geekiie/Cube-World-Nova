@@ -73,6 +73,8 @@ inline bool isCaveLava(const Block &b) {
 }
 void generateCaves(World &world, Zone &zone);
 constexpr int FoundryPump=0x4650756d,FoundryPumpStroke=0x4650,PumpRunMs=2800;
+void furnishGalleries(World &,Zone &);
+void stockReservoir(World &,Zone &);
 void furnishFoundryPump(World &,Zone &);
 void useFoundryPump(World &,Zone &,Creature &,const Interaction &,ServerUpdates &);
 void stepFoundryPump(World &,Zone &,const Zone::Object &,ServerUpdates &);

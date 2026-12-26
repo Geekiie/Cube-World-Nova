@@ -1287,6 +1287,7 @@ inline void start(GameController &g,plasma::D3D9Engine &engine,Command &a,std::i
             for(auto &entry:g.m_world.m_creatures) {
                 Creature *c=entry.second;
                 if(!c || c==&me || c->m_entityData.hostilityType!=HostilityEnemy || c->m_entityData.hp<=0)continue;
+                if(id==784 && (c->isBoss() || c->m_foe.markedBoss))continue;
                 const float dx=float(c->m_entityData.position[0]-e.position[0]),dy=float(c->m_entityData.position[1]-e.position[1]);
                 if(dx*dx+dy*dy<best){best=dx*dx+dy*dy;st.castFoe=c->m_id;st.castFoeHp=c->m_entityData.hp;}
             }
@@ -1315,6 +1316,8 @@ inline void start(GameController &g,plasma::D3D9Engine &engine,Command &a,std::i
         w<<"struck_"<<st.castNode<<"_hp"<<int(st.castFoeHp)<<"to"<<(foe?int(foe->m_entityData.hp):-1)
          <<"_slow"<<(foe?int(foe->m_entityData.slowedTime):-1)<<"_stun"<<(foe?int(foe->m_entityData.stunTime):-1)
          <<(drawn?"_drawn":"_NOT-DRAWN")<<"_mp"<<int(e.mp*100.f);
+        if(st.castNode==784 && foe)
+            w<<"_stone"<<petrify::remaining(*foe)<<"_xy"<<foe->m_entityData.position[0].raw<<","<<foe->m_entityData.position[1].raw;
         a.argument=w.str();
         return done();
     } else if(a.verb=="coins") {

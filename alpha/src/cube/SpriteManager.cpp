@@ -26,6 +26,7 @@
 #include "cube/Sprite.h"
 #ifndef CUBE_SERVER
 #include "cube/VigilRosterArt.h"
+#include "cube/HatFitting.h"
 #endif
 #include "cube/ItemIds.h"
 #include "cube/SpriteIds.h"
@@ -70,6 +71,7 @@ namespace vigil {void discardModels(IDirect3DDevice9 *device); Sprite *supplySpr
 SpriteManager::~SpriteManager()
 {
 #ifndef CUBE_SERVER
+    wollay::releaseHatFits(m_device);
     vigil::art::release(m_device);
     vigil::discardModels(m_device);
     clearSpiritSections();
@@ -821,6 +823,7 @@ void SpriteManager::loadSprites(const std::string &directory)
 {
 #ifndef CUBE_SERVER
     clearSpiritSections();
+    wollay::releaseHatFits(m_device);
 #endif
     m_sprites.resize(SpriteSlotCount);
     for (int i = 0; i < (int)m_sprites.size(); i++)
@@ -3414,6 +3417,9 @@ void SpriteManager::loadSprites(const std::string &directory)
         if (!file.empty() && !deferred) model->load(file,nullptr,true);
         m_sprites.push_back(model);
     }
+#ifndef CUBE_SERVER
+    wollay::finishWayfarer(sprite(nova::modelSlot("wollay-items","trail-hat.cub",SpriteNone)));
+#endif
 
     if (database)
         delete database;

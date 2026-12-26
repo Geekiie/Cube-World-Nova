@@ -52,8 +52,11 @@
 #include "cube/NovaPoseFrame.h"
 #include "cube/AttackPose.h"
 #include "cube/FoeTelegraph.h"
+#include "cube/CrabStrike.h"
 #include "cube/FoeArts.h"
 #include "cube/VigilRosterArt.h"
+#include "DeepwayArt.inl"
+#include "cube/WildFoeArt.h"
 #include "cube/VigilInventory.h"
 #include "cube/VigilSip.h"
 #include "cube/VigilCombatPlan.h"
@@ -73,7 +76,10 @@
 #include "cube/SpriteIds.h"
 #include "cube/WeaponSpirits.h" // 2.2.39: a kindred weapon's own colours (stage 4)
 
-#include "MoonGoods.h"
+#include "MoonIdentity.h"
+#ifndef CUBE_SERVER
+#include "MoonWildlife.inl"
+#endif
 namespace cube {
 
 namespace {
@@ -314,17 +320,21 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                         m_chestSprite, m_handsSprite, m_feetSprite, m_tailSprite, m_wingsSprite, m_shouldersSprite);
     // 2.2.17: themed-floor foes, keepers, scenario bosses, elites, beasts, hunters and camp chiefs wear
     // their own parts (VariantBodies.h), only where the race's own appearance part is drawn.
-    if(int k=glade::kind(m_creature->m_entityData.questZone[2]);k>=0 && (k<glade::Pella || k==glade::Smoker)) {
-        if(k==glade::False && !(m_creature->m_entityData.questZone[2]&glade::Active))k=glade::Fawn;
-        auto apply=[&](Sprite *&part,char set) {
-            int model=glade::art(set,k);
-            if(model>=0 && part)if(auto *asset=spriteManager->sprite(model))part=asset;
-        };
-        apply(m_headSprite,'h');apply(m_chestSprite,'b');
-        m_hairSprite=nullptr;
-    }
+    // Retain the native joints and every part that is not deliberately
+    // fitted to that species. In particular many small animals have no
+    // separate chest, and their single head sprite includes their torso.
+    const int gladeKind=glade::visibleKind(m_creature->m_entityData.questZone[2]);
+    if(gladeKind>=0)
+        glade::wildlife::dress(gladeKind,m_headSprite,m_chestSprite,m_feetSprite,m_wingsSprite,m_tailSprite);
     const auto &denActor=m_creature->m_entityData;
     const auto denTag=denActor.questZone[2];
+    const auto *rosterBody=dungeon_bosses::bodyOf(*m_creature);
+    // An older spawn may still have a stand-in's race. Only accept
+    // the exact fifteen synced bytes on an encounter-owned enemy.
+    const bool denSabre=denActor.hostilityType==HostilityEnemy &&
+        (town_depths::combatActor(denTag) || (denTag&~255)==town_depths::SummonMark ||
+         denTag==endless_tower::KeeperTag) &&
+        std::strncmp(denActor.name,"Fossil Sabretooth",15)==0;
     const auto denRat=denActor.hostilityType==HostilityEnemy &&
         (denActor.race==RaceWolf || denActor.race==RaceBiter) &&
         (town_depths::combatActor(denTag) || (denTag&~255)==town_depths::SummonMark ||
@@ -333,24 +343,27 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     const auto *ratBody=denRat && ratSource?vigil::art::rodent(ratSource->m_device,denRat):nullptr;
     const bool denBrute=denActor.hostilityType==HostilityEnemy &&
         (denActor.race==RaceTroll || denActor.race==RaceGoblinMale) &&
-        denActor.name[0]=='G' && dungeon_bosses::goblinBrute(dungeon_bosses::bodyOf(*m_creature));
+        denActor.name[0]=='G' && dungeon_bosses::goblinBrute(rosterBody);
     const auto *bruteBody=denBrute?vigil::art::goblinBrute(spriteManager):nullptr;
     const bool denUrchin=denActor.hostilityType==HostilityEnemy && denActor.race==RaceGreenSlime &&
-        denActor.name[0]=='S' && dungeon_bosses::bodyOf(*m_creature)==dungeon_bosses::bodyNamed("Spiny Urchin");
+        denActor.name[0]=='S' && rosterBody==dungeon_bosses::bodyNamed("Spiny Urchin");
     const auto *urchinBody=denUrchin && ratSource?vigil::art::spinyUrchin(ratSource->m_device):nullptr;
-    if(!ratBody && !denBrute && !urchinBody)
+    const auto *catSource=ratSource || !denSabre?ratSource:spriteManager->sprite(SpriteWolfTail);
+    const auto *sabreBody=denSabre && catSource?vigil::art::deep::sabre(catSource->m_device):nullptr;
+    if(!ratBody && !denBrute && !urchinBody && !sabreBody)
         variant_bodies::dress(*m_creature, *spriteManager, m_headSprite, m_chestSprite, m_handsSprite,
                               m_feetSprite, m_tailSprite, m_wingsSprite, m_shouldersSprite);
-    // Patch 712: a dungeon beast's hide in its kind's accent (FoeSkin.h), on the parts that are its own body.
-    if (m_foeSkin >= 0) {
+    // Keep the native coat accent for the older layouts. New dungeon
+    // sculpts use their own mineral, hide and plumage colours.
+    if (!rosterBody && !denSabre && m_foeSkin >= 0) {
         const auto &worn = m_creature->m_entityData.equipment;
         foe_skin::dress(m_foeSkin, m_headSprite, m_chestSprite, m_handsSprite, m_feetSprite, m_tailSprite, m_wingsSprite,
                         m_shouldersSprite, spriteManager->itemSprite(&worn.chest) == 0, spriteManager->itemSprite(&worn.hands) == 0,
                         spriteManager->itemSprite(&worn.feet) == 0);
     }
-    const auto *vigilBody=vigil::art::dress(m_creature->m_entityData.questZone[2],
+    const auto *vigilBody=rosterBody || denSabre?nullptr:vigil::art::dress(m_creature->m_entityData.questZone[2],
         m_creature->m_entityData.speechExpression,m_headSprite?m_headSprite:m_chestSprite,spriteManager);
-    const bool customBody=vigilBody || ratBody || bruteBody || urchinBody;
+    const bool customBody=vigilBody || ratBody || bruteBody || urchinBody || sabreBody;
     const bool rodent=ratBody || (vigilBody && vigil::foe(denTag) &&
         vigil::atelier::castList[vigil::kind(denTag)].form==vigil::atelier::Form::Rat);
     auto seatRig=[&](const auto &body) {
@@ -373,10 +386,12 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
         m_leftWeaponSprite=m_rightWeaponSprite=m_neckSprite=nullptr;
     }
-    if(ratBody || urchinBody) {
-        seatRig(urchinBody?*urchinBody:*ratBody);
+    if(ratBody || urchinBody || sabreBody) {
+        seatRig(sabreBody?*sabreBody:urchinBody?*urchinBody:*ratBody);
         m_leftWeaponSprite=m_rightWeaponSprite=m_neckSprite=nullptr;
     }
+    if(rosterBody && !denBrute && !denSabre && !denUrchin)
+        vigil::art::deep::fit(*rosterBody,m_headSprite,m_chestSprite,m_feetSprite,m_wingsSprite);
     if(vigilBody) {
         seatRig(*vigilBody);
         // Boss neck equipment contributes to stats, but its native chain
@@ -385,6 +400,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         if(vigilBody->hideLeft)m_leftWeaponSprite=nullptr;
         if(vigilBody->hideRight)m_rightWeaponSprite=nullptr;
     }
+    if(!customBody && gladeKind<0)wild_art::dress(*m_creature,m_headSprite,m_chestSprite);
     // Their new parts are seated on the native joints (FieldBodies.h seats).
     const field_bodies::Seat *fieldSeat = field_bodies::seat(bodyKind);
 
@@ -396,7 +412,13 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         dungeon_bosses::seatBrute(a);
         return a;
     }();
-    const auto &joints=denBrute?bruteRig:denActor.appearance;
+    static const auto catRig=[]() {
+        Creature::Appearance a{};
+        dungeon_bosses::shape(*dungeon_bosses::bodyNamed("Fossil Sabretooth"),a,nullptr);
+        a.appearanceFlags|=1<<AppearanceFlagQuadruped;
+        return a;
+    }();
+    const auto &joints=denBrute?bruteRig:sabreBody?catRig:denActor.appearance;
     float headScale = joints.headScale;
     if(bruteBody && m_headSprite)
         headScale=std::clamp(8.35f/(std::max)(1,m_headSprite->sizeZ()-8),.49f,.91f);
@@ -406,7 +428,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     float shouldersScale = m_creature->m_entityData.appearance.shoulderModelScale;
     float rightWeaponScale = m_creature->m_entityData.appearance.weaponScale;
     float leftWeaponScale = m_creature->m_entityData.appearance.weaponScale;
-    float tailScale = m_creature->m_entityData.appearance.tailScale;
+    float tailScale = sabreBody?joints.tailScale:m_creature->m_entityData.appearance.tailScale;
     float shoulderArmorScale = m_creature->m_entityData.appearance.shoulderArmorScale;
     plasma::Vector<3, float> chestPosition = joints.chestPosition;
     plasma::Vector<3, float> headPosition = joints.headPosition;
@@ -576,7 +598,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     // appearance puts them; the others swing them along the walk, raised a little with the cycle.
     plasma::Vector<3, float> leftHandPosition;
     plasma::Vector<3, float> rightHandPosition;
-    if (m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped)) {
+    if (sabreBody || (m_creature->m_entityData.appearance.appearanceFlags & (1 << AppearanceFlagQuadruped))) {
         leftHandPosition = plasma::Vector<3, float>(-joints.handsPosition[0],
                                                     joints.handsPosition[1],
                                                     joints.handsPosition[2]);
@@ -626,7 +648,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                                               joints.feetPosition[1],
                                               joints.feetPosition[2]);
     plasma::Vector<3, float> rightFootPosition = joints.feetPosition;
-    plasma::Vector<3, float> tailPosition = m_creature->m_entityData.appearance.tailPosition;
+    plasma::Vector<3, float> tailPosition = sabreBody?joints.tailPosition:m_creature->m_entityData.appearance.tailPosition;
     if (fieldSeat) {
         leftFootPosition += plasma::Vector<3, float>(-fieldSeat->foot[0], fieldSeat->foot[1], fieldSeat->foot[2]);
         rightFootPosition += plasma::Vector<3, float>(fieldSeat->foot[0], fieldSeat->foot[1], fieldSeat->foot[2]);
@@ -683,7 +705,40 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     const auto blades=m_skillPoseLength<=0 && !attackMotion ? warriorMotion(vigilActor,m_animation) : BladeMove::None;
     const bool warriorPair=blades!=BladeMove::None &&
         (blades==BladeMove::Brace || m_animationTime<m_creature->attackDuration());
-    if(warriorPair) {
+    const bool crabJab=crab_strike::large(denActor) && crab_strike::jab(ability) &&
+        (m_animation==AnimationLeftStab || m_animation==AnimationRightStab) && denActor.stunTime<=0;
+    bool clawAim=crabJab;
+    if(crabJab) {
+        // Lift the striking pincer, plant the opposite foot and scoop down.
+        // Both contact poses are in the same local frame as the host strike.
+        const auto claw=crab_strike::contact(denActor,ability);
+        const auto move=crab_strike::motion(float(m_animationTime),float(m_creature->anticipationTime()),
+            float(m_creature->strikeTime()),float(m_creature->attackDuration()));
+        const bool left=ability==AbilityLeftStab;
+        const float sign=left?-1.f:1.f;
+        const float unit=11.2f/denActor.appearance.size[0];
+        const auto &rest=left?leftHandPosition:rightHandPosition;
+        auto &active=left?leftHandOffset:rightHandOffset;
+        auto &brace=left?rightHandOffset:leftHandOffset;
+        bodyOffset[1]=1.75f*move.hit-.9f*move.draw;
+        bodyOffset[2]=.55f*move.draw-.8f*move.hit;
+        bodyRotation[2]=-sign*(16.f*move.draw-9.f*move.recoil);
+        bodyRotation[0]=5.f*move.draw;
+        const plasma::Vector<3,float> closing(claw.side*unit,claw.forward*unit,claw.z*unit);
+        active=(closing-rest-bodyOffset)*move.hit;
+        active[0]+=sign*(2.6f*move.draw-1.f*move.recoil);
+        active[1]+=1.1f*move.recoil-2.4f*move.draw;
+        active[2]+=2.8f*move.draw-1.2f*move.recoil;
+        brace={-sign*1.4f*move.hit,1.7f*move.draw-1.4f*move.hit,-1.2f*move.hit};
+        rightHandRotation=joints.handsRotation;
+        leftHandRotation={joints.handsRotation[0],-joints.handsRotation[1],-joints.handsRotation[2]};
+        auto &pinch=left?leftHandRotation:rightHandRotation;
+        pinch[0]+=13.f*move.draw-24.f*move.hit;
+        pinch[2]+=sign*(24.f*move.hit-19.f*move.draw);
+        headRotation[0]-=10.f*move.hit;
+        (left?rightFootSwing:leftFootSwing)-=12.f*move.draw;
+        blendRate=.035f+.095f*move.hit;
+    } else if(warriorPair) {
         const bool mirror=ability==combo::SweepRight || ability==combo::SpinLeft;
         const auto pose=warrior_blades::sample(blades,mirror,float(m_animationTime),
             float(m_creature->anticipationTime()),float(m_creature->strikeTime()),float(m_creature->attackDuration()));
@@ -3181,23 +3236,6 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
             rightHandRotation={-8.f,3.f,4.f};leftHandRotation={-10.f,0.f,-8.f};
         }
     }
-    if(wollay::wardRole(*m_creature)==wollay::Scout && m_creature->m_entityData.currentAbility==AbilityNone &&
-       !m_creature->m_opponentId && m_creature->m_entityData.hp>0) {
-        const int flags=wollay::wardActions(*m_creature);
-        if((flags&(wollay::AtWork|wollay::HasStock))==(wollay::AtWork|wollay::HasStock)) {
-            const bool raised=(flags&wollay::HasLoad)!=0;
-            const float inspect=raised?0.f:std::sin(float(m_animationTime%4400)*.001428f);
-            static const int mallet=nova::modelSlot("zz-nova-fieldcraft",std::string(42,'z')+"-beech-mallet.cub",SpriteIronPickaxe);
-            m_rightWeaponSprite=spriteManager->sprite(mallet);
-            m_leftWeaponSprite=nullptr;
-            rightHandOffset={-3.f,raised?3.5f:6.5f,raised?7.5f:2.7f};
-            leftHandOffset={2.7f+.3f*inspect,4.8f,2.4f+.35f*inspect};
-            rightHandRotation={raised?-41.f:24.f,4.f,-8.f};
-            headRotation[0]+=raised?4.f:10.f;
-            headRotation[2]+=inspect*5.f;
-            rightWeaponScale*=.73f;
-        }
-    }
     const auto &cook=m_creature->m_entityData;
     const bool portOven=cook.questZone[2]==(wollay::PortResidentTag|1) &&
                         (cook.questZone[1]&wollay::TendingPortOven);
@@ -4268,6 +4306,9 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         m_tailSprite->draw();
     }
 
+    // Only this draw uses the hat's hair cut. The appearance and shared
+    // hair remain intact for portraits, other wearers and unequipping.
+    Sprite *wornHair=m_hairSprite;
     // --- The head --- On the body, lowered by half the bob, turned back by the body's own rotation
     // and then by the head's: the aim's pitch (EntityData: headRotation) less the drawn pitch, plus
     // the pose.
@@ -4319,7 +4360,9 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         }
         // The lower jaw was carved separately. Both pieces use the same
         // head-space origin, and pivot just behind the teeth.
-        if(auto *jaw=ratBody?ratBody->lower.get():vigilBody?vigilBody->lower.get():nullptr) {
+        if(auto *jaw=sabreBody?sabreBody->lower.get():ratBody?ratBody->lower.get():vigilBody?vigilBody->lower.get():nullptr) {
+            if(sabreBody && m_animation==AnimationClawStrike)
+                jawGape=foe_jaw::gape(m_animationTime,m_creature->anticipationTime(),m_creature->strikeTime());
             auto hinge=m_headMatrix;
             const float cx=.5f*m_headSprite->sizeX(),cy=.5f*m_headSprite->sizeY(),cz=.5f*m_headSprite->sizeZ();
             hinge.translate(cx,cy+1.5f,cz-2.5f);
@@ -4346,9 +4389,9 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
         if (hat.category == ItemCategoryHeadgear && wollay::fitsHead(hat.id,m_creature->m_entityData.race)) {
             Sprite *model = spriteManager->itemSprite(&hat);
             if (model && model->sizeX() > 0 && model->sizeY() > 0) {
-                // Fitted over the measured head and hair (HatFitting.h), so it is worn, not perched.
+                // HatFitting measures the skull and trims hair under the crown.
                 plasma::Matrix<float> fitted = m_headMatrix;
-                if (wollay::fitHat(hat.id, m_creature->m_entityData.race, m_headSprite, m_hairSprite, model, fitted)) {
+                if (wollay::fitHat(hat.id, m_creature->m_entityData.race, m_headSprite, wornHair, model, fitted)) {
                     shader->setMatrices(fitted,view,projection);
                     model->draw();
                 }
@@ -4358,7 +4401,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
 
     // --- The hair --- Placed like the head, in the appearance's hair colour (unlit by the draw colour
     // with AppearanceFlagSuppressHairDebris).
-    if (m_hairSprite) {
+    if (wornHair) {
         m_hairMatrix = m_bodyMatrix;
         m_hairMatrix.translate(m_headOffset[0] + headPosition[0], m_headOffset[1] + headPosition[1],
                                m_headOffset[2] + headPosition[2] - bob * 0.5f);
@@ -4382,7 +4425,7 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                                                    m_creature->m_entityData.appearance.hairColor[1] / 255.0f,
                                                    m_creature->m_entityData.appearance.hairColor[2] / 255.0f, 1.0f));
         shader->setMatrices(m_hairMatrix, view, projection);
-        m_hairSprite->draw();
+        wornHair->draw();
         shader->setMaterialColor(color);
     }
 
@@ -4392,7 +4435,8 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
     m_handsMatrix = creatureMatrix;
     m_handsMatrix.translate(0.0f, 0.0f, bob);
     m_handsMatrix.translate(m_bodyOffset[0], m_bodyOffset[1], m_bodyOffset[2]);
-    if (!throwing && !(m_creature->m_entityData.binaryToggles.climbing &&
+    // The crab's pincer already aimed in local space, including target height.
+    if (!clawAim && !throwing && !(m_creature->m_entityData.binaryToggles.climbing &&
           (m_creature->m_entityData.flags & (1 << CreatureFlagAtWall))) &&
         m_animation != AnimationTwoHandedSweep && m_animation != AnimationTwoHandedThrust &&
         m_animation != AnimationTwoHandedSwing)
@@ -5108,6 +5152,9 @@ void Creature::AnimationState::addSprites(CubeShader *shader, const plasma::Matr
                 m_leftFootMatrix.rotateZ(60.0f);
             else
                 m_leftFootMatrix.rotate(hipLeg ? meadow_gait::swing(leftSwing) : leftSwing*vigilGait, 1.0f, 0.0f, 0.0f);
+            // Each Thimble Spider foot drives four legs. The opposite fan
+            // turns out from the body, with the two banks alternating.
+            if(gladeKind==glade::Spider)m_leftFootMatrix.rotateZ(180.f);
             m_leftFootMatrix.translate(m_feetSprite->sizeX() * -0.5f, m_feetSprite->sizeY() * -0.5f, hipDrop);
             crown_footing::settle(*m_creature,m_leftFootMatrix,m_feetSprite,originX,originY,-1.f);
             shader->setMatrices(m_leftFootMatrix, view, projection);

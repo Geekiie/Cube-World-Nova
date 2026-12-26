@@ -5,23 +5,26 @@ using Hue=plasma::Vector<3,unsigned char>;
 inline Hue rgb(int n){return Hue((n>>16)&255,(n>>8)&255,n&255);}
 inline int green(int x,int y,unsigned key) {
     int d=int(hash(key,x/3,y/3)%15)-7;
-    return 0x7eca55+d*0x10101;
+    return 0x599c94+d*0x10101;
 }
 void surface(Block &b,const Country &c,int x,int y,int z) {
     if(c.mix<=0 || z<=2)return;
     int pale=int(hash(c.key,x/4,y/4)%15)-7;
-    int tone=green(x,y,c.key);
-    if(c.kind==Meadow)tone=0x9dd153+pale*0x10101;
-    if(c.kind==Hush)tone=0x579758+pale*0x10101;
-    if(c.kind==Fold && z>92)tone=0xcac5aa+pale*0x10101;
+    // Moss comes in broad drifts rather than a tint on the prairie.
+    constexpr int base[]={0x55a795,0x81bd92,0x489992,0x758db2,0x386d79,0x737eaa};
+    constexpr int fringe[]={0x85cabe,0xb5c685,0x73c3b1,0xb5bdda,0x5e678e,0xa393ba};
+    const float growth=noise(c.key+17,x,y,39)+.34f*noise(c.key+20,x,y,11);
+    int tone=(growth>.32f?fringe:base)[c.kind]+pale*0x10101;
+    bool stone=c.kind==Fold && z>92;
+    if(stone)tone=0xc8c7dc+pale*0x10101;
     if(c.kind==Star) {
         float r=std::hypot(float((x+92)%184-92),float((y+92)%184-92))+noise(c.key+5,x,y,124)*14;
-        if(r<23)tone=0x383850+pale*0x10101;
-        else if(std::abs(r-50)<8)tone=0xcecec1+pale*0x10101;
+        if(r<23){tone=0x3d395a+pale*0x10101;stone=true;}
+        else if(std::abs(r-50)<6 && growth>-.45f)tone=0xbfb1cb+pale*0x10101;
     }
     auto ink=rgb(tone);
     for(int k=0;k<3;++k)b.color[k]=static_cast<unsigned char>(b.color[k]+(ink[k]-b.color[k])*c.mix);
-    if(c.mix>.55f)b.type=(tone<0x444444 || (c.kind==Fold && z>92))?BlockRock:BlockGrass;
+    if(c.mix>.55f)b.type=stone?BlockRock:BlockGrass;
 }
 
 struct Grove {
@@ -83,7 +86,7 @@ struct Grove {
     void tree(int u,int v,int h,int t,unsigned seed) {
         int tall=(t==3?18:t==4?22:t==2?8:12)+int(seed%5);
         const int bark=t==0?0xe6e5cf:t==1?0x746353:t==3?0x503735:0x754533;
-        const int hues[]={0x599d87,0x578f68,0x306349,0x296354,0x28655d};
+        const int hues[]={0x60bfae,0x408e98,0x766ab1,0x265762,0x475988};
         if(t==3) {
             slab(u-1,v-1,h,u+1,v+1,h+tall-6,bark,BlockTree);
             for(int a:{-1,1})for(int i=1;i<6;++i) {
@@ -609,8 +612,10 @@ inline void dress(Spawn &s){
     if(k<0 || (k>=Pella && k<=Sailor))return;
     auto &a=s.appearance;
     float scale=guide[k].size*((s.questZone[2]&Young)?.46f:1.f);
-    a.size*=scale;a.headScale*=scale;a.chestScale*=scale;a.feetScale*=scale;
-    a.handsScale*=scale;a.wingScale*=scale;a.tailScale*=scale;a.shoulderModelScale*=scale;
+    // Animation scales the entire skeleton from size[0], including every
+    // joint. Scaling the individual pieces again separates young animals'
+    // heads from their shoulders and swallows the wings of larger birds.
+    a.size*=scale;
     a.appearanceFlags&=~(1<<AppearanceFlagTinted);
     if(boss(k)){
         s.multipliers.hp*=k==Mother||k==Starling?1.18f:2.7f;

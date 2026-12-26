@@ -826,6 +826,16 @@ private:
     long long owner;Job order;int which;CompanionBehavior follow;
     int waypoint=0,rest=0,retry=0;bool besideCamp=false;
 };
+// Streaming in the encounter is not discovery. Wait until a party member
+// can actually see one of the scouts at close range, even on older jobs.
+void seeScout(World &w,Creature &player,Creature &scout,Job &j) {
+    if((j.flags&ScoutsSeen) || scout.m_entityData.hp<=0)return;
+    const auto from=player.sightPosition();
+    const plasma::Vector<3,float> delta(scout.m_entityData.position-from);
+    const float range=delta.length();
+    if(range<=12.f && (range<.5f || w.interactionRay(from,delta/range,range)>=range-.3f))
+        j.flags|=ScoutsSeen;
+}
 void lostParty(World &w,Creature &owner,Book &book,Job &j,ServerUpdates &out) {
     const int theme=contractTheme(j),branch=rescueBranch(j.day,j.x,j.y);
     if(theme<0 || theme>=GalleryThemeCount)return;
@@ -854,6 +864,7 @@ void lostParty(World &w,Creature &owner,Book &book,Job &j,ServerUpdates &out) {
             scout->m_lastRescueFoot=scout->m_entityData.position;
         }
         if(scout->m_entityData.hp<=0)continue;
+        seeScout(w,owner,*scout,j);
         if(needsCare(j,member)){prepareScout(*scout,j,member);continue;}
         if((j.flags&6)!=6)continue;
         auto &body=scout->m_entityData;
@@ -914,6 +925,7 @@ void rescue(World &w,Creature &p,Book &b,Job &j,ServerUpdates &out){
         if(w.m_livingGeography)prepareScout(*scout,j,member);
     }
     int oldFlags=j.flags;
+    if(w.m_livingGeography)for(auto *scout:scouts)seeScout(w,p,*scout,j);
     for(int i=1;i<=2;++i){
         if(j.flags&(1<<i))continue;
         Point enemy=at;enemy[0]+=Fixed(i==1?-2:2);
@@ -1376,6 +1388,10 @@ void talk(World &w,Creature &p,Creature &npc,ServerUpdates &out){
         }
         Job &j=field.jobs[4];
         if(owns(*signer,j)){
+            if(!(j.flags&ScoutsSeen)) {
+                j.flags|=ScoutsSeen;
+                saveProgress(w,*signer,field,4);
+            }
             if((j.flags&6)==6){
                 if(!w.m_livingGeography){
                     if(!j.progress){j.progress=1;if(!saveProgress(w,*signer,field,4))return;}
@@ -1649,16 +1665,39 @@ unsigned mixHash(unsigned h,long long v){
 }
 // A compass point names the next reachable objective. On a different
 // floor point to the way onward, never to a crew through solid rock.
-bool fieldWay(World &w,Creature &p,const Job &j,Point &at) {
+bool fieldWay(World &w,Creature &p,const Job &j,Point &at,JournalWay &step,bool returning=false) {
+    const auto &from=p.m_entityData.position;
+    step=JournalWay::Waiting;
+    auto *z=w.zone(int(from[0])/256,int(from[1])/256);
+    if(!z || z->m_depthTrimmed)return false;
     int x,y,f;
-    if(!town_depths::locate(w,p.m_entityData.position,x,y,f) || x!=j.x || y!=j.y)return false;
-    if(f<j.floor) {
+    if(!town_depths::locate(w,from,x,y,f)) {
+        // The stair's open upper treads have no ceiling and therefore
+        // count as outdoors for lighting. They are already on the route.
+        if(!town_depths::onTownStair(w,from)) {
+            step=returning?JournalWay::Direct:JournalWay::Entrance;
+            return false;
+        }
+        x=z->m_depthTownX;y=z->m_depthTownY;f=0;
+    }
+    const int goal=returning || x!=j.x || y!=j.y ? -1 : j.floor;
+    if(const int d=town_depths::journalStair(w,from,f,goal,at)) {
+        step=d<0?JournalWay::Up:JournalWay::Down;
+        return true;
+    }
+    if(f<goal) {
         int level,count;
         const int tag=town_depths::ActorMark|(f<<8)|town_depths::Sentinel;
-        return town_depths::keeperWay(w,{x,y,tag},at,level,count);
+        if(!town_depths::keeperWay(w,{x,y,tag},at,level,count))return false;
+        step=JournalWay::Down;
+        return true;
     }
-    if(f>j.floor)return town_depths::departurePoint(w,x,y,f,0,0,at);
+    if(f!=goal)return false;
     if(j.kind==Survey)return town_depths::surveyPoint(w,x,y,f,at);
+    if(!(j.flags&(ScoutsSeen|LeftRefuge|EscortFlag|scoutCare(0)|scoutCare(3)))) {
+        step=JournalWay::Search;
+        return false;
+    }
     if(!(j.flags&OuterRefuge)) {
         if(j.flags&EscortFlag)return town_depths::departurePoint(w,x,y,f,2,0,at);
         return town_depths::rescuePoint(w,x,y,f,at);
@@ -1688,6 +1727,18 @@ void journalBook(World &w,Creature &p,const Job &j,int n,ServerUpdates &out,unsi
     if(j.progress>=j.needed)state|=NoticeReady;
     if(j.reward>=17)state|=NoticeHard;
     int mx=j.x,my=j.y,mz=-32768;
+    auto step=JournalWay::Direct;
+    auto route=[&](bool returning) {
+        Point at;
+        if(fieldWay(w,p,j,at,step,returning)) {
+            if(step==JournalWay::Waiting)step=JournalWay::Direct;
+            mx=int(at[0]);my=int(at[1]);mz=std::clamp(int(at[2]),-32767,32767);
+        } else if(step==JournalWay::Search || step==JournalWay::Waiting) {
+            // Neither a search area nor an unloaded section has a point
+            // target. In particular, do not substitute the street above.
+            mx=my=0;
+        }
+    };
     // Patch 750 (the player: a collect quest "still tells you the steps to find the materials"): goods to be found in
     // the wild are marked only where they are to be brought (the game shows that once the pack holds them).
     // Before, a herb order marked the nearest patch, and parts of a beast marked where the beast lives.
@@ -1698,20 +1749,20 @@ void journalBook(World &w,Creature &p,const Job &j,int n,ServerUpdates &out,unsi
         if(n==4)if(const auto *asker=w.creatureByID(residentId(j.x,j.y,Messenger)); asker && asker->m_entityData.hp>0) {
             mx=int(asker->m_entityData.position[0]);my=int(asker->m_entityData.position[1]);
         }
+        route(true);
     }
     else if(j.kind==Cull) {
         if(!quarrySpot(w,j.x,j.y,j.subject,mx,my)){mx=j.x;my=j.y;}
     } else if(j.kind==Supply) {
         hallDoor(w,j.x,j.y,mx,my); // a crew's supper: laid at the factor's desk
     } else if(j.kind==Survey || j.kind==Rescue) {
-        Point at;
-        if(fieldWay(w,p,j,at)) {mx=int(at[0]);my=int(at[1]);mz=std::clamp(int(at[2]),-32767,32767);}
+        route(false);
     }
     say(w,p,residentId(j.x,j.y,deskRole(n)),JournalEntry,j,out);
     auto &e=out.scarPassages.back();
     e.position=Point(Fixed(j.x),Fixed(j.y),Fixed(j.day));
     e.deepest=(static_cast<long long>(mx)<<32)|unsigned(my);
-    e.depth|=static_cast<long long>(mz+32768)<<32;
+    e.depth|=(static_cast<long long>(mz+32768)<<32)|(static_cast<long long>(step)<<48);
     if(materials(j))e.move|=((j.flags>>PreviousMaterialShift)&0x7ff)<<16;
     if(j.kind==Rescue && (j.flags&EscortFlag))e.move|=1<<28;
     e.anchor=static_cast<long long>(unsigned(j.reward))|(static_cast<long long>(state&255)<<32)|

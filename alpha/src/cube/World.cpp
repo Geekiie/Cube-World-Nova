@@ -106,7 +106,7 @@
 #include "cube/CookingPot.h" // 2.2.223 the cooking pot
 #include "cube/SupplyRuns.h"
 
-#include "MoonGoods.h"
+#include "MoonIdentity.h"
 namespace cube {
 void talent_relay::forward(World &w,Creature &actor,const Interaction &a,ServerUpdates &out)
 {
@@ -1340,6 +1340,13 @@ void World::applyHit(const HitPacket &input, ServerUpdates *updates, std::set<Zo
             target->m_entityData.hp=1.f;
             return;
         }
+        // Preserve the host-observed endpoint if a guest's Petrify hit
+        // kills the enemy before its chain request reaches the host.
+        if(!m_client && attacker && attacker!=m_localPlayer && hpBefore>0.f && hit.hitType==HitTypeDamage &&
+           attacker->m_entityData.hostilityType==HostilityPlayer && attacker->m_entityData.classType==ClassMage &&
+           attacker->m_entityData.specialization==skill_tree::SpecEarth &&
+           target->m_entityData.hostilityType==HostilityEnemy && isHostile(attacker,target))
+            petrify::path(attacker->m_petrifyTrail).killed(target->m_id,unsigned(getClock()),target->sightPosition());
         target->m_entityData.hp = 0.0f;
         ServerUpdates::SoundPacket sound;
         sound.position = target->m_entityData.position;
@@ -2534,8 +2541,12 @@ std::wstring World::createItemName(const Item &item)
     if (const auto *name = wollay::campGoods(item)) return name;
     if (wollay::slimeForm(item) != wollay::SlimeForm::Young)
         return wollay::slimeName(wollay::slimeForm(item));
-    if (item.category == ItemCategoryPet)
+    if (item.category == ItemCategoryPet) {
+        const int k=glade::bond(item);
+        if(k>=0 && glade::guide[k].race==item.id)
+            return std::wstring(L"Pet: ") + glade::visibleName(item.formulaCategory);
         return std::wstring(L"Pet: ") + speciesName(item.id);
+    }
     if (item.category == ItemCategoryPetFood) {
         if (item.id == RaceMammothCalf) return L"Honey Oat Cake";
         if (item.id == RaceLumenMoth) return L"Glowcap Nectar";

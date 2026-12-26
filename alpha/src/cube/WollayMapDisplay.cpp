@@ -90,10 +90,36 @@ void slab(std::vector<Pixel> &pixels,float x,float y,float w,float h,D3DCOLOR co
 {
     quad(pixels,{x,y},{x+w,y},{x+w,y+h},{x,y+h},color);
 }
+// The surface chart and the floor chart project differently. Remember just
+// the visible full-map silhouette, in the pixels used for this frame.
+struct GraveTarget {
+    struct Box {float left,top,right,bottom;};
+    Box outline[3]{};
+    RECT clip{};
+    const Survey *sheet=nullptr;
+    int x=0,y=0,z=0;
+    unsigned epoch=0;
+    unsigned long long shown=0;
+    bool erase(Survey &s,unsigned traveler,unsigned long long now,float px,float py) {
+        if(sheet!=&s || epoch!=traveler || now-shown>=400 || !s.hasDeath ||
+           x!=s.deathX || y!=s.deathY || z!=s.deathZ ||
+           px<clip.left || py<clip.top || px>=clip.right || py>=clip.bottom)return false;
+        for(const auto &r:outline)if(px>=r.left && px<r.right && py>=r.top && py<r.bottom) {
+            // Leave fallMarked latched until revival, just as for a visible
+            // grave. An update while still dead must not replace this mark.
+            s.hasDeath=false;s.graveArmed=true;s.deathX=s.deathY=s.deathZ=0;
+            ++s.revision;
+            sheet=nullptr;
+            return true;
+        }
+        return false;
+    }
+};
+GraveTarget graveTarget;
 // 2.2.9 (the player: the death marker is hard to see and does not read as one): a red-tinted
 // gravestone with a dark cross on a black outline, about 2.3 times the old 8 x 11 pixels,
 // that swells and brightens gently once every 1.4 s. Pixel units: one size at every zoom.
-void grave(std::vector<Pixel> &v,XY p) {
+void grave(std::vector<Pixel> &v,XY p,const RECT &clip,const Survey *sheet,unsigned epoch) {
     const float beat=.5f-.5f*std::cos(float(GetTickCount()%1400u)*(6.2831853f/1400.f));
     const float s=2.1f+.35f*beat;
     const float x=std::round(p.x),y=std::round(p.y);
@@ -103,9 +129,18 @@ void grave(std::vector<Pixel> &v,XY p) {
         return D3DCOLOR_XRGB((std::min)(255,int(r*f)),(std::min)(255,int(g*f)),(std::min)(255,int(b*f)));
     };
     const D3DCOLOR ink=D3DCOLOR_XRGB(8,6,8);
-    box(-4.6f,-12.6f,9.2f,13.6f,ink);                 // outline: shaft
-    box(-3.6f,-13.6f,7.2f,1.2f,ink);                  // outline: rounded head
-    box(-5.6f,-1.6f,11.2f,3.2f,ink);                  // outline: plinth
+    if(sheet) {
+        graveTarget.sheet=sheet;graveTarget.clip=clip;graveTarget.epoch=epoch;
+        graveTarget.x=sheet->deathX;graveTarget.y=sheet->deathY;graveTarget.z=sheet->deathZ;
+        graveTarget.shown=GetTickCount64();
+    }
+    auto outline=[&](int i,float l,float t,float w,float h) {
+        box(l,t,w,h,ink);
+        if(sheet)graveTarget.outline[i]={x+l*s,y+t*s,x+l*s+w*s,y+t*s+h*s};
+    };
+    outline(0,-4.6f,-12.6f,9.2f,13.6f);               // shaft
+    outline(1,-3.6f,-13.6f,7.2f,1.2f);                // rounded head
+    outline(2,-5.6f,-1.6f,11.2f,3.2f);                // plinth
     box(-3.6f,-11.6f,7.2f,11.6f,lit(184,72,66));      // red-tinted stone
     box(-2.6f,-12.6f,5.2f,1.2f,lit(184,72,66));
     box(-3.6f,-11.6f,1.2f,11.6f,lit(214,108,98));     // lit edge
@@ -128,6 +163,14 @@ void markDeath(GameController &g) {
     auto &s=g.m_player->m_playerData->atlas[worldKey(g)];
     const auto &p=g.m_player->m_entityData.position;
     recordFall(s,(int)p[0],(int)p[1],(int)p[2]);
+}
+bool eraseGrave(GameController &g,float px,float py) {
+    if(!g.m_mapOpen || !graveTarget.sheet || !g.m_player || !g.m_player->m_playerData ||
+       g.m_startScreen->isVisible() || g.m_waitNode->isVisible() || g.m_systemPanel->isVisible() ||
+       g.m_optionsPanel->isVisible())return false;
+    auto &atlas=g.m_player->m_playerData->atlas;
+    const auto it=atlas.find(worldKey(g));
+    return it!=atlas.end() && graveTarget.erase(it->second,g.m_travelerEpoch.load(),GetTickCount64(),px,py);
 }
 void markWay(GameController &g,int x,int y,int z) {
     if(!g.m_player || !g.m_player->m_playerData) return;
@@ -155,6 +198,7 @@ void chartObservation(int &kind,size_t &known,size_t &painted) {
 }
 bool updateMap(GameController &g)
 {
+    graveTarget.sheet=nullptr; // Re-arm only when a full map draws this grave again.
     chartKind=0;chartKnown=chartPainted=0;
     const bool pencilPressed=controls::takeMapPencil();
     // An arch or a hole in a roof is part of the same walk. Keep this
@@ -306,7 +350,7 @@ ChartView chartView(GameController &g,float zoom,float tilt,float px,float py,bo
     c.cz=double(p[2].raw)/65536.+(panned?g.m_mapOffset[2]:0.f);
     return c;
 }
-// The small chart's size and reach: the surface minimap's half size from the shared zoom, over
+// The small chart uses the surface minimap's fixed half size over
 // the cave's own reach (72 blocks round the traveler at zoom 1, narrowing a little as it zooms in
 // like the surface's; zoomed out below 0.35 the floor around, 220 to 400 blocks, no dots).
 struct SmallChart { float zoom,reach; bool distant; };
@@ -392,7 +436,7 @@ void paintMap(GameController &g,bool large)
     // 2.2.17 (the player: the underground map should work exactly like the overworld map, and the
     // underground minimap look like the overworld minimap, not a faded circle): both charts are
     // drawn through the surface map's camera. The big one is as 2.2.11 made it; the small one
-    // stands where the surface minimap stands, at its size from the shared zoom (smallChart), turned
+    // stands where the surface minimap stands, at the same fixed size (smallChart), turned
     // and tilted the same, a solid floating piece of charted ground (no fade, no panel), with the
     // traveler's head over it as on the surface.
     const SmallChart chart=smallChart(g.m_mapZoom); // patch 722: follows the big map's zoom again
@@ -602,7 +646,7 @@ void paintMap(GameController &g,bool large)
     const float tdx=float(s.deathX-pen.x),tdy=float(s.deathY-pen.y);
     if(s.hasDeath && abs(s.deathZ-pen.z)<50 && (large || tdx*tdx+tdy*tdy<=reachSq) &&
        view.at(s.deathX,s.deathY,s.deathZ,tomb))
-        grave(pixelsOut,tomb);
+        grave(pixelsOut,tomb,clip,large?&s:nullptr,g.m_travelerEpoch.load());
     draw(g,pixelsOut,clip,false);
     chartSigns(g,large?zoom:chart.zoom,tilt,px,py,large,chart.reach);
     if(large) {
@@ -662,8 +706,7 @@ void paintGrave(GameController &g,bool full)
     const auto &p=g.m_player->m_entityData.position;
     plasma::Vector<3,float> offset(float(Fixed(s.deathX)-p[0]),float(Fixed(s.deathY)-p[1]),float(Fixed(s.deathZ+5)-p[2]));
     if(full) offset-=g.m_mapOffset;
-    // 2.2.17: on a living minimap the grave shows only within the ground the minimap shows (its
-    // size now follows the zoom, so the old fixed corner box no longer bounds it).
+    // The visible distance changes with the shared zoom.
     if(!full && g.m_world.m_livingGeography) {
         const float reach=WorldMap::miniView(g.m_mapZoom).reach;
         if(offset[0]*offset[0]+offset[1]*offset[1]>reach*reach) return;
@@ -676,7 +719,7 @@ void paintGrave(GameController &g,bool full)
                    RECT{(std::max)(0,g.m_windowWidth-321),12,g.m_windowWidth,320};
     if(point.x<clip.left || point.x>clip.right || point.y<clip.top || point.y>clip.bottom) return;
     std::vector<Pixel> v;
-    grave(v,point); draw(g,v,clip);
+    grave(v,point,clip,full?&s:nullptr,g.m_travelerEpoch.load()); draw(g,v,clip);
 }
 }
 }

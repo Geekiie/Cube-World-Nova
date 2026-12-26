@@ -7,17 +7,18 @@
 // spend; a rail of tabs (the class tree, the two specialization trees, the six character trees); the
 // chosen tree as a pannable, zoomable grid of nodes joined by their prerequisite lines and marked by
 // tier; the ability keys strip and the actions along the foot; a tooltip with the numbers.
-// Icons are 12 x 12 masks turned into 16 x 16 textures in Alpha's own menu-icon rule (flat fills, the
-// lower and left faces one shade darker, a one-pixel black edge and a one-pixel white rim, nearest
-// filtering), each tinted by its tree; Alpha's own ability icons stand for Alpha's abilities.
+// Each node has its own drawing. The smaller tab and ultimate masks keep
+// their original resolution and the same two-pixel border treatment.
 // Mouse: click learns a rank (held as a pending change until Learn or closing the book), right-click
 // takes back a rank bought this visit, drag pans, the wheel zooms. Keys 1-4 over a learned active put it
 // on that ability key; Esc closes; Left / Right change tree.
 #include "cube/SkillTree.h"
+#include "cube/ElementArtIds.h"
 #include "cube/TalentRelay.h"
 #include "cube/SkillTreeWorld.h"
 #include "cube/KillExperience.h" // 2.2.20: the charting share (kill_xp::Pace, worldPace)
 #include "cube/SkillTreeView.h"
+#include "SkillArt.h"
 #include "cube/CookingMeal.h" // 2.2.223
 #include "cube/Elixirs.h"     // patch 748
 #include "cube/NovaSkin.h"
@@ -152,6 +153,8 @@ void cellRgb(char ch, int tone, float out[3])
     case 'w': out[0] = .94f; out[1] = .95f; out[2] = .98f; return;
     case 'k': out[0] = .10f; out[1] = .10f; out[2] = .14f; return;
     case 'n': out[0] = .60f; out[1] = .62f; out[2] = .67f; return;
+    case 't': out[0]=.29f; out[1]=.88f; out[2]=.99f; return;
+    case 'g': out[0]=.39f; out[1]=.83f; out[2]=.30f; return;
     case 'o': out[0] = .51f; out[1] = .33f; out[2] = .18f; return;
     case 'y': out[0] = .96f; out[1] = .76f; out[2] = .27f; return;
     case 'r': out[0] = .86f; out[1] = .20f; out[2] = .16f; return;
@@ -159,21 +162,27 @@ void cellRgb(char ch, int tone, float out[3])
     }
 }
 // The icon texture for a glyph in a tree's colours (made once).
-plasma::Texture *icon(GameController &g, int glyph, int tone)
+plasma::Texture *icon(GameController &g, int glyph, int tone, int nodeId=-1)
 {
     static std::map<int, plasma::Texture *> made;
-    const int key = glyph * 64 + tone;
+    const int key = nodeId<0 ? glyph*64+tone : 100000+nodeId;
     auto found = made.find(key);
     if (found != made.end()) return found->second;
-    char cell[16][16];
-    for (auto &row : cell) for (char &c : row) c = '.';
-    const char *const *m = mask(glyph);
-    for (int y = 0; y < 12; ++y)
-        for (int x = 0; x < 12 && m[y][x]; ++x) cell[y + 2][x + 2] = m[y][x];
-    unsigned char pixels[16 * 16 * 4] = {};
-    auto filled = [&](int x, int y) { return x >= 0 && y >= 0 && x < 16 && y < 16 && cell[y][x] != '.' && cell[y][x] != '#' && cell[y][x] != '='; };
-    for (int y = 0; y < 16; ++y)
-        for (int x = 0; x < 16; ++x) {
+    char cell[20][20];
+    for(auto &row:cell)for(char &c:row)c='.';
+    skill_art::Ink paint;
+    const bool bespoke=nodeId>=0 && skill_art::paint(nodeId,paint);
+    const int side=bespoke?20:16;
+    if(bespoke) {
+        for(int y=0;y<16;++y)for(int x=0;x<16;++x)cell[y+2][x+2]=paint.pixels[y][x];
+    } else {
+        const auto m=mask(glyph);
+        for(int y=0;y<12;++y)for(int x=0;x<12 && m[y][x];++x)cell[y+2][x+2]=m[y][x];
+    }
+    unsigned char pixels[20*20*4]={};
+    auto filled = [&](int x, int y) { return x >= 0 && y >= 0 && x < side && y < side && cell[y][x] != '.' && cell[y][x] != '#' && cell[y][x] != '='; };
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x) {
             const char ch = cell[y][x];
             if (ch == '.') continue;
             float rgb[3];
@@ -181,43 +190,37 @@ plasma::Texture *icon(GameController &g, int glyph, int tone)
             // Alpha's rule: the lower and left faces one shade darker.
             if (ch != 'k' && ch != 'w' && (!filled(x, y + 1) || !filled(x - 1, y)))
                 for (float &v : rgb) v *= .72f;
-            unsigned char *p = pixels + 4 * (y * 16 + x);
+            unsigned char *p = pixels + 4 * (y * side + x);
             p[0] = (unsigned char)(rgb[0] * 255.f); p[1] = (unsigned char)(rgb[1] * 255.f); p[2] = (unsigned char)(rgb[2] * 255.f); p[3] = 255;
         }
     // A one-pixel black edge, then a one-pixel white rim around it.
-    for (int y = 0; y < 16; ++y)
-        for (int x = 0; x < 16; ++x)
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x)
             if (cell[y][x] == '.' && (filled(x + 1, y) || filled(x - 1, y) || filled(x, y + 1) || filled(x, y - 1))) cell[y][x] = '#';
-    for (int y = 0; y < 16; ++y)
-        for (int x = 0; x < 16; ++x) {
-            auto edge = [&](int ex, int ey) { return ex >= 0 && ey >= 0 && ex < 16 && ey < 16 && cell[ey][ex] == '#'; };
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x) {
+            auto edge = [&](int ex, int ey) { return ex >= 0 && ey >= 0 && ex < side && ey < side && cell[ey][ex] == '#'; };
             if (cell[y][x] == '.' && (edge(x + 1, y) || edge(x - 1, y) || edge(x, y + 1) || edge(x, y - 1))) cell[y][x] = '=';
         }
-    for (int y = 0; y < 16; ++y)
-        for (int x = 0; x < 16; ++x) {
-            unsigned char *p = pixels + 4 * (y * 16 + x);
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x) {
+            unsigned char *p = pixels + 4 * (y * side + x);
             if (cell[y][x] == '#') { p[0] = 16; p[1] = 16; p[2] = 22; p[3] = 255; }
             // 2.2.222: an ultimate's rim is gold (in the book, on the keys, everywhere its icon shows).
             else if (cell[y][x] == '=' && glyph >= GUltFirst) { p[0] = 255; p[1] = 214; p[2] = 90; p[3] = 255; }
             else if (cell[y][x] == '=') { p[0] = 255; p[1] = 255; p[2] = 255; p[3] = 255; }
         }
     plasma::Texture *t = g.m_engine->createTexture(
-        16, 16, pixels,
+        side, side, pixels,
         plasma::TextureFormat(plasma::TEXTURE_RGBA, plasma::TEXTURE_FILTER_NEAREST, plasma::TEXTURE_FILTER_NEAREST,
                               plasma::TEXTURE_WRAP_NONE, plasma::TEXTURE_WRAP_NONE),
         L"", false);
     made[key] = t;
     return t;
 }
-// The picture for a node: Alpha's own icon for Alpha's abilities, else the procedural one.
-plasma::Texture *nodeIcon(GameController &g, const Node &n, int spec)
-{
-    if (n.e1 == FxAbUnlock && !isTechnique(n.ability) && n.ability > 0) {
-        const int key = schools::iconKey(n.cls, spec, n.ability);
-        auto it = g.m_abilityIcons.find(key);
-        if (it != g.m_abilityIcons.end() && it->second) return it->second;
-    }
-    return icon(g, n.glyph, n.tone);
+// Ability numbers can be shared by different schools. A node id cannot.
+plasma::Texture *nodeIcon(GameController &g,const Node &n,int) {
+    return icon(g,n.glyph,n.tone,n.id);
 }
 
 // ---- state ----------------------------------------------------------------------------------------
@@ -333,13 +336,11 @@ int barIconKey(const Creature &me, int ability)
 {
     return schools::iconKey(me.m_entityData.classType, me.m_entityData.specialization, ability);
 }
+const Node *nodeForAbility(const Creature &me,int ability);
 plasma::Texture *abilityTexture(GameController &g, int ability)
 {
-    if (isTechnique(ability)) {
-        const int i = ability - TechniqueFirst;
-        if (i >= 0 && i < TechniqueTotal) return icon(g, technique(i).glyph, technique(i).tone);
-        return nullptr;
-    }
+    if(const auto *n=nodeForAbility(*g.m_player,ability))
+        return nodeIcon(g,*n,g.m_player->m_entityData.specialization);
     auto it = g.m_abilityIcons.find(barIconKey(*g.m_player, ability));
     return it != g.m_abilityIcons.end() ? it->second : nullptr;
 }
@@ -364,48 +365,86 @@ void tooltip(GameController &g, const Node &n, const Ranks &pending, const Book 
     auto add = [&](const std::wstring &text, const skin::Color &c) {
         for (const auto &l : dialog_menu::wrapText(text, size, width - 24.f * k, 6)) lines.push_back({l, c});
     };
-    if (rank > 0) add(L"Now: " + describe(n, rank), skin::pal::ink);
-    const auto next = describe(n, rank + 1);
-    if (rank == 0 || next != describe(n, rank))
-        add((rank > 0 ? L"Next: " : L"") + next, rank > 0 ? skin::pal::muted : skin::pal::ink);
-    add(L"Smaller gains after rank " + std::to_wstring(n.ranks) + L".", skin::pal::gold);
-    // An active's cost and recovery.
+    const int shown = (std::max)(1, rank), next = rank + 1;
+    const int i = techniqueIndex(n.ability);
+    const int jumps = i == TkArcaneMissiles ? int(std::lround(technique(i).width + techMod(me, i, AbExtra))) : 0;
+    const int slow = i == TkPetrify ? petrify::tail(int(techMod(me, i, AbSlow)) / petrify::Extra) : 0;
+    add(describe(n, shown, next, jumps, slow), skin::pal::ink);
+    const auto stats = skin::rgba(.70f, .86f, 1.f);
+    if (n.e1 == FxCrawl && next > 1)
+        add(L"Sneak +" + rankValue(amount(FxSneak, 25.f * training(shown)), amount(FxSneak, 25.f * training(next))), stats);
     if (n.e1 == FxAbUnlock) {
-        std::wstring numbers;
-        if (isTechnique(n.ability)) {
-            const int cd = techniqueCooldown(me, n.ability);
-            const float mana = techniqueMana(me, n.ability);
-            add(shapeText(technique(n.ability - TechniqueFirst)), skin::rgba(.80f, .86f, .96f)); // 2.2.19
-            numbers = L"Recovers in " + number(float(cd) / 1000.f, 1) + L" s";
-            if (mana > .001f) numbers += L"  -  costs " + number(mana * 100.f, 0) + L"% mana";
-        } else if (n.ability > 0) {
-            const int points = (std::max)(1, int(std::lround(n.v2 * strength(n, (std::max)(1, rank)))));
-            const int cd = me.cooldown(n.ability, points);
-            if (cd > 0) numbers = L"Recovers in " + number(float(cd) / 1000.f, 1) + L" s";
+        // Query real costs, including the equipped character's upgrades. Replace
+        // just this rank's contribution without learning it or mutating the book.
+        const float bonusPoints = abilityFx(me, n.ability, AbPoints) - n.v2 * strength(n, committed);
+        auto points = [&](int r) {
+            return n.e2 == FxAbPoints ? (std::max)(1, int(std::lround(bonusPoints + n.v2 * strength(n, r)))) : 1;
+        };
+        const int currentPoints = points(shown), nextPoints = points(next);
+        const int cd = me.cooldown(n.ability, currentPoints);
+        std::wstring cost;
+        if (cd > 0) {
+            const float less = skill_tree::fx(me, FxCooldown) +
+                (i >= 0 ? techMod(me, i, AbCooldown) : abilityFx(me, n.ability, AbCooldown));
+            auto reduction = [&](int r) {
+                const float change = trainsRecovery(n) ? training(r) - training(committed) : 0.f;
+                return 1.f - std::clamp(less + change, 0.f, ultimateNode(n) ? .25f : .6f);
+            };
+            auto seconds = [&](int r, int pts) {
+                const int ms = pts == currentPoints ? cd : me.cooldown(n.ability, pts);
+                return number(float(ms) * reduction(r) / reduction(committed) * .001f, 1) + L" s";
+            };
+            cost = L"Cooldown " + rankValue(seconds(shown, currentPoints), seconds(next, nextPoints));
         }
-        if (!numbers.empty()) add(numbers, skin::rgba(.70f, .86f, 1.f));
-        // 2.2.222: an ultimate's answer (what breaks it, and what resists it).
+        const float mana = me.manaCost(n.ability, currentPoints);
+        if (mana > .001f) {
+            const float later = currentPoints == nextPoints ? mana : me.manaCost(n.ability, nextPoints);
+            if (!cost.empty()) cost += L"    ";
+            cost += L"Mana " + rankValue(amount(FxAbMana, mana), amount(FxAbMana, later));
+        }
+        if (!cost.empty()) add(cost, stats);
+        const float a = strength(n, shown) - 1.f, bNext = strength(n, next) - 1.f;
+        if (n.e2 == FxAbPoints) {
+            add(L"Skill " + rankValue(std::to_wstring(currentPoints), std::to_wstring(nextPoints)), stats);
+        } else if (n.ability == element_arts::GraniteSkin) {
+            auto shield = [](float v) { return amount(FxAbWard, .30f * (1.f + .2f * v)); };
+            add(L"Shield " + rankValue(shield(a), shield(bNext)) + L" of max health", stats);
+        } else if (n.ability == element_arts::Overcharge) {
+            auto duration = [](float v) { return number(6.f * (1.f + .15f * v), 1) + L" s"; };
+            add(L"Duration " + rankValue(duration(a), duration(bNext)), stats);
+        } else if (n.ability >= element_arts::First && n.ability <= element_arts::Last) {
+            if (next > 1) add(L"Damage +" + rankValue(amount(FxAbDamage, .2f * a), amount(FxAbDamage, .2f * bNext)), stats);
+        } else if (n.e2 == FxAbDamage && next > 1) {
+            add(L"Power +" + rankValue(amount(n.e2, n.v2 * a), amount(n.e2, n.v2 * bNext)), stats);
+        }
         if (ultimateNode(n))
-            add(L"A stun before it strikes breaks it (half the mana comes back). Bosses resist its stuns and take less of it.", skin::pal::muted);
+            add(L"Stuns interrupt the cast and refund half the mana. Bosses resist stuns and take 30% less damage.", skin::pal::muted);
         if (committed > 0 || rank > 0) {
             int keysNow[SlotCount];
             keys(me, keysNow);
             int on = -1;
             for (int s = 0; s < SlotCount; ++s) if (keysNow[s] == n.ability) on = s;
-            add(on >= 0 ? L"On ability key " + keyName(on) + L" (drag it to move it)" :
-                          L"Drag it onto a key or press its bound key", skin::rgba(1.f, .88f, .58f));
+            add(on >= 0 ? L"Bound to " + keyName(on) + L"    Drag to move" :
+                          L"Drag to a slot or press its key", skin::rgba(1.f, .88f, .58f));
         }
     }
     if (why != Open) {
         std::wstring need = blockText(why);
-        if (why == NeedsLevel) need += L" (level " + std::to_wstring(tierLevel(n.row)) + L")";
-        if (why == NeedsTier) need += L" (" + std::to_wstring(tierNeed(n.tree, n.row)) + L" in the tiers above)";
-        if (why == NeedsParent) if (const Node *p = node(n.need)) need = L"Needs " + std::wstring(p->name) + L" rank " + std::to_wstring(needed(n));
+        if (why == NeedsLevel) need = L"Requires level " + std::to_wstring(tierLevel(n.row));
+        if (why == NeedsTier) {
+            const int count = tierNeed(n.tree, n.row);
+            need = L"Requires " + std::to_wstring(count) + (count == 1 ? L" point" : L" points") + L" in earlier tiers";
+        }
+        if (why == NeedsParent) if (const Node *p = node(n.need))
+            need = L"Requires " + std::wstring(p->name) + L" rank " + std::to_wstring(needed(n));
         add(need, skin::pal::bad);
-    } else if (why == Open) {
-        add(std::wstring(anchor ? gamepad::hint(L"Enter to learn a rank (",L"Y to learn a rank (") : gamepad::hint(L"Click to learn a rank (",L"A to learn a rank (")) + std::to_wstring(price(n)) + (price(n) == 1 ? L" point)" : L" points)"), skin::pal::good);
+    } else {
+        const auto action = anchor ? gamepad::hint(L"Enter", L"Y") : gamepad::hint(L"Click", L"A");
+        add(std::wstring(action) + (rank ? L" to upgrade" : L" to learn"), skin::pal::good);
     }
-    if (rank > committed) add(anchor ? gamepad::hint(L"Backspace takes this rank back",L"LB + B takes this rank back") : gamepad::hint(L"Right-click takes this visit's rank back",L"X takes this visit's rank back"), skin::pal::muted);
+    if (rank > committed)
+        add(anchor ? gamepad::hint(L"Backspace to undo", L"LB + B to undo") :
+                     gamepad::hint(L"Right-click to undo", L"X to undo"), skin::pal::muted);
     const float pad = 12.f * k, head = 40.f * k, lineH = 13.f * k;
     const float H = head + float(lines.size()) * lineH + pad;
     const auto p = g.m_engine->getPointer();
@@ -419,8 +458,9 @@ void tooltip(GameController &g, const Node &n, const Ranks &pending, const Book 
     if (!ui_style::vanilla()) skin::fill(q.x + 6.f * k, q.y + 6.f * k, float(skin::kr(3)), head - 12.f * k, toneColor(n.tone));
     skin::flush(true, true);
     skin::text(n.name, q.x + pad + 4.f * k, q.y + 19.f * k, skin::fitSize(n.name,12.f,width-2*pad-4*k), skin::pal::ink, 0, true, 2.f);
-    std::wstring sub = std::wstring(kindName(ultimateNode(n) ? KindUltimateLabel : n.kind)) + L"   RANK " + std::to_wstring(rank);
-    if (price(n) > 1) sub += L"   " + std::to_wstring(n.cost) + L" POINTS A RANK";
+    std::wstring sub = kindName(ultimateNode(n) ? KindUltimateLabel : n.kind);
+    sub += rank ? L"   RANK " + std::to_wstring(rank) + L" > " + std::to_wstring(next) : L"   UNLEARNED";
+    sub += L"   " + std::to_wstring(price(n)) + (price(n) == 1 ? L" POINT" : L" POINTS");
     skin::text(sub, q.x + pad + 4.f * k, q.y + 32.f * k, skin::fitSize(sub,8.f,width-2*pad-4*k), toneColor(n.tone, 2), 0, true, 2.f);
     float ly = q.y + head + 9.f * k;
     for (const auto &l : lines) {
@@ -1415,6 +1455,13 @@ bool talent_relay::receive(GameController &g,const ServerUpdates::ParticlePacket
 }
 namespace skill_view {
 // ---- the hooks -------------------------------------------------------------------------------------
+int assignedIcon(GameController &g,int ability) {
+    if(!g.m_player || !g.m_player->m_playerData || ability<=0)return -1;
+    const auto *n=nodeForAbility(*g.m_player,ability);
+    if(!n)return -1;
+    auto *tex=nodeIcon(g,*n,g.m_player->m_entityData.specialization);
+    return tex?tex->id():-1;
+}
 bool replaces(GameController &g) { return g.m_player && g.m_player->m_playerData; }
 
 void opened(GameController &g)
@@ -1453,16 +1500,16 @@ void tick(GameController &g, int ms, ServerUpdates &out)
     }
     if (!v.wasOpen && g.m_skillsOpen) opened(g);
     v.wasOpen = g.m_skillsOpen;
-    // Technique icons for the hotbar (Alpha's ability icon table).
-    if (!v.iconsMade && g.m_engine) {
-        for (int i = 0; i < TechniqueTotal; ++i) g.m_abilityIcons[TechniqueFirst + i] = icon(g, technique(i).glyph, technique(i).tone);
-        // 2.2.19: the Earth and Electric mages' element arts (ElementArts.h, 3200..3239) take their node's icon.
-        int count = 0;
-        const Node *all = catalog(count);
-        for (int i = 0; i < count; ++i)
-            if (all[i].kind == KindActive && all[i].ability >= 3200 && all[i].ability <= 3239 && !g.m_abilityIcons.count(all[i].ability))
-                g.m_abilityIcons[all[i].ability] = icon(g, all[i].glyph, all[i].tone);
-        v.iconsMade = true;
+    // Use the same art when a legacy display requests an ability by number.
+    if(!v.iconsMade && g.m_engine) {
+        int count=0;
+        const Node *all=catalog(count);
+        for(int i=0;i<count;++i) {
+            const auto &n=all[i];
+            if(n.kind==KindActive && (isTechnique(n.ability) || (n.ability>=3200 && n.ability<=3239)))
+                g.m_abilityIcons[n.ability]=nodeIcon(g,n,0);
+        }
+        v.iconsMade=true;
     }
     ensure(me);
     addBoons(b, ms);

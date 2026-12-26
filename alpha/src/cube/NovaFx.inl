@@ -599,7 +599,8 @@ void CastFx::spells(GameController &g,float q,float ms)
         // 2.2.19: each school trails its own: fire embers and smoke, water drops falling from it and a fine
         // mist, earth dust and falling grit, electric crackling arcs and sparks (MageSchools.h).
         if(kind==combo::SpellArcane) {
-            for(int i=count(58.f*q,ms);i>0;--i) {
+            const float rate=spellcraft::orbiting(shot)?17.f*spellcraft::orbitFade(shot):58.f;
+            for(int i=count(rate*q,ms);i>0;--i) {
                 const float lag=g_rng.range(0.f,(std::min)(.035f,.001f*shot.currentTime));
                 add(g,Mote,p-shot.velocity*lag+jitter(.085f),jitter(.28f),
                     {.6f,.27f,1.f,3.f},g_rng.range(.045f,.105f),int(g_rng.range(110.f,215.f)));

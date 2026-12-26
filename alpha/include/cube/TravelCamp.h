@@ -1,5 +1,6 @@
 #pragma once
 #include "cube/Interaction.h"
+#include "cube/CampRoll.h"
 #include "cube/CampStew.h"
 #include "cube/WollayAngling.h"
 #include "cube/Zone.h"
@@ -21,15 +22,15 @@ inline bool campSupper(const Item &item) {
 }
 enum CampKeepsake { Snowshoes=1, ShadeCloth=2, SpareLead=4, GuidePennant=8 };
 enum CampRole { Tent, FirstBed, SecondBed, Hearth, Lamp, Store, Retrieve, Keepsake, PetMat, LaunchRack, Kettle, CampRoles };
-constexpr int CampKit = 202, ReedPipe = 203, FirstTea = 204, TeaCount = 4;
+constexpr int ReedPipe = 203, FirstTea = 204, TeaCount = 4;
 constexpr int CampMark = 0x6c000000;
 constexpr int FieldReedNote=0x4e6e, ReedGesture=0x52454544, FirstBreath=4;
 constexpr int CampPitch = 223, CampPlay = 224, CampLesson = 225;
 #define NOVA_PERSONAL_CAMP_DREAM 1
 constexpr int CampDreamPage=0x4344524d;
 enum CampNotice { CampGround=0x43415010, CampElsewhere, CampNeighbour, CampCleared, CampWrongOffer, CampLift, CampWings, CampSupper,
-                  CampFull, CampLantern, CampBedding, CampChest, CampSeasonPot, CampSimmerPot };
-inline bool campNotice(int reply) { return reply>=CampGround && reply<=CampSimmerPot; }
+                  CampFull, CampLantern, CampBedding, CampChest, CampSeasonPot, CampSimmerPot, CampPitched, CampDeclined };
+inline bool campNotice(int reply) { return reply>=CampGround && reply<=CampDeclined; }
 // 2.2.39 camp comforts: the camp grows with the road. Each is made once from a dropped material at its
 // station (a crystal hung in the lantern, a log to deepen the full crate, soft fibre for the pet mat)
 // and kept in an optional per-traveller row. The Lamp and PetMat stations carry the bits to every peer
@@ -78,6 +79,8 @@ inline const wchar_t *campGoods(const Item &i) {
     return nullptr;
 }
 void campTick(World &, Creature &, int, ServerUpdates &);
+void replayCampRoll(World &,const Creature &,ServerUpdates &);
+void acknowledgeCampRoll(World &,const Creature &,const Interaction &);
 // 2.2.223: the region tea a cooking pot brews here (0 woodland, 1 savanna, 2 emberroot, 3 marsh), as a camp kettle did.
 int campTeaRegion(World &, int x, int y);
 bool campDream(World &, Creature &);

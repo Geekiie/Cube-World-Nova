@@ -550,7 +550,14 @@ inline void stiltVillage(Grid &g, const Theme &t) {
             for (int a = -4; a <= 4; ++a) for (int b = -4; b <= 4; ++b) if (round(a, b, 4) && !round(a, b, 2) && g.hash(d.u + a, d.v + b, 0xe5) % 5u) { g.stone(d.u + a, d.v + b, d.h + 1, woodDark); if (!round(a, b, 3) && g.hash(d.u + a, d.v + b, 0xe6) % 2u) g.stone(d.u + a, d.v + b, d.h + 2, wood); }
             g.put(d.u, d.v, d.h + 1, t.pillar); g.put(d.u + 1, d.v, d.h + 1, t.pillar); g.put(d.u, d.v + 1, d.h + 1, t.glow, Glow);
         } else hut(g, d.u, d.v, d.h, 3, kind == 3 ? t.pillar : t.wall, thatch, 0, d.v > -8 ? -1 : 1, t.glow);
-        g.feature(Foe, d.u + (kind == 2 ? 5 : 4), d.v + (kind == 2 ? 0 : d.v > -8 ? -2 : 2), d.h + 1, i & 1);
+        if (kind == 0 && (i == 1 || i == 2)) {
+            // The two goblins on the front decks cover the fire between the bridges.
+            // Use their old roster slots. Open a firing notch on the inner lip.
+            const int u = d.u + (i == 1 ? d.r : -d.r);
+            g.carve(u, d.v, d.h + 1, u, d.v + 2, d.h + 3, Raw);
+            g.feature(Foe, u, d.v + 1, d.h + 1, i & 1);
+            g.features.back().perch = true;
+        } else g.feature(Foe, d.u + (kind == 2 ? 5 : 4), d.v + (kind == 2 ? 0 : d.v > -8 ? -2 : 2), d.h + 1, i & 1);
         if (i == 2 || i == 3) g.feature(Chest, d.u - 1, d.v + (kind == 2 ? -1 : 0), d.h + 1, i == 3 ? 1 : 0);
         if (i == 1 || i == 4) g.feature(Foe, d.u - (kind == 2 ? 5 : 4), d.v + (kind == 2 ? 0 : d.v > -8 ? -3 : 3), d.h + 1, 2);
     }

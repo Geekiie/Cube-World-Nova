@@ -3,6 +3,7 @@
 #include "cube/CavernRelief.h"
 #include "cube/Fieldcraft.h"
 #include "cube/WollayCaves.h"
+#include "cube/WollayDifficulty.h"
 #include "cube/WorldBlocks.h"
 #include "cube/ServerUpdates.h"
 #include "cube/RaceIds.h"
@@ -616,7 +617,11 @@ void populate(World &w,Zone &z) {
     const char *names[]={"Spore Beetle","Facet Rockling","Blue Lake Frog","Foundry Warden"};
     for(int i=0;i<4;++i) {
         const int u=rooms[i],h=tunnelFloor(s.floorZ,u);
-        actor(z,u,v+1,h+1,races[i],names[i],i==Machine);
+        // The old golem stood inside the raised crank platform. Leave all
+        // four guards in their original slots, on the open side of the aisle.
+        actor(z,u,v+(i==Machine?-2:1),h+1,races[i],names[i],true);
+        z.m_spawns.back()->level=wollay::encounterLevel(w.m_generationSeed,z.m_position[0]*256+u,
+            z.m_deepLane,unsigned(i),w.m_compactSettlements,w.m_livingGeography);
     }
     gather(z,rooms[Fungi],v+3,tunnelFloor(s.floorZ,rooms[Fungi])+1,MaterialItemShimmerMushroom);
     gather(z,rooms[Crystal],v-4,tunnelFloor(s.floorZ,rooms[Crystal])+1,MaterialItemCrystal);

@@ -125,11 +125,8 @@ public:
     void render(const plasma::Vector<3, Fixed> &center, int centerX, int centerY, int width, int height,
                 const plasma::Vector<3, float> &rotation, float zoom, int milliseconds, int radius, bool full,
                 float reach = 0.f, bool terrain = true);
-    // 2.2.17 (the player: the minimap's size should follow the big map's zoom with every size in between,
-    // and zoomed all the way out show the continent's shape): the living minimap from the shared
-    // map zoom. extent is its half size in view units (at the map view's 300; Alpha's middle step,
-    // 0.8 over three zones, is about 38), reach the blocks it shows round the traveler, zoom the
-    // render zoom (8 * extent / reach), distant below 0.35 (the entered lands' coarse shape).
+    // The HUD's half size in view units is fixed. Shared zoom controls
+    // reach in blocks and the switch to regional terrain below 0.35.
     struct MiniView { float zoom, reach, extent; int radius; bool distant; };
     static MiniView miniView(float mapZoom);
     // Marks the zone tile at zone (x, y) discovered (counted once).

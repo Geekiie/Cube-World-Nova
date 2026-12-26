@@ -291,12 +291,9 @@ static void pushLight(GameController &g,std::vector<FrameLight> &lights,const pl
     lights.push_back(light);
 }
 
-// The frame's small local lights: two nearest glowing flowers, two nearest
-// wisps or site motes, and up to three animated landmark pools underground.
-static void addLights(GameController &g,std::vector<FrameLight> &lights,float range,Zone *viewerZone,
-                      bool mineAir,int mineFloor) {
+// Surface flora and moving motes have their own, independent budget.
+static void addLights(GameController &g,std::vector<FrameLight> &lights,float range) {
     auto &f=s_frame;
-    World &w=g.m_world;
     const auto &camera=g.m_cameraPosition;
     struct Near { float d=1e9f; plasma::Vector<3,Fixed> at; plasma::Vector<3,float> color; float radius=0; };
     auto keep=[](Near *best,int n,const Near &c) {
@@ -339,44 +336,63 @@ static void addLights(GameController &g,std::vector<FrameLight> &lights,float ra
         }
         for(const auto &b:best)if(b.radius>0)pushLight(g,lights,b.at,b.radius,b.color,range);
     }
-    // Patch 761 (the player: "When I walk towards light sources or away from them, rather than them fading in so it feels
-    // more natural walking towards them, they just instantly pop-in making the lighting feel glitchy"): the floor's
-    // lit landmarks were the eight nearest within 64 blocks, each at full strength from the frame it was chosen, so
-    // a lamp came on at once as the traveler walked into its range or past a nearer one, and went out as suddenly.
-    // Now each one's strength eases (in over about 0.8 s, out over about 1.1 s) and also thins with its distance
-    // from 52 blocks to 78, so a lamp swells up out of the dark ahead and fades behind.
-    struct Kept { plasma::Vector<3,Fixed> at; plasma::Vector<3,float> color; float radius=0.f, shown=0.f; bool seen=false; };
-    static std::vector<Kept> kept;
-    static int keptFloor=-99; static const Zone *keptZone=nullptr; static int keptClock=0;
-    const float ms=float((std::min)(100,(std::max)(0,w.m_clock-keptClock)));
-    keptClock=w.m_clock;
-    if(!(mineAir && viewerZone && g.m_player) || viewerZone!=keptZone || mineFloor!=keptFloor) {
-        kept.clear(); keptZone=mineAir?viewerZone:nullptr; keptFloor=mineFloor;
+}
+
+// Track a floor, not a Zone pointer. A linked hall can cross several streaming
+// boundaries before the player reaches the far end.
+static void floorLights(GameController &g,std::vector<FrameLight> &lights,float range,Zone *zone,int floor,
+                        const cavern_pools::Style &gallery,float gain) {
+    namespace P=cavern_pools;
+    struct Wick {
+        town_depths::CrossingLamp lamp;
+        float shown=0.f;
+        bool seen=false;
+    };
+    struct Run {
+        int seed=0,x=0,y=0,floor=-2;
+        unsigned salt=0;
+        std::vector<Wick> lamps;
+    };
+    static Run run;
+    auto &kept=run.lamps;
+    if(!zone || !g.m_player) {kept.clear();run.floor=-2;return;}
+    const bool scar=floor<0;
+    const bool surveyed=scar || zone->m_cavernLandscape;
+    const int x=scar?zone->m_position[0]:zone->m_depthTownX,y=scar?zone->m_position[1]:zone->m_depthTownY;
+    const unsigned salt=scar?zone->m_scarKey^unsigned(zone->m_scarBasin):unsigned(town_depths::dealSalt(zone->m_depthPlan));
+    const int seed=g.m_world.getSeed();
+    if(run.seed!=seed || run.x!=x || run.y!=y || run.floor!=floor || run.salt!=salt) {
+        kept.clear();run.seed=seed;run.x=x;run.y=y;run.floor=floor;run.salt=salt;
     }
-    if(mineAir && viewerZone && g.m_player) {
-        town_depths::CrossingLamp marks[12];
-        const int count=town_depths::districtLights(*viewerZone,mineFloor,g.m_player->m_entityData.position,
-                                                    marks,viewerZone->m_cavernLandscape?12:3);
-        const int theme=viewerZone->m_depthPlan.themes[mineFloor];
-        for(auto &k:kept)k.seen=false;
-        const auto &feet=g.m_player->m_entityData.position;
-        for(int i=0;i<count;++i) {
-            const unsigned phase=wollay::landHash(f.seed,int(marks[i].position[0]),int(marks[i].position[1]));
-            const auto color=marks[i].color*((viewerZone->m_cavernLandscape?.94f:.24f)*palette::depthBreath(theme,phase,w.m_clock));
-            Kept *slot=nullptr;
-            for(auto &k:kept)if(plasma::Vector<3,float>(k.at-marks[i].position).squaredLength()<.25f){slot=&k;break;}
-            if(!slot){kept.push_back({});slot=&kept.back();slot->at=marks[i].position;slot->shown=0.f;}
-            slot->color=color;slot->radius=marks[i].radius;slot->seen=true;
-        }
-        for(auto &k:kept) {
-            const float away=std::sqrt(float(plasma::Vector<3,float>(k.at-feet).squaredLength()));
-            const float want=k.seen?1.f-smooth01((away-52.f)/26.f):0.f;
-            const float rate=want>k.shown?ms/800.f:ms/1100.f;
-            k.shown=want>k.shown?(std::min)(want,k.shown+rate):(std::max)(want,k.shown-rate);
-            if(k.shown>.003f)pushLight(g,lights,k.at,k.radius,k.color*k.shown,range);
-        }
-        kept.erase(std::remove_if(kept.begin(),kept.end(),[](const Kept &k){return !k.seen && k.shown<=.003f;}),kept.end());
+    const auto &feet=g.m_player->m_entityData.position;
+    town_depths::CrossingLamp marks[P::Limit];
+    const int count=town_depths::districtLights(*zone,floor,feet,marks,surveyed?P::Limit:3);
+    for(auto &k:kept)k.seen=false;
+    for(int i=0;i<count;++i) {
+        auto it=std::find_if(kept.begin(),kept.end(),[&](const Wick &k) {
+            return plasma::Vector<3,float>(k.lamp.position-marks[i].position).squaredLength()<.01f;
+        });
+        if(it==kept.end())kept.push_back({marks[i],0.f,true});
+        else {it->lamp=marks[i];it->seen=true;}
     }
+    const float ms=std::clamp(float(g.m_frameMilliseconds),0.f,60.f);
+    for(auto &k:kept) {
+        const auto &m=k.lamp;
+        const float d2=plasma::Vector<3,float>(m.position-feet).squaredLength();
+        const float want=k.seen?P::fade(d2):0.f;
+        k.shown+=std::clamp(want-k.shown,-ms/650.f,ms/440.f);
+        if(k.shown<=.003f || !g.isSphereVisible(m.position,m.radius,range))continue;
+        FrameLight light;
+        light.position=m.position;light.radius=m.radius;
+        light.distanceSquared=plasma::Vector<3,float>(g.m_cameraPosition-m.position).squaredLength();
+        const unsigned phase=P::phase(int(m.position[0]),int(m.position[1]));
+        const float flicker=P::pulse(gallery,phase,g.m_world.m_clock);
+        light.color=m.color*(flicker*k.shown*gain);
+        light.cavernPool=true;
+        // Do not turn an imaginary shaft of reflected light into a shadow caster.
+        lights.push_back(light);
+    }
+    kept.erase(std::remove_if(kept.begin(),kept.end(),[](const Wick &k){return !k.seen && k.shown<=.003f;}),kept.end());
 }
 
 // --- Ambient motes -------------------------------------------------------
@@ -401,63 +417,41 @@ static void emit(GameController &g,double x,double y,float z,plasma::Vector<3,fl
     mote.collidesWithBlocks=false;mote.motionDisabled=0;mote.matrix.identity();
     g.m_particles.push_front(mote);
 }
-// Firefly Hollow's lights breed in fixed reed beds. A clutch blinks in three beats,
-// followed by a pause. The next stretch of bank answers at its own phase.
+// The Hollow's reed beds and pools keep their own locations and rhythms.
+// Camera position only limits the active cells, never the placement of a flight.
 static void hollowBanks(GameController &g,Zone &zone,int floor,int px,int py,int feet,int tick) {
+    constexpr int pitch=13, reach=68, period=38;
     World &w=g.m_world;
-    int made=0;
-    for(int gy=py/14-2;gy<=py/14+2 && made<4;++gy)
-        for(int gx=px/14-2;gx<=px/14+2 && made<4;++gx) {
+    for(int gy=py/pitch-6;gy<=py/pitch+6;++gy)
+        for(int gx=px/pitch-6;gx<=px/pitch+6;++gx) {
             const unsigned nest=wollay::landHash(s_frame.seed+unsigned(floor)*109u,gx,gy);
-            if(nest%5u>1u) continue;
-            const unsigned beat=(unsigned(tick)+unsigned(gx*2+gy*3)+(nest>>24)%3u)%32u;
-            if(beat!=0 && beat!=2 && beat!=4) continue;
-            const int ax=gx*14+3+int((nest>>5)%8),ay=gy*14+3+int((nest>>11)%8);
-            const int dx=px-ax,dy=py-ay,range=dx*dx+dy*dy;
-            if(range>35*35 || ax<0 || ay<0 || !w.getField(ax,ay)) continue;
-            const auto site=town_depths::environmentAt(zone,floor,ax,ay);
-            if(site.look!=8 || !site.cover || !(site.habitat&2) || site.flow==2) continue;
-            const int h=std::max(site.water,site.ground);
-            if(h<feet-12 || h>feet+6 || site.roof-h<5) continue;
-            Dice swarm{nest+unsigned(tick/32)*31u+beat};
-            // A passing body lifts a few insects. The rest of the bank stays low.
-            for(int i=0;i<2 && made<4;++i) {
-                const double x=ax+.5+1.6*swarm.signedUnit(),y=ay+.5+1.6*swarm.signedUnit();
-                const float z=h+1.55f+swarm.unit()*.85f;
-                if(w.getBlock(int(x),int(y),int(z),nullptr).blockType()!=BlockAir) continue;
-                const bool close=range<6*6;
-                const float glow=std::clamp((35.f-std::sqrt(float(range)))/8.f,0.f,1.f);
-                emit(g,x,y,z,{close?-.10f*dx:.08f*swarm.signedUnit(),close?-.10f*dy:.08f*swarm.signedUnit(),
-                              close?.70f:.12f},{.97f,.84f+.10f*swarm.unit(),.38f,.84f*glow},
-                     i?.084f:.099f,760+int(300*swarm.unit()));
-                ++made;
+            const unsigned clock=unsigned(tick)+(nest>>16)%period;
+            if(clock%period || (nest&3u)==0u) continue;
+            Dice siteDice{nest};
+            for(int k=0;k<7;++k) {
+                const int ax=gx*pitch+2+int(siteDice.next()%9),ay=gy*pitch+2+int(siteDice.next()%9);
+                const int dx=px-ax,dy=py-ay,r2=dx*dx+dy*dy;
+                if(ax<0 || ay<0 || r2>reach*reach || !w.getField(ax,ay))continue;
+                const auto site=town_depths::environmentAt(zone,floor,ax,ay);
+                // Water, bank or root cover. Leave clear paths and occupied courts alone.
+                if(site.look!=8 || !site.cover || !(site.habitat&7) || (site.habitat&64) ||
+                   site.cover==8 || site.flow==2)continue;
+                const int h=std::max(site.water,site.ground);
+                if(h<feet-18 || h>feet+16 || site.roof-h<5)continue;
+                Dice flight{nest+clock/period*397u};
+                const int count=1+int(flight.next()%((site.habitat&4)?3u:2u));
+                const float fade=std::clamp((reach-std::sqrt(float(r2)))/13.f,0.f,1.f);
+                for(int i=0;i<count;++i) {
+                    const double x=ax+.5+1.35*flight.signedUnit(),y=ay+.5+1.35*flight.signedUnit();
+                    const float z=h+1.15f+flight.unit()*((site.habitat&1)?1.15f:2.15f);
+                    if(w.getBlock(int(x),int(y),int(std::floor(z)),nullptr).blockType()!=BlockAir)continue;
+                    emit(g,x,y,z,{.17f*flight.signedUnit(),.17f*flight.signedUnit(),.04f+.08f*flight.signedUnit()},
+                         {.84f+.13f*flight.unit(),.92f,.32f+.1f*flight.unit(),.84f*fade},
+                         .073f+.03f*flight.unit(),3100+int(flight.unit()*1500.f));
+                }
+                break;
             }
         }
-}
-// Patch 761 (the player: "This place is called firefly hollow, but I don't see any fireflies anywhere"): the hollow's own
-// fireflies bred only in a few reed beds on wet banks, three short blinks every four and a half seconds, so most of
-// the floor had none. Now its open ground everywhere has them: each tick (140 ms) up to three lights rise somewhere
-// within 26 blocks (more of them near), mostly a block or two over the ground and a few higher, drift slowly for
-// three to six seconds and go out (RegionLight moteEnvelope fades them, the draw pulses them), so some fifty are in
-// the air round the traveler, each a small light of its own (addLights: the four nearest light the ground).
-static void hollowSwarm(GameController &g,Zone &zone,int floor,int px,int py,int feet,Dice &dice) {
-    World &w=g.m_world;
-    if(town_depths::environmentAt(zone,floor,px,py).look!=8)return;
-    for(int k=0;k<3;++k) {
-        const float a=6.2831853f*dice.unit(),r=3.f+23.f*std::sqrt(dice.unit())*dice.unit();
-        const int x=px+int(std::lround(std::cos(a)*r)),y=py+int(std::lround(std::sin(a)*r));
-        const auto site=town_depths::environmentAt(zone,floor,x,y);
-        if(site.look!=8 || site.flow==2)continue;
-        const int h=std::max(site.water,site.ground);
-        if(h<feet-10 || h>feet+8 || site.roof-h<4)continue;
-        const float lift=dice.unit();
-        const float z=float(h)+1.f+(std::min)(float(site.roof-h)-2.5f,.6f+3.4f*lift*lift*lift);
-        const double fx=x+.5+.45*dice.signedUnit(),fy=y+.5+.45*dice.signedUnit();
-        if(w.getBlock(int(std::floor(fx)),int(std::floor(fy)),int(std::floor(z)),nullptr).blockType()!=BlockAir)continue;
-        const float warm=dice.unit();
-        emit(g,fx,fy,z,{.22f*dice.signedUnit(),.22f*dice.signedUnit(),.07f*dice.signedUnit()},
-             {.84f+.12f*warm,.93f-.06f*warm,.30f+.10f*warm,.86f},.072f+.03f*dice.unit(),3000+int(3000.f*dice.unit()));
-    }
 }
 // Both forests shed material from the first actual overhang in a column. A stone
 // roof, trunk, building or empty lane produces neither leaf litter nor a spore shower.
@@ -543,8 +537,8 @@ static void spawnMotes(GameController &g,float daylight,Zone *viewerZone,int min
             auto cell=town_depths::environmentAt(*viewerZone,mineFloor,x,y);
             if((cell.look==0 || cell.look==9) && cell.cover && dice.unit()<.55f)
                 shedCanopy(g,*viewerZone,mineFloor,x,y,feet,cell.look==9,dice);
-            if(cell.look==8) hollowBanks(g,*viewerZone,mineFloor,px,py,feet,tick);
-            hollowSwarm(g,*viewerZone,mineFloor,px,py,feet,dice);
+            if(town_depths::environmentAt(*viewerZone,mineFloor,px,py).look==8)
+                hollowBanks(g,*viewerZone,mineFloor,px,py,feet,tick);
             if(cell.look>=0 && (cell.habitat&2) && !cell.flow){
                 for(int k=0;k<3;++k){
                     const int xx=px+int(8.f*dice.signedUnit()),yy=py+int(8.f*dice.signedUnit());

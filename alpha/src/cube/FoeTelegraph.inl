@@ -81,6 +81,13 @@ void strikeArea(const Creature &c, int a, Pos &centre, float &radius)
     float fx, fy;
     facing(c, fx, fy);
     centre = feetOf(c);
+    if (crab_strike::large(e) && crab_strike::jab(a)) {
+        const auto claw=crab_strike::contact(e,a);
+        centre[0]+=Fixed(claw.dx(fx,fy));
+        centre[1]+=Fixed(claw.dy(fx,fy));
+        radius=claw.radius+.7f;
+        return;
+    }
     if (a == AbilitySmash) {
         // It comes down where it aimed (its quarry, CombatBehavior's attackRotation).
         centre[0] = e.position[0] + Fixed(e.attackRotation[0]);

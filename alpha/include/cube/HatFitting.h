@@ -1,16 +1,11 @@
 #pragma once
-// Worn hats are fitted to the head they are drawn on (Animation.cpp, the head pass).
-//
-// The five Nova hats (LivingWorld tools/fitted_hats.py) each carry a fit box: the inner
-// box of a crown, the inner ring of a band, or the lens plane of spectacles. The head
-// and hair models are measured once (cached per model pair) in the head model's own
-// voxel space, and the fit box is mapped onto them:
-//   - the Wayfarer Hat's crown encloses the head and hair above the brow, so the hair
-//     is inside the crown and the brim rests on the forehead;
-//   - the bandanna rings the head at the brow; the crown and antlers ring its top two
-//     layers;
-//   - the spectacles sit on the face at the race's eye line.
-// Only the head and hair voxels are read, never per frame once cached.
+// Wear the crown on the skull, independently of a character's haircut.
+// Only the hair sprite is clipped. Faces, ears, fins and other features of
+// the head itself keep their original colors and shape.
+#include <cmath>
+#include <memory>
+#include <tuple>
+#include <vector>
 #include <map>
 #include <utility>
 #include <algorithm>
@@ -65,120 +60,156 @@ inline int hatEye(int race, int skullBottom, int skullTop)
     }
 }
 
-// Occupied bounds of a head and its hair, layer by layer, in head-canvas voxels.
-struct HeadProfile {
-    enum { Layers = 48 };
-    bool valid = false;
-    int size[3] = {0, 0, 0}, hairSize[3] = {0, 0, 0};
-    int skull[3][2] = {{0, 0}, {0, 0}, {0, 0}}; // head model only, [lo, hi)
-    int top = 0;                                // union, exclusive
-    short layer[Layers][4];                     // union per z: x0, x1, y0, y1 ([lo, hi)); x0 > x1 when empty
-    short face[Layers][2];                      // head model front (max y + 1) per z near the centre: eye columns
-};
-
-inline void measureHead(HeadProfile &p, Sprite *head, Sprite *hair)
+// Close the pinched seam and round off the brim on the shipped Wayfarer.
+// Do this once on the shared model so bags, shop displays and worn hats
+// all agree. Leave other canvases and replacement models alone.
+inline void finishWayfarer(Sprite *model)
 {
-    p = HeadProfile();
-    for (int z = 0; z < HeadProfile::Layers; ++z) {
-        p.layer[z][0] = p.layer[z][2] = 32767; p.layer[z][1] = p.layer[z][3] = -32767;
-        p.face[z][0] = p.face[z][1] = -32767;
-    }
-    if (!head || !head->m_voxels) return;
-    p.size[0] = head->sizeX(); p.size[1] = head->sizeY(); p.size[2] = head->sizeZ();
-    int lo[3] = {1 << 20, 1 << 20, 1 << 20}, hi[3] = {-1, -1, -1};
-    const float cx = head->sizeX() * .5f;
-    auto add = [&](int x, int y, int z) {
-        if (z < 0 || z >= HeadProfile::Layers) return;
-        short *l = p.layer[z];
-        l[0] = (short)std::min<int>(l[0], x); l[1] = (short)std::max<int>(l[1], x + 1);
-        l[2] = (short)std::min<int>(l[2], y); l[3] = (short)std::max<int>(l[3], y + 1);
-        p.top = std::max(p.top, z + 1);
-    };
-    for (int z = 0; z < head->sizeZ(); ++z)
-        for (int y = 0; y < head->sizeY(); ++y)
-            for (int x = 0; x < head->sizeX(); ++x) {
-                const auto &c = head->voxel(x, y, z);
-                if (head->isEmpty(&c, false)) continue;
-                const int xyz[3] = {x, y, z};
-                for (int i = 0; i < 3; ++i) { lo[i] = std::min(lo[i], xyz[i]); hi[i] = std::max(hi[i], xyz[i] + 1); }
-                add(x, y, z);
-                // The two eye columns either side of the nose give the face plane.
-                const float off = x + .5f - cx;
-                if (z < HeadProfile::Layers && off * off <= 12.25f) {
-                    short &f = p.face[z][off < 0 ? 0 : 1];
-                    f = (short)std::max<int>(f, y + 1);
-                }
-            }
-    if (hi[0] < 0) return;
-    for (int i = 0; i < 3; ++i) { p.skull[i][0] = lo[i]; p.skull[i][1] = hi[i]; }
-    if (hair && hair->m_voxels) {
-        p.hairSize[0] = hair->sizeX(); p.hairSize[1] = hair->sizeY(); p.hairSize[2] = hair->sizeZ();
-        // Animation centres hair and head on the same point.
-        const int ox = (head->sizeX() - hair->sizeX()) / 2, oy = (head->sizeY() - hair->sizeY()) / 2,
-                  oz = (head->sizeZ() - hair->sizeZ()) / 2;
-        for (int z = 0; z < hair->sizeZ(); ++z)
-            for (int y = 0; y < hair->sizeY(); ++y)
-                for (int x = 0; x < hair->sizeX(); ++x) {
-                    const auto &c = hair->voxel(x, y, z);
-                    if (!hair->isEmpty(&c, false)) add(x + ox, y + oy, z + oz);
-                }
-    }
-    p.valid = true;
+    if (!model || !model->m_voxels || model->sizeX()!=18 || model->sizeY()!=18 || model->sizeZ()!=7) return;
+    for (int y=5; y<13; ++y)
+        for (int x=8; x<=9; ++x)
+            if (!model->isEmpty(&model->voxel(x,y,6),true) ||
+                model->isEmpty(&model->voxel(x,y,5),true) ||
+                model->isEmpty(&model->voxel(x==8?7:10,y,6),true)) return;
+    for (int y=5; y<13; ++y)
+        for (int x=8; x<=9; ++x)
+            model->voxel(x,y,6)=model->voxel(x==8?7:10,y,6);
+    for (int x=1; x<=16; ++x)
+        for (int y=1; y<=17; ++y)
+            if (std::min(x-1,16-x)+std::min(y-1,17-y)<3)
+                model->voxel(x,y,0)={0,0,0};
+    model->updateMesh();
 }
 
-inline const HeadProfile &headProfile(Sprite *head, Sprite *hair)
+// Each row holds the cross-section of the skull at that height. Narrow
+// protrusions (ears, antlers, whiskers) must not set the band diameter
+// or lift the crown. Keep the eye columns separately for spectacles.
+struct HeadProfile {
+    enum { Layers=48 };
+    int bottom=Layers, top=0;
+    struct Row {int x0=0,x1=0,y0=0,y1=0,front=0;} row[Layers];
+};
+inline HeadProfile measureHead(Sprite &head)
 {
-    static std::map<std::pair<const Sprite *, const Sprite *>, HeadProfile> cache;
-    HeadProfile &p = cache[std::make_pair((const Sprite *)head, (const Sprite *)hair)];
-    const bool stale = !p.valid || p.size[0] != head->sizeX() || p.size[1] != head->sizeY() || p.size[2] != head->sizeZ() ||
-                       (hair && (p.hairSize[0] != hair->sizeX() || p.hairSize[1] != hair->sizeY() || p.hairSize[2] != hair->sizeZ()));
-    if (stale) measureHead(p, head, hair);
+    HeadProfile p;
+    const int w=head.sizeX(), d=head.sizeY();
+    if (!head.m_voxels || w<1 || d<1) return p;
+    std::vector<int> columns(w+d);
+    for (int z=0; z<std::min<int>(HeadProfile::Layers,head.sizeZ()); ++z) {
+        auto &r=p.row[z];
+        std::fill(columns.begin(),columns.end(),0);
+        int count=0;
+        for (int y=0; y<d; ++y)
+            for (int x=0; x<w; ++x) {
+                if (head.isEmpty(&head.voxel(x,y,z),false)) continue;
+                ++columns[x]; ++columns[w+y]; ++count;
+                if (std::abs(2*x+1-w)<=7) r.front=y+1;
+            }
+        if (!count) continue;
+        p.bottom=std::min(z,p.bottom);
+        const int thick=std::max(3,(*std::max_element(columns.begin(),columns.begin()+w)+2)/3);
+        r.x1=w; r.y1=d;
+        while (r.x0<w && columns[r.x0]<thick) ++r.x0;
+        while (r.x1>r.x0 && columns[r.x1-1]<thick) --r.x1;
+        while (r.y0<d && columns[w+r.y0]<3) ++r.y0;
+        while (r.y1>r.y0 && columns[w+r.y1-1]<3) --r.y1;
+        if (r.x1-r.x0>=4 && r.y1-r.y0>=4 && count>=16) p.top=z+1;
+    }
     return p;
 }
 
-// Places a worn hat model: `out` starts as the head model's matrix (origin at its canvas corner).
-inline bool fitHat(int style, int race, Sprite *head, Sprite *hair, Sprite *model, plasma::Matrix<float> &out)
+struct HatCache {
+    std::map<Sprite *,HeadProfile> heads;
+    // Keyed by the actual cut in hair-space, so identical styles,
+    // characters and dyes can all reuse the same trimmed mesh.
+    using Cut=std::tuple<Sprite *,int,int,int,int,int>;
+    struct Hair { std::unique_ptr<Sprite> trimmed; bool original=false; };
+    std::map<Cut,Hair> cuts;
+};
+inline auto &hatCaches() {
+    static std::map<IDirect3DDevice9 *,HatCache> caches;
+    return caches;
+}
+inline void releaseHatFits(IDirect3DDevice9 *device) {hatCaches().erase(device);}
+
+inline Sprite *trimHair(Sprite &head,Sprite *hair,int seat,bool covered,int x0,int x1,int y0,int y1)
 {
-    if (!head || !model || style < WayfarerHat || style > LastHat) return false;
-    const HeadProfile &p = headProfile(head, hair);
-    if (!p.valid) return false;
-    const HatFit &f = hatFit(style);
-    // A model on another canvas is fitted by the same box, measured in its own voxels.
-    const float mx = model->sizeX() / (float)f.w, my = model->sizeY() / (float)f.d, mz = model->sizeZ() / (float)f.h;
-    const int sb = p.skull[2][0], st = p.skull[2][1];
-    if (style == BrassSpectacles) {
-        const int eye = std::max(0, std::min(hatEye(race, sb, st), HeadProfile::Layers - 2));
-        int front = -32767;
-        for (int z = eye; z <= eye + 1; ++z) front = std::max<int>(front, std::max(p.face[z][0], p.face[z][1]));
-        if (front < 0) front = p.skull[1][1];
-        const float cx = (p.skull[0][0] + p.skull[0][1]) * .5f;
-        out.translate(cx - model->sizeX() * .5f, front + 1.f - model->sizeY(), eye - 1.f);
+    if (!hair || !hair->m_voxels) return hair;
+    const int w=hair->sizeX(), d=hair->sizeY(), h=hair->sizeZ();
+    // Both sprites rotate about their exact canvas centers, including
+    // mismatched odd/even sizes. Keep only fully clear cells at the edge.
+    const int cut=int(std::floor(seat+.5f*(h-head.sizeZ())));
+    if (cut>=h) return hair;
+    if (covered) x0=x1=y0=y1=0;
+    else {
+        const float ox=.5f*(w-head.sizeX()),oy=.5f*(d-head.sizeY());
+        x0=int(std::ceil(x0+ox)); x1=int(std::floor(x1+ox));
+        y0=int(std::ceil(y0+oy)); y1=int(std::floor(y1+oy));
+    }
+    auto inserted=hatCaches()[head.m_device].cuts.try_emplace(HatCache::Cut{hair,cut,x0,x1,y0,y1});
+    auto &entry=inserted.first->second;
+    if (inserted.second) {
+        const std::size_t count=std::size_t(w)*d*h;
+        std::vector<plasma::Vector<3,unsigned char>> vox(hair->m_voxels,hair->m_voxels+count);
+        bool changed=false,any=false;
+        for (int z=0; z<h; ++z) for (int y=0; y<d; ++y) for (int x=0; x<w; ++x) {
+            auto &c=vox[(z*d+y)*w+x];
+            if (hair->isEmpty(&c,hair->m_showMarkers)) continue;
+            // A closed hat covers the entire crown. Open bands retain
+            // the central tuft but clear both the rim and beveled corners.
+            const bool inside=x>=x0 && x<x1 && y>=y0 && y<y1 &&
+                !((x==x0 || x==x1-1) && (y==y0 || y==y1-1));
+            if (z>=cut && !inside) { c={0,0,0};changed=true; }
+            else any=true;
+        }
+        entry.original=!changed;
+        if (changed && any) {
+            entry.trimmed=std::make_unique<Sprite>(hair->m_device,false);
+            entry.trimmed->setVoxels(w,d,h,vox.data(),hair->m_showMarkers);
+        }
+    }
+    return entry.original?hair:entry.trimmed.get();
+}
+
+// Places a worn hat model: `out` starts as the head model's matrix (origin at its canvas corner).
+inline bool fitHat(int style, int race, Sprite *head, Sprite *&hair, Sprite *model, plasma::Matrix<float> &out)
+{
+    if (!head || !head->m_voxels || !model || model->sizeX()<1 || model->sizeY()<1 || model->sizeZ()<1 ||
+        style<WayfarerHat || style>LastHat) return false;
+    auto &heads=hatCaches()[head->m_device].heads;
+    auto it=heads.find(head);
+    if (it==heads.end()) it=heads.emplace(head,measureHead(*head)).first;
+    const auto &p=it->second;
+    if (p.top<=p.bottom) return false;
+    const int eye=std::clamp(hatEye(race,p.bottom,p.top),0,HeadProfile::Layers-2);
+    if (style==BrassSpectacles) {
+        const int front=std::max(p.row[eye].front,p.row[eye+1].front);
+        if (!front) return false;
+        out.translate(.5f*(head->sizeX()-model->sizeX()),front+1.f-model->sizeY(),eye-1.f);
         return true;
     }
-    int seat, end;
-    if (style == FlowerCrown || style == StagAntlers || style == KingCrown || style == QueenCrown) { seat = std::max(sb, p.top - 2); end = p.top; }
-    else if (style == RiverBandanna) { seat = hatBrow(race, sb, st); end = seat + 3; }
-    else { seat = hatBrow(race, sb, st); end = p.top; }
-    seat = std::max(0, std::min(seat, HeadProfile::Layers - 1));
-    end = std::max(seat + 1, std::min(end, (int)HeadProfile::Layers));
-    int x0 = 32767, x1 = -32767, y0 = 32767, y1 = -32767;
-    for (int z = seat; z < end; ++z) {
-        if (p.layer[z][0] > p.layer[z][1]) continue;
-        x0 = std::min<int>(x0, p.layer[z][0]); x1 = std::max<int>(x1, p.layer[z][1]);
-        y0 = std::min<int>(y0, p.layer[z][2]); y1 = std::max<int>(y1, p.layer[z][3]);
+    const bool covered=style==WayfarerHat;
+    const int brow=hatBrow(race,p.bottom,p.top);
+    const int wanted=covered || style==RiverBandanna?brow:p.top-2;
+    const int seat=std::clamp(std::max(eye+2,wanted),p.bottom,p.top-1);
+    const int end=covered?p.top:std::min(p.top,seat+(style==RiverBandanna?3:2));
+    int x0=head->sizeX(),y0=head->sizeY(),x1=0,y1=0;
+    for (int z=seat; z<end; ++z) {
+        const auto &r=p.row[z];
+        if (r.x0>=r.x1 || r.y0>=r.y1) continue;
+        x0=std::min(x0,r.x0); x1=std::max(x1,r.x1);
+        y0=std::min(y0,r.y0); y1=std::max(y1,r.y1);
     }
-    if (x0 >= x1 || y0 >= y1) return false;
-    // Wide haircuts may pass under the brim; the crown never grows past the skull by more than a voxel.
-    x0 = std::max(x0, p.skull[0][0] - 1); x1 = std::min(x1, p.skull[0][1] + 1);
-    y0 = std::max(y0, p.skull[1][0] - 1); y1 = std::min(y1, p.skull[1][1] + 2);
-    const float pad = .25f;
-    const float sx = (x1 - x0 + 2 * pad) / ((f.x1 - f.x0) * mx), sy = (y1 - y0 + 2 * pad) / ((f.y1 - f.y0) * my);
-    const float s = (sx + sy) * .5f;
-    float sz = s;
-    if (style == WayfarerHat && f.top > f.seat)
-        sz = std::max(.7f * s, std::min(1.3f * s, (p.top - seat + .5f) / ((f.top - f.seat) * mz)));
-    out.translate(x0 - pad - f.x0 * mx * sx, y0 - pad - f.y0 * my * sy, seat - f.seat * mz * sz);
-    out.scale(sx, sy, sz);
+    if (x1<=x0 || y1<=y0) return false;
+    const HatFit &f=hatFit(style);
+    const float mx=float(model->sizeX())/f.w, my=float(model->sizeY())/f.d, mz=float(model->sizeZ())/f.h;
+    const float pad=covered?-.18f:.12f;
+    const float sx=(x1-x0+2*pad)/((f.x1-f.x0)*mx),sy=(y1-y0+2*pad)/((f.y1-f.y0)*my);
+    const float s=(sx+sy)*.5f;
+    const float sz=covered?std::max(.77f*s,(p.top-seat+.25f)/((f.top-f.seat-1)*mz)):s;
+    out.translate(x0-pad-f.x0*mx*sx,y0-pad-f.y0*my*sy,seat-f.seat*mz*sz);
+    out.scale(sx,sy,sz);
+    hair=trimHair(*head,hair,seat,covered,x0,x1,y0,y1);
     return true;
 }
 }}

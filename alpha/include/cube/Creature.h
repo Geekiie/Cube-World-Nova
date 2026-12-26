@@ -10,6 +10,7 @@
 #include "cube/SkillIds.h"
 #include "cube/SkillTreeBook.h"
 #include "cube/CombatBehavior.h"
+#include "cube/Petrify.h"
 #include "cube/WollayFishing.h"
 #include "cube/WollayJourney.h"
 #include "cube/RestraintMotion.h"
@@ -683,6 +684,8 @@ public:
     // Initially zero; positive values blend the drawn position and rotation towards the real pose.
     int m_smoothingTime;
     std::map<int, int> m_skillCooldowns;
+    // Transient host validation only, allocated for a guest earth mage.
+    std::shared_ptr<petrify::Trail<plasma::Vector<3, Fixed>>> m_petrifyTrail;
     // A local predator or skirmisher commits to one marked opponent.
     long long m_woodlandOpponent=0;
     unsigned m_woodlandStarted=0;

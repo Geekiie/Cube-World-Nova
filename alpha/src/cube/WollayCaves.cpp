@@ -1,5 +1,6 @@
 #include "cube/WollayCaves.h"
 #include "cube/ChamberBanks.h"
+#include "cube/Reservoir.h"
 #include "cube/CinderCrossing.h"
 #include "cube/CavernRelief.h"
 #include "cube/WollayHeights.h"
@@ -8,6 +9,7 @@
 #include "cube/TravelerIdentity.h"
 #include "cube/WorldBlocks.h"
 #include "cube/Spawn.h"
+#include "cube/House.h"
 #include "cube/RaceIds.h"
 #include "cube/ItemIds.h"
 #include "cube/OreBlocks.h"
@@ -435,6 +437,7 @@ void resident(World &world, Zone &zone, int x, int y, int z, int race, unsigned 
 }
 
 #include "PumpOperation.inl"
+#include "GalleryStops.inl"
 
 // The entrance is flush with the existing mine aisle. The bulging seam
 // gives way to a vaulted pocket on its north side. No stair, water crossing

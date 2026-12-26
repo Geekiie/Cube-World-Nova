@@ -19,8 +19,12 @@ inline int width(int screen) {
     return (std::min)((std::max)(180, screen - 504), (std::clamp)(screen * 27 / 100, 284, 760)) & ~1;
 }
 struct Position { int x, y; };
-// A single left-hand column. Reserve the top for the owner, XP and riding pips.
+// Bar positions are in the same HUD pixels as the portrait. The water
+// strip uses its measured top edge, independent of the art's native pivot.
+constexpr int PetLife=-17,PetXP=23,WaterTop=62,WaterHeight=23;
+constexpr int PetBottom=WaterTop+WaterHeight+8;
 inline Position petSeat(int screen) {
+    if(screen<444)return {std::max(50,screen-188),193};
     return {264,(screen-width(screen))/2>=448?47:104};
 }
 struct Row {int x,y;float scale;};

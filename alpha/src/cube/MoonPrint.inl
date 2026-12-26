@@ -2,7 +2,7 @@
 // the voxel database. Preserve the last few impressions on each patch of moss.
 namespace glade {
 using Foot=plasma::Vector<3,Fixed>;
-struct Step { Foot p; unsigned when; float yaw; int mark; };
+struct Step { Foot p; unsigned when; float yaw; };
 struct Trail {
     unsigned epoch=0,clock=0;
     int seed=0,day=0;
@@ -50,17 +50,21 @@ static void impressions(GameController &g,const plasma::Matrix<float> &view,floa
         t.day=w.m_day;t.clock=now;
         if(t.last.size()>160)t.last.clear();
         const bool wet=rain>.15f;
-        const unsigned ttl=wet?6800u:night(w.m_time)?130000u:1100000u;
+        const unsigned ttl=wet?3600u:10500u;
         auto &marks=t.prints;
         marks.erase(std::remove_if(marks.begin(),marks.end(),[&](const Step &s){
-            return now-s.when>ttl && !dusk(w.m_time);
+            return now-s.when>ttl;
         }),marks.end());
         for(auto &pair:w.m_creatures){
             auto *c=pair.second;
             if(!c)continue;
             auto &e=c->m_entityData;
             int k=kind(e.questZone[2]);
-            if(e.hp<=0 || (k<0 && e.hostilityType!=HostilityPlayer && e.hostilityType!=HostilityPet))continue;
+            // Ordinary prints come from FootTrail. Moon moss only reveals
+            // the deer trail at twilight, never the player, pets or flyers.
+            if(!dusk(w.m_time) || e.hp<=0 || e.hostilityType==HostilityPet ||
+               e.hostilityType==HostilityPlayer || !(e.flags&(1<<CreatureFlagOnGround)) ||
+               (k!=Fawn && k!=Stag && k!=Doe && k!=False))continue;
             if(plasma::Vector<3,float>(e.position-origin).squaredLength()>62*62)continue;
             if(e.binaryToggles.gliding || e.binaryToggles.climbing || e.currentAbility==AbilitySailBoat)continue;
             auto it=t.last.emplace(pair.first,e.position);
@@ -68,7 +72,7 @@ static void impressions(GameController &g,const plasma::Matrix<float> &view,floa
             auto &prev=it.first->second;
             auto d=plasma::Vector<3,float>(e.position-prev);
             float dist=d[0]*d[0]+d[1]*d[1];
-            if(dist<.77f)continue;
+            if(dist<5.25f)continue;
             prev=e.position;
             if(dist>64.f || std::abs(d[2])>2.5f)continue;
             int sx=int(e.position[0]),sy=int(e.position[1]),f=int(e.position[2]-Fixed(.5f*e.appearance.size[2]));
@@ -76,54 +80,48 @@ static void impressions(GameController &g,const plasma::Matrix<float> &view,floa
             while(f>=bottom && !w.getBlock(sx,sy,f,nullptr).isSolid())--f;
             if(f<bottom)continue;
             int mat=w.getBlock(sx,sy,f,nullptr).blockType();
-            if(mat!=BlockGrass && mat!=BlockWet && mat!=BlockLeaves)continue;
-            if(mat==BlockLeaves && k!=Pond)continue;
-            int mark=e.hostilityType==HostilityPet?5:e.hostilityType==HostilityPlayer?0:
-                k==Hare || k==LongHare?1:k==Fawn||k==Stag||k==Doe?2:k==False?3:4;
-            Foot p=e.position;p[2]=Fixed(f+1)+.025f;
-            // A flooded shelf carries the imprint at its waterline.
-            if(w.getBlock(sx,sy,f+1,nullptr).blockType()==BlockWater)p[2]+=Fixed(1);
+            if(mat!=BlockGrass || w.getBlock(sx,sy,f+1,nullptr).blockType()!=BlockAir)continue;
+            Foot p=e.position;p[2]=Fixed(f+1)+.012f;
             marks.erase(std::remove_if(marks.begin(),marks.end(),[&](const Step &s){
                 return plasma::Vector<3,float>(p-s.p).squaredLength()<.25f;
             }),marks.end());
-            marks.push_back({p,now,float(std::atan2(-d[0],d[1])*57.29578f),mark});
+            marks.push_back({p,now,float(std::atan2(-d[0],d[1])*57.29578f)});
         }
-        if(marks.size()>256)marks.erase(marks.begin(),marks.end()-256);
+        if(marks.size()>24)marks.erase(marks.begin(),marks.end()-24);
     }
-    auto draw=[&](const Foot &p,int mark,float scale,float yaw,float shine){
-        int model=art('p',mark);
-        Sprite *s=model<0?nullptr:w.m_spriteManager.sprite(model);
-        if(!s || !g.isSphereVisible(p,1.f,68.f))return;
-        plasma::Matrix<float> m;m.identity();
-        m.translate(float(p[0]+g.m_drawOriginX),float(p[1]+g.m_drawOriginY),float(p[2]));
-        m.rotateZ(yaw);m.scale(scale,scale,.028f);
-        m.translate(-.5f*s->sizeX(),-.5f*s->sizeY(),0);
-        g.m_shader->setMatrices(m,view,g.m_projectionMatrix);
-        g.m_shader->setMaterialColor(plasma::Vector<4,float>(.42f+.48f*shine,.52f+.57f*shine,.49f+.77f*shine,.65f+.35f*shine));
-        s->draw();
+    // Two small tapered toes instead of an unlit sprite-sized square.
+    if(!g.m_cubeSprite)return;
+    auto draw=[&](const Foot &p,float yaw,float visibility) {
+        if(visibility<=.03f || !g.isSphereVisible(p,.45f,46.f))return;
+        const float size=std::sqrt(visibility);
+        g.m_shader->setMaterialColor({.21f,.37f,.25f,1.f});
+        for(int sign:{-1,1}) {
+            plasma::Matrix<float> m;m.identity();
+            m.translate(float(p[0]+g.m_drawOriginX),float(p[1]+g.m_drawOriginY),float(p[2]));
+            m.rotateZ(yaw);m.translate(sign*.073f*size,0.f,0.f);
+            m.rotateZ(sign*13.f);m.scale(.108f*size,.215f*size,.012f);
+            m.translate(-.5f,-.5f,0.f);
+            g.m_shader->setMatrices(m,view,g.m_projectionMatrix);
+            g.m_cubeSprite->draw();
+        }
     };
-    for(size_t i=0;i<t.prints.size();++i){
-        auto &s=t.prints[i];float age=float(now-s.when);
-        float shine=night(w.m_time)?ease(1.f-age/(rain>.1f?5600.f:24000.f)):0.f;
-        if(dusk(w.m_time)) {
-            float wave=(w.m_time-Sunset*Hour)/3600000.f-float(i)/float(t.prints.size());
-            shine=std::max(shine,ease(wave*16)*ease((1-wave)*2));
-        }
-        draw(s.p,s.mark,s.mark==5?.064f:.083f,s.yaw,shine);
-    }
+    for(auto &s:t.prints)
+        draw(s.p,s.yaw,ease((1.f-float(now-s.when)/(rain>.15f?3600.f:10500.f))*2.f));
+    g.m_shader->setMaterialColor({1.f,1.f,1.f,1.f});
     // The submerged stone road is also legible if nobody crossed recently.
     int zx=int(origin[0])/256,zy=int(origin[1])/256;
     auto *zone=w.zone(zx,zy);
     if(!zone || !night(w.m_time))return;
     for(auto *s:zone->m_lateSpawns){
         if(!s || kind(s->questZone[2])!=Pond || s->position[0]!=Fixed(s->questZone[0])+.5f)continue;
-        for(int j=-25;j<=25;j+=2) {
+        for(int j=-24;j<=24;j+=4) {
             int x=s->questZone[0]+int(std::sin(j*.17f)*5),y=s->questZone[1]+j;
             int f=int(s->position[2])-1;
             if(w.getBlock(x,y,f,nullptr).blockType()!=BlockWater)continue;
-            draw(Foot(Fixed(x)+.5f,Fixed(y)+.5f,Fixed(f+1)+.04f),2,.098f,0.f,.78f+.2f*std::sin(now*.002f-j*.24f));
+            draw(Foot(Fixed(x)+.5f,Fixed(y)+.5f,Fixed(f+1)+.018f),0.f,.73f+.15f*std::sin(now*.002f-j*.24f));
         }
         break;
     }
+    g.m_shader->setMaterialColor({1.f,1.f,1.f,1.f});
 }
 }

@@ -2,6 +2,7 @@
 // shape drawn by the kit (WildPlaceKit.inl and the two shape files) becomes blocks, lights, growth,
 // chests and foes in the zone.
 #include "cube/WildPlaces.h"
+#include "CanopyWatch.h"
 #include "cube/CaveFoliage.h"
 #include "cube/Creature.h"
 #include "cube/CreatureIds.h"
@@ -439,6 +440,11 @@ void build(World &w, Zone &z, int level)
             s->level = (std::max)(1, level + (boss ? 2 : p.arg == 2 ? 1 : 0));
             s->hostilityType = HostilityEnemy; s->classType = 0; s->spawnRadius = 64.f;
             s->rotation = float(roll % 360u);
+            if (p.perch) {
+                const auto fire = f.at(0, 14);
+                s->rotation = float(std::atan2(double(q.u - fire.u), double(fire.v - q.v)) * 57.2957795);
+                wildcamps::canopyLookout(*s);
+            }
             if (boss) { s->rarity = ItemRarityPurple; s->setName(kind.bossName); }
             else if (p.arg == 2) s->rarity = ItemRarityGreen;
             z.m_spawns.push_back(s);

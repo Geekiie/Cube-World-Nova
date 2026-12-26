@@ -5,6 +5,7 @@ bool encounter(Creature &c) {
     if(e.hostilityType!=HostilityEnemy)return false;
     const int tag=e.questZone[2];
     if (e.appearance.appearanceFlags & (1<<AppearanceFlagSummoned)) return false;
+    if(depth_encounter::managed(tag))return c.isBoss();
     // Rarity and tint also mark veteran packs. Only encounter roles and boss species own this HUD.
     return c.m_dungeonMissionTarget || (e.appearance.appearanceFlags & (1<<AppearanceFlagMissionResident)) ||
         tag==reef::Tag+reef::Sovereign || town_depths::confinedGuardian(e.questZone) ||
@@ -15,6 +16,9 @@ bool encounter(Creature &c) {
 
 std::wstring name(World &w,Creature &c,bool personal) {
     const auto &e=c.m_entityData;
+    // Authored Glade names can exceed the network label's fifteen bytes.
+    if(glade::kind(e.questZone[2])>=0 && e.hostilityType==HostilityEnemy)
+        return glade::visibleName(e.questZone[2]);
     const auto &slot=e.spawnSlot;
     std::string raw(e.name,strnlen_s(e.name,sizeof(e.name)));
     if(!raw.empty() && slot[2]>=0) {

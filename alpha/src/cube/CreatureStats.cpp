@@ -6,6 +6,7 @@
 #include "cube/TravelRemedies.h"
 #include "cube/Venom.h" // patch 748: one poison at a time, and the brewed potions (Elixirs.h)
 #include "cube/TownDepths.h"
+#include "cube/DepthEncounter.h"
 #include "cube/VigilRoster.h"
 #include "cube/WollayScar.h"
 #include "cube/EndlessTower.h" // KeeperTag (isPeaceful)
@@ -24,6 +25,7 @@
 #include "cube/CreatureIds.h"
 #include "cube/StatCurves.h"
 #include "cube/SmokeCover.h"
+#include "cube/Petrify.h"
 #include "cube/SkillTree.h"
 #include "cube/ElementArts.h"
 #include "cube/RaceIds.h"
@@ -2972,9 +2974,10 @@ bool Creature::isBlocking()
     return true;
 }
 
-// The bosses' races.
+// Authored encounter roles take precedence over the native species.
 bool Creature::isBoss()
 {
+    if(depth_encounter::managed(m_entityData.questZone[2]))return depth_encounter::boss(m_entityData);
     if(vigil::foe(m_entityData.questZone[2]))return vigil::slot(m_entityData.questZone[2])==vigil::Boss;
     if(int k=glade::kind(m_entityData.questZone[2]);k>=0)return glade::boss(k);
     int race = m_entityData.race;
@@ -3654,6 +3657,7 @@ float ridingSpeed(int points)
 // Replaces the first buff of these types; other types may stack.
 void Creature::setBuff(const Buff &input)
 {
+    if(input.type==petrify::Stone){petrify::replace(*this,input);return;}
     if (input.type == smoke_cover::Veil) {
         auto i = m_buffs.begin();
         while (i != m_buffs.end() && i->type != input.type) ++i;

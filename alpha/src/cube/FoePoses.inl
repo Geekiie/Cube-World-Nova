@@ -42,6 +42,19 @@ if (gesture.poseGesture && m_creature->m_entityData.hp > 0.f && m_creature->m_en
             specialSquash = -.11f * back + .12f * hit;
             headOffset[1] += 3.f * hit; bodyRotation[0] += 14.f * back - 19.f * hit; break;
         case Claw: case Rend:
+            if(crab_strike::large(denActor)) {
+                // A two-claw snap supplies both arms below.
+                if(gesture.poseArt==foe::arts::PincerSnap)break;
+                clawAim=true;
+                const float drive=(std::min)(1.f,hit);
+                const float z=crab_strike::snapHeight(height)*11.2f/denActor.appearance.size[0];
+                bodyRotation[2]+=24.f*back-12.f*drive;
+                rightHandOffset[0]+=3.f*back-4.f*drive;
+                rightHandOffset[1]+=7.f*drive;
+                rightHandOffset[2]+=3.f*back+(z-rightHandPosition[2])*drive;
+                leftHandOffset[1]-=2.f*drive;
+                break;
+            }
             bodyRotation[2] += 32.f * back - 29.f * hit;
             rightHandOffset[0] += 4.f * back; rightHandOffset[1] += 6.f * hit;
             headRotation[2] -= 12.f * back; break;
@@ -133,6 +146,17 @@ if (gesture.poseGesture && m_creature->m_entityData.hp > 0.f && m_creature->m_en
             rightHandOffset[2] += 6.f*back - 3.f*hit;
             bodyRotation[1] += 19.f*back - 27.f*hit; break;
         case PincerSnap:
+            if(crab_strike::large(denActor)) {
+                clawAim=true;
+                // The authored lunge connects 110 ms after release.
+                const float drive=strike*std::clamp((lead+400.f-age)/245.f,0.f,1.f);
+                const float z=crab_strike::snapHeight(height)*11.2f/denActor.appearance.size[0];
+                leftHandOffset+=(plasma::Vector<3,float>(-2.f,9.f,z)-leftHandPosition)*drive;
+                rightHandOffset+=(plasma::Vector<3,float>(2.f,9.f,z)-rightHandPosition)*drive;
+                leftHandOffset[0]-=3.f*back;
+                rightHandOffset[0]+=3.f*back;
+                break;
+            }
             leftHandOffset[0] -= 6.f*back - 4.f*hit;
             rightHandOffset[0] += 6.f*back - 4.f*hit; break;
         case StingerBurst: case StingerThrust:

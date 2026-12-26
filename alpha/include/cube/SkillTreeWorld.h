@@ -16,6 +16,7 @@
 #include "cube/SkillTree.h"
 #include "cube/ChargeTravel.h"
 #include "cube/SmokeCover.h"
+#include "cube/Petrify.h"
 #include "cube/SpellSounds.h"
 #include "cube/SpellCraft.h"
 #include <algorithm>
@@ -446,22 +447,21 @@ inline void attackFx(ServerUpdates &out, const Technique &t, const attack_motion
 #include "cube/ArcaneMissiles.inl"
 
 inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f &aim, float power, ServerUpdates &out,
-                  Creature *contact = nullptr)
+                  Creature *contact = nullptr, int missileAge = 0)
 {
     const Technique &t = technique(index);
     Book *b = bookOf(c);
     if (!b || c.m_entityData.hp <= 0.f) return 0;
     const float wider = 1.f + (std::max)(-.5f, techMod(c, index, AbRadius));
     if(index==TkArcaneMissiles && !contact) {
-        if(&c!=w.m_localPlayer)return 0;
+        if(&c!=w.m_localPlayer || c.m_downState)return 0;
         World::MissileFlight flight;
         flight.reach=t.range*wider;
         flight.leap=8.f*wider;
         const auto origin=c.sightPosition();
         auto *target=missiles::pick(w,c,origin,groundAim(c),flight);
-        if(!target)return 0;
         const int jumps=int(std::lround(t.width+techMod(c,index,AbExtra)));
-        missiles::launch(w,c,origin,*target,power,jumps,flight,out);
+        missiles::launch(w,c,origin,target?*target:c,power,jumps,flight,out,0,missileAge);
         return 1;
     }
     const float knock = t.knock + techMod(c, index, AbKnock);
@@ -487,6 +487,7 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
         // negative magnitude again used to push targets out of a vortex.
         push *= std::fabs(knock) * (resists ? .4f : 1.f);
         push[2] = knock > 0.f ? 4.f : 1.f;
+        if(index==TkPetrify)push={0.f,0.f,0.f};
         const bool finish=index==TkHeadshot && foe->m_entityData.hp<foe->maxHP()/3.f;
         if(index==TkFlamePillar && !foe->isBoss())push[2]=8.f;
         if(index==TkWhirlpool) {
@@ -512,7 +513,8 @@ inline int strike(World &w, Creature &c, int index, const V3x &centre, const V3f
         if (!landed) return;
         if(finish)c.m_skillCooldowns[tid(index)]/=2;
         if(index==TkRuneBlade && struck<3)c.m_entityData.mp=(std::min)(1.f,c.m_entityData.mp+.045f);
-        if (slowMs > 0 && !w.m_client) foe->m_entityData.slowedTime = (std::max)(foe->m_entityData.slowedTime, slowMs);
+        if(index==TkPetrify) petrify::impact(w,c,*foe,(slowMs-petrify::Slow)/petrify::Extra,struck,out);
+        else if (slowMs > 0 && !w.m_client) foe->m_entityData.slowedTime = (std::max)(foe->m_entityData.slowedTime, slowMs);
         if (burnChance > 0.f && roll01() < burnChance) poison(w, c, *foe, dealt, &out);
         drained += dealt * drain;
         const auto motion = attack_motion::profile(tid(index));
@@ -862,18 +864,8 @@ inline void stepFields(World &w, Creature &c, int ms, ServerUpdates &out)
         f.waitMs += t.pulseMs > 0 ? t.pulseMs : 450;
         if (f.pulsesLeft <= 0) f.technique = -1;
         // (strike may queue an echo into this array; the field was updated first.)
-        const int released=strike(w, c, index, at, aim, power, out);
-        if(index==TkArcaneMissiles && !released) {
-            // A party member may finish the last foe during the wind-up.
-            if(!echo && left==t.pulses-1) {
-                const auto ability=tid(index);
-                c.m_entityData.mp=(std::min)(1.f,c.m_entityData.mp+techniqueMana(c,ability));
-                c.m_skillCooldowns[ability]=0;
-                f.pulsesLeft=0;
-                f.technique=-1;
-            }
-            continue;
-        }
+        const int missileAge=index==TkArcaneMissiles ? (echo?350:(t.pulses-1-left)*t.pulseMs) : 0;
+        if(!strike(w, c, index, at, aim, power, out, nullptr, missileAge) && index==TkArcaneMissiles)continue;
         if (index == TkSmokeBomb && !echo && left == 0)
             smoke_cover::release(w, c, int(t.buffMs * (1.f + techMod(c,index,AbDuration))), out);
         if (!echo && !(t.flags & TkUltimate) && fx(c, FxEcho) > 0.f && roll01() < (std::min)(.6f, fx(c, FxEcho)))
@@ -941,12 +933,8 @@ inline bool useTechnique(World &w, Creature &c, int ability, ServerUpdates &out,
     const Technique &t = technique(i);
     if(motion && i!=TkCharge && std::none_of(b->fields.begin(),b->fields.end(),
         [](const auto &f){return f.technique<0 || f.pulsesLeft<=0;}))return false;
-    // An empty or obstructed target pool costs neither mana nor cooldown.
-    if(i==TkArcaneMissiles) {
-        World::MissileFlight search;
-        search.reach=t.range*(1.f+(std::max)(-.5f,techMod(c,i,AbRadius)));
-        if(&c!=w.m_localPlayer || !missiles::pick(w,c,c.sightPosition(),groundAim(c),search))return false;
-    }
+    // The owner pays once even when the missiles start in orbit.
+    if(i==TkArcaneMissiles && (&c!=w.m_localPlayer || c.m_downState))return false;
     const float power = techniquePower(c, i);
     c.m_entityData.mp = (std::max)(0.f, c.m_entityData.mp - mana);
     c.m_skillCooldowns[ability] = techniqueCooldown(c, ability);

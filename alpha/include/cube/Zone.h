@@ -497,6 +497,10 @@ public:
     // opening before the floors were carved, and whether the floors are currently trimmed
     // away (the town's floors are stored only while a traveler is near its tower or below).
     std::vector<short> m_depthBase,m_depthOpening;
+    // Seeds and seats of accepted fans, kept across column eviction. They
+    // are regenerated on zone load and never added to the save or wire.
+    struct AmberSeat { unsigned seed; int root; unsigned char x,y,length; bool pendant; };
+    std::vector<AmberSeat> m_depthAmber;
     bool m_depthTrimmed=false;
     redwatch::Watch m_redWatch;
     int m_depthFixedFirst=0, m_depthFixedCount=0, m_depthObjectFirst=0, m_depthObjectCount=0;

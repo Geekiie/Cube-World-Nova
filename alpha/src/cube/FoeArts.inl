@@ -1193,8 +1193,10 @@ Verdict run(World &w, Creature &c, Creature &t, Mind &m, const Profile &p, const
             const float targetWidth = t.m_entityData.appearance.size[0]*.5f;
             const float reach = e.appearance.size[0]*.70f + d.radius + targetWidth;
             if (along >= -.1f && along <= reach && cross <= targetWidth + d.width*(.45f + .55f*along/reach) &&
-                std::fabs(gap[2]) < (e.appearance.size[2]+v.appearance.size[2])*.52f &&
-                w.inRange(e.position,v.position,true,reach+2.f)) {
+                (art==PincerSnap && crab_strike::large(e)
+                    ? crab_strike::clear(w,crab_strike::snap(e),e.position,v.position,v.appearance.size[2],reach+2.f)
+                    : std::fabs(gap[2]) < (e.appearance.size[2]+v.appearance.size[2])*.52f &&
+                      w.inRange(e.position,v.position,true,reach+2.f))) {
                 const bool hit = blow(w,c,t,power(c)*d.damage,d.stagger,Vec(m.artDirX*d.push,m.artDirY*d.push,d.lift),
                                       out,d.poison ? AbilityAmbush : SpecialBlow);
                 if (hit && d.status) tell::afflict(w,t,d.status,d.statusMs,out);

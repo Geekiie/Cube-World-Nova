@@ -440,16 +440,33 @@ void wisp(int x, int y)
 }
 float edgeGrey() { return notes().low * .85f; }
 
+// The same seven button nodes carry every loadout, including the quick item's
+// 3D preview. Paint under them in one batch, before Plasma draws any icons,
+// cooldown masks, input labels or selected frames. Keep the gap between keys clear.
+static void hotbarWells(GameController &g)
+{
+    auto top = skin::pal::bodyTop, low = skin::pal::wellLow;
+    top.a = low.a = 1.f;
+    for (auto *button : g.m_abilityButtons) {
+        if (!button || !button->isVisible() || !button->isShown()) continue;
+        auto *frame = button->findNode(L"frame");
+        Rect well;
+        if (frame && frame->getShape())
+            well = skin::inset(skin::shapeRect(frame, frame->m_matrix), 2.f);
+        if (!well.ok()) well = skin::shapeRect(button, button->m_matrix);
+        if (well.ok()) skin::rounded(well, 2, top, low);
+    }
+}
+
 void atmosphere(GameController &g)
 {
     skin::State &s = skin::state();
-    if (!s.engine || !g.m_player || !g.m_gameScreen->isVisible() || !g.m_engine->root()->isVisible() || g.m_mapOpen) return;
+    if (!s.engine || !g.m_player || !g.m_gameScreen->isVisible() || !g.m_engine->root()->isVisible()) return;
     Notices &n = notes();
-    if (n.low <= .01f && !n.wisp.on) return;
     const float keepAlpha = s.alpha, keepK = s.k;
     s.alpha = 1.f;
     s.k = s.scale;
-    if (n.low > .01f) {
+    if (!g.m_mapOpen && n.low > .01f) {
         // The edge veil: dark and cool, a breath darker on each heartbeat; never over the middle.
         const float W = float(g.m_windowWidth), H = float(g.m_windowHeight), e = (std::min)(W, H) * .20f;
         const Color c = rgba(.05f, .06f, .08f, (.15f + .06f * n.beat) * n.low), none = skin::alpha(c, 0.f);
@@ -458,7 +475,8 @@ void atmosphere(GameController &g)
         skin::hquad(0, 0, e, H, c, none);
         skin::hquad(W - e, 0, e, H, none, c);
     }
-    drawWisp(g, n.wisp, (std::min)(100.f, (std::max)(0.f, float(g.m_frameMilliseconds))) * .001f);
+    if (!g.m_mapOpen) drawWisp(g, n.wisp, (std::min)(100.f, (std::max)(0.f, float(g.m_frameMilliseconds))) * .001f);
+    hotbarWells(g);
     skin::flush(true, true);
     s.alpha = keepAlpha;
     s.k = keepK;

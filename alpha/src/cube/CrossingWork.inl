@@ -3,6 +3,7 @@
 #include "cube/Spawn.h"
 #include "cube/RaceIds.h"
 #include "cube/ItemIds.h"
+#include "CrossingStock.h"
 #include "cube/SoundIds.h"
 #include "cube/ParticleIds.h"
 #include "cube/ServerUpdates.h"
@@ -11,20 +12,17 @@ namespace cube::wollay {
 namespace crossings {
 using Pos=plasma::Vector<3,Fixed>;
 using Hue=plasma::Vector<3,unsigned char>;
-enum Trade { Slate, Reeds, Grain, Caps, Timber };
 struct Shop {
     const char *master,*mate;
-    int item,meal;
     Hue roof,cloth,pile;
 };
 constexpr int WorkTag=CrossworkTag;
 const Shop trades[]={
-    {"Slater","Slate Carrier",MaterialItemNugget,ConsumableGinsengSoup,{72,81,85},{129,99,70},{104,116,123}},
-    {"Reed Binder","Reed Gatherer",MaterialItemWaterFlask,ConsumableSnowBerryMash,{107,117,74},{142,156,112},{143,135,82}},
-    {"Threshing Miller","Grain Porter",MaterialItemPumpkin,ConsumablePumpkinMuffin,{171,116,65},{176,116,75},{192,155,86}},
-    {"Cap Dryer","Basket Carrier",MaterialItemMushroom,ConsumableMushroomSpit,{103,79,95},{151,109,120},{149,104,82}},
-    // 2.2.9: a sawyer (the yard sells split logs and fibre; a "joiner" read as a workbench).
-    {"Splitwood Sawyer","Board Carrier",MaterialItemLog,ConsumableGinsengSoup,{99,102,90},{106,137,130},{156,123,83}}
+    {"Slater","Slate Carrier",{72,81,85},{129,99,70},{104,116,123}},
+    {"Reed Binder","Reed Gatherer",{107,117,74},{142,156,112},{143,135,82}},
+    {"Threshing Miller","Grain Porter",{171,116,65},{176,116,75},{192,155,86}},
+    {"Cap Dryer","Basket Carrier",{103,79,95},{151,109,120},{149,104,82}},
+    {"Splitwood Sawyer","Board Carrier",{99,102,90},{106,137,130},{156,123,83}}
 };
 struct Pitch {
     int x,y,du,dv,front,floor,kind;unsigned key;
@@ -191,19 +189,7 @@ void attend(World &w,Zone &zone,const TownPlan &town,const Pitch &p,int level) {
         s->equipment.chest.material=ItemMaterialClothing;
         s->multipliers.damage=.1f;s->multipliers.attackSpeed=.3f;
         s->multipliers.armor=10.f;s->multipliers.resistance=10.f;
-        if(!i){Item item;item.category=ItemCategoryMaterial;item.id=static_cast<unsigned char>(shop.item);
-            item.material=p.kind==Slate?ItemMaterialIron:p.kind==Timber?ItemMaterialWood:0;
-            item.level=4;s->inventory.add(item,0);
-            // 2.2.5: a crossing trade sells its own raw goods only (it used to add two cooked
-            // meals). Each adds the second material of its craft.
-            item.level=1;
-            switch(p.kind) {
-            case Slate:item.id=MaterialItemCube;item.material=ItemMaterialIron;break;
-            case Reeds:case Timber:item.id=MaterialItemFiber;item.material=ItemMaterialPlant;break;
-            case Grain:item.id=MaterialItemOnionSlice;item.material=0;break;
-            default:item.id=MaterialItemShimmerMushroom;item.material=0;break;
-            }
-            for(int n=0;n<2;++n)s->inventory.add(item,0);}
+        if(!i)stock(s->inventory,p.kind,s->level);
         s->m_behavior=new Work(p,i!=0);zone.m_spawns.push_back(s);
     }
 }
@@ -213,12 +199,11 @@ const wchar_t *crossworkLine(int tag,bool goods) {
     const int k=(tag>>8)&255;if(k>=5)return nullptr;
     if(tag&1)return (tag&2)?L"This load goes under the canopy. Leave me room to turn.":
                              L"I fetch the next bundle from the open end of the yard.";
-    // 2.2.8: what each yard actually sells (attend): its own goods and its craft's second material.
-    const wchar_t *wares[]={L"Copper nuggets and iron cubes for the smith. Nothing cooked here.",
-        L"Fresh water from the ford in flasks, and bound plant fibre.",
+    const wchar_t *wares[]={L"Copper and iron cubes, ready for the smith.",
+        L"Fresh water in flasks, and linen yarn by the skein.",
         L"Pumpkins for the kitchens, and onions off the same field.",
-        L"Dried mushrooms, and shimmer caps when the racks are good.",
-        L"Split logs for the carpenters, and plant fibre for binding."};
+        L"Mushrooms on the spit, and a pot of glowcap broth.",
+        L"Wood cubes cut to size, and linen yarn for binding."};
     const wchar_t *work[]={L"The dark courses under the eaves are split slate. We grade by the break.",
         L"We bind the cut reeds beneath the sloping awning before the rain can spoil them.",
         L"Look at the bound sheaves under the short roof. We sort them on the threshing floor.",

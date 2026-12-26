@@ -67,7 +67,7 @@ inline Terrace channel(World &w,int x,int y,float ground,float edge) {
     const int ly0=(y-Window+Lattice-1)/Lattice,ly1=(y+Window)/Lattice;
     for(int ly=ly0;ly<=ly1;++ly)for(int lx=lx0;lx<=lx1;++lx) {
         const float g=latticeGround(w,lx,ly);
-        if(g==g)low=(std::min)(low,g);
+        if(g==g)low=(std::min)(low,poolSample(ground,g,x-lx*Lattice,y-ly*Lattice,Window));
     }
     return surfaceOf(ground,low,edge);
 }
@@ -147,7 +147,7 @@ struct ChannelGrid {
         const int ay=(y-Window+Lattice-1)/Lattice,by=(y+Window)/Lattice;
         for(int ly=ay;ly<=by;++ly)for(int lx=ax;lx<=bx;++lx) {
             const float g=at(lx,ly);
-            if(g==g)low=(std::min)(low,g);
+            if(g==g)low=(std::min)(low,poolSample(own,g,x-lx*Lattice,y-ly*Lattice,Window));
         }
         return surfaceOf(own,low,edge);
     }

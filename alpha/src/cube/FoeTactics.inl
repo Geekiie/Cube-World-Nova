@@ -2730,7 +2730,8 @@ Verdict drive(World &w, Creature &c, Creature &t, int elapsed, ServerUpdates *ou
     s.d = std::sqrt(s.dx * s.dx + s.dy * s.dy);
     s.ux = s.d > .01f ? s.dx / s.d : 0.f;
     s.uy = s.d > .01f ? s.dy / s.d : 1.f;
-    s.reach = e.appearance.size[0] * 2.f + v.appearance.size[0];
+    s.reach = crab_strike::large(e) ? crab_strike::approach(e.appearance.size[0],v.appearance.size[0])
+                                   : e.appearance.size[0] * 2.f + v.appearance.size[0];
     const bool ranged = m.family == Marksman || m.family == Caster;
     s.standoff = ranged || m.family == Flier ? p.spacing : s.reach * p.spacing;
 

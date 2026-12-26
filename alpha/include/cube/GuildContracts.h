@@ -92,8 +92,12 @@ inline int mineSpecimen(int subject) {
 struct Job {
     int kind=0,x=0,y=0,day=0,subject=0,floor=0,needed=0,progress=0,reward=0,flags=0;
 };
+// Journal entries use depth bits 0..31 for the remaining count and 32..47
+// for the waypoint height. The next byte describes that waypoint only.
+enum class JournalWay { Direct, Entrance, Down, Up, Search, Waiting };
+inline JournalWay journalWay(long long depth) {return JournalWay((depth>>48)&255);}
 constexpr int EscortFlag=1<<20;
-constexpr int OuterRefuge=1<<25, LeftRefuge=1<<26;
+constexpr int OuterRefuge=1<<25, LeftRefuge=1<<26, ScoutsSeen=1<<27;
 constexpr unsigned LostPartyHint=1u<<26, HighShelfHint=1u<<27;
 inline int rescueBranch(int day,int townX,int townY) {
     const unsigned key=unsigned(day)*2654435761u ^ (unsigned(townX)>>4) ^ (unsigned(townY)>>5);

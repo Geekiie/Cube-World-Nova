@@ -331,7 +331,8 @@ inline BodyPlan bodyPlan(const Boss &boss)
     if (has("widow") || has("weaver") || has("silk-matriarch")) return BodyPlan::Silk;
     if (has("kraken") || has("jelly") || has("anemone")) return BodyPlan::Tendrils;
     if (has("moth") || has("bat-") || has("-bat") || has("wing") || has("shriek")) return BodyPlan::Wings;
-    if (has("crab") || has("pearlback") || has("mantis")) return BodyPlan::Claws;
+    if (has("crab") || has("pearlback") || has("mantis") || boss.body.foe.race==RaceSeaCrab)
+        return BodyPlan::Claws;
     if (has("cap") || has("puffball") || has("mushgut") || has("spore")) return BodyPlan::Cap;
     if (has("wyrm") || has("jaw") || has("maw") || has("mimic") || has("leviathan") || has("angler"))
         return BodyPlan::Jaws;

@@ -95,10 +95,15 @@ int journalSlot(const ServerUpdates::ScarPassage &e) { return int((static_cast<u
 int daysLeft(const ServerUpdates::ScarPassage &e) { return int((static_cast<unsigned long long>(e.anchor) >> 56) & 255); }
 int remaining(const ServerUpdates::ScarPassage &e) { return int(e.depth & 0xffffffff); }
 // Where a point is from the traveler, in steps and a compass word.
-std::wstring fromYou(GameController &g, int x, int y) {
+std::wstring fromYou(GameController &g, int x, int y, int z = -100000) {
     const auto &p = g.m_player->m_entityData.position;
     const double dx = double(x) - double(p[0]), dy = double(y) - double(p[1]);
-    const double d = std::sqrt(dx * dx + dy * dy);
+    const double dz = z < -30000 ? 0. : double(z) - double(p[2]);
+    const double d = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (z >= -30000 && d < 50) {
+        if (d < 4) return L"Right here";
+        return std::to_wstring(int(d + .5)) + L" steps" + (dz > 5 ? L", above you" : dz < -5 ? L", below you" : L" away");
+    }
     if (d < 24) return L"Right here";
     static const wchar_t *const compass[] = {L"south", L"southeast", L"east", L"northeast", L"north", L"northwest", L"west", L"southwest"};
     const int way = int(std::lround(std::atan2(dx, -dy) * 4. / 3.14159265358979) + 8) & 7;
@@ -819,10 +824,19 @@ void drawJournal(GameController &g) {
         const bool inHand = goods && left > 0 && inPack >= left;
         const std::wstring handIn = (plea ? std::wstring(L"The one who asked") : std::wstring(L"The guild hall")) +
                                     (hall.empty() ? std::wstring() : L" in " + hall);
-        if (wild) field(L"BRING TO", ((s & guild::NoticeReady) || inHand) ? handIn + L", " + fromYou(g, mx, my) : handIn, skin::pal::ink);
-        else field(L"WHERE", ((s & guild::NoticeReady) ? handIn + L", " + fromYou(g, mx, my)
-                                                      : fromYou(g, mx, my)) + L". " + guild::noticeWhere(e), skin::pal::ink);
-        field(L"ASKS", guild::noticeAsk(asked), skin::pal::ink);
+        const auto way = guild::journalWay(e.depth);
+        const bool due = (s & guild::NoticeReady) || inHand;
+        std::wstring next;
+        if ((!wild || due) && mx > 0 && my > 0) {
+            if (*wayLabel(way)) next = std::wstring(wayLabel(way)) + L", ";
+            next += fromYou(g, mx, my, waypointZ(e));
+        }
+        if (wild || due) field(L"BRING TO", next.empty() ? handIn : handIn + L". " + next, skin::pal::ink);
+        else {
+            const auto where = guild::noticeWhere(e);
+            field(L"WHERE", next.empty() ? where : where.empty() ? next : next + L". " + where, skin::pal::ink);
+        }
+        field(L"ASKS", way == guild::JournalWay::Search ? L"Search this floor for both scouts" : guild::noticeAsk(asked), skin::pal::ink);
         std::wstring progress = (s & guild::NoticeReady) ? (plea ? L"Done; speak to the one who asked" : L"Done; paid at the hall that posted it")
                                                          : std::to_wstring((std::max)(0, need - left)) + L" of " + std::to_wstring(need);
         if (!(s & guild::NoticeReady) && goods) {
@@ -993,6 +1007,7 @@ void questGoodsTick(GameController &g) {
         q.epoch = g.m_travelerEpoch.load(); q.count = 0; q.inHand = 0; q.askedAt = q.checkedAt = 0;
         journal.clear(); journalIncoming.clear(); journalKnown = false;
         destinations.clear();
+        searching=false; searchUntil=0;
         g.m_worldMap.setGuildMarkers({});
     }
     Inventory &bag = g.m_player->m_inventory;

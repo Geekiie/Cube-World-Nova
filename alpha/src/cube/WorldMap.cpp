@@ -541,7 +541,40 @@ constexpr int WorldCenterBlockCoordinate = worldBlockCoordinate(0);
 constexpr float MissionSignScale = 0.82f;
 // The living minimap's reach in blocks while it draws (0 on the full map): its sites, journal
 // pins and creature signs stay within the ground it shows.
-float s_miniReach = 0.f;
+thread_local float s_miniReach = 0.f;
+
+// A square on the world axes grows by sqrt(2) on screen as it turns.
+// Keep the little relief at one slight slant, and rotate the land within
+// it. The same basis clips the ground, samples its sides and admits signs.
+constexpr float HudHalfView=34.f;
+struct HudLand {
+    float half=0.f,co=1.f,si=0.f;
+    HudLand()=default;
+    HudLand(float heading,float reach):half(reach*.8862269f) {
+        const float a=(heading-12.f)*.017453292f;
+        co=std::cos(a);si=std::sin(a);
+    }
+    float bound() const {return half*(std::fabs(co)+std::fabs(si));}
+    bool outside(float x,float y,float fallback) const {
+        if(!half)return std::fabs(x)>fallback || std::fabs(y)>fallback;
+        return std::fabs(co*x-si*y)>half || std::fabs(si*x+co*y)>half;
+    }
+    // Distance along one edge to the next voxel boundary on either axis.
+    static double advance(double pos,double speed,double step) {
+        if(std::fabs(speed)<1e-6)return 1e20;
+        const double edge=std::floor(pos/step)+(speed>0.?1.:0.);
+        return (edge*step-pos)/speed;
+    }
+    // Half-space separation against each pair of axes. Do not omit
+    // diagonal neighbours just because their centres lie beyond the cut.
+    bool misses(float x,float y,float radius) const {
+        const float projected=std::fabs(co)+std::fabs(si);
+        return std::fabs(x)>bound()+radius || std::fabs(y)>bound()+radius ||
+               std::fabs(co*x-si*y)>half+radius*projected ||
+               std::fabs(si*x+co*y)>half+radius*projected;
+    }
+};
+thread_local HudLand hudLand;
 thread_local std::vector<std::pair<int,int>> missionSites;
 bool firstMission(int x,int y)
 {
@@ -568,34 +601,27 @@ constexpr float ShopSignZoom = 1.6f;
 
 WorldMap::MiniView WorldMap::miniView(float mapZoom)
 {
-    // Alpha's three steps (0.025 below 0.35, 0.8, 1.6 from 2) become one curve: the minimap's
-    // half size grows smoothly with the zoom, from 30 view units at 0.35 (the far view keeps that
-    // size) through 38 at 1 (Alpha's middle step, unchanged) to about 49 at 3, while the ground it
-    // shows narrows (469 blocks at 0.35, 380 at 1, then from patch 756 on to 166 at 3 and about 68
-    // at 10), so zooming in also reads closer. Below 0.35 it is the continent: the entered lands' coarse shape within 8640 blocks
-    // at 0.35 (Alpha's 0.025), widening as the zoom falls, up to 26000 (the shown regions' box).
+    // Zoom changes the amount of ground shown. Keep the footprint fixed
+    // even across the switch between the entered regions and local terrain.
     MiniView v{};
     const float z = (std::clamp)(mapZoom, 0.01f, 4.f);
     v.distant = z < 0.35f;
+    v.extent = HudHalfView;
     if (v.distant) {
-        v.extent = 30.f;
         v.reach = (std::clamp)(8640.f * std::sqrt(0.35f / z), 8640.f, 26000.f);
     } else {
-        const float n = (std::min)(z, 3.f);
-        v.extent = 27.f * std::pow(n / 0.35f, 0.2252f);
-        // Patch 756: past the default zoom the ground narrows with the zoom up to its last step
-        // (10), not only to 3 and by a fifth, so the minimap looks closer in (MiniCloser).
         v.reach = z <= 1.f ? MiniNearReach * std::pow(z, -0.2f) : MiniNearReach * std::pow(z, -MiniCloser);
     }
     v.zoom = 8.f * v.extent / v.reach;
-    v.radius = v.distant ? 0 : int(std::ceil(v.reach / 256.f)) + 1;
+    // The diagonal is the longest reach at any bearing.
+    v.radius = v.distant ? 0 : int(std::ceil(v.reach * .8862269f * 1.414214f / 256.f));
     return v;
 }
 
 // Patch 763 (thin gaps on the zoomed-in minimap's front edge): a zone model is a shell, ground
 // faces over walls only where a neighbour is lower, so the clip planes' cut showed open columns
 // along the square's sides. Each side gets a wall: for every model column the cut crosses, a face
-// from the side's lowest foot up to the column's top in the column's own side colour, drawn
+// from a short foot up to the column's top in the column's own side colour, drawn
 // pre-transformed with the map's depth so the land in front still covers it.
 namespace {
 void cutWalls(WorldMap &map, const plasma::Vector<3, Fixed> &center, const plasma::Matrix<float> &clip, int width,
@@ -610,7 +636,8 @@ void cutWalls(WorldMap &map, const plasma::Vector<3, Fixed> &center, const plasm
     const float c = cut * 0.125f;                       // map units, blocks / 8
     const double cx = double(center[0]) * 0.125, cy = double(center[1]) * 0.125;
     std::vector<Vertex> vertices;
-    auto project = [&](float x, float y, float z, D3DCOLOR color) {
+    auto project = [&](float u, float vEdge, float z, D3DCOLOR color) {
+        const float x=hudLand.co*u+hudLand.si*vEdge,y=hudLand.co*vEdge-hudLand.si*u;
         float v[4];
         for (int r = 0; r < 4; ++r) v[r] = clip[r] * x + clip[4 + r] * y + clip[8 + r] * z + clip[12 + r];
         if (v[3] <= 1e-4f) return false;
@@ -621,33 +648,34 @@ void cutWalls(WorldMap &map, const plasma::Vector<3, Fixed> &center, const plasm
     };
     EnterCriticalSection(&m_zoneLock);
     for (int side = 0; side < 4; ++side) {
-        // Sides 0 and 1 stand at x = +c and -c, 2 and 3 at y = +c and -c; a runs along the side.
+        // In the cut frame a runs along a side. In the map frame that
+        // side can cross both rows and columns, including zone corners.
         const bool alongY = side < 2;
         const float sign = (side % 2 == 0) ? 1.f : -1.f;
-        // The column just inside the cut, in absolute map units.
-        const double across = (alongY ? cx : cy) + sign * c - sign * 1e-3;
-        const double base = alongY ? cy : cx;
+        const double across=sign*(c-1e-4);
+        const double ox=cx+across*(alongY?hudLand.co:hudLand.si);
+        const double oy=cy+across*(alongY?-hudLand.si:hudLand.co);
+        const double dx=alongY?hudLand.si:hudLand.co,dy=alongY?hudLand.co:-hudLand.si;
         std::vector<Column> columns;
         float lowest = 1e9f;
         double a = -c;
-        while (a < c) {
-            const double absA = base + a;
-            const int zx = int(std::floor((alongY ? across : absA) / 32.0));
-            const int zy = int(std::floor((alongY ? absA : across) / 32.0));
-            ZoneTile *tile = nullptr;
-            for (const auto &z : zones)
-                if (z.first == zx && z.second == zy) { tile = map.getZoneTile(zx, zy); break; }
-            const double zoneA = (alongY ? zy : zx) * 32.0;
-            Sprite *sprite = tile ? tile->m_sprite : nullptr;
-            if (!sprite || sprite->sizeX() <= 0 || sprite->sizeY() <= 0) {
-                a = zoneA + 32.0 - base + 1e-4;       // on to the next zone along the side
-                continue;
+        while (a+1e-6 < c) {
+            const double sample=a+1e-6;
+            const double x=ox+sample*dx,y=oy+sample*dy;
+            const int zx=int(std::floor(x/32.)),zy=int(std::floor(y/32.));
+            ZoneTile *tile=nullptr;
+            for(const auto &z:zones)
+                if(z.first==zx && z.second==zy){tile=map.getZoneTile(zx,zy);break;}
+            Sprite *sprite=tile?tile->m_sprite:nullptr;
+            const bool valid=sprite && sprite->sizeX()>0 && sprite->sizeY()>0;
+            const double step=valid?32./sprite->sizeX():32.;
+            const double localX=x-zx*32.,localY=y-zy*32.;
+            const double skip=(std::min)(HudLand::advance(localX,dx,step),HudLand::advance(localY,dy,step));
+            const double next=(std::min)(double(c),sample+(std::max)(0.,skip));
+            const int vi=int(std::floor(localX/step)),vj=int(std::floor(localY/step));
+            if(!valid || vi<0 || vi>=sprite->sizeX() || vj<0 || vj>=sprite->sizeY()) {
+                a=next;continue;
             }
-            const double step = 32.0 / sprite->sizeX();
-            const int vi = int(std::floor(((alongY ? across : absA) - zx * 32.0) / step));
-            const int vj = int(std::floor(((alongY ? absA : across) - zy * 32.0) / step));
-            const int along = alongY ? vj : vi;
-            const double next = zoneA + (along + 1) * step - base;
             int top = -1, foot = -1;
             for (int k = sprite->sizeZ() - 1; k >= 0; --k)
                 if (!sprite->isEmpty(&sprite->voxel(vi, vj, k), false)) { top = k; break; }
@@ -663,17 +691,19 @@ void cutWalls(WorldMap &map, const plasma::Vector<3, Fixed> &center, const plasm
                 lowest = (std::min)(lowest, col.foot);
                 columns.push_back(col);
             }
-            a = next + 1e-6;
+            a=next;
         }
         // A side wall is lit a little below the ground's tops, as the model's own walls are.
         const float shade = alongY ? 0.72f : 0.82f;
+        // Limit the artificial drop in screen space even at the closest zoom.
+        const float skirt=(std::min)(6.f,c*.1f);
         for (const auto &col : columns) {
             const D3DCOLOR color = D3DCOLOR_XRGB(int(col.color[0] * shade), int(col.color[1] * shade), int(col.color[2] * shade));
             const float x0 = alongY ? sign * (c + .018f) : col.a0, x1 = alongY ? sign * (c + .018f) : col.a1;
             const float y0 = alongY ? col.a0 : sign * (c + .018f), y1 = alongY ? col.a1 : sign * (c + .018f);
             const size_t start = vertices.size();
             if (!project(x0, y0, col.top, color) || !project(x1, y1, col.top, color) ||
-                !project(x1, y1, (std::max)(lowest,col.top-6.f), color) || !project(x0, y0, (std::max)(lowest,col.top-6.f), color)) {
+                !project(x1, y1, (std::max)(lowest,col.top-skirt), color) || !project(x0, y0, (std::max)(lowest,col.top-skirt), color)) {
                 vertices.resize(start);
                 continue;
             }
@@ -729,6 +759,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
 {
     m_clock += milliseconds;
     s_miniReach = !full && reach > 0.f ? reach : 0.f;
+    hudLand=!full && terrain && zoom>0.f ? HudLand(rotation[2],reach>0.f?reach:8.f*HudHalfView/zoom) : HudLand{};
     missionSites.clear();
 
     // A 45 degree perspective moved to (centerX, centerY) of the window.
@@ -754,6 +785,10 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     // A HUD relief has fixed scale. Perspective near the eye can project a
     // mountain across the entire inventory as the camera turns.
     if(!full) {
+        if(terrain && height>1080) {
+            const float size=1080.f/float(height);
+            projection[0]*=size;projection[5]*=size;
+        }
         projection[10]=.18f;projection[11]=0.f;
         projection[14]=130.f;projection[15]=300.f;
     }
@@ -782,7 +817,11 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
     // Patch 722: the minimap is a free piece of land again, not cut to a box (patch 487's corner).
     m_device->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE);
     if(!full) {
-        const int rx=(std::min)(232,(std::max)(1,width/4)),ry=(std::min)(165,(std::max)(1,height/4));
+        // A hardware safety bound for excessive height or unavailable user
+        // planes. A level HUD relief fits inside it without trimming its sides.
+        const float size=(std::min)(1.f,float(height)/1080.f);
+        const int rx=terrain ? int(std::ceil(164.f*size)) : (std::min)(232,(std::max)(1,width/4));
+        const int ry=terrain ? int(std::ceil(115.f*size)) : (std::min)(165,(std::max)(1,height/4));
         RECT clip{(std::max)(0,centerX-rx),(std::max)(0,height-centerY-ry),
                   (std::min)(width,centerX+rx),(std::min)(height,height-centerY+ry)};
         if(clip.left<clip.right && clip.top<clip.bottom) {
@@ -812,34 +851,8 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
         land_shape::noteChart(*this,int(center[0])/256,int(center[1])/256);
     if(full && living && 0.35f<=zoom)
         radius=(std::min)(radius,(std::max)(2,int(std::ceil(9.f/zoom))+2));
-    // The minimap's disc reaches past its own zone and the next one (Alpha passes radius 0 or
-    // 1): at 0.8 it spans about 390 blocks each way, at 1.6 about 195, so near a zone edge one
-    // saw empty map at the rim. Draw every zone the disc can reach.
-    if(!full && living && 0.35f<=zoom && s_miniReach<=0.f)
-        radius=(std::max)(radius,zoom>=1.2f?1:2);
-    // 2.2.17: the living minimap draws what lies within its reach (whole zones by their centre, as
-    // Alpha's minimap is whole zones; coarse pieces reaching into it), so its size follows the zoom.
-    // 2.2.18 (the player: "the minimap always has chunks missing. Like the corner chunks"): 2.2.17 kept
-    // the zones whose centre lay within the reach, a disc of whole zones, so the block's corner
-    // zones dropped out (a diagonal neighbour's centre is 362 blocks off from the middle of a zone
-    // and up to 543 near its edge, against a reach of 305-380 blocks at the usual zooms; zoomed in
-    // every corner was gone). The minimap is a square block of whole zones that
-    // turns with the camera, as Alpha's: a zone (or coarse piece) is drawn when its square meets the
-    // minimap's footprint, the square around the traveler with the disc's ground area (half size
-    // reach x sqrt(pi)/2), so the block is always whole, corners included, about 3 x 3 zones at the
-    // default zoom (4 along an axis near a zone edge). Every zone this footprint meets lies within
-    // the loop's radius (miniView: ceil(reach / 256) + 1); loading is not the cause: the map thread
-    // builds the models of the 20 x 20 zones around the traveler nearest first, and a zone still
-    // without one draws its coarse piece (LandShape.inl surveys those within 16 zones first).
-    const double footprint=double(s_miniReach)*0.8862269;
-    // Patch 756: zoomed in past the default, whole zones would make the minimap a few hundred view
-    // units across, so its land is trimmed to a square round the traveler (world-aligned, turning
-    // with the camera like Alpha's block of zones; no screen box). At the default zoom nothing is
-    // cut; the trim comes in a zone's width out and closes on the footprint by zoom 1.2 (patch 763,
-    // two wheel steps; 756 took it to zoom 2, and in between the minimap swelled on screen while the
-    // trim was still wide), so the minimap goes from whole zones to a clean square without a jump
-    // and then keeps about one size. miniCut is its half size in blocks (0: none).
-    const float miniCut=!full && living && terrain && zoom>=.35f ? float(footprint) : 0.f;
+    const float miniCut=hudLand.half;
+    if(miniCut>0.f && zoom>=.35f)radius=(std::max)(radius,int(std::ceil(hudLand.bound()/256.f)));
     // Patch 763: the zones whose model this minimap drew, for the cut's walls.
     std::vector<std::pair<int,int>> cutZones;
     DWORD previousPlanes=0;
@@ -852,7 +865,8 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
             // Map space is blocks / 8 round the traveler; each plane keeps one side of the square
             // (n . p >= 0), handed to D3D in clip space as n (P V)^-1 (CubeShader::applySkyCut).
             const float c=miniCut*0.125f;
-            const float sides[4][4]={{1.f,0.f,0.f,c},{-1.f,0.f,0.f,c},{0.f,1.f,0.f,c},{0.f,-1.f,0.f,c}};
+            const float u=hudLand.co,v=hudLand.si;
+            const float sides[4][4]={{u,-v,0.f,c},{-u,v,0.f,c},{v,u,0.f,c},{-v,-u,0.f,c}};
             for(int k=0;k<4;++k) {
                 m_device->GetClipPlane(k,savedPlanes[k]);
                 float plane[4];
@@ -866,9 +880,8 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
         }
     }
     auto beyondReach=[&](double x0,double y0,double span) {
-        if(s_miniReach<=0.f) return false;
-        return x0>double(center[0])+footprint || x0+span<double(center[0])-footprint ||
-               y0>double(center[1])+footprint || y0+span<double(center[1])-footprint;
+        if(miniCut<=0.f)return false;
+        return hudLand.misses(float(x0-double(center[0])+span*.5),float(y0-double(center[1])+span*.5),float(span*.5));
     };
     auto drawPiece=[&](const land_shape::Piece &piece,int i,int j,float shade) {
         plasma::Matrix<float> model;
@@ -1053,7 +1066,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                 // The zone's model, rising by a tenth of a unit per millisecond left; an undiscovered zone darker
                 // unless it is the target of a mission under way.
                 if (tile && tile->m_sprite) {
-                    if (miniCut > 0.f && modelDrawable) cutZones.push_back({x, y});
+                    if (miniCut > 0.f && modelDrawable && (living || tile->m_appearanceTime<=0)) cutZones.push_back({x,y});
                     float z = tile->m_baseZ - (living ? 0.f : tile->m_appearanceTime * .1f);
                     tile->m_appearanceTime -= milliseconds;
                     if (tile->m_appearanceTime < 0)
@@ -1094,8 +1107,8 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
                     if (planesSet) m_device->SetRenderState(D3DRS_CLIPPLANEENABLE, 0);
                     for (std::list<plasma::Vector<3, int>>::iterator it = tile->m_markers.begin();
                          it != tile->m_markers.end(); ++it) {
-                        if (miniCut > 0.f && (std::fabs(float(Fixed((*it)[0]) - center[0])) > miniCut ||
-                                              std::fabs(float(Fixed((*it)[1]) - center[1])) > miniCut))
+                        if (miniCut>0.f && hudLand.outside(float(Fixed((*it)[0])-center[0]),
+                                                            float(Fixed((*it)[1])-center[1]),miniCut))
                             continue;
                         plasma::Matrix<float> model;
                         model.identity();
@@ -1250,8 +1263,8 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
         // Signs over the underground chart: only this floor's (40 blocks up or down).
         // Patch 756: on a zoomed-in minimap, only over the trimmed square of land.
         int range = s_miniReach > 0.f ? int(miniCut > 0.f ? miniCut : s_miniReach) : (radius < 1 ? 1 : radius) * 256;
-        if (fabs((float)(center[0] - creature->m_entityData.position[0])) > range ||
-            fabs((float)(center[1] - creature->m_entityData.position[1])) > range)
+        if (hudLand.outside(float(center[0]-creature->m_entityData.position[0]),
+                            float(center[1]-creature->m_entityData.position[1]),float(range)))
             continue;
         plasma::Vector<3, float> point = m_view * plasma::Vector<3, float>(creature->m_entityData.position - center);
         SignedCreature signedCreature = {creature, -point[2]};
@@ -1411,14 +1424,14 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
         }
     }
     if(terrain && living && shopSigns) {
-        const int range=miniCut>0.f?int(miniCut):(std::max)(1,radius)*256;
+        const int range=miniCut>0.f?int(std::ceil(hudLand.bound())):(std::max)(1,radius)*256;
         const int x0=int(center[0]),y0=int(center[1]);
         for(int x=(x0-range)/256;x<=(x0+range)/256;++x)
         for(int y=(y0-range)/256;y<=(y0+range)/256;++y) {
             const auto *home=m_world->zone(x,y);
             if(!home || !wasVisited(x,y))continue;
             for(const auto &roof:home->m_shopRoofs) {
-                if(std::abs(roof.x-x0)>range || std::abs(roof.y-y0)>range || !seenOnChart(roof.x,roof.y))continue;
+                if(hudLand.outside(float(roof.x-x0),float(roof.y-y0),float(range)) || !seenOnChart(roof.x,roof.y))continue;
                 const auto icon=roof.trade<0?shop_icons::alpha(SpriteSmithySign):shop_icons::tradeSign(roof.trade);
                 if(!icon.any())continue;
                 Sprite *sign=shop_icons::sprite(sprites,m_shader->getDevice(),icon);
@@ -1446,7 +1459,7 @@ void WorldMap::render(const plasma::Vector<3, Fixed> &center, int centerX, int c
         const int range = s_miniReach > 0.f ? int(miniCut > 0.f ? miniCut : s_miniReach) : (radius < 1 ? 1 : radius) * 256;
         Sprite *sign = shop_icons::sprite(sprites, m_shader->getDevice(), shop_icons::built(shop_icons::Wheel));
         if(sign && seenOnChart(ox,oy) && wasVisited(ox/BlocksPerZone,oy/BlocksPerZone) &&
-           fabs((float)(center[0]-Fixed(ox)))<=range && fabs((float)(center[1]-Fixed(oy)))<=range) {
+           !hudLand.outside(float(center[0]-Fixed(ox)),float(center[1]-Fixed(oy)),float(range))) {
             const plasma::Vector<3,Fixed> at{Fixed(wagonOffice.doorX),Fixed(wagonOffice.doorY),
                 wagonOffice.zKnown?Fixed(double(wagonOffice.z)):m_world->m_localPlayer->m_entityData.position[2]};
             for(int pass=0;pass<2;++pass) {
@@ -2544,7 +2557,7 @@ void WorldMap::drawGuildSites(const plasma::Vector<3, Fixed> &center,float zoom,
         if(!record || std::abs(int(record->center[0])-x)>64 || std::abs(int(record->center[1])-y)>64)continue;
         if(record->mission.kind==MissionDungeon && record->mission.progress==MissionCompleted)continue;
         if(full && record->mission.kind==MissionDungeon)continue; // the full map's own sign shows it
-        if(!full && (std::fabs(float(record->center[0]-center[0]))>reach || std::fabs(float(record->center[1]-center[1]))>reach))continue;
+        if(!full && hudLand.outside(float(record->center[0]-center[0]),float(record->center[1]-center[1]),reach))continue;
         if(!firstMission(int(record->center[0]),int(record->center[1])))continue;
         plasma::Matrix<float> model;
         model.identity();
@@ -2637,7 +2650,7 @@ void WorldMap::drawRumorSites(const plasma::Vector<3, Fixed> &center,float zoom,
     const float reach=s_miniReach>0.f?s_miniReach*0.8862269f:zoom<0.35f?2600.f:float((radius<1?1:radius)*256+128); // patch 715: as drawGuildSites
     for(const auto &s:sites) {
         const float dx=float(Fixed(s[0])-center[0]),dy=float(Fixed(s[1])-center[1]);
-        if(!full && (std::fabs(dx)>reach || std::fabs(dy)>reach))continue;
+        if(!full && hudLand.outside(dx,dy,reach))continue;
         Sprite *sign=m_world->m_spriteManager.sprite(s[3]==3?SpriteCity:SpriteMission);
         if(!sign)continue;
         if(s[3]!=3 && !firstMission(s[0],s[1]))continue;
@@ -2741,7 +2754,7 @@ void WorldMap::drawPins(const plasma::Vector<3, Fixed> &center,float zoom,int ra
     const float reach=s_miniReach>0.f?s_miniReach*0.8862269f:zoom<0.35f?2600.f:float((radius<1?1:radius)*256+128);
     for(const auto &s:sites) {
         const float dx=float(Fixed(s[0])-center[0]),dy=float(Fixed(s[1])-center[1]);
-        if(!full && (std::fabs(dx)>reach || std::fabs(dy)>reach))continue;
+        if(!full && hudLand.outside(dx,dy,reach))continue;
         const auto &kind=map_pins::kinds[(std::clamp)(s[3],0,map_pins::KindCount-1)];
         plasma::Matrix<float> model;
         model.identity();
@@ -2797,7 +2810,7 @@ void WorldMap::drawGuildMarkers(const plasma::Vector<3, Fixed> &center,float zoo
     for (const auto &m : markers) {
         const float dx = float(Fixed(m[0]) - center[0]), dy = float(Fixed(m[1]) - center[1]);
         const float shrink = 1.f;
-        if (!full && (std::fabs(dx) > reach || std::fabs(dy) > reach)) continue;
+        if (!full && hudLand.outside(dx,dy,reach)) continue;
         if(!firstMission(m[0],m[1]))continue;
         float ground = float(m[2]);
         if (m[2] < -30000) {
