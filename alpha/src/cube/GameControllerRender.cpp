@@ -130,6 +130,8 @@
 #include "cube/CaveLife.h"
 #include "cube/DeepFloors.h"       // 2.2.12: the floor skies (FloorSky.inl)
 #include "cube/TownMineCountry.h"
+#include "cube/WollayLandGeneration.h"
+#include "TowerArchitecture.h"
 #include "cube/CavernRelief.h"   // 2.2.15: the stair veil (caverns::grand_stair)
 #include "cube/FloorSkyLine.h"
 #include "cube/UnderlandLight.h"
@@ -3423,6 +3425,14 @@ void GameController::render()
         CloudDraw draws[169];
         int drawCount=0;
         const float footprint=float((std::max)(1,(std::max)(cloud->sizeX(),cloud->sizeY())));
+        // A cloud may drift over the spire from a neighbouring cell. Raise
+        // the bank over the central wards, following the actual city datum.
+        // The blend is in world space so panning does not move the clouds.
+        const auto capital=wollay::crownPlan(m_world.m_generationSeed,m_world.m_livingGeography);
+        const bool citySky=m_world.m_livingGeography && ashSky<0 &&
+            std::abs(int(camera[0])-capital.cx)<2400 && std::abs(int(camera[1])-capital.cy)<2400;
+        const float clearBase=citySky?float(wollay::crownGrade(capital,capital.cx,capital.cy)+
+                                                  architecture::CrownTop+148):0.f;
         const float drift=float(m_world.m_time)*(6.2831853f/86400000.f);
         const plasma::Vector<3,float> driftOffset(42.f*std::sin(drift),18.f*std::cos(drift),0.f);
         for (int i = -6; i <= 6; i++) {
@@ -3446,6 +3456,15 @@ void GameController::render()
                 // Follow the clock shared between travelers. The motion is continuous across midnight.
                 position+=plasma::Vector<3,Fixed>(driftOffset);
                 position[2]-=Fixed(53.f*cloudBank+14.f*ashAir);
+                if(citySky) {
+                    const float dx=std::abs(float(position[0]-Fixed(capital.cx)));
+                    const float dy=std::abs(float(position[1]-Fixed(capital.cy)));
+                    constexpr float full=wollay::CrownWallRadius+140.f;
+                    const float t=std::clamp((full+450.f-std::max(dx,dy))/450.f,0.f,1.f);
+                    const float base=float(position[2]);
+                    const float raised=clearBase+.28f*std::max(0.f,base-110.f);
+                    position[2]+=Fixed(std::max(0.f,raised-base)*t*t*(3.f-2.f*t));
+                }
                 // A cell sampled on the sea can drift across a tall district.
                 // Keep its whole footprint above the adjoining skyline, not
                 // just above the ground at the cloud's remote centre.
@@ -4202,9 +4221,14 @@ void GameController::render()
             if(device){const float clear[4]={};device->SetVertexShaderConstantF(105,clear,1);}
         }
     };
+    // HUD-free photographs only on the isolated file-driven survey desktop.
+    static const bool surveyPhoto=GetEnvironmentVariableW(L"NOVA_VIGIL_QA",nullptr,0)>0 &&
+        GetEnvironmentVariableW(L"NOVA_VIGIL_TOWER_PHOTO",nullptr,0)>0;
+    const bool photograph=surveyPhoto && !m_drawPlayerOnly && m_gameScreen->isVisible() && m_player;
     std::list<Creature *> stealthyCreatures;
     for (std::vector<CreatureDistance>::iterator it = creatures.begin(); it != creatures.end(); it++) {
         Creature *creature = it->creature;
+        if(photograph && creature==m_player)continue;
         creatureRim(m_device,nullptr,nullptr,0.f,false);   // 2.2.17: no rim left from the creature before
         if (legends::kind(*creature)==legends::Whale && !m_drawPlayerOnly) continue;
         // 2.2.11: the time since this client first had the creature (its fade-in below).
@@ -6420,7 +6444,7 @@ void GameController::render()
                 !isSphereVisible(creature->m_drawnPosition, creature->m_entityData.appearance.size[2],
                                  creatureRange * 0.5f))
                 continue;
-            if (m_drawPlayerOnly && creature != m_player)
+            if ((m_drawPlayerOnly && creature != m_player) || (photograph && creature==m_player))
                 continue;
             // 2.2.16: inside the sun map's square the creature casts a real shadow (NovaShadows.inl);
             // Alpha's blob stays for the creatures beyond it, by night with no moon, and underground.
@@ -6870,6 +6894,14 @@ void GameController::render()
         s.sunShadow=shadows::sunStrength(); s.pointShadow=shadows::pointStrength(); s.shadowDraws=shadows::drawnSlices();
         s.lights=int(lights.size()); s.pulses=int(m_lights.size()); s.particles=int(m_particles.size());
         s.camera[0]=float(m_cameraPosition[0]); s.camera[1]=float(m_cameraPosition[1]); s.camera[2]=float(m_cameraPosition[2]);
+    }
+    if(photograph) {
+        m_minimapNode->destroyChildren();
+        m_device->EndScene();
+        if(nova::active(nova::FrameComplete))
+            nova::fire(nova::FrameComplete,0,{&m_world,m_player,nullptr,this},{{"device",m_device}});
+        m_world.leaveRegions();
+        return;
     }
     // The interface: the minimap and the ring menu under the game screen's nodes, then the nodes, then
     // the portraits over them.

@@ -337,6 +337,8 @@ void puff(ServerUpdates &out,const Point &pos,const plasma::Vector<4,float> &col
     out.particles.push_back(p);
 }
 
+#include "TavernPatrons.inl"
+
 // Fixed-size route state. Alpha owns and deletes Behavior through its base
 // pointer, which has no virtual destructor. No derived heap state is retained.
 class Routine : public Behavior {
@@ -383,6 +385,7 @@ private:
     int decisionDay=-1, decision=-1, repairDay=-1, retryRepair=0;
     int remembranceWatch=-1;
     bool lament=false,lastStand=false;
+    tavern_life::Serving serving;
     bool carrying=false;
     int cargoWait=0,lastFreightMark=-1;
     CartLeg builtLeg=CartLeg::Parked;
@@ -440,6 +443,11 @@ void Routine::route(Creature &c,WardPoint target)
     }
     // Split long legs to respect the short native path-search range. Indoor
     // routes always leave by the doorway rather than aiming through a wall.
+    // Use the open lane across the front of the hall to get around the
+    // long table. The east side has no direct line to the inn door.
+    const bool hall=tavern_life::large(p);
+    if(hall && same(exit,wardInnDoor) && here.u>=51 && here.v>41 &&
+       (!same(exit,enter) || target.u<51))add(inns::at(9,6));
     if (!same(exit,enter)) {
         add(exit); add({laneU(p,exit),28});
         int u=laneU(p,exit);
@@ -450,6 +458,8 @@ void Routine::route(Creature &c,WardPoint target)
         }
         add({laneU(p,enter),28}); add(enter);
     }
+    if(hall && same(enter,wardInnDoor) && target.u>=51 && target.v>41 &&
+       (!same(exit,enter) || here.u<51))add(inns::at(9,6));
     add(target);
     c.clearPath();
 }
@@ -736,6 +746,11 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
         }
         default: break;
     }
+    const bool hall=tavern_life::large(p);
+    // The mine, raids and evening vigil keep priority. A short pause on
+    // either side of the noon rush leaves the counters and watch staffed.
+    if(hall && !threatened && tavern_life::breakTime(role,hour,decision))
+        target=wardSeatA;
     // A wonder over the whole sky (WonderNights.h): about half the ward leaves
     // what it is doing and gathers in the square to watch; under a red moon
     // the same people keep indoors. The guard keeps his post either way.
@@ -781,8 +796,12 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
     const bool meal=!cookOrder && (same(target,wardBakerSeat) || same(target,wardSmithSeat));
     const bool guest=meal || same(target,wardSeatA) || same(target,wardSeatB) ||
         (role==Apprentice && same(target,wardInn)) || (role==Merchant && same(target,{46,44}));
+    WardPoint look{};
+    const bool standing=hall && guest && !cookOrder && !c->m_opponentId && c->m_entityData.hp>0 &&
+                        tavern_life::atTable(role,target);
+    if(standing)target=tavern_life::standing(p,role,w.m_time,look);
     int supper=-1;
-    if(guest && c->m_opponentId==0 && c->m_entityData.hp>0) {
+    if(!standing && guest && c->m_opponentId==0 && c->m_entityData.hp>0) {
         supper=claimSupper(w,*c,p,role,*out);
         if(supper>=0)target=supperStop(p,supper).stand;
     } else leaveSupper(w,*c,p,*out);
@@ -795,6 +814,13 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
         c->m_entityData.rotation[2]=std::atan2(-float(door[0]-at[0]),float(door[1]-at[1]))*57.29578f;
     }
     if(arrived && supper>=0)settleForSupper(w,*c,p,base,supper,*out);
+    if(hall) {
+        const bool atPlace=standing && arrived && beside(c->m_entityData.position,place(p,base,target),2.f);
+        if(atPlace)tavern_life::face(*c,place(p,base,look));
+        // Seated guests remain attached to the original replicated stools.
+        // Only a standing patron has both hands free for a serving.
+        serving.update(*c,w,atPlace);
+    }
     const bool fixCart=role==PitPorter && same(target,wardDepot);
     const bool fixLamp=role==Lampwright && same(target,{46,43});
     if (arrived && decision==role && repairDay!=w.m_day && (fixCart || fixLamp) && w.m_clock>=retryRepair) {
@@ -869,7 +895,7 @@ bool Routine::Update(Creature *c,World *world,int elapsed,ServerUpdates *out)
     if (arrived && meal && supper>=0) flags|=AtInn|AtSupper;
     if (role==Keeper && same(target,wardTableSide)) flags|=CarryingBowl;
     if (arrived && role==Keeper && same(target,wardPotSide))flags|=AtWork;
-    if (arrived && (supper>=0 || role==Keeper||
+    if (arrived && (standing || supper>=0 || role==Keeper||
         (role==Merchant && same(target,{46,44})))) flags|=AtInn;
     if (arrived && staffed && !rain && role==Merchant && stockPlace==OnDisplay &&
         same(target,wardMarket) && stock && stock->m_market.units) flags|=HasStock;
@@ -2278,6 +2304,7 @@ void spawnWardResidents(World &w,Zone &z,const Region::Record &record)
         const auto tier=settlement::tierOf(town);
         const int walkers=tier==settlement::VillageTier?1:tier==settlement::TownTier?2:tier==settlement::CityTier?4:tier==settlement::SeatTier?6:0;
         const int races[]={RaceHumanMale,RaceHumanFemale,RaceElfMale,RaceElfFemale,RaceDwarfMale,RaceDwarfFemale,RaceFrogmanMale,RaceGoblinFemale};
+        tavern_life::StaffSlots staff;
         for(int k=0;k<walkers;++k) {
             const unsigned seed=landHash(town.key^0x7a1cu,k,17);
             // East and west along the main street, north and south along the avenue; the
@@ -2315,17 +2342,17 @@ void spawnWardResidents(World &w,Zone &z,const Region::Record &record)
                 if(walk->m_path.size()<3) {delete walk;continue;}
                 walk->m_next=int((seed>>4)%unsigned(walk->m_path.size()));
                 const auto first=walk->m_path[walk->m_next];
+                staff.consider(town,k,first);
                 if(int(first[0])/256!=z.m_position[0] || int(first[1])/256!=z.m_position[1]) {delete walk;continue;}
                 auto *s=new Spawn;
                 s->position=first;s->spawnRadius=MarketSpawnRadius;s->hostilityType=HostilityFriendlyNpc;
                 s->race=races[(seed>>8)%8u];s->level=(std::max)(1,record.level);
                 s->setName(wardKinName(wardKinKey(w.m_generationSeed,town.cx,town.cy),1600u+unsigned(k)).c_str());
                 s->m_behavior=walk;
-                // 2.2.11 (the player: "There should be set npc's in the village that always exist. More
-                // shouldn't spawn in."): these nameless walkers paced a street end to end all day
-                // with no home or work, on top of the households who live on those streets. The
-                // spawn keeps its slot (saved spawn ordinals) but is never made in a census town.
+                // Census towns keep all old save slots. Only the two named
+                // tavern staff have a daily post and can be made here.
                 s->spawnRadius=0;
+                staff.owned[k]=s;
                 z.m_spawns.push_back(s);
                 continue;
             }
@@ -2350,6 +2377,7 @@ void spawnWardResidents(World &w,Zone &z,const Region::Record &record)
             s->m_behavior=walk;
             z.m_spawns.push_back(s);
         }
+        staff.assign(town,base);
     }
     fillMarket(w,z,town,base,record.level);
 }
@@ -2570,6 +2598,9 @@ static const wchar_t *crownWicketAdvice(const World &w,const Creature &warden,co
 
 const wchar_t *wardLine(const World &w,const Creature &speaker,bool interacting)
 {
+    if(interacting) {
+        if(const auto *line=tavern_life::greeting(speaker.m_entityData.questZone[2],w.m_time/Hour))return line;
+    }
     if(const auto *line=freightLine(w,speaker,interacting))return line;
     if (interacting) {
         if (const auto *line=town_depths::dialogue(speaker,w.m_livingGeography)) return line;

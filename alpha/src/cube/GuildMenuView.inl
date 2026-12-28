@@ -14,6 +14,7 @@
 //   gives one up on a confirmed Abandon. Its markers are on the map and minimap (WorldMap.cpp).
 // - The rank emblems (GuildEmblem.h) show in the menus, beside the HUD portrait and on the character sheet.
 #include "cube/NovaDialogMenu.h"
+#include "TavernDice.h"
 #include "cube/GuildEmblem.h"
 #include "cube/QuestScenarios.h"
 #include "cube/WollayControls.h"
@@ -35,8 +36,10 @@ namespace {
 // a challenger (Fight, Not yet): a strip of choices under their words. PageParty is the clerk's page for sending a hired hand home.
 enum TalkPage { PageMain, PageBoard, PageStanding, PageDepths, PageOffer, PageParty };
 enum TalkChoice { ChoiceJoin = 1, ChoiceBoard, ChoiceHandIn, ChoiceStanding, ChoiceLeave, ChoiceBack, ChoiceWork, ChoiceJournal,
-                  ChoiceAgree, ChoiceParty, ChoicePart, ChoiceDepths, ChoicePaper = 100 };
+                  ChoiceAgree, ChoiceParty, ChoicePart, ChoiceDepths, ChoiceRoll, ChoiceBank, ChoiceAgain, ChoicePaper = 100 };
 struct Talk {
+    bool runner=false,diceHost=false;
+    tavern::Dice match;
     dialog_menu::Menu ui;
     long long speaker = 0;
     plasma::Vector<3, int> slot{-1, -1, -1};
@@ -198,6 +201,7 @@ void rebuild(GameController &g) {
         auto *c = add(ChoicePaper + n, guild::noticeTitle(p.e), note);
         c->icon = guild::noticePicture(p.e);
     };
+#include "TavernChoices.inl"
     if (talk.page == PageBoard || talk.page == PageDepths) {
         const bool depths = talk.page == PageDepths;
         for (int n = 0; it != boards.end() && n < guild::NoticeCount; ++n) {
@@ -317,6 +321,16 @@ void rebuild(GameController &g) {
 void choose(GameController &g, int id) {
     holdSpeaker(g);
     switch (id) {
+    case ChoiceRoll:
+    case ChoiceBank:
+        if(talk.diceHost && !talk.match.side)talk.match.move(id==ChoiceBank,GetTickCount64());
+        break;
+    case ChoiceAgain:
+        if(talk.diceHost && talk.match.winner>=0) {
+            talk.match.start(talk.match.state^unsigned(GetTickCount64()));
+            talk.ui.hovered=0;
+        }
+        break;
     case ChoiceAgree: // patch 725: the answer goes to the one who made the offer
         sendMenu(g, talk.offer == 1 ? guild::MenuHire : talk.offer == 3 ? guild::MenuRoyal : talk.offer == 4 ? guild::MenuBid : guild::MenuDuel, 1, talk.slot);
         closeTalk();
@@ -1062,7 +1076,10 @@ bool openTalk(GameController &g, Creature &speaker) {
     const int tag = speaker.m_entityData.questZone[2];
     if (!guild::actor(tag) || guild::dispatchRaven(tag)) return false;
     const int role = tag & 255;
-    if (role != guild::Clerk && !(role >= guild::Warden && role <= guild::Cartographer) && role != guild::Messenger) return false;
+    const bool guest=(static_cast<unsigned long long>(speaker.m_id)>>48)==0x4352;
+    const bool diceHost=guest && role==guild::FirstIdler && (speaker.m_id&255)==9;
+    const bool runner=guest && role==guild::Clerk && (speaker.m_id&255)==8;
+    if (!diceHost && role != guild::Clerk && !(role >= guild::Warden && role <= guild::Cartographer) && role != guild::Messenger) return false;
     const int x = speaker.m_entityData.questZone[0], y = speaker.m_entityData.questZone[1];
     if (!guild::frontDesk(g.m_world, x, y)) return false;
     book.open = false;
@@ -1090,6 +1107,15 @@ bool openTalk(GameController &g, Creature &speaker) {
     talk.ui.style = 4; talk.ui.banner = true; talk.ui.strip = false; talk.ui.speaker = speaker.m_id;
     talk.ui.body.clear();
     holdSpeaker(g);
+    if(diceHost || runner) {
+        talk.diceHost=diceHost;talk.runner=runner;
+        talk.ui.picture=diceHost?pixel_art::Lantern:pixel_art::Scroll;
+        talk.ui.tint=skin::rgba(.21f,.32f,.28f,.87f);
+        talk.ui.subtitle=diceHost?L"Lantern Dice":L"Guild runner";
+        if(diceHost)talk.match.start(unsigned(speaker.m_id)^unsigned(GetTickCount64()));
+        else sendMenu(g,guild::MenuBoard,0,talk.slot);
+        return true;
+    }
     if (role == guild::Clerk) {
         talk.page = talk.home = PageMain;
         talk.ui.picture = pixel_art::Crest;

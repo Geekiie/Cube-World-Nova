@@ -213,6 +213,8 @@ Color pigment(Material material,const TownPlan &town,WardPoint p,int z,unsigned 
     return result;
 }
 
+#include "TavernHall.inl"
+
 // Patch 737 (InnRooms.h voxel underRoof): whether the ward inn's shell builds anything over this cell. Asked only
 // for the open cells above the plate on the line of an upstairs wall, which are closed up to the roof.
 static bool innRoofOver(const TownPlan &town,const WardHouse &inn,shells::Family shell,WardPoint p,int dz,unsigned lot)
@@ -270,7 +272,14 @@ void layColumn(World &world,Zone &zone,const TownPlan &town,int base,WardPoint p
     const bool guildHouse=house && !path && shell!=shells::Family::None && int(shell)<int(shells::Family::Townhouse) &&
         town.size==Capital && town.extent>=GrandExtent;
     struct GuildStone { bool on; explicit GuildStone(bool b):on(b) { if(on) t_guildStone=true; } ~GuildStone() { if(on) t_guildStone=false; } } guildStone(guildHouse);
-    for(int dz=0;dz<=(guildHouse?shells::GrandShopTop:21);++dz) {
+    const bool hall=!house && shell==shells::Family::Inn && tavern_hall::active(town);
+    const int topCourse=hall?tavern_hall::Top:guildHouse?shells::GrandShopTop:21;
+    for(int dz=0;dz<=topCourse;++dz) {
+        if(hall && dz>=14) {
+            const auto m=tavern_hall::voxel(town,p,dz,Material::Air);
+            if(m!=Material::Air) world.setBlock(x,y,floor+dz,Block(pigment(m,town,p,dz,lot),BlockBuilding),&zone);
+            continue;
+        }
         if(dz>21) {
             const auto over=shells::grandShop(*house,p,dz,Material::Air);
             if(over!=Material::Air) world.setBlock(x,y,floor+dz,Block(pigment(over,town,p,dz,lot),BlockBuilding),&zone);
@@ -310,6 +319,7 @@ void layColumn(World &world,Zone &zone,const TownPlan &town,int base,WardPoint p
                                          material==Material::Air && innRoofOver(town,*dressed,shell,p,dz,lot));
             }
         }
+        if(hall) material=tavern_hall::voxel(town,p,dz,material);
         // 2.2.17 (TownFrontage.h wardFrontJamb): a revision-7 ward cottage's and bakery's door is
         // framed apart from the windows beside it.
         if(!house && dressed && shell==shells::Family::None && organic::active(town))
@@ -413,7 +423,8 @@ void furnish(Zone &zone,const TownPlan &town,int base)
                 house.kind==WardBuilding::Bakery?int(orders::OvenTrade):
                 house.kind==WardBuilding::Forge?-1:-2;
             if(trade!=-2)zone.m_shopRoofs.push_back({wardX(town,p),wardY(town,p),
-                wardFloor(town,base,p)+house.eaves+3,trade});
+                wardFloor(town,base,p)+(house.kind==WardBuilding::Inn && tavern_hall::active(town)?
+                    tavern_hall::Top+1:house.eaves+3),trade});
         }
     }
     if(organic::active(town)) {
@@ -519,6 +530,7 @@ void furnish(Zone &zone,const TownPlan &town,int base)
         if(lamp) plant.color=plasma::Vector<3,float>(0.68f,0.48f,0.28f);
         zone.m_plants.push_back(plant);
     }
+    if(tavern_hall::active(town)) tavern_hall::dress(ward_refit::Put{zone,town,base});
 }
 } // namespace
 
@@ -676,6 +688,7 @@ static Material wardMaterialAt(const TownPlan &town,WardPoint p,int dz)
             material=inns::voxel(town,p.u-44,47-p.v,dz,material,
                                  material==Material::Air && innRoofOver(town,*dressed,shell,p,dz,lot));
     }
+    if(shell==shells::Family::Inn && tavern_hall::active(town)) return tavern_hall::voxel(town,p,dz,material);
     // 2.2.17: the cottage's and bakery's door framed apart from their windows (as layColumn).
     if(dressed && shell==shells::Family::None && organic::active(town)) material=wardFrontJamb(*dressed,p,dz,material);
     return material;
@@ -1106,7 +1119,12 @@ void buildMarketWard(World &world,Zone &zone,const Region::Record &record)
             if(!wardStands(town,h)) continue;
             for(int u=h.u-h.halfU-1;u<=h.u+h.halfU+1;++u) for(int v=h.v-h.halfV-1;v<=h.v+h.halfV+1;++v) {
                 const WardPoint p{u,v};
-                organic_build::keep(world,zone,wardX(town,p),wardY(town,p),wardFloor(town,base,p));
+                const int x=wardX(town,p),y=wardY(town,p),floor=wardFloor(town,base,p);
+                organic_build::keep(world,zone,x,y,floor);
+                // Keep records are in groups of 22. Cover the taller roof
+                // without changing the stride or clearing above its ridge.
+                if(h.kind==WardBuilding::Inn && tavern_hall::active(town))
+                    organic_build::keep(world,zone,x,y,floor+tavern_hall::Top-21);
             }
         }
         if(wardBelfry(town)) for(int du=-5;du<=5;++du) for(int dv=-5;dv<=5;++dv) {

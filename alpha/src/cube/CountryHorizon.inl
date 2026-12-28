@@ -205,25 +205,45 @@ static bool drawTower(GameController &g,int zx,int zy,const plasma::Matrix<float
     const int x=int(site->center[0]),y=int(site->center[1]);
     if(x/256!=zx || y/256!=zy || wollay::crownCivicGround(x,y))return false;
     const auto key=wollay::landHash(g.m_world.m_generationSeed,x,y);
-    auto &sprite=g.m_countryView.towers[key%4];
-    if(!sprite) {
+    const auto profile=town_depths::skylineProfile(g.m_world,x,y,site->radius==704.f && wollay::grandWide());
+    const int height=profile.top+1;
+    unsigned cityColor=0;
+    if(profile.grand) {
+        const auto roof=wollay::grandRoof(wollay::townPlan(g.m_world.m_generationSeed,x,y,704.f).key);
+        cityColor=(unsigned(roof[0])<<16)|(unsigned(roof[1])<<8)|roof[2];
+    }
+    const int backY=g.m_world.m_marketTerritories>=7?(mine_country::northernTown(y)?-1:1):0;
+    // Keep GPU ownership in the view (cleared on reset). A colour alone no
+    // longer identifies a silhouette, nor which face has the stair opening.
+    struct Shape { unsigned long long id=0; std::weak_ptr<Sprite> mesh; };
+    static thread_local std::array<Shape,4> held{};
+    static thread_local unsigned next=0;
+    const unsigned long long id=(static_cast<unsigned long long>(cityColor)<<24)
+        | (unsigned(profile.grand)<<22) | (unsigned(backY+1)<<20)
+        | (unsigned(profile.rank)<<16) | (unsigned(height)<<8) | (key%4);
+    auto &models=g.m_countryView.towers;
+    unsigned at=0;
+    for(;at<held.size();++at)if(models[at] && held[at].id==id && held[at].mesh.lock()==models[at])break;
+    if(at==held.size()) {
+        at=next++%held.size();
         auto model=std::make_shared<Sprite>(g.m_device,false);
-        model->resize(25,25,35);
-        Field column;column.resize(35,0);
+        model->resize(25,25,height);
+        Field column;column.resize(height,0);
         for(int j=0;j<25;++j)for(int i=0;i<25;++i) {
-            town_depths::surfaceTowerColumn(column,i-12,j-12,key);
-            for(int k=0;k<35;++k) {
+            town_depths::surfaceTowerColumn(column,i-12,j-12,key,profile,cityColor,backY);
+            for(int k=0;k<height;++k) {
                 const auto &b=column.m_blocks[k];
                 model->voxel(i,j,k)=b.isSolid()?b.color:Color(0,0,0);
             }
         }
-        model->updateMesh();sprite=std::move(model);
+        model->updateMesh();models[at]=std::move(model);
+        held[at]={id,models[at]};
     }
     const int grade=wollay::townPublicFloor(wollay::townPlan(g.m_world.m_generationSeed,x,y,site->radius),int(site->height));
     plasma::Matrix<float> model;model.identity();
     model.translate(float(Fixed(x-12)+g.m_drawOriginX),float(Fixed(y-12)+g.m_drawOriginY),float(grade));
     g.m_shader->setMatrices(model,view,g.m_projectionMatrix);
-    sprite->draw();return true;
+    models[at]->draw();return true;
 }
 
 static void draw(GameController &g,const plasma::Matrix<float> &view,

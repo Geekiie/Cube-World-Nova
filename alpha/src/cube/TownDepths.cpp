@@ -18,6 +18,7 @@
 #include "cube/Fieldcraft.h"
 #include "cube/Mycology.h"
 #include "cube/TownDepths.h"
+#include "TowerArchitecture.h"
 #include "cube/DepthEncounter.h"
 #include "DepthRun.h"
 #include "cube/CavernRefrain.h"
@@ -443,14 +444,10 @@ void descending(Field &field,int high,int y,int x,Color c) {
     put(field,h+7,stone(c));
 }
 // backY (2.2.11, land towers): the sign of y on the face at the head of the straight stair, 0 none.
-// Patch 731 (the player, 2026-12-09, of a grand capital: the "city dungeon tower ... look[s] the same as like a basic
-// ass level 1 town"): with `spire` (the city's own roof colour) the tower over a wide capital's dungeon is
-// its great tower. The gatehouse stage every town has is cut in the city's cream stone and roofed with a
-// walk behind merlons; a second stage stands on it, seventeen across and twenty tall, with tall windows lit
-// from within on every face and a pinnacle at each corner; over that an open crown holds a beacon; and a
-// spire in the city's colour, its hips gilded, ends in a gilded point sixty-eight blocks over the street.
-constexpr int GrandTowerTop=68;
-void tower(Field &field,int grade,int x,int y,bool oldFlights=true,int style=0,int backY=0,const Color *spire=nullptr) {
+// All profiles share the same street, door clearances and stair head. The street
+// and horizon use the same roof color and the same height measured from grade.
+void tower(Field &field,int grade,int x,int y,bool oldFlights=true,int style=0,int backY=0,const Color *spire=nullptr,
+           const architecture::Town &profile=architecture::town(3,0,false)) {
     int ring=std::max(std::abs(x),std::abs(y));
     if (ring>12) return;
     const bool grand=spire!=nullptr;
@@ -461,34 +458,15 @@ void tower(Field &field,int grade,int x,int y,bool oldFlights=true,int style=0,i
                     dressed=grand?Color(244,236,216):Color(181,170,143);
         const int lateral=std::min(std::abs(x),std::abs(y));
         const bool corner=lateral>=9;
-        auto upper=[&](int h)->Block {
-            const Color course(212,200,172),chalk(244,236,216),gold(222,180,72),lamp(255,214,130);
-            if(h==20) return ring<=1?stone(gold,BlockBuilding):stone(ring>=9?chalk:course,BlockBuilding);
-            if(h==21 && ring==12) return ((x+y)&1)?stone(chalk,BlockBuilding):air();
-            if(h<=40) {
-                if(ring!=8) return ring<8 && h==40?stone(course,BlockBuilding):air();
-                const bool pier=lateral>=7;
-                if(!pier && lateral<=1 && h>=25 && h<=33) return stone(lamp,13);
-                if(!pier && lateral==2 && h>=24 && h<=34) return stone(chalk,BlockBuilding);
-                return stone(h==39?gold:(pier || h==21 || h==34 || h==40)?chalk:h%3==0?course:masonry,BlockBuilding);
+        for(int h=0;h<=profile.top;++h) {
+            if(h>=20) {
+                using M=architecture::Material;
+                const M m=architecture::townVoxel(profile,x,y,h);
+                const unsigned rgb=architecture::rgb(m);
+                const Color shade=m==M::Roof?root:Color((rgb>>16)&255,(rgb>>8)&255,rgb&255);
+                put(field,grade+h,m==M::Air?air():stone(shade,m==M::Glow?13:BlockBuilding));
+                continue;
             }
-            if(h==41) return ring<=9?stone(chalk,BlockBuilding):air();
-            if(h<=50) {
-                if(ring==8 && lateral==8 && h<=46) return stone(h==46?gold:chalk,BlockBuilding);
-                if(ring==6) return lateral<=3 && h<=48-(lateral==3?1:0)?air():stone(h>=49 || lateral>=5?chalk:masonry,BlockBuilding);
-                if(ring<=1 && h==42) return stone(gold,BlockBuilding);
-                if(ring==0 && h>=43 && h<=47) return stone(h==45?Color(255,236,170):lamp,13);
-                if(ring<6 && h==50) return stone(course,BlockBuilding);
-                return air();
-            }
-            if(h<=65) {
-                const int reach=7-(h-51)/2;
-                if(ring>reach || ring<reach-1) return air();
-                return stone(lateral==ring?gold:root,BlockBuilding);
-            }
-            return ring==0?stone(gold,BlockBuilding):air();
-        };
-        for(int h=0;h<=(grand?GrandTowerTop:34);++h) {
             Block material=air();
             if(h==0) material=stone(trim,BlockRoad);
             if(ring>=10 && h>0 && h<=19) {
@@ -516,19 +494,8 @@ void tower(Field &field,int grade,int x,int y,bool oldFlights=true,int style=0,i
             // The outer corners have open side lights instead of a solid blind pier.
             if(ring>=10 && lateral>=5 && lateral<=7 && h>=3 && h<=5 &&
                !(y<0 && std::abs(y)>=std::abs(x)))material=air();
-            if(grand) {
-                if(h>=20) material=upper(h);
-                if(ring==0 && h==19) material=stone(Color(255,214,130),13);       // a lamp under the vault
-            } else {
-            // A stepped slate roof leaves an open lantern at its crown.
-            if(ring>=4 && h==20+(12-ring)/2) material=stone(root,BlockBuilding);
-            if(ring==4 && h>=24 && h<=28 && lateral>=3) material=stone(beam,BlockBuilding);
-            if(ring==0 && h>=25 && h<=27) material=stone(h==26?Color(255,207,109):brass,h==26?13:BlockBuilding);
-            if(ring==0 && h>=28 && h<=33) material=stone(brass,BlockBuilding);
-            if(ring<=5 && h==29+(5-ring)) material=stone(ring==0?brass:root,BlockBuilding);
-            }
-            if(corner && ring>=11 && h>=19 && h<=22 && lateral>=10)
-                material=stone(h==22?root:dressed,BlockBuilding);
+            if(h==19 && ring==0)material=stone(Color(255,214,130),13);
+            if(h==19 && corner && ring>=11 && lateral>=10)material=stone(dressed,BlockBuilding);
             // 2.2.11 (the player: "the ceiling going down the tower stairs is still super low"): a land's
             // tower has a tall arch the stair's own width at the head of its stair (its back face),
             // ten clear over the street (nine at its shoulders), under a dressed lintel.
@@ -2234,9 +2201,25 @@ int floorLook(World &w,int cx,int cy,int floor) {
     if(floor<0 || floor>=plan.count)return -1;
     return deep_floors::themeOf(deep_floors::townKey(cx,cy,dealSalt(plan)),floor,plan.count);
 }
+architecture::Town skylineProfile(World &w,int cx,int cy,bool grand) {
+    if(auto *z=w.zone(cx/256,cy/256)) {
+        if(z->m_depthTownX==cx && z->m_depthTownY==cy && z->m_depthPlan.count)
+            return architecture::town(z->m_depthPlan.count,z->m_depthScale,z->m_depthGrand);
+    }
+    auto *r=w.getRecord(cx/2048,cy/2048);
+    if(!r || r->kind!=Region::Record::SceneryCity)return architecture::town(3,0,grand);
+    const auto plan=recordPlan(w,*r);
+    return architecture::town(plan.count,townLinkScale(w,*r,plan),grand);
+}
+void surfaceTowerColumn(Field &column,int x,int y,unsigned style,const architecture::Town &profile,
+                        unsigned cityColor,int backY) {
+    column.m_baseZ=0;
+    if(column.m_size!=profile.top+1)column.resize(profile.top+1,0);
+    const Color roof((cityColor>>16)&255,(cityColor>>8)&255,cityColor&255);
+    tower(column,0,x,y,false,int(style),backY,profile.grand?&roof:nullptr,profile);
+}
 void surfaceTowerColumn(Field &column,int x,int y,unsigned style) {
-    // The caller owns 35 voxels beginning at height zero.
-    tower(column,0,x,y,false,int(style));
+    surfaceTowerColumn(column,x,y,style,architecture::town(3,0,false),0,0);
 }
 // The floors' columns of one zone (into `fields`: the zone's own, or a copy being
 // deepened off the zone lock). `opening`: each column's lowest surface opening before any
@@ -2252,6 +2235,7 @@ void carveFloors(World &w,Zone &z,Field *fields,const std::vector<int> &opening)
     const auto cityRoof=wollay::grandRoof(wollay::townPlan(w.m_generationSeed,cx,cy,704.f).key);
     const Color spireColor(cityRoof[0],cityRoof[1],cityRoof[2]);
     const Color *spire=z.m_depthGrand?&spireColor:nullptr;
+    const auto profile=architecture::town(z.m_depthPlan.count,z.m_depthScale,z.m_depthGrand);
     caverns::Plan plans[MaxFloors];
     for(int f=0;f<z.m_depthPlan.count;++f)plans[f]=relief(z,f);
     // 2.2.9: no floor comes up through the country over it (DepthCover.h).
@@ -2391,7 +2375,7 @@ void carveFloors(World &w,Zone &z,Field *fields,const std::vector<int> &opening)
                 const Pristine was=entrance?Pristine{}:keep(field,px%256,py%256);
                 const bool westRail=westBalconyEdge(x,y);
                 const bool eastRail=westBalconyEdge(-x,y);
-                const int top=entrance?grade+(spire?GrandTowerTop:34):cap;
+                const int top=entrance?grade+profile.top:cap;
                 support(field,bottom,westRail?std::max(top,grade-7):top);
                 std::fill(field.m_blocks+bottom-field.m_baseZ,field.m_blocks+cap+1-field.m_baseZ,stone({67,65,70}));
                 for(int f=0;f<z.m_depthPlan.count;++f)
@@ -2404,12 +2388,12 @@ void carveFloors(World &w,Zone &z,Field *fields,const std::vector<int> &opening)
                     // 2.2.9: the head of the one straight stair (grandStair); no spiral, flights,
                     // balconies, street bridge, bay or sample trestle.
                     const int v=caverns::grand_stair::along(plans[0].countryNorth,y);
-                    tower(field,grade,x,y,false,int(key),plans[0].countryNorth?-1:1,spire);
+                    tower(field,grade,x,y,false,int(key),plans[0].countryNorth?-1:1,spire,profile);
                     grandStair(field,grade,base(z,0),x,v);
                     grandStairRail(field,grade,x,v);
                     continue;
                 }
-                if(entrance) { tower(field,grade,x,y,false,int(key),0,spire); towerFlights(field,grade,x,y); }
+                if(entrance) { tower(field,grade,x,y,false,int(key),0,spire,profile); towerFlights(field,grade,x,y); }
                 if(z.m_cavernLandscape) {
                     grandStairLamp(field,base(z,0),x,caverns::grand_stair::along(plans[0].countryNorth,y));
                     seal(field,was);continue;

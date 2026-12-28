@@ -1,4 +1,5 @@
 #include "cube/WollayCrown.h"
+#include "TowerArchitecture.h"
 #include "cube/TravelerIdentity.h"
 #include "cube/WollayPilgrims.h"
 #include "cube/WollayLandGeneration.h"
@@ -104,6 +105,28 @@ void buildColumn(World &w,Zone &zone,const CrownPlan &plan,int x,int y,const Cro
     }
     w.setBlock(x,y,floor,Block(floorColor,floorType),&zone);
 
+    // One continuous monument at the intersection of the four centre zones.
+    // Sample in court coordinates, never in zone or neighbouring house space.
+    // Descend from the highest block to extend the column at most once.
+    if(c.spireCourt && w.m_livingGeography) {
+        const auto q=crownLocal(plan,x,y);
+        const int across=largest(magnitude(q.u),magnitude(q.v));
+        const bool inner=across<=17 && !c.house;
+        if(across<=architecture::CrownRadius) {
+            for(int h=architecture::CrownTop;h>=(inner?1:37);--h) {
+                auto m=architecture::crownVoxel(q.u,q.v,h);
+                if(m==architecture::Material::Air)continue;
+                unsigned rgb=architecture::rgb(m);
+                Color color((rgb>>16)&255,(rgb>>8)&255,rgb&255);
+                if(m==architecture::Material::Pale || m==architecture::Material::Stone)
+                    for(int k=0;k<3;++k)color[k]=static_cast<unsigned char>(int(color[k])+shade);
+                w.setBlock(x,y,floor+h,Block(color,m==architecture::Material::Glow?13:BlockBuilding),&zone);
+            }
+            // Overhanging gardens share columns with the original guilds,
+            // shops and streets. Continue generating their lower blocks.
+            if(inner)return;
+        }
+    }
     static const Color masonry[]={{0,0,0},{97,69,48},{196,185,151},{69,81,98},{87,144,127},
         {219,172,72},{102,132,87},{154,100,73},{218,182,136},{84,126,83},{167,91,68},{222,207,166},{76,118,149}};
     // Native country paths reaching the encircling wall also acquire a walk-through gate.

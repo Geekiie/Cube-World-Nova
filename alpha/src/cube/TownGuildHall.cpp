@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <map>
 #include "cube/WollayWard.h"
+#include "cube/InnRooms.h"
 #include "cube/BytesIO.h"
 #include "cube/Interaction.h"
 #include "cube/RoadSignPost.h"
@@ -107,7 +108,7 @@ void tendFamily(World &w,const Creature &herbalist,const Point &desk,bool turned
 // the desk is greeted once a day. Bounded: one pass over the creatures per hall per second.
 std::map<long long,std::pair<int,long long>> boardSent;
 std::map<long long,int> greeted;
-void clerkRounds(World &w,Creature &clerk,const Point &home,bool throughY,int west,int step,int &timer,ServerUpdates &out) {
+void clerkRounds(World &w,Creature &clerk,const Point &home,bool throughY,int west,int flue,int step,int &timer,ServerUpdates &out) {
     timer-=step;if(timer>0)return;
     timer=1000;
     const auto &q=clerk.m_entityData.questZone;
@@ -146,7 +147,7 @@ void clerkRounds(World &w,Creature &clerk,const Point &home,bool throughY,int we
     ember.color=plasma::Vector<4,float>(1.f,.58f,.20f,1.f);
     out.particles.push_back(ember);
     if((now/1000)%4==0) {
-        ServerUpdates::ParticlePacket smoke;smoke.position=fire;smoke.position[throughY?1:0]+=Fixed(-1.5f);smoke.position[2]+=Fixed(24.1f);
+        ServerUpdates::ParticlePacket smoke;smoke.position=fire;smoke.position[throughY?1:0]+=Fixed(-1.5f);smoke.position[2]=home[2]+Fixed(float(flue)+.2f);
         smoke.type=ParticleLeaf;smoke.acceleration={.15f,0,2.1f};smoke.spread=.25f;smoke.count=2;smoke.size=.14f;
         smoke.color=plasma::Vector<4,float>(.58f,.57f,.55f,.6f);
         out.particles.push_back(smoke);
@@ -154,8 +155,8 @@ void clerkRounds(World &w,Creature &clerk,const Point &home,bool throughY,int we
 }
 class HallRoutine final : public Behavior {
 public:
-    HallRoutine(int r,Point p,bool turned,int westWall=0):role(r),home(p),throughY(turned),nova(westWall!=0),west(westWall){}
-    Behavior *clone() override {return new HallRoutine(role,home,throughY,west);}
+    HallRoutine(int r,Point p,bool turned,int westWall=0,int stack=24):role(r),west(westWall),flue(stack),home(p),throughY(turned),nova(westWall!=0){}
+    Behavior *clone() override {return new HallRoutine(role,home,throughY,west,flue);}
     bool Update(Creature *c,World *w,int elapsed,ServerUpdates *out) override {
         timer+=elapsed;if(timer<360)return true;
         int step=timer;timer=0;Point target=home;
@@ -169,7 +170,7 @@ public:
             }
         }
         if(role==Clerk && w->m_livingGeography && !w->m_client && out)
-            clerkRounds(*w,*c,home,throughY,west,step,boardTimer,*out);
+            clerkRounds(*w,*c,home,throughY,west,flue,step,boardTimer,*out);
         if(role==Messenger && w->m_livingGeography && !w->m_client)
             tendDispatch(*w,*c,home,throughY,step,dispatchTimer,letter);
         if(role==Herbalist && w->m_livingGeography && !w->m_client && out) {
@@ -332,7 +333,7 @@ public:
         }else{c->clearPath();c->m_entityData.acceleration={0,0,0};}
         return true;
     }
-private:CombatBehavior defense{13.f};int role,timer=0,familyTimer=0,dispatchTimer=0,boardTimer=0,pose=0,west=0;Dispatch letter;Point home;bool throughY,nova=false,readCommon=false;
+private:CombatBehavior defense{13.f};int role,timer=0,familyTimer=0,dispatchTimer=0,boardTimer=0,pose=0,west=0,flue=24;Dispatch letter;Point home;bool throughY,nova=false,readCommon=false;
 };
 // 2.2.9 (the player: "NPCs stand around doing nothing ... doesn't feel active"): the adventurers who
 // use a revision-7 hall (the three once loitering on the street front, roles FirstIdler..
@@ -817,15 +818,13 @@ void plantGuildPosts(World &w,Zone &z,const wollay::TownPlan &t) {
         }
     }
 }
-// 2.2.9 (the player: "The guild hall is SUPER small ... things thrown in the building, many facing the
-// wrong way"). The revision-7 hall is a 32 x 22 two-storey adventurers' hall (21 x 22 in a
+#include "GuildSizes.inl"
+// Revision-7 guilds share the original service floor and loft, 32 x 22 (21 x 22 in a
 // trading village, whose trading yard lies west), on a lot widened to match (WollayLands.h
 // guildHall*, townPublicPlot; OrganicStreets.inl civicLot; WorldGeneration.cpp parcel claim and
 // townInterior): east wall i 10 and street wall j 8 where they always stood, the west wall at i
-// -21 and the south wall at j -13. A stone ground storey with a timber-framed upper storey (walls
-// ten blocks high), a steep guild-blue roof up to 21 blocks with a hearth chimney, an open hall
-// to the rafters with tie beams and hanging lanterns, and a loft along the south side reached by
-// a stair at the west wall. Each fitting has its place:
+// -21 and the south wall at j -13. GuildSizes.inl builds the porch, roof and additional
+// storeys above the existing service spaces. Each fitting has its place:
 // - the street door (north) and the east door onto the square, the red runner between them;
 // - the front desk inside the east door (the clerk behind it, facing the hall);
 // - the four job desks in a row under the loft, each keeper behind a counter with the desk's
@@ -865,15 +864,7 @@ void build(World &w,Zone &z,const Region::Record &r) {
     using Color=plasma::Vector<3,unsigned char>;
     const Color beam(91,64,45), plaster(215,199,162), roof(67,92,103), floor(157,132,102),stone(145,142,131);
     const Color loftWood(138,104,70);
-    // Patch 731 (the player, 2026-12-09, of a grand capital: the "guild building ... look[s] the same as like a basic
-    // ass level 1 town"): a wide capital's hall is the guild's great house. Both storeys are the city's cream
-    // stone with pale piers and bands; a turret hangs on each corner under a blue spire; a lantern tower
-    // stands on the roof, lit by night, under a dome and a gilded spire forty-four blocks over the street;
-    // the ridge is gilded and the guild's long banners hang down the street front. The rooms are as they were.
-    const bool grandHall=nova && town.size==wollay::Capital && town.extent>=wollay::GrandExtent;
-    const Color hallCream(228,216,188),hallCourse(214,202,174),hallChalk(244,236,216),hallFoot(190,178,152);
-    // The roof's height over column j: 11 at both eaves, rising one a block to the ridge.
-    auto roofAt=[&](int j){ return 19+((8-south)-std::abs(2*j-(8+south)))/2; };
+    const HallSize upper(town,west);
     for(int i=west;i<=10;++i)for(int j=south;j<=8;++j){
         auto p=point(i,j);if(!inside(p))continue;
         int x=int(p[0]),y=int(p[1]);auto *f=w.getField(x,y,&z);if(!f)continue;
@@ -891,10 +882,10 @@ void build(World &w,Zone &z,const Region::Record &r) {
             Color boards=((i+j)&1)?Color(150,124,94):Color(162,136,104);
             if(aj<=1 && i>=-4 && i<=9)boards=aj==1?Color(146,70,52):Color(122,50,42); // the runner
             put(base,boards,BlockBuilding);
-            const int peak=roofAt(j);
+            const int eave=upper.eave(i);
             if(wallI || wallJ) {
                 const int along=((i%5)+5)%5,across=((j%4)+4)%4;
-                for(int h=1;h<=18;++h) {
+                for(int h=1;h<eave;++h) {
                     if(i==10 && aj<=2 && h<=4)continue;            // the east door, onto the square
                     if(j==8 && i>=2 && i<=4 && h<=4)continue;       // the street door
                     const bool corner=wallI && wallJ;
@@ -904,14 +895,12 @@ void build(World &w,Zone &z,const Region::Record &r) {
                     if(j==8 && i>=-7 && i<=-1 && low)window=false;  // behind the notice board
                     if(i==west && j>=-3 && j<=1)window=false;       // the hearth's wall
                     if(window && (low || high))continue;
+                    if(upper.porch(i,j) && !post && h>=3 && h<eave-1)continue;
                     Color c;
                     if(h<=8)c=h==8?Color(116,112,103):(post?Color(158,154,142):(((i+j+h)&1)?Color(140,136,126):Color(131,127,118)));
-                    else c=(post || h==18)?beam:plaster;
-                    if(grandHall) c=h==1?hallFoot:(post || h==8 || h==18)?hallChalk:h==17?GuildGold:h%3==0?hallCourse:hallCream;
+                    else c=(post || h==eave-1)?beam:upper.wall;
                     put(base+h,c,BlockBuilding);
                 }
-                if(wallI)for(int h=19;h<peak-1;++h)
-                    put(base+h,grandHall?(across==0?hallChalk:h%3==0?hallCourse:hallCream):across==0?beam:plaster,BlockBuilding); // the gables
             } else {
                 // A three-wide flight approaches along the open hall, with room to
                 // walk around its foot. The balcony clears the four counters below.
@@ -921,7 +910,7 @@ void build(World &w,Zone &z,const Region::Record &r) {
                 if(gallery) {
                     put(base+8,(i%4==0)?Plank:loftWood,BlockBuilding);
                     const bool rail=(j==south+7 && i<6 && !flight) || (i==6 && j>south+7) || j==2;
-                    if(rail) {
+                    if(rail && !(upper.levels && j==2 && (i==7 || i==8))) {
                         put(base+10,beam,BlockBuilding);
                         if(i==6 || (i+j)%3==0)put(base+9,beam,BlockBuilding);
                     }
@@ -931,11 +920,10 @@ void build(World &w,Zone &z,const Region::Record &r) {
                     put(base+rise,loftWood,BlockBuilding);
                     if(rise>1)put(base+rise-1,beam,BlockBuilding);
                 }
-                if(i%5==0)put(base+18,beam,BlockBuilding);
+                if(i%5==0 && !(upper.levels && HallSize::tread(0,i,j)))
+                    put(base+eave-1,beam,BlockBuilding);
             }
-            const bool ridge=std::abs(2*j-(8+south))<=1;
-            put(base+peak,ridge?(grandHall?GuildGold:DarkWood):(aj&1)?Color(52,76,122):Color(60,86,134),BlockBuilding);
-            if(peak-1>18)put(base+peak-1,Color(44,64,104),BlockBuilding);
+            upper.build(i,j,[&](int h,const Color &shade){put(base+h,shade,BlockBuilding);});
             continue;
         }
         put(base,floor,BlockBuilding);
@@ -976,50 +964,6 @@ void build(World &w,Zone &z,const Region::Record &r) {
         w.setBlock(int(p[0]),int(p[1]),base+h,Block(c,static_cast<unsigned char>(type)),&z);
     };
     auto spot=[&](double i,double j,double h){return hallSpot(town,i,j,base+h);};
-    if(grandHall) {
-        const Color night(40,46,70),lamp(255,226,150);
-        // The corner turrets, corbelled out at the upper floor.
-        for(int ci:{west,10}) for(int cj:{south,8}) {
-            for(int di=-1;di<=1;++di) for(int dj=-1;dj<=1;++dj) {
-                const bool outer=(ci==west?di<=0:di>=0) && (cj==south?dj<=0:dj>=0);
-                if(std::abs(di)+std::abs(dj)<=1 || outer) cell(ci+di,cj+dj,12,hallChalk);
-                for(int h=13;h<=21;++h) {
-                    const bool slit=h>=16 && h<=17 && ((di==0)!=(dj==0)) && outer;
-                    cell(ci+di,cj+dj,h,slit?night:h==13 || h==21?hallChalk:h%3==0?hallCourse:hallCream);
-                }
-                cell(ci+di,cj+dj,23,GuildBlue);
-            }
-            for(int di=-2;di<=2;++di) for(int dj=-2;dj<=2;++dj) if(std::abs(di)+std::abs(dj)<4) cell(ci+di,cj+dj,22,Color(44,64,104));
-            cell(ci,cj,24,GuildBlue);cell(ci,cj,25,GuildBlue);cell(ci,cj,26,GuildGold);cell(ci,cj,27,GuildGold);
-        }
-        // The lantern tower on the ridge.
-        const int ci=(west+10)/2,cj=(8+south)/2-((8+south)%2?1:0),foot=roofAt(cj);
-        for(int di=-2;di<=2;++di) for(int dj=-2;dj<=2;++dj) {
-            const bool edge=std::abs(di)==2 || std::abs(dj)==2,post=std::abs(di)==2 && std::abs(dj)==2;
-            for(int h=foot-2;h<=foot+7;++h) {
-                if(!edge) { if(h==foot+7) cell(ci+di,cj+dj,h,hallChalk); continue; }
-                const bool pane=!post && h>=foot+3 && h<=foot+5;
-                cell(ci+di,cj+dj,h,pane?lamp:post || h==foot+2 || h>=foot+6?hallChalk:h%3==0?hallCourse:hallCream,pane?13:BlockBuilding);
-            }
-        }
-        for(int di=-3;di<=3;++di) for(int dj=-3;dj<=3;++dj) {
-            const int s=di*di+dj*dj;
-            if(std::abs(di)<=3 && std::abs(dj)<=3 && s<=13) cell(ci+di,cj+dj,foot+8,GuildGold);
-            if(s<=10) cell(ci+di,cj+dj,foot+9,GuildBlue);
-            if(s<=8) cell(ci+di,cj+dj,foot+10,Color(52,76,122));
-            if(s<=5) cell(ci+di,cj+dj,foot+11,GuildBlue);
-            if(s<=2) cell(ci+di,cj+dj,foot+12,Color(52,76,122));
-        }
-        for(int h=foot+13;h<=foot+17;++h) cell(ci,cj,h,GuildGold);
-        if(const auto lantern=point(ci,cj);inside(lantern))
-            wollay::addTownLantern(z,int(lantern[0]),int(lantern[1]),base+foot+4,.22f,true);
-        // The guild's banners down the street front, between the windows of the upper floor.
-        for(int i=-15;i<=5;i+=5) {
-            if(i<=west) continue;
-            for(int h=9;h<=16;++h) cell(i,9,h,h==9 || h==13?GuildGold:GuildBlue);
-            cell(i,9,17,DarkWood);
-        }
-    }
     if(nova) {
         // Against the west wall, a five-course-wide masonry surround, a soot-black fireback,
         // recessed fire dogs, projecting mantel and stepped chimney. The three opening
@@ -1036,8 +980,8 @@ void build(World &w,Zone &z,const Region::Record &r) {
         }
         for(int j=-3;j<=1;++j)cell(hearth+1,j,4,DarkWood);
         for(int h=6;h<=9;++h)for(int j=-2;j<=0;++j)cell(hearth,j,h,h==6?cutStone:hearthStone);
-        for(int h=5;h<=roofAt(-1)+3;++h)for(int j=-2;j<=0;++j)
-            cell(west,j,h,h==roofAt(-1)+3?soot:((j+h)%3?hearthStone:cutStone));
+        for(int h=5;h<=upper.chimney();++h)for(int j=-2;j<=0;++j)
+            cell(west,j,h,h==upper.chimney()?soot:((j+h)%3?hearthStone:cutStone));
         const auto fire=spot(west+1.98,-.5,1.01);
         if(inside(fire)) {
             Zone::ObjectState logs;logs.type=StaticObjectCampfire;logs.unused38=guild_hearth::Tag;logs.position=fire;
@@ -1058,7 +1002,7 @@ void build(World &w,Zone &z,const Region::Record &r) {
             }
             const int roofHeight=14+(6-std::abs(i))/2;
             if(outer)for(int h=14;h<roofHeight;++h)cell(i,j,h,i%3==0?beam:plaster);
-            cell(i,j,roofHeight,GuildBlue);
+            cell(i,j,roofHeight,j==south-3?upper.edge:upper.tile);
         }
         for(int i=-3;i<=2;++i)for(int j=south-2;j<=south-1;++j) {
             if((i==-3 || i==2) && j==south-2)cell(i,j,9,DarkWood);
@@ -1097,6 +1041,11 @@ void build(World &w,Zone &z,const Region::Record &r) {
             }
         }
         if(inside(point(0,south+2)))wollay::addTownLantern(z,int(point(0,south+2)[0]),int(point(0,south+2)[1]),base+12,.055f,true);
+        for(int n=0;n<upper.levels;++n) {
+            const auto deck=upper.outline(n);
+            const auto lamp=point(deck.left+(deck.right-deck.left)/2,-3);
+            if(inside(lamp))wollay::addTownLantern(z,int(lamp[0]),int(lamp[1]),base+22+8*n,.055f,true);
+        }
     }
     auto prop=[&](int i,int j,int model,float a,float b,float h,int r=0){
         auto p=point(i,j);if(!inside(p))return;
@@ -1260,7 +1209,7 @@ void build(World &w,Zone &z,const Region::Record &r) {
         s->hostilityType=HostilityFriendlyNpc;s->position=p;s->spawnRadius=76;
         s->questZone={town.cx,town.cy,Actor|role};
         s->creatureId=residentId(town.cx,town.cy,role)|(slot>LastIdler?(1ll<<53):0ll);
-        if(role==Clerk)s->m_behavior=new HallRoutine(role,p,town.turn,west);
+        if(role==Clerk)s->m_behavior=new HallRoutine(role,p,town.turn,west,upper.chimney());
         else s->m_behavior=new PatronRoutine(role,slot-FirstIdler,town.cx,town.cy,town.turn,base,west,
                                              wollay::landHash(town.key,slot,59));
         z.m_spawns.push_back(s);
@@ -1274,6 +1223,7 @@ void furnishHall(World &w,Zone &z,const Region::Record &r) {
     if(w.m_layoutSource==LayoutSource::LegacyHost||(!w.m_client&&!w.shownWorld())||r.kind!=Region::Record::SceneryCity)return;
     const auto town=wollay::townPlan(r.seed,int(r.center[0]),int(r.center[1]),r.radius);
     if(!town.compact || !w.m_livingGeography || !wollay::organic::active(town))return;
+#include "TavernVisitors.inl"
     const int base=wollay::townPublicFloor(town,int(r.height));
     auto turned=[&](int rr){ return town.turn?(3-rr)&3:rr; };
     auto add=[&](double i,double j,int model,float a,float b,float h,int rr) {

@@ -433,6 +433,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
 {
     cube::crash_guard::install(L"client"); // 2.2.15: a crash leaves nova\logs\crash.log and a minidump
     const bool fileOnly=GetEnvironmentVariableW(L"NOVA_VIGIL_QA",nullptr,0)>0;
+    const bool towerPhoto=fileOnly && GetEnvironmentVariableW(L"NOVA_VIGIL_TOWER_PHOTO",nullptr,0)>0;
     if(fileOnly) {
         if(!vigil::survey_frame::isolated() || !GetEnvironmentVariableW(L"NOVA_PLAYTEST_UI",nullptr,0))return 8;
         SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX|SEM_NOOPENFILEERRORBOX);
@@ -459,7 +460,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
         return 0;
     // The window starts at 200, 200, 800 x 600 pixels.
     g_window = CreateWindowExW(0, L"Cube", L"Cube", WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 200, 200,
-                               fileOnly?1296:800, fileOnly?759:600, 0, 0, g_instance, 0);
+                               towerPhoto?1936:fileOnly?1296:800, towerPhoto?1119:fileOnly?759:600, 0, 0, g_instance, 0);
     if (!g_window)
         return 0;
     if (!initializeDirect3D()) {
@@ -648,6 +649,16 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
         }
         previouslyForeground=foreground;
         playtest::sample(*g_game);
+        // A disposable local surveyor must qualify for the Crown's level-80
+        // gate before travel. Leave the gate and normal character creation alone.
+        if(towerPhoto && !g_game->m_connected && g_game->m_player &&
+           std::string_view(playtest::ui::screen(*g_game))=="game" &&
+           g_game->m_world.getName()=="Vantage" && g_game->m_world.getSeed()==124198 &&
+           g_game->m_player->m_entityData.level<80) {
+            g_game->m_world.enterRegions();
+            g_game->m_player->m_entityData.level=80;
+            g_game->m_world.leaveRegions();
+        }
         playtest::ui::poll(*g_game,*g_engine);
         playtest::recordComparisonFrame(*g_game);
         if ((g_resetWanted || g_deviceLost) && resetDevice(false))
