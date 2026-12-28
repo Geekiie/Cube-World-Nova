@@ -1,7 +1,7 @@
 {
-  "../../NovaCube.exe": "d4ffee29bcebeb5ad617253529684bc8955b87333ee97d61ec01a63a46c9c8ab",
-  "../../NovaServer.exe": "3a22c4eca132d05dbf2247ec88330cb84daf6139e75930b2c5f104629f1e9758",
+  "../../NovaCube.exe": "b6cd5c75263c644d83778bc440a2575f33062934f166e7df8f1b051c6a1cbeb6",
+  "../../NovaServer.exe": "027caddd2efff521e3690088d953954b75c5266d203e9a44714eac1e86f7e57d",
   "../../nova-lua.dll": "65e62512a8e4469c107aed162cd74a3387aa7c10438b2481e243158a765ec53f",
-  "../../nova/native/NovaCube.lib": "b94717a4c9b623b664a0ea8d741326c92030111840a7c55effd49af8759d47b9",
-  "../../nova/native/NovaServer.lib": "d2ebce8437fecc213e3b405c569f4c6c145394093ca516b23add6e9cf4ca910a"
+  "../../nova/native/NovaCube.lib": "49111d59759520df687fe827bf8aa0bac2918b309c2bc085afbe4fa19ccc32ce",
+  "../../nova/native/NovaServer.lib": "16f5fa1fd01c5cd9fdb9e00faf9f28ae7f4b684d4691a447e0232a50b8e47a64"
 }
