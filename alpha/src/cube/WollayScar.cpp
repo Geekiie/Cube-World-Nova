@@ -7,6 +7,17 @@
 #include <array>
 #include "cube/ScarThreshold.h"
 #include "cube/WollayScar.h"
+#include "RealmLand.h"
+#include "cube/DepthEncounter.h"
+#include "cube/DeepFloors.h"
+#include "cube/CustomizationBench.h"
+#include "cube/WollayResidents.h"
+#include "cube/SettlementTier.h"
+#include "cube/WalkPathBehavior.h"
+#include "cube/WardFamilies.h"
+#include "cube/CombatBehavior.h"
+#include "cube/SequentialBehavior.h"
+#include <vector>
 #include "cube/Abyss.h"
 #include "cube/LivingCompanions.h"
 #include "cube/DropIdentity.h"
@@ -656,6 +667,23 @@ bool landing(World &w,const CrownPlan &p,int64_t room,bool archive,Point &dest,C
     return false;
 }
 }
+#include "RealmWorld.inl"
+namespace realms {
+bool moor(World &w,int f,bool gate,Point &dest,Creature &traveler,bool &pending) {
+    if(f<1 || f>Count || centre(f).x<0)return false;
+    const auto end=Plan(w.m_generationSeed,f).site(gate?4:0,2);
+    auto *place=w.zone(end.x,end.y);
+    if(!place) {
+        w.wantZone(end.x,end.y);
+        pending=true;
+        return false;
+    }
+    for(const auto &o:place->m_objects)if(o.unused38==(ScarMark|(gate?Gate:Home)))
+        return scar_threshold::landing(w,o,traveler,3,dest,&pending);
+    return false;
+}
+}
+
 #include "ScarDepths.inl"
 #include "AbyssRules.inl" // 2.2.39 the Abyss: the weight, the shrines, the caches, the falls (Abyss.h)
 bool reviveOnLanding(World &w,const Zone &zone,Point &position)
@@ -1064,6 +1092,9 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
 {
     if (w.m_client || !w.m_hasMarketWard || player.m_entityData.hostilityType!=HostilityPlayer ||
         player.m_entityData.hp<=0 || use.position[2]<0 || use.position[2]>=int(zone.m_objects.size())) return;
+    // Only the queued request can commit a cold lift. The service removes
+    // its request before retrying, so a second key press cannot overtake it.
+    for(const auto &queued:scarWaits())if(queued.world==&w && queued.player==player.m_id)return;
     auto &object=zone.m_objects[use.position[2]];
     if (!scarTagged(object.unused38) ||
         !w.canTouch(player.sightPosition(),object,5.f)) return;
@@ -1071,7 +1102,14 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
     ScarLedger old;
     if (!traveler::load(w.m_database,key,old)) return;
     auto p=crownPlan(w.m_generationSeed,w.m_livingGeography);
-    const int slot=zone.m_scarInstance?zone.m_scarBasin:scarZoneSlot(p,zone.m_position[0],zone.m_position[1],w.m_livingGeography);
+    const int country=realms::atZone(w,zone.m_position[0],zone.m_position[1]);
+    const int slot=country?country:zone.m_scarInstance?zone.m_scarBasin:scarZoneSlot(p,zone.m_position[0],zone.m_position[1],w.m_livingGeography);
+    const bool mapped=realms::enabled(w) && slot>0 && slot<=realms::Count &&
+        !zone.m_scarInstance && realms::centre(slot).x>=0;
+    // A guest may reconnect at the pre-transfer location after the host
+    // committed their trip. The local windlass can always take them home,
+    // without opening a route or touching the newer ledger.
+    const bool recover=country && (old.active!=country || !mapped);
     if(zone.m_scarInstance && old.active!=zone.m_scarInstance)return;
     S stationRole=static_cast<S>(object.unused38&255);
     if(w.m_livingGeography && slot==-ash::Rooms && old.active==slot && nameInRegister(w,zone,player,use,out,stationRole,old))return;
@@ -1089,16 +1127,51 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
         if (abyss::world(w)) abyssStation(w,zone,player,use,out,object,stationRole,slot,old,p);
         return;
     }
-    if (w.m_livingGeography && royalOrder(w,zone,player,use,out,stationRole,slot,old)) return;
+    if (!country && w.m_livingGeography && royalOrder(w,zone,player,use,out,stationRole,slot,old)) return;
     ScarLedger next=old;
-    auto action=useScarStation(next,stationRole,slot,stationRole!=S::Deeper || defeated(w,zone),w.m_livingGeography,zone.m_scarInstance);
+    const int role=int(stationRole);
+    const bool enter=country && role==realms::Gate;
+    const bool backToGate=mapped && !country && old.active==slot && stationRole==S::Back;
+    const bool ferry=country && role==realms::Ferry;
+    const bool guide=country && role==realms::Guide;
+    const bool home=country && role==realms::Home;
+    if(country && !(enter || ferry || guide || home || stationRole==S::Back))return;
+    // The former return statue takes you back outside the keep. Each
+    // market has its own up-stair and surface chain. The cross-country
+    // shortcut only becomes available to someone who entered that keep.
+    int open=0;
+    std::string routeKey;
+    if(!recover && (guide || enter)) {
+        const std::string prefix="nova/scar/road/"+std::to_string(slot)+"/";
+        routeKey=traveler::key(prefix.c_str(),use.homeOwner);
+        bool found=false;
+        BytesIO item;
+        if(routeKey.empty() || !w.m_database.readOptional(routeKey,item,found))return;
+        if(found) {
+            if(item.size()!=sizeof(open))return;
+            std::memcpy(&open,item.data(),sizeof(open));
+            if(open!=1)return;
+        }
+    }
+    auto action=useScarStation(next,home?S::Exit:stationRole,slot,stationRole!=S::Deeper || defeated(w,zone),w.m_livingGeography,zone.m_scarInstance);
+    if(enter || backToGate || ferry || guide) {
+        next=old;
+        action={R::Anchor,!guide || open==1,false};
+    }
+    if(recover) {
+        next=old;
+        action={R::Surface,true,false};
+    }
     if (action.reply==R::Quiet) return;
     // 2.2.39: below the Hush the lift no longer makes every fifth landing fast. Only a sealed shrine does.
     if (abyss::world(w) && stationRole==S::Deeper && next.anchor>old.anchor && next.anchor>abyss::Start)
         next.anchor=old.anchor;
     Point target=player.m_entityData.position;
     bool pending=false;
-    if(action.move && !landing(w,p,next.active,action.toArchive,target,&player,&pending)) {
+    const bool outdoor=!recover && action.move && !enter && realms::enabled(w) && next.active>=1 &&
+        next.active<=realms::Count && realms::centre(int(next.active)).x>=0;
+    if(action.move && !(outdoor?realms::moor(w,int(next.active),backToGate || guide,target,player,pending):
+                      landing(w,p,recover?0:next.active,action.toArchive,target,&player,&pending))) {
         // 2.2.17 (FREEZES F): the floor below (or above) is not built yet. The zone generation thread
         // makes it first (World::wantZone); the traveler is held at the lever and the lift is pulled again
         // each quarter second until it is there (serviceScarPassages). Nothing is written before then.
@@ -1111,6 +1184,10 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
         warning.position=player.m_entityData.position;warning.reply=int(R::LandingBlocked);
         out.scarPassages.push_back(warning);
         return;
+    }
+    if(!recover && enter && open!=1) {
+        open=1;
+        if(!w.m_database.write(routeKey,reinterpret_cast<const char*>(&open),sizeof(open)))return;
     }
     if (std::memcmp(&old,&next,sizeof(next)) &&
         !w.m_database.write(key,reinterpret_cast<const char*>(&next),sizeof(next))) return;
@@ -1137,7 +1214,7 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
     }
     ServerUpdates::ScarPassage event{};
     event.player=player.m_id; event.position=target; event.move=action.move;
-    event.reply=int(action.reply); event.depth=next.active; event.deepest=next.deepest;
+    event.reply=int(action.reply); event.depth=recover?0:next.active; event.deepest=next.deepest;
     event.anchor=next.anchor; event.discoveries=next.discoveries;
     event.worldSeed=w.getSeed(); event.archiveDone=next.archiveDone;
     event.layer=scarFloor(p,action.move && next.active ? scarSlot(next.active) : slot?slot:1).layer;
@@ -1155,12 +1232,23 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
        (stationRole==S::Record || (stationRole==S::Mouth && next.active==1 && action.reply==R::Descent)))
         event.layer=scar_mouth::StreetTally+(event.layer&3);
     if(abyss::world(w) && action.reply==R::Descent && next.active>=abyss::Start)event.layer|=abyss::Marked;
+    if(!recover && (outdoor || guide || enter)) {
+        const realms::Plan destination(w.m_generationSeed,int(next.active));
+        const int compass=destination.dx>0?0:destination.dx<0?1:destination.dy>0?2:3;
+        event.layer=realms::Landed+compass+(enter?4:backToGate || (guide && open)?8:guide?12:0);
+    }
     out.scarPassages.push_back(event);
 }
 
 std::wstring scarLabel(int tag) {return scarLabel(tag,80);}
 std::wstring scarLabel(int tag,int rank)
 {
+    switch(tag&255) {
+    case realms::Gate:return L"Enter the keep";
+    case realms::Ferry:return L"Return to market";
+    case realms::Home:return L"Return to the capital";
+    case realms::Guide:return L"Read the road chart";
+    }
     if(S(tag&255)==S::Mouth && rank<80)return L"Read the windlass admission plate";
     switch (S(tag&255)) {
     case S::SurveyOrder: return L"Read the survey commission";
@@ -1187,7 +1275,7 @@ std::wstring scarLabel(int tag,int rank)
     case S::Seal: return L"Examine the Ash Archive seal";
     case S::Mouth: return L"Take the World's Scar winding lift";
     case S::Exit: return L"Pull the surface return chain";
-    case S::Back: return L"Return one landing";
+    case S::Back: return L"Return";
     case S::Deeper: return L"Release the lower lift";
     case S::Hidden: return L"Inspect the hidden survey case";
     case S::Record: return L"Read your descent ledger";
@@ -1196,6 +1284,16 @@ std::wstring scarLabel(int tag,int rank)
 }
 std::wstring scarMessage(R reply,int64_t depth,int64_t deepest,int64_t anchor,unsigned discoveries,int layer,bool archiveDone)
 {
+    if((reply==R::Descent || reply==R::Anchor) && layer>=realms::Landed && layer<realms::Landed+16 &&
+       depth>=1 && depth<=realms::Count) {
+        const wchar_t *ways[]={L"east",L"west",L"north",L"south"};
+        const int path=(layer-realms::Landed)/4;
+        const std::wstring title=L"Floor "+std::to_wstring(depth)+L". "+realms::name(int(depth))+L". ";
+        if(path==1)return title+L"The keeper holds the lower lift. The statue returns to the Bell Gate.";
+        if(path==2)return title+L"Bell Gate. Pull the windlass between the bells to enter the keep.";
+        if(path==3)return std::wstring(L"The ochre road runs ")+ways[layer&3]+L". Enter the keep to open a return route from this chart.";
+        return title+L"Follow the ochre road "+ways[layer&3]+L" to the Bell Gate.";
+    }
     if(reply==R::LandingBlocked)return L"The landing is blocked. The windlass stays here until there is room below or above.";
     static const wchar_t *strata[]={L"Bell Masonry",L"Glass Galleries",L"Drowned Foundry",L"Ash Kilns"};
     if(layer>=16 && layer<16+ash::Wings) {

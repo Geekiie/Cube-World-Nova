@@ -30,17 +30,64 @@ namespace {
 using Color=plasma::Vector<3,unsigned char>;
 using Position=plasma::Vector<3,Fixed>;
 
+#include "CrownBanks.inl"
+#include "CrownHouses.inl"
+#include "CrownStreets.inl"
+
+// Return true for parcels that completely replace the old single-storey
+// street. The original gates and wharf persist under their new trim.
+bool buildBorough(World &w,Zone &zone,const CrownPlan &p,const CrownColumn &c,
+                  int x,int y,int floor,int shade) {
+    const auto q=crownLocal(p,x,y);
+    int u=q.u,v=q.v,gx=floorLand(u,64),gy=floorLand(v,64);
+    int r=largest(magnitude(u),magnitude(v));
+    auto place=[&](int h,unsigned rgb){
+        const bool light=rgb==0xfbe4aa;
+        int tint=light?0:shade/2;
+        Color color(int(rgb>>16)+tint,int((rgb>>8)&255)+tint,int(rgb&255)+tint);
+        w.setBlock(x,y,floor+h,Block(color,h?(light?13:BlockBuilding):BlockRoad),&zone);
+    };
+    auto draw=[&](const auto &parcel) {
+        for(int h=parcel.height;h>0;--h)
+            if(const auto rgb=parcel.voxel(h))place(h,rgb);
+        if(auto rgb=parcel.surface())place(0,rgb);
+    };
+    const int bank=magnitude(v-canalBank(u));
+    if(r>=408 || bank<=16) {
+        const citybanks::Plan works(p,u,v,c);
+        draw(works);
+        if(!works.surface() && !c.canal)place(0,bank<=16?0xbeb39d:0xb3a894);
+        if(c.borough==4 || c.coveredBerth)return false;
+        if(bank<=13 || r>=408)return true;
+    }
+    const auto lot=royalLot(p,gx,gy);
+    const int rank=largest(magnitude(lot.x),magnitude(lot.y));
+    bool verge=(gx< -6 || gy< -6 || gx>5 || gy>5);
+    const bool garden=lot.garden || magnitude(lot.y-canalBank(lot.x))<31;
+    if(!verge && rank>=90 && !garden) {
+        const cityhouses::Plan house(p,lot,u,v);
+        if(house.height || house.surface()){
+            draw(house);
+            if(!house.surface())place(0,0xb1a589);
+            return true;
+        }
+    }
+    const citystreets::Plan street(p,lot,u,v,garden && rank>=90 && !verge,verge);
+    draw(street);
+    return true;
+}
+
 void buildColumn(World &w,Zone &zone,const CrownPlan &plan,int x,int y,const CrownColumn &c)
 {
     if (c.ground==RoadSurface::Wild || c.ground==RoadSurface::Shoulder) return;
-    if(!c.spireCourt && !c.house && !c.ruin && !c.outerWall && !c.awning && !c.coveredBerth && !c.rearCourt && zone.roadParcel(x,y))return;
+    if(c.borough<0 && !c.spireCourt && !c.house && !c.ruin && !c.outerWall && !c.awning && !c.coveredBerth && !c.rearCourt && zone.roadParcel(x,y))return;
     const int floor=crownTravelGrade(w,plan,x,y);
     Field *field=w.getField(x,y,&zone);
     if (!field) return;
     int top=field->m_baseZ+field->m_size-1;
     // Revision 7 (2.2.8): tracks, the forgotten trail and the stop yards take the country's own
     // ground (RoadSurface.h): no green turf laid over snow or sand. Read before the column is cut.
-    const bool country=w.m_livingGeography && w.m_marketTerritories>=7 && !c.spireCourt &&
+    const bool country=c.borough<0 && w.m_livingGeography && w.m_marketTerritories>=7 && !c.spireCourt &&
         (c.ground==RoadSurface::Track || c.ground==RoadSurface::Moss || c.ground==RoadSurface::Soil);
     Block natural;bool hasNatural=false;
     if (country) for (int z=top;z>=field->m_baseZ && z>=top-3;--z) {
@@ -108,12 +155,12 @@ void buildColumn(World &w,Zone &zone,const CrownPlan &plan,int x,int y,const Cro
     // One continuous monument at the intersection of the four centre zones.
     // Sample in court coordinates, never in zone or neighbouring house space.
     // Descend from the highest block to extend the column at most once.
-    if(c.spireCourt && w.m_livingGeography) {
+    if((c.spireCourt || c.borough>=0) && w.m_livingGeography) {
         const auto q=crownLocal(plan,x,y);
         const int across=largest(magnitude(q.u),magnitude(q.v));
         const bool inner=across<=17 && !c.house;
         if(across<=architecture::CrownRadius) {
-            for(int h=architecture::CrownTop;h>=(inner?1:37);--h) {
+            for(int h=architecture::CrownTop;h>=1;--h) {
                 auto m=architecture::crownVoxel(q.u,q.v,h);
                 if(m==architecture::Material::Air)continue;
                 unsigned rgb=architecture::rgb(m);
@@ -122,11 +169,12 @@ void buildColumn(World &w,Zone &zone,const CrownPlan &plan,int x,int y,const Cro
                     for(int k=0;k<3;++k)color[k]=static_cast<unsigned char>(int(color[k])+shade);
                 w.setBlock(x,y,floor+h,Block(color,m==architecture::Material::Glow?13:BlockBuilding),&zone);
             }
-            // Overhanging gardens share columns with the original guilds,
-            // shops and streets. Continue generating their lower blocks.
+            // The ribbons sweep over shops without replacing the buildings.
             if(inner)return;
         }
     }
+    // End of winding tower.
+    if(c.borough>=0 && w.m_livingGeography && buildBorough(w,zone,plan,c,x,y,floor,shade))return;
     static const Color masonry[]={{0,0,0},{97,69,48},{196,185,151},{69,81,98},{87,144,127},
         {219,172,72},{102,132,87},{154,100,73},{218,182,136},{84,126,83},{167,91,68},{222,207,166},{76,118,149}};
     // Native country paths reaching the encircling wall also acquire a walk-through gate.
@@ -147,6 +195,9 @@ void buildColumn(World &w,Zone &zone,const CrownPlan &plan,int x,int y,const Cro
                     int8_t(c.outerWall==crownentry::Front?crownentry::Street:crownentry::City),int8_t(along),int8_t(dz)});
             }
         }
+        // Place existing slat records even where the new gatehouse covers
+        // the old parapet. Never overwrite a course of the new masonry.
+        if(c.borough>=0 && w.m_livingGeography && w.getBlock(x,y,floor+dz,&zone).isSolid())continue;
         CrownStone stone=crownVoxel(c,dz);
         if (stone==CrownStone::Air) continue;
         Color color=masonry[int(stone)];
@@ -455,6 +506,7 @@ private:
     int elapsedMs=0,localIndex=0,localWait=0;
     HouseDuty previous=HouseDuty::Unobserved;
 };
+#include "CrownMarket.inl"
 void populateBoroughs(World &w,Zone &zone,const CrownPlan &p)
 {
     constexpr const char *given[]={"Oren","Etta","Nils","Ari","Isla","Tavi","Esme","Ivo","Runa","Suri","Fen","Ren","Otto","Nell","Quin","Mara"};
@@ -485,8 +537,11 @@ void populateBoroughs(World &w,Zone &zone,const CrownPlan &p)
                     dock->m_behavior=new WharfShift(p,lot.x,lot.index);
                     fillAppearance(dock->race,dock->appearance,nullptr); w.equip(dock,false);
                 }
-            } else if (magnitude(lot.y-canalBank(lot.x))>36)
-                furnishRoyal(w,zone,p,{lot.x+8,lot.y},StaticObjectBench,2.f,1.1f);
+            } else if (magnitude(lot.y-canalBank(lot.x))>36) {
+                const auto bench=magnitude(lot.y-canalBank(lot.x))>=50
+                    ?WardPoint{gx*64+40,gy*64+32}:WardPoint{lot.x+8,lot.y};
+                furnishRoyal(w,zone,p,bench,StaticObjectBench,2.f,1.1f);
+            }
             continue;
         }
         const auto &trade=royalTrades[lot.job];
@@ -602,6 +657,7 @@ void populateCrownHomes(World &w,Zone &zone)
     }
     // Keep permanent residents ahead of the refreshable patrol. Its previously assigned IDs,
     // startup random rolls and base residents have already been generated.
+    if(w.m_livingGeography)populateMarket(w,zone,p);
     zone.m_crownHomeCount=int(zone.m_spawns.size())-oldSize;
     std::rotate(zone.m_spawns.begin()+zone.m_baseSpawnCount,zone.m_spawns.begin()+oldSize,zone.m_spawns.end());
     zone.m_baseSpawnCount+=zone.m_crownHomeCount;

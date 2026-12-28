@@ -32,6 +32,7 @@
 #include "cube/DeepTownWorks.h"
 #include "cube/GuildSurveyFinds.h"
 #include "cube/WollayScar.h"
+#include "RealmPlan.h"
 #include "cube/Abyss.h" // 2.2.39 the Abyss
 #include "cube/WollayFishing.h"
 #include "cube/CavernRelief.h"
@@ -4368,6 +4369,15 @@ bool describe(World &w,const Point &position,std::wstring &place,std::wstring &d
 {
     auto *z=w.zone(int(position[0])/256,int(position[1])/256);
     if (!z) return false;
+    if(const int f=wollay::realms::atZone(w,z->m_position[0],z->m_position[1])) {
+        const wollay::realms::Plan plan(w.m_generationSeed,f);
+        const int site=plan.parcel(z->m_position[0],z->m_position[1]);
+        place=wollay::realms::name(f);
+        detail=L"Floor "+std::to_wstring(f);
+        if(site!=10)detail+=std::wstring(L"  /  ")+wollay::realms::siteName(site);
+        else detail+=std::wstring(L"  /  Bell Gate ")+plan.bearing();
+        return true;
+    }
     if (inScarChamber(z,position)) {
         const int slot=z->m_scarBasin;
         if (slot<0) {

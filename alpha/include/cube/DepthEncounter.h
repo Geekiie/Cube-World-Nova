@@ -5,9 +5,11 @@ namespace cube::depth_encounter {
 // Deepway actors keep their native model, including Alpha boss species.
 // A role is available on every peer even when the species name is empty.
 // The tower uses a different summon subtag for its regular occupants.
+// RealmLife also assigns scaled trolls and golems to ordinary patrols.
+inline constexpr int RealmGuard=0x524c0001;
 inline bool managed(int tag)
 {
-    return town_depths::combatActor(tag) || tag==town_depths::SummonMark;
+    return town_depths::combatActor(tag) || tag==town_depths::SummonMark || tag==RealmGuard;
 }
 
 inline bool boss(const Creature::EntityData &e)

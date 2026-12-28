@@ -41,6 +41,7 @@
 #include "cube/WildPlaces.h"
 #include "cube/CavernSocial.h"
 #include "cube/WollayScar.h"
+#include "RealmPlan.h"
 #include "cube/AncientLayers.h"
 #include "cube/Abyss.h" // 2.2.39 the Abyss
 #include "cube/HiddenWayKeepsakes.h"
@@ -2827,7 +2828,9 @@ static void lightRounds(World &world,int x0,int y0,int x1,int y1,Zone *zone,bool
     // voxels. Solve the identical sixteen rounds by carrying only increases
     // from the previous round. Use the stock path for sea level, edits and
     // arbitrary rectangles. Never propagate back into the read-only halo.
-    if(propagate&&world.m_vigil&&zone&&vigil::district(zone->m_position[0],zone->m_position[1])>=0&&w==256&&h==256) {
+    if(propagate && zone && w==256 && h==256 &&
+       ((world.m_vigil && vigil::district(zone->m_position[0],zone->m_position[1])>=0) ||
+        wollay::realms::atZone(world,zone->m_position[0],zone->m_position[1]))) {
         bool above=true;
         for(auto *f:fields)if(f&&f->m_size&&f->m_baseZ<=0){above=false;break;}
         if(above) {
@@ -4682,6 +4685,13 @@ plasma::Vector<3, Fixed> World::respawnPosition(const plasma::Vector<3, Fixed> &
     int zoneX = (int)position[0] / BlocksPerZone;
     int zoneY = (int)position[1] / BlocksPerZone;
     Zone *current=zone(zoneX,zoneY);
+    // Floor worlds are open sky. Revive on the nearest safe street,
+    // even when the town streams back in after the traveler.
+    if(const int f=wollay::realms::atZone(*this,zoneX,zoneY)) {
+        const wollay::realms::Plan plan(m_generationSeed,f);
+        const auto dest=plan.refuge(zoneX,zoneY);
+        return {Fixed(dest.x*256+133)+.5f,Fixed(dest.y*256+128)+.5f,Fixed(77)};
+    }
     // 2.2.40: a fall on an Endless Tower floor wakes the traveler at the foot of its first stair.
     {
         plasma::Vector<3, Fixed> tower;
@@ -5268,7 +5278,8 @@ bool World::saveZone(Zone *zone)
     if (!zone->m_modified && zone->m_blockChanges.empty())
         return true;
     std::stringstream key;
-    key << (m_vigil && (vigil::district(zone->m_position[0],zone->m_position[1])>=0)?"nova/ranges/terrain1/":"zone") << zone->m_position[0] << "_" << zone->m_position[1];
+    key << (wollay::realms::atZone(*this,zone->m_position[0],zone->m_position[1])?"nova/scar/world1/":
+            m_vigil && (vigil::district(zone->m_position[0],zone->m_position[1])>=0)?"nova/ranges/terrain1/":"zone") << zone->m_position[0] << "_" << zone->m_position[1];
     BytesIO data;
     Serializer(&data).saveZone(zone);
     const bool deep=zone->m_scarInstance && zone->m_scarPageLoaded;

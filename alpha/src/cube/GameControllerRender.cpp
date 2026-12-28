@@ -1575,6 +1575,22 @@ void GameController::render()
             skyColor2[channel]=fogColor[channel]*.82f;
         }
     }
+    // On the pale tower the usual cobalt horizon overwhelms the stone
+    // relief. Blend into the regional air on the way out of the orchards.
+    if(openCountry && !cavernAir && buried<.5f && !underwater) {
+        const int distance=(std::max)(std::abs(weatherX-wollay::WorldMidpoint),std::abs(weatherY-wollay::WorldMidpoint));
+        const float court=std::clamp((990.f-distance)/370.f,0.f,1.f);
+        const float clear=court*std::clamp((daylight-.42f)*2.45f,0.f,1.f);
+        if(clear>0.f) {
+            lightWash(skyColor2,clear*.95f,{.78f,.835f,.86f},{.12f,.17f,.22f});
+            lightWash(skyColor1,clear*.94f,{.48f,.71f,.91f},{.09f,.12f,.19f});
+            lightWash(skyColor0,clear*.78f,{.19f,.48f,.82f},{.05f,.08f,.14f});
+            lightWash(frontLight,clear*.43f,{1.18f,1.10f,.95f},{.14f,.20f,.32f});
+            lightWash(backLight,clear*.6f,{.74f,.78f,.82f},{.11f,.15f,.25f});
+            lightWash(terrainAmbient,clear*.54f,{.70f,.71f,.68f},{.09f,.14f,.25f});
+            lightWash(fogColor,clear*.54f,{.71f,.76f,.81f},{.12f,.18f,.26f});
+        }
+    }
     NOVA_SPAN_END(SkyGrade);
     // The sun turns about the x axis once a day.
     float sunAngle = solar.hour * (6.2831853f / 24.f);
@@ -3459,8 +3475,10 @@ void GameController::render()
                 if(citySky) {
                     const float dx=std::abs(float(position[0]-Fixed(capital.cx)));
                     const float dy=std::abs(float(position[1]-Fixed(capital.cy)));
-                    constexpr float full=wollay::CrownWallRadius+140.f;
-                    const float t=std::clamp((full+450.f-std::max(dx,dy))/450.f,0.f,1.f);
+                    // The central ribs need a clear gap, while the outskirts
+                    // still get low cloud on the horizon above the curtain wall.
+                    constexpr float full=architecture::CrownRadius+182.f;
+                    const float t=std::clamp((full+190.f-std::max(dx,dy))/190.f,0.f,1.f);
                     const float base=float(position[2]);
                     const float raised=clearBase+.28f*std::max(0.f,base-110.f);
                     position[2]+=Fixed(std::max(0.f,raised-base)*t*t*(3.f-2.f*t));

@@ -3014,6 +3014,8 @@ bool Creature::isGliding()
 // AppearanceFlagMissionLevel never are.
 bool Creature::isPeaceful()
 {
+    // RealmLife's wild guards can share a species with harmless local fauna.
+    if(m_entityData.questZone[2]==depth_encounter::RealmGuard && m_entityData.hostilityType==HostilityEnemy)return false;
     if(vigil::foe(m_entityData.questZone[2]))return false;
     if(glade::kind(m_entityData.questZone[2])>=0)return glade::gentle(m_entityData.questZone[2]);
     // A dungeon encounter can borrow a tame Alpha rig. Its encounter tag determines its allegiance.

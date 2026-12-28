@@ -224,6 +224,32 @@ void step(World &w,const std::list<Creature *> &players,ServerUpdates &out)
     const unsigned now=unsigned(w.getClock());
     for(Creature *p:players) {
         if(!p || p->m_entityData.hostilityType!=HostilityPlayer) continue;
+        // The wind on the crater rim carries an outbound glider back to
+        // the last village. Only the traveler recorded for this floor can
+        // trigger the return. Ask the streaming queue for a cold refuge.
+        auto &body=p->m_entityData;
+        const int bx=int(body.position[0]),by=int(body.position[1]);
+        if(const int realm=realms::atZone(w,bx/256,by/256)) {
+            const realms::Plan plan(w.m_generationSeed,realm);
+            const int x=bx-plan.origin.x*256-128,y=by-plan.origin.y*256-128;
+            if((std::max)(std::abs(x),std::abs(y))>=3030 && body.hp>0) {
+                ScarLedger book;
+                if(traveler::load(w.m_database,traveler::key("nova/living-world/scar/",p->m_legacySeal.data()),book) &&
+                   book.active==realm) {
+                    Point landingPoint;
+                    bool pending=false;
+                    if(realms::moor(w,realm,false,landingPoint,*p,pending)) {
+                        body.position=landingPoint;
+                        ServerUpdates::ScarPassage e{};
+                        e.player=p->m_id;e.move=1;e.reply=int(ScarReply::Anchor);e.worldSeed=w.getSeed();
+                        e.depth=realm;e.anchor=book.anchor;e.deepest=book.deepest;
+                        e.position=landingPoint;e.layer=realms::Landed+(plan.dx>0?0:plan.dx<0?1:plan.dy>0?2:3);
+                        out.scarPassages.push_back(e);
+                    }
+                    body.velocity={0,0,0};body.acceleration={0,0,0};
+                }
+            }
+        }
         Session *s=session(w,*p);
         if(!s) continue;
         const auto here=landingOf(w,*p);

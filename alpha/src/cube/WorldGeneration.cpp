@@ -14,6 +14,7 @@
 #include "cube/RedWatch.h"
 #include "cube/WollayWard.h"
 #include "cube/WollayScar.h"
+#include "RealmPlan.h"
 #include "cube/WollayCrown.h"
 #include "cube/CustomizationBench.h"   // patch 744: the castle smithy's bench (CapitalCastle.inl)
 #include "cube/AncientLayers.h"
@@ -3749,6 +3750,7 @@ void folkAbroad(const World &w, Spawn &s, const Creature::Appearance &bare)
 // players' level range; days is added to the zone's m_populationDays.
 void World::populateZone(Zone *zone, int days)
 {
+    if (zone && wollay::realms::atZone(*this,zone->m_position[0],zone->m_position[1]))return;
     if (zone && m_vigil && vigil::district(zone->m_position[0],zone->m_position[1])>=0) return;
     Region::Cell *cell = getCell(zone->m_position[0], zone->m_position[1]);
     if (!cell || cell->kind)
@@ -4351,6 +4353,7 @@ enum {
 // armour piece of its rarity or better; any other zone is populated afresh.
 void World::refreshZonePopulation(Zone *zone)
 {
+    if (zone && wollay::realms::atZone(*this,zone->m_position[0],zone->m_position[1]))return;
     if (zone && m_vigil && vigil::district(zone->m_position[0],zone->m_position[1])>=0) return;
     if (m_name.empty())
         return;
@@ -7106,19 +7109,25 @@ void World::generateZone(int x, int y)
     int baseY = y * 256;
     int baseX = x * 256;
     const int district=m_vigil?vigil::district(x,y):-1;
-    if (district>=0) {
+    const int realm=wollay::realms::atZone(*this,x,y);
+    if (district>=0 || realm) {
         zone->cell = region->m_cells[(x%64)*64+y%64];
-        vigil::landscape(*this,*zone);
-        ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);
-        zone->cell.level=vigil::siteLevel(district);
-        vigil::populate(*this,*zone);
-        vigil::fixtures(*this,*zone);
+        if(realm) {
+            wollay::realms::generate(*this,*zone,realm);
+            ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);
+        } else {
+            vigil::landscape(*this,*zone);
+            ::cube::nova_perf::zoneMark(::cube::nova_perf::GenFurnish);
+            zone->cell.level=vigil::siteLevel(district);
+            vigil::populate(*this,*zone);
+            vigil::fixtures(*this,*zone);
+        }
         zone->m_baseSpawnCount = int(zone->m_spawns.size());
         ::cube::nova_perf::zoneMark(::cube::nova_perf::GenSpawns);
         // Restore only after all object slots and spawn ids have their deterministic order.
         if (!m_client && !m_name.empty()) {
             std::stringstream key;
-            key << "nova/ranges/terrain1/" << x << "_" << y;
+            key << (realm?"nova/scar/world1/":"nova/ranges/terrain1/") << x << "_" << y;
             BytesIO changes;
             bool present=false;
             if(m_database.readOptional(key.str(),changes,present)) {

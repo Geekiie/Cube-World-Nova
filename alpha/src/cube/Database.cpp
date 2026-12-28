@@ -578,6 +578,7 @@ bool collectOldTownDepths(sqlite3 *db, std::vector<int> &records)
 bool Database::loadFrontierRegions(const std::string &chart,int seed,int generationSeed,std::vector<int> &regions)
 {
     static constexpr const char *key="nova/frontier/first-regions/v1";
+    static constexpr const char *floors="nova/frontier/floor-regions/v1";
     auto check=[](const std::vector<int> &rows) {
         unsigned h=~unsigned(rows.size());
         for(int id:rows)h=(h^unsigned(id))*16777619u;
@@ -587,14 +588,25 @@ bool Database::loadFrontierRegions(const std::string &chart,int seed,int generat
     const bool ok=writeAtomically([&] {
         BytesIO data;
         bool found=false;
+        // Preserve the first survey. Between it and the arrival of the
+        // floor worlds, a traveler may have charted a potential floor site.
+        // Store only those additional reservations, using the same host
+        // packet and guest continuation key as all other terrain guards.
         if(!readOptional(key,data,found))return false;
-        if(found) {
+        auto decode=[&](BytesIO &data) {
             int n;
             if(!data.take(n) || n<0 || n>frontier::RegionCount || data.size()!=int(sizeof(int))*(n+2))return false;
             ids.resize(n);
             if(n)data.read(ids.data(),n*sizeof(int));
             unsigned checksum;
             return data.take(checksum) && checksum==check(ids) && frontier::valid(ids);
+        };
+        if(found && !decode(data))return false;
+        if(found) {
+            BytesIO combined;
+            bool saved=false;
+            if(!readOptional(floors,combined,saved))return false;
+            if(saved)return decode(combined);
         }
         std::set<int> reserved;
         if(!collectFrontier(m_db,false,seed,generationSeed,reserved))return false;
@@ -615,13 +627,22 @@ bool Database::loadFrontierRegions(const std::string &chart,int seed,int generat
             if(view)sqlite3_close(view);
             if(!read)return false;
         }
-        ids.assign(reserved.begin(),reserved.end());
+        if(found) {
+            for(int id:reserved) {
+                const int x=id/RegionsPerWorld,y=id%RegionsPerWorld;
+                if(y>=3 && y<13 && x>=4 && x<74 && (x-4)%20<10)ids.push_back(id);
+            }
+            std::sort(ids.begin(),ids.end());
+            ids.erase(std::unique(ids.begin(),ids.end()),ids.end());
+        } else ids.assign(reserved.begin(),reserved.end());
         const int n=int(ids.size());
         const unsigned checksum=check(ids);
-        data.write(&n,sizeof(n));
-        if(n)data.write(ids.data(),n*sizeof(int));
-        data.write(&checksum,sizeof(checksum));
-        return write(key,data);
+        BytesIO combined;
+        combined.write(&n,sizeof(n));
+        if(n)combined.write(ids.data(),n*sizeof(int));
+        combined.write(&checksum,sizeof(checksum));
+        if(!found && !write(key,combined))return false;
+        return write(floors,combined);
     });
     if(ok)regions.swap(ids);
     return ok;
