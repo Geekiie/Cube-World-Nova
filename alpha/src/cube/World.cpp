@@ -4255,8 +4255,12 @@ void World::lighting(const plasma::Vector<3, Fixed> &position, plasma::Vector<4,
     plasma::Vector<4, float> night1(0.035f, 0.062f, 0.14f, 1.0f);
     plasma::Vector<4, float> night2(0.012f, 0.026f, 0.082f, 1.0f);
 
-    float temperature = blendedTemperature((int)position[0], (int)position[1]);
-    float humidity = blendedHumidity((int)position[0], (int)position[1]);
+    // A floor spans unrelated mainland climate cells. Give Briarwater
+    // the normal meadow sky all the way from town to the Bell Gate,
+    // preserving time of day, weather and the underwater override.
+    const bool meadowSky = wollay::realms::atZone(*this, int(position[0]) >> 8, int(position[1]) >> 8) == 1;
+    const float temperature = meadowSky ? 0.68f : blendedTemperature((int)position[0], (int)position[1]);
+    const float humidity = meadowSky ? 0.52f : blendedHumidity((int)position[0], (int)position[1]);
     // Desert: a pale horizon.
     if (temperature > 0.6f && humidity < 0.4f) {
         float desert = (1.0f - humidity / 0.4f) * ((temperature - 0.6f) / 0.4f);
@@ -4286,7 +4290,7 @@ void World::lighting(const plasma::Vector<3, Fixed> &position, plasma::Vector<4,
                    plasma::Vector<4, float>(0.6f, 0.6f, 0.4f, 1.0f) * warm;
     }
     // The fire lands: red skies.
-    float fire = blendedFirelands((int)position[0], (int)position[1]);
+    const float fire = meadowSky ? 0.0f : blendedFirelands((int)position[0], (int)position[1]);
     if (fire > 0.0f) {
         day0 = day0 * (1.0f - fire) + plasma::Vector<4, float>(1.0f, 0.0f, 0.0f, 1.0f) * fire;
         sunset0 = sunset0 * (1.0f - fire) + plasma::Vector<4, float>(0.8f, 0.1f, 0.0f, 1.0f) * fire;

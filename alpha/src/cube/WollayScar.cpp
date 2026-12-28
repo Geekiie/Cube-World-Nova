@@ -8,6 +8,7 @@
 #include "cube/ScarThreshold.h"
 #include "cube/WollayScar.h"
 #include "RealmLand.h"
+#include "cube/RoadSurface.h"
 #include "TowerArchitecture.h"
 #include "cube/DepthEncounter.h"
 #include "cube/DeepFloors.h"

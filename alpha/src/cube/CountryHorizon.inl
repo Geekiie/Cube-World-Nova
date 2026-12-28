@@ -63,6 +63,19 @@ static void groundSample(GameController &g,const Region *region,int zx,int zy,in
         constexpr unsigned turf[]={0x81b851,0xc3ad59,0x688f56,0x8eb65a,0x71a069,0xc69c4a,0x91bf67,0xd8e2e5,
                                    0x83794d,0x82a956,0x7c9980,0x768959,0x8f996b,0xa18d58,0x536f55,0x66a754};
         static_assert(sizeof(turf)/sizeof(*turf)==land::Ancient+1);
+        if(floor==1) {
+            if(q.causeway)color=Color(145,111,75);
+            else if(q.top<q.water)color=Color(24,83,164);
+            else if(q.road)color=Color(155,134,92);
+            else if(q.top<=q.water+2)color=Color(g.m_world.beachColor(x,y));
+            else if(q.top>161)color=Color(g.m_world.snowColor(x,y));
+            else {
+                const auto soil=g.m_world.soilColor(x,y);
+                const float shade=q.parcel<10?0.f:std::clamp(.24f+.24f*q.wet,0.f,.54f);
+                color=Color(soil*(1.f-shade)+plasma::Vector<3,float>(50,105,60)*shade);
+            }
+            return;
+        }
         const auto cover=land::profile(floor).cover;
         const unsigned rgb=q.causeway?0x96714a:q.top<q.water?(cover==land::Palm?0x36a6b9:0x467ea5):
             q.road?0xbca27c:q.top<=q.water+2 && cover!=land::Snow?0xbfa782:turf[cover];

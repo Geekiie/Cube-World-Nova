@@ -77,10 +77,15 @@ struct Village {
         return magnitude(x)>6 && magnitude(y)>6 && magnitude(x)<=radius && magnitude(y)<=radius;
     }
     void block(int x,int y,int h,unsigned c,int type=BlockBuilding)const {
-        if(owns(x,y) && c)w.setBlock(cx+x,cy+y,grade+lift(x,y)+h,Block(rgb(c),static_cast<unsigned char>(type)),&zone);
+        if(!owns(x,y) || !c)return;
+        auto &bound=clearance(x,y);
+        bound=static_cast<unsigned char>(largest(bound,h+1));
+        w.setBlock(cx+x,cy+y,grade+lift(x,y)+h,Block(rgb(c),static_cast<unsigned char>(type)),&zone);
     }
     void prop(int x,int y,int z,int model,float width,float depth,float high,int rot)const {
         if(!owns(x,y))return;
+        auto &bound=clearance(x,y);
+        bound=static_cast<unsigned char>(largest(bound,z+int(high)+1));
         Zone::Object o;
         o.type=model;o.rotation=rot&3;o.size={width,depth,high};
         o.position={Fixed(cx+x)+.5f,Fixed(cy+y)+.5f,Fixed(grade+lift(x,y)+z)};
@@ -151,6 +156,9 @@ struct Village {
         for(int i=0;i<(kind==2?4:12);++i) {
             const auto r=parcel(plan,kind,i);
             const int reach=(r.turn%2?magnitude(r.x):magnitude(r.y))-7;
+            // Reserve the approach even at open porches and unroofed courts.
+            for(int a=-3;a<=3;++a)for(int b=0;b<=reach;++b)
+                clearance(r.X(a,b),r.Y(a,b))=1;
             trail(r.X(0,12),r.Y(0,12),r.X(0,reach),r.Y(0,reach),i<4?3:2,key+i);
         }
         for(int i=0;i<4;++i) {
@@ -541,25 +549,134 @@ struct Village {
         prop(x+r-2,y+r-2,1,StaticObjectSack,1.4f,1.2f,1.3f,0);
     }
 
-    // Raised fruiting branches leave a walkable court beneath each tree.
-    void tree(int x,int y,int height)const {
-        const unsigned s=landHash(key,x,y);
-        const unsigned fruit=(s&1)?0xdba554:0xae5137;
-        for(int a=-5;a<=5;++a)for(int b=-5;b<=5;++b) {
-            const int r=a*a+b*b;
-            if(r>25)continue;
-            const unsigned noise=landHash(s,a,b);
-            for(int z=height+4;z>=1;--z) {
-                const bool stem=!a && !b && z<=height;
-                const bool branch=(b==0 && magnitude(a)<=2 && z==height-2+magnitude(a)) ||
-                                  (a==0 && magnitude(b)<=2 && z==height-1+magnitude(b));
-                if(stem || branch)block(x+a,y+b,z,(s&1)?Oak:Beam,BlockTree);
-                else if(z>=height-2 && r+2*(z-height-1)*(z-height-1)<=19+int(noise%6)) {
-                    const bool ripe=z<=height && r>=9 && (noise+z)%13==0;
-                    block(x+a,y+b,z,ripe?fruit:(noise%4==1?wash(leaf,Cream,1):leaf),BlockLeaves);
+    // Keep rooted trees separate from street life. First mark out the
+    // building, path and furniture footprints, then plant in the gaps.
+    struct Sapling {int x,y,size;};
+    mutable std::vector<Sapling> orchard;
+    mutable std::vector<unsigned char> clearances=std::vector<unsigned char>(256*256);
+    unsigned char &clearance(int x,int y)const {return clearances[(y+128)*256+x+128];}
+    void tree(int x,int y,int size)const {orchard.push_back({x,y,size});}
+
+    void grow(int x,int y,int size)const {
+        const unsigned s=landHash(key^0x623cedu,x,y);
+        const auto cover=country::profile(plan.floor).cover;
+        const bool birch=s%5==0, pear=s%5==1, spreading=s%5==2;
+        const int width=birch?2:spreading?5:3+int((s>>6)&1);
+        const int high=std::clamp(size,6,14)+2+int((s>>9)%5)+(birch?4:pear?2:0);
+        // Reject a trunk on a road, a doorstep, or a terrace edge.
+        for(int i=-1;i<=1;++i)for(int j=-1;j<=1;++j) {
+            if(!owns(x+i,y+j) || magnitude(x+i)<=9 || magnitude(y+j)<=9 ||
+               clearance(x+i,y+j) || lift(x+i,y+j)!=lift(x,y))return;
+        }
+
+        static constexpr unsigned shades[]={0x278850,0x3d9b23,0x217943,0x529c31,0x326a29,0x449e4a};
+        const unsigned green=shades[(s>>13)%6];
+        const unsigned base=plan.floor==1?green:wash(leaf,green,cover==country::Amber ||
+            cover==country::Blossom || cover==country::Fungus?0:2);
+        const unsigned sun=cover==country::Snow?0xe2e9e5:wash(base,0xefeb7e,3);
+        const unsigned lower=wash(base,0x183426,3);
+        const unsigned rind=birch?0xdccba7:(s&1)?0x9b6844:0x825237;
+        const unsigned fruit=(s&2)?0xe5a23f:0xab4531;
+        const int root=lift(x,y);
+        // Assemble the fork and offset leaf clusters locally. A column
+        // is written from its highest course, so it only grows once.
+        constexpr int side=21, reach=10, cap=32;
+        std::vector<unsigned> wood(side*side*cap);
+        auto cell=[&](int a,int b,int h)->unsigned & {
+            return wood[(b+reach)*side*cap+(a+reach)*cap+h];
+        };
+        constexpr unsigned trunk=0x1000000u;
+        auto limb=[&](int a,int b,int h) {
+            cell(a,b,h)=trunk|(birch && (h%5==1)?0x685749:
+                (landHash(s,a+2*h,b)&3)?rind:wash(rind,Beam,3));
+        };
+        auto clear=[&](int a,int b,int bottom) {
+            const int u=x+a,v=y+b;
+            return owns(u,v) && bottom+root-lift(u,v)>largest(4,int(clearance(u,v))-1);
+        };
+        // The crown of each terminal branch is a distinct stepped oval
+        // with darker returns below and its own sun-facing cap.
+        auto spray=[&](int u,int v,int z,int span,int depth,unsigned salt) {
+            const int ry=largest(2,span-int(salt%2));
+            for(int a=-span;a<=span;++a)for(int b=-ry;b<=ry;++b) {
+                const int r=100*a*a/(span*span)+100*b*b/(ry*ry);
+                const unsigned grain=landHash(salt,a,b);
+                const int edge=102+int(grain%13);
+                if(r>edge)continue;
+                const int i=a+u,j=b+v;
+                if(!clear(i,j,z-depth))continue;
+                int height=0;
+                while(height<depth && r+100*(height+1)*(height+1)/(depth*depth)<=edge)++height;
+                for(int k=-height;k<=height;++k) {
+                    auto &c=cell(i,j,z+k);
+                    if(c)continue;
+                    const int light=(k==height?6:k>=0?4:1)+int((grain>>5)%3);
+                    const bool ripe=pear && k==-height && r>=40 && (grain>>16)%9==0;
+                    c=ripe?fruit:light<4?wash(lower,base,2*light):wash(base,sun,light-3);
                 }
             }
-            if(r>=3 && r<14 && noise%5==0)plant(x+a,y+b,1,PlantFlowers2,.075f,int(noise%360),1u<<PlantFlagSway);
+        };
+        for(int h=1;h<=high;++h) {
+            limb(0,0,h);
+            if(size>=10 && !birch) {
+                if(h<=high-4)limb(1,0,h);
+                if(h<=high-6)limb(0,1,h);
+                if(h<=high/3)limb(1,1,h);
+            }
+        }
+        static constexpr int dx[]={1,1,0,-1,-1,-1,0,1},dy[]={0,1,1,1,0,-1,-1,-1};
+        const int count=birch?3:spreading?6:4;
+        for(int i=0;i<count;++i) {
+            const unsigned r=landHash(s,i,91);
+            const int d=(int((s>>21)&7)+i*3)%8;
+            const int length=(birch?2:spreading?5:3)+int(r%2);
+            const int start=largest(6,high-5+int((r>>4)%3));
+            const int rise=2+int((r>>9)%3);
+            int a=0,b=0,h=start;
+            bool fits=true;
+            for(int t=1;t<=length;++t)
+                fits=fits && clear(dx[d]*t,dy[d]*t,start) && clear(dx[d]*t,dy[d]*(t-1),start);
+            if(!fits)continue;
+            for(int t=1;t<=length;++t) {
+                if(dx[d]){a+=dx[d];limb(a,b,h);}
+                if(dy[d]){b+=dy[d];limb(a,b,h);}
+                while(h<start+rise*t/length)limb(a,b,++h);
+            }
+            spray(a,b,h,largest(2,width-1),birch?3:2+int((r>>16)%2),r);
+        }
+        spray(0,0,high,width,pear||birch?5:3,s);
+        // An eave can cut straight through a branch tip. Discard leaf
+        // islands that lost their connection to the trunk at that cut.
+        constexpr unsigned attached=0x2000000u;
+        std::vector<int> connected;
+        auto visit=[&](int a,int b,int h) {
+            if(magnitude(a)>reach || magnitude(b)>reach || h<=0 || h>=cap)return;
+            auto &voxel=cell(a,b,h);
+            if(!voxel || (voxel&attached))return;
+            voxel|=attached;
+            connected.push_back(int(&voxel-wood.data()));
+        };
+        visit(0,0,1);
+        for(size_t i=0;i<connected.size();++i) {
+            const int addr=connected[i],a=addr/cap%side-reach,b=addr/cap/side-reach,h=addr%cap;
+            for(int d:{-1,1}) {
+                visit(a+d,b,h);visit(a,b+d,h);visit(a,b,h+d);
+            }
+        }
+        for(int a=-reach;a<=reach;++a)for(int b=-reach;b<=reach;++b) {
+            const int u=x+a,v=y+b;
+            if(!owns(u,v))continue;
+            const bool bare=!clearance(u,v);
+            for(int h=cap-1;h>0;--h) {
+                const unsigned c=cell(a,b,h);
+                if(!(c&attached))continue;
+                block(u,v,root+h-lift(u,v),c&0xffffff,(c&trunk)?BlockTree:BlockLeaves);
+            }
+            const int rr=a*a+b*b;
+            if(rr<4 || rr>21 || !bare)continue;
+            const unsigned f=landHash(s,a,b);
+            if(f%5==0)plant(u,v,1,f&1?PlantGrass2:PlantFlowers2,.075f,int(f%4)*90,
+                                (1u<<PlantFlagNeedsSupport)|(1u<<PlantFlagSway));
         }
     }
 
@@ -692,11 +809,30 @@ struct Village {
             garden(84*sx,54*sy,109);
             if(((key>>(i+20))&1u))house(25*sx,84*sy,sx>0?3:1,Cottage);
             else garden(25*sx,84*sy,161);
-            for(int a:{48,60,78,90}) {
-                const int b=77+int(landHash(key,a,i)%14);
-                tree(a*sx,b*sy,7+int(landHash(key,a,b)%4));
+            // A fruiting grove and one or two outliers leave a different
+            // clearing in each quarter. The heaviest crown marks its centre.
+            const unsigned patch=landHash(key^0x87cd1u,sx,sy);
+            const int ax=54+int(patch%30),ay=77+int((patch>>8)%13);
+            tree(ax*sx,ay*sy,12+int((patch>>22)%3));
+            for(int n=0;n<9;++n) {
+                const unsigned h=landHash(patch,n,203);
+                int u=ax+int(h%31)-15,v=ay+int((h>>8)%23)-11;
+                if(n>=7) {u=46+int(h%47);v=72+int((h>>8)%21);}
+                if(u>=44 && u<=94 && v>=71 && v<=94)
+                    tree(u*sx,v*sy,6+int((h>>17)%6));
             }
         }
+        // Try individual shade trees between houses. Clearances were
+        // collected as each street, workshop and furnishing was laid.
+        for(int i=0;i<4;++i) {
+            const int sx=(i&1)?1:-1,sy=(i&2)?1:-1;
+            for(int j=0;j<(kind==0?18:kind==1?10:4);++j) {
+                const auto h=landHash(key^0xf11cbu,i,j);
+                const int span=nearer(radius-17,58);
+                tree((12+int(h%span))*sx,(12+int((h>>8)%span))*sy,7+int((h>>18)%5));
+            }
+        }
+        for(const auto &t:orchard)grow(t.x,t.y,t.size);
     }
 };
 } // namespace hamlet_build

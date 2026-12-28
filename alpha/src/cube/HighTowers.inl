@@ -48,6 +48,8 @@ static Palette palette(int floor) {
 
 static void grade(int floor,float sun,float clouds,float rain,float hour,
                   C &low,C &high,C &rim,C &front,C &back,C &fog,C &ambient,C &tint) {
+    // Briarwater uses Nova's unmodified surface atmosphere and weather.
+    if(floor==1)return;
     const auto p=palette(floor);
     const float day=smooth((sun-.06f)*1.16f),afterglow=4.f*day*(1.f-day);
     const float storm=std::clamp(.47f*clouds+.26f*rain,0.f,.68f);

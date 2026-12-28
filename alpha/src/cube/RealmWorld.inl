@@ -76,7 +76,7 @@ struct Garden {
 void meadow(Zone &z,const Plan &p,const Garden &g,int cx,int cy,
             const std::vector<country::Ground> &plot) {
     using namespace country;
-    const int groups=g.cover==Blossom || p.floor==1?62:31;
+    const int groups=g.cover==Blossom?62:31;
     for(int i=0;i<groups;++i) {
         const unsigned s=dice(p.key+0xac1u+i,cx,cy);
         const int x=8+int(s%240),y=8+int((s>>9)%240);
@@ -86,7 +86,7 @@ void meadow(Zone &z,const Plan &p,const Garden &g,int cx,int cy,
             if(t.parcel<10 || t.road || t.causeway || t.top<=t.water || t.top>179)continue;
             const bool rush=t.top<=t.water+2;
             const int flower=rush?PlantReed:g.ice?PlantFrostedSeedheads:g.hot?PlantLavaFlower:
-                p.floor==1?PlantCornflower:g.cover==Blossom?PlantTulipsColorful:
+                g.cover==Blossom?PlantTulipsColorful:
                 g.cover==Straw || g.cover==Thorn?PlantGrass2:g.cover==Reed?PlantFloweringSedge:
                 i%3==0?PlantMeadowBell:i%3==1?PlantFlowers2:PlantGrass;
             Zone::Plant q;
@@ -98,8 +98,107 @@ void meadow(Zone &z,const Plan &p,const Garden &g,int cx,int cy,
     }
 }
 
+// Woodland and exposed rock are anchored to the same prepared terrain as
+// the road. A pocket of scree follows a hillside, with smaller fragments on
+// its downhill side. Keep the engine's terrain height for patrols and put no
+// stone through the trunk or into the canopy of a live tree.
+void outcrops(World &w,Zone &z,const Plan &p,int cx,int cy,const std::vector<country::Ground> &plot) {
+    for(int i=0;i<54;++i) {
+        const unsigned s=dice(p.key+0x7991u+i,cx,cy);
+        const int a=16+s%224,b=16+(s>>9)%224;
+        const auto &mid=plot[(b+1)*258+a+1];
+        if(mid.parcel<10 || mid.causeway || mid.road || mid.top<mid.water)continue;
+        const int east=plot[(b+1)*258+a+6].top-plot[(b+1)*258+a-4].top;
+        const int south=plot[(b+6)*258+a+1].top-plot[(b-4)*258+a+1].top;
+        const int slope=std::abs(east)+std::abs(south);
+        if(slope<3 && mid.top>mid.water+3 && (s>>18)%7)continue;
+        const int face=std::abs(east)>std::abs(south)?0:1;
+        const int downhill=(face?south:east)>0?-1:1;
+        int r=slope>6?4+int(s%3):2+int((s>>15)%2);
+        for(int part=0;part<3 && r>0;++part,--r) {
+            const auto n=dice(s,part,77);
+            const int fall=downhill*part*4,cross=part?int(n%11)-5:0;
+            const int x=a+(face?cross:fall),y=b+(face?fall:cross);
+            const auto &root=plot[(y+1)*258+x+1];
+            const int high=r+int((n>>8)%3)-1;
+            for(int v=-r;v<=r;++v)for(int u=-r;u<=r;++u) {
+                const int j=x+u,k=y+v;
+                const auto &t=plot[(k+1)*258+j+1];
+                if(t.parcel<10 || t.road || t.causeway || t.top<t.water-1)continue;
+                const auto hash=dice(n,j,k);
+                const int narrow=face?v:u;
+                const float q=1.f-(u*u+v*v+.63f*narrow*narrow+.35f*int(hash%5))/(r*r+.25f);
+                if(q<=0)continue;
+                const int top=root.top+int(high*std::sqrt(q));
+                const int floor=(std::max)(t.top,t.water);
+                if(top<=floor || top>floor+r+3)continue;
+                auto &f=z.m_fields[k*256+j];
+                if(f.m_baseZ+f.m_size>floor+1)continue;
+                const int wx=cx+j-128,wy=cy+k-128;
+                const Pixel rock(w.rockColor(wx,wy,top,&z));
+                const bool tuft=q>.53f && slope>=4 && hash%5;
+                for(int h=top;h>floor;--h) {
+                    const bool sod=tuft && h==top;
+                    const Pixel c=sod?Pixel(w.soilColor(wx,wy)):blend(rock,{87,80,76},h==top?0:3,int(hash%9)-4);
+                    w.setBlock(wx,wy,h,Block(c,sod?BlockGrass:BlockRock),&z);
+                }
+            }
+        }
+    }
+}
+
+// Use the overworld's own grass, leaf and flower sprites. Place groups
+// of plants by moisture and slope instead of repeating a flower tile.
+void verge(Zone &z,const Plan &p,int cx,int cy,const std::vector<country::Ground> &plot) {
+    using namespace country;
+    constexpr int greens[]={PlantGrass,PlantGrass2,PlantGrass3,PlantLeaf};
+    constexpr int flowers[]={PlantFlowers,PlantFlowers2,PlantCornflower,PlantEchinacea2};
+    for(int b=0;b<256;++b)for(int a=0;a<256;++a) {
+        const int x=cx+a-128,y=cy+b-128;
+        const unsigned h=dice(p.key+0x2af7u,x,y);
+        if(h%19)continue;
+        const auto &t=plot[(b+1)*258+a+1];
+        if(t.road || t.causeway || t.top<t.water || t.top>161)continue;
+        // Leave shopfronts, the crossing, fields and all raised terraces
+        // clear. Small stands of wildflowers spill onto unused village turf.
+        const bool lawn=t.parcel<3;
+        if(t.parcel<10 && (!lawn || std::abs(a-128)<=9 || std::abs(b-128)<=9))continue;
+        const auto &f=z.m_fields[a+256*b];
+        if(lawn && f.m_groundZ!=t.top)continue;
+        const int index=t.top-f.m_baseZ;
+        if(index<0 || index>=f.m_size)continue;
+        const bool rush=t.top<=t.water+2;
+        if(f.m_blocks[index].blockType()!=(rush?BlockSand:BlockGrass))continue;
+        if(index+1<f.m_size && f.m_blocks[index+1].blockType()!=BlockAir)continue;
+        const int u=x-p.origin.x*256-128,v=y-p.origin.y*256-128;
+        const float patch=field(p.key+0x610u,u,v,13);
+        if(!rush && patch<.19f && h%9)continue;
+        const float grove=field(p.key+0x942u,u,v,43);
+        const bool petal=grove>(lawn?.04f:.33f) && (h>>12)%3!=0;
+        const bool wet=t.wet>.18f;
+        const int type=rush?PlantReed:petal?flowers[dice(p.key,u/48,v/48)%4]:
+                         greens[(wet?2:0)+((h>>15)&1)];
+        Zone::Plant plant;
+        plant.type=type;
+        plant.scale=type==PlantLeaf?.107f:rush?.099f:.071f+.004f*((h>>21)%4);
+        plant.rotation=float((h>>28)%4)*90.f;
+        plant.flags=(1u<<PlantFlagNeedsSupport)|(petal?0:1u<<PlantFlagSway);
+        plant.position={Fixed(x)+.5f,Fixed(y)+.5f,Fixed(t.top+1)};
+        plant.daylight=255;
+        z.m_plants.push_back(plant);
+    }
+}
+
+#include "RealmWoodland.inl"
+
 void copse(World &w,Zone &z,const Plan &p,const Garden &g,int cx,int cy,int kind,
            const std::vector<country::Ground> &plot) {
+    if(woodland(w,z,p,g,cx,cy,kind,plot)) {
+        if(p.floor==1) {
+            outcrops(w,z,p,cx,cy,plot);
+        } else meadow(z,p,g,cx,cy,plot);
+        return;
+    }
     // The winding bands overhang the plaza. Leave enough space for the
     // full sweep so a tall canopy cannot poke through a lower ribbon.
     const int radius=kind==3?architecture::CrownRadius:country::plotSize(kind);
@@ -252,12 +351,11 @@ struct GateTower {
         for(int y=-radius;y<=radius;++y)for(int x=-radius;x<=radius;++x) {
             const int edge=(std::max)(std::abs(x),std::abs(y));
             const unsigned short column=static_cast<unsigned short>(128+x+(128+y)*256);
-            // The Crown's inner plinth is replaced by the arched bell
-            // chamber. Its four outer roots still run all the way to grade.
-            const int foot=edge<=17?37:1;
+            // The flare encloses the bell chamber, with the side patrol
+            // tunnels and both highway crossings cut out of its roots.
             M prior=M::Air;
-            for(int h=architecture::spindle::ceiling(edge);h>=foot;--h) {
-                const M m=architecture::crownVoxel(x,y,h);
+            for(int h=architecture::spindle::ceiling(edge);h>=1;--h) {
+                const M m=architecture::crownVoxel(x,y,h,true);
                 if(m==prior) {
                     if(m!=M::Air)--runs.back().low;
                     continue;
@@ -322,6 +420,13 @@ void generate(World &w,Zone &z,int floor) {
         f.humidity=std::clamp(.55f+sample.wet*.35f+(h<=sample.water+2?.22f:0.f),.06f,.97f);
         f.temperature=snow?.17f:g.hot?.91f:g.cover==Straw?.74f:g.cover==Cedar?.39f:.54f;
         f.firelands=g.hot?.4f:0.f;
+        const bool briar=floor==1;
+        if(briar && !snow) {
+            // Local climate for the native woodland generator. Each trunk
+            // and its foliage read this field rather than mainland latitude.
+            f.humidity=std::clamp(.52f+.38f*sample.wet+(h<=Sea+4?.24f:0.f),.24f,.93f);
+            f.temperature=std::clamp(.68f-(h-Grade)*.0011f-.018f*sample.wet,.46f,.73f);
+        }
         const bool cliff=relief>3;
         const int hue=int(dice(plan.key,x/5,y/5)%9)-4;
         const bool sand=h<=sample.water+2 || g.cover==Straw && h<69;
@@ -329,22 +434,43 @@ void generate(World &w,Zone &z,int floor) {
         if(cliff)surface=outside::blend(g.stone,g.beach,3,hue);
         else if(snow)surface=outside::blend({224,232,235},g.stone,1,hue);
         else if(sand)surface=outside::blend(g.beach,g.stone,2,hue);
+        if(briar) {
+            // Use the actual Nova surfaces here. The mainland river map
+            // belongs to another landscape, so sample its colours directly.
+            if(cliff)surface=Pixel(w.rockColor(x,y,h,&z));
+            else if(snow)surface=Pixel(w.snowColor(x,y));
+            else if(sand)surface=Pixel(w.beachColor(x,y));
+            else surface=Pixel(w.soilColor(x,y));
+        }
         // Exposed layers continue over neighbouring columns, with darker
         // undercuts and a light cap beneath the turf.
         for(int k=bottom;k<h;++k) {
+            if(briar) {
+                const bool soil=!cliff && !snow && !sand && k==h-1;
+                const Pixel c=soil?Pixel(w.groundColor(x,y,k,&z)):Pixel(w.rockColor(x,y,k,&z));
+                f.m_blocks[k-bottom]=Block(c,soil?BlockGround:BlockRock);
+                continue;
+            }
             const int band=(k+x/31+y/43)%11;
             const int light=band==0?-15:band<=2?-6:band==6?8:k==h-1?5:0;
             f.m_blocks[k-bottom]=Block(outside::blend(g.stone,g.beach,band==6?4:1,light),BlockRock);
         }
         f.m_blocks[h-bottom]=Block(surface,cliff?BlockRock:snow?BlockSnow:sand?BlockSand:BlockGrass);
         for(int k=h+1;k<=sample.water;++k) {
-            const auto water=outside::blend(g.water,g.light,k==sample.water && k<=h+2?3:0,k==sample.water?4:-6);
+            const auto water=briar?Pixel(0,0,(std::max)(45,255-12*(sample.water-h))):
+                outside::blend(g.water,g.light,k==sample.water && k<=h+2?3:0,k==sample.water?4:-6);
             f.m_blocks[k-bottom]=Block(water,BlockWater|(1<<BlockFlagUnderwater));
         }
         if(sample.causeway) {
             for(int k=Sea+1;k<Grade;++k)f.m_blocks[k-bottom]=Block({0,0,0},BlockAir);
             f.m_blocks[Grade-bottom]=Block((x+y)%5==0?Pixel(111,81,56):Pixel(153,116,76),BlockBuilding);
             if(x%11==0 && y%11==0)for(int k=h+1;k<Grade;++k)f.m_blocks[k-bottom]=Block(g.stone,BlockBuilding);
+        } else if(briar && sample.road) {
+            const bool square=sample.parcel<3;
+            const auto road=::cube::roadsurf::tread(::cube::roadsurf::Meadow,
+                square?::cube::roadsurf::Gravel : ::cube::roadsurf::Dirt,false,square,
+                sample.roadEdge,sample.road==2?5.f:3.f,x,y,plan.key,surface);
+            f.m_blocks[h-bottom]=Block(road,BlockRoad);
         } else if(sample.road) {
             auto c=sample.road==2?Pixel(210,175,109):Pixel(166,148,123);
             f.m_blocks[h-bottom]=Block(outside::blend(c,g.stone,int(bits%4),hue),BlockRoad);
@@ -354,6 +480,7 @@ void generate(World &w,Zone &z,int floor) {
     if(tower)tower->build(z);
     if(kind<3)hamlet(w,z,plan,kind,cx,cy,Grade);
     else if(kind<10)landmark(w,z,plan,kind,cx,cy,Grade);
+    if(floor==1)outside::verge(z,plan,cx,cy,plot);
     if(kind<=3) {
         // A windlass stands to one side of the crossing. Its near curb and
         // opposite curb are free for traveler's arrival and party clearance.

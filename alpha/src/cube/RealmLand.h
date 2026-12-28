@@ -7,6 +7,7 @@ struct Ground {
     float wet;
     bool causeway;
     int water=Sea;
+    float roadEdge=0.f;
 };
 inline float ramp(float n) {n=std::clamp(n,0.f,1.f);return n*n*(3.f-2.f*n);}
 inline float field(unsigned key,int x,int y,int size) {
@@ -22,7 +23,7 @@ inline int nearest(const int *grid,int x) {
 }
 // A bend ends in a straight run at each village. Number the span from
 // its lower endpoint, even where a zone border passes through the curve.
-inline int bend(const int *grid,int k,int x,unsigned salt) {
+inline float bend(const int *grid,int k,int x,unsigned salt) {
     if(x<grid[0]*256 || x>grid[4]*256)return 0;
     if(x<grid[k]*256)--k;
     if(k==4)return 0;
@@ -30,10 +31,38 @@ inline int bend(const int *grid,int k,int x,unsigned salt) {
     const float t=std::clamp(float(x-grid[k]*256-128)/(span-256),0.f,1.f);
     const unsigned h=dice(salt,k,118);
     const float belly=4.f*t*(1-t);
-    return int(std::round(((h&1)?1.f:-1.f)*(41+int(h%69))*belly*belly*
-        ((h&2)?(2.f*t-1.f)*2.6f:1.f)));
+    return ((h&1)?1.f:-1.f)*(41+int(h%69))*belly*belly*
+        ((h&2)?(2.f*t-1.f)*2.6f:1.f);
 }
-inline int plotSize(int site) {return site==0?102:site==1?74:site==2?56:site<10?62:0;}
+// The full foot of the tower, including the furthest roots, sits on
+// solid ground. Its apron has the same grade as the through streets.
+inline int plotSize(int site) {return site==0?102:site==1?74:site==2?56:site==3?86:site<10?62:0;}
+
+// Briarwater's roads divide around smaller timbered shoulders as well as
+// following the broad valley. Leave both village streets and intersections
+// straight. The same span and control points apply from either end.
+inline int pathBend(const Plan &p,bool vertical,int row,int k,int x) {
+    const int *grid=vertical?p.cols:p.rows;
+    const unsigned salt=p.key+row+(vertical?71:0);
+    const float sweep=bend(grid,k,x,salt);
+    if(p.floor!=1 || x<=grid[0]*256 || x>=grid[4]*256)return int(std::round(sweep));
+    if(x<grid[k]*256)--k;
+    const int span=(grid[k+1]-grid[k])*256-212;
+    const int offset=x-grid[k]*256-106;
+    if(offset<=0 || offset>=span)return int(std::round(sweep));
+    const int bends=(span+75)/150;
+    const float t=float(offset*bends)/span;
+    const int i=int(t);
+    auto control=[&](int j) {
+        if(j==0 || j>=bends)return 0;
+        const unsigned h=dice(salt^0x42524941u,k,j);
+        return (h&1?1:-1)*(21+int((h>>1)%23u));
+    };
+    const int lo=control(i),hi=control(i+1);
+    // Round once. Two independent integer jumps on the same column
+    // can otherwise leave a hole at the inner corner of a tight turn.
+    return int(std::round(sweep+(lo+(hi-lo)*ramp(t-i))));
+}
 // Floor identity stays fixed between seeds. Relief and plant community
 // are independent: for example a flooded woodland need not have the shape
 // of a wooded island, even if a few of their trees are alike.
@@ -83,6 +112,60 @@ inline const Profile &profile(int floor) {
     static_assert(sizeof(land)/sizeof(land[0])==Count);
     return land[std::clamp(floor,1,Count)-1];
 }
+// The first glade uses the same sequence as the open-country relief
+// pass: broad ground, broken ridges, wooded hummocks, then stream beds.
+// Work in rotated floor coordinates so that a new seed changes the hills
+// but still places the village on the sheltered side of the first ford.
+inline float briarwater(unsigned seed,int x,int y,float lump,float wet,float rough,
+                        float grit,float hill,float valley,float &moisture) {
+    const int u=x+int(42*wet+16*rough),v=y+int(37*hill-18*rough);
+    const float fold=field(seed+21,u+v/3,v,151);
+    const float rise=field(seed+22,u-v/2,v,93);
+    const float crag=field(seed+23,x,y,32);
+    const float run=1.f-(std::min)(1.f,std::abs(fold+.19f*rise));
+    const float ridge=run*run*run;
+    const float forest=ramp((wet+.45f)*1.35f);
+    const float high=ramp((lump+.04f)*2.4f);
+    // Shoulders of torn stone break through turf, leaving ledges between
+    // the low pasture, the tree line and the summit. The smaller rises
+    // diminish on bare ground, so glades also tend to be easy to cross.
+    float level=18.f+23.f*lump+rise*11.f+rough*(4.f+6.f*forest)+3.f*crag;
+    level+=ridge*(18.f+34.f*high)*(1.f+.40f*rough);
+    level+=high*(51.f+27.f*rise-13.f*wet);
+    level+=ramp((rise+.42f*crag+.13f*grit-.39f)*6.f)*(9.f+14.f*forest);
+
+    // Split the arrival basin into a wooded spur and a lower, broken
+    // scarp. Their ends interlock with the seeded hills beyond the bend.
+    const int approach=x+2048;
+    if(approach>-260 && approach<720 && std::abs(y)<480) {
+        auto bluff=[&](float a,float b,float width,float depth) {
+            const float l=a/width,w=b/depth;
+            const float d=l*l+w*w+.22f*rough+.13f*crag;
+            return .55f*(1.f-ramp(d*.72f))+.45f*(1.f-ramp((d-.36f)*2.8f));
+        };
+        level+=bluff(approach-228.f-.39f*y+27.f*wet,y-158.f+17.f*rise,176.f,99.f)
+              *(61.f+14.f*crag+9.f*grit);
+        level+=bluff(approach-156.f+.18f*y,y+156.f+24.f*wet,146.f,113.f)
+              *(26.f+14.f*rough);
+    }
+
+    // The stream through the village basin weaves between the two
+    // shoulders and runs underneath the highway just beyond the shops.
+    // The bed merges into the tributaries far out in the valley.
+    const float gully=std::abs(valley+.115f*rough+.038f*crag);
+    float bank=(gully-.045f)*8.f;
+    if(std::abs(approach-190)<202 && std::abs(y)<880) {
+        const float channel=190.f+31.f*field(seed+24,117,y,134)+15.f*field(seed+25,66,y,52);
+        const float waterline=(std::abs(approach-channel)-14.f-6.f*rough-3.f*crag)*.054f;
+        bank=(std::min)(bank,waterline+4.f*ramp((std::abs(y)-534.f)/346.f));
+    }
+    // A shallow flood plain separates the water from the layered hills.
+    // Falloff is continuous through the sand line on either bank.
+    const float rim=ramp((bank-.42f)*.57f);
+    const float flood=-8.f+2.f*rough+22.f*ramp((bank+.52f)*.61f);
+    moisture=std::clamp(.66f*wet+.30f*rise+.28f*(1.f-rim),-1.f,1.f);
+    return flood+(level-flood)*rim;
+}
 inline Ground ground(const Plan &p,int a,int b) {
     auto q=p.local(a,b);
     int x=q.x,y=q.y;
@@ -90,13 +173,25 @@ inline Ground ground(const Plan &p,int a,int b) {
     const int i=nearest(p.rows,x),j=nearest(p.cols,y);
     const int u=x-p.rows[i]*256,v=y-p.cols[j]*256,r=(std::max)(std::abs(u),std::abs(v));
     const int site=p.kind(i,j),size=plotSize(site);
-    int along=std::abs(v-bend(p.rows,i,x,p.key+j));
-    int across=std::abs(u-bend(p.cols,j,y,p.key+71+i));
+    int along=std::abs(v-pathBend(p,false,j,i,x));
+    int across=std::abs(u-pathBend(p,true,i,j,y));
     // No straight tracks leading off the map. The outer loop links the
     // headlands and the inner highway visits two satellite settlements.
-    along=(std::max)(along,std::abs(x)-2048);across=(std::max)(across,std::abs(y)-2048);
+    // Finish the outward arm of the market street beyond the last
+    // shops. The lane narrows into a footpath at the orchard boundary.
+    const int marketEnd=p.floor==1 && site==0 && x < -2048?size-8:0;
+    along=(std::max)(along,std::abs(x)-2048-marketEnd);
+    across=(std::max)(across,std::abs(y)-2048);
     const int dist=(std::min)(along,across);
-    int road=j==2 && along<=5?2:dist<=3?1:0;
+    int roadWidth=5,trailWidth=3;
+    if(p.floor==1 && dist<=5) {
+        const float shoulder=field(p.key+27,x,y,14);
+        if(shoulder<-.11f)--roadWidth;
+        if(shoulder>.27f)++trailWidth;
+    }
+    if(marketEnd)roadWidth=(std::min)(roadWidth,std::clamp((size+u)/6,2,5));
+    const int road=j==2 && along<=roadWidth?2:dist<=trailWidth?1:0;
+    const float roadEdge=road?float(dist)/(road==2?roadWidth:trailWidth):0.f;
     const auto &land=profile(p.floor);
     const unsigned seed=p.key;
     // Warp the large drainage lines before sampling smaller rock outcrops.
@@ -110,10 +205,14 @@ inline Ground ground(const Plan &p,int a,int b) {
     const float cut=1-ramp((line-.035f)*6.f);
     const float f=land.rise,c=land.cut;
     const float lump=.58f*hill+.29f*broad+.13f*rough;
-    float level=0;
+    float level=0,moisture=wet;
     int water=Sea;
     switch(land.relief) {
     case Meadows: {
+        if(p.floor==1) {
+            level=briarwater(seed,x,y,lump,wet,rough,grit,hill,valley,moisture);
+            break;
+        }
         const float high=ramp((lump-.1f)*2.6f);
         level=17+17*lump+f*high*(.86f+.2f*rough)-c*cut+3*wet;break;
     }
@@ -173,8 +272,14 @@ inline Ground ground(const Plan &p,int a,int b) {
     // geographic boundary even at maximum glider height (see stayInside).
     level+=( -12.f-level)*ramp(float(rim-2370)/430);
     level+=(180+58*hill+31*rough)*ramp(float(rim-2830)/240);
-    const float clear=size?ramp(float(r-size)/60):1.f;
-    const float edge=ramp(float(dist-6)/76);
+    // Ground falls away more quickly beside the low Briarwater roads,
+    // while a broader apron softens the cut through high stone. Keeping
+    // the width independent of the nearest site avoids a seam at midspan.
+    const float apron=p.floor==1?39.f+13.f*rough+8.f*grit:60.f;
+    const float width=p.floor==1?29.f+9.f*wet+7.f*rough+
+        (std::max)(0.f,level-20.f)*.33f:76.f;
+    const float clear=size?ramp(float(r-size)/apron):1.f;
+    const float edge=ramp(float(dist-6)/width);
     const int ground=std::clamp(Sea+int(std::round(level)),36,310);
     // Every road, bridge and market runs at the same engineering grade.
     // The verges follow the local landscape and never force a jump.
@@ -184,6 +289,6 @@ inline Ground ground(const Plan &p,int a,int b) {
     const float erode=ramp(float(Sea+1-ground)/4);
     const int top=bridge?ground:int(std::round(Grade+(ground-Grade)*clear*
         ((dist<=6 || r<=size+18)?edge:(std::max)(edge,erode))));
-    return {top,road,size && r<=size?site:10,wet,bridge,water};
+    return {top,road,size && r<=size?site:10,moisture,bridge,water,roadEdge};
 }
 }

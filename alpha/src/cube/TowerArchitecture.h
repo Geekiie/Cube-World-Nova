@@ -212,7 +212,7 @@ struct Sweep {
     }
 };
 struct Course {
-    float x,y,r,ca,sa;
+    float x,y,r,ca,sa,root,spread;
     Sweep rib,lip,returning;
 };
 // The load-bearing shoulders and the final point keep their original
@@ -231,7 +231,15 @@ struct Spindle {
             auto &f=course[h];
             const float t=float(stoneCourse(h))/416.f, k=1.f-t;
             float fade=(std::min)(1.f,9.f*k);
-            const float phi=t*(6.9f+7.1f*t);
+            // Slow the turn at the street. The same folds along the trunk
+            // sweep further out towards the soil and grow into stone roots.
+            const float low=(std::max)(0.f,1.f-h/75.f);
+            const float toe=(std::max)(0.f,1.f-h/22.f);
+            const float skirt=low*low;
+            const float cut=std::clamp((h-26)/42.f,0.f,1.f);
+            f.root=(66.5f-h*.14f)*(1.f-cut*cut*(3.f-2.f*cut));
+            f.spread=14.f*skirt+8.f*toe*toe;
+            const float phi=t*(6.9f+7.1f*t)+.46f*skirt;
             f.x=fade*(6.f*std::sin(phi-.5f)+3.f*std::sin(2.f*phi));
             f.y=fade*5.f*std::sin(phi+1.4f);
             f.r=1.65f+51.f*k+4.f*k*k;
@@ -240,7 +248,7 @@ struct Spindle {
             const float width=(7.f+13.f*k)*size;
             // The great band turns slowly around the broad base and
             // more tightly around the narrow neck. It grows out of the
-            // south-east foot. The narrower second band crosses behind.
+            // widest root. The narrower second band crosses behind.
             float twist=.785398f+phi-.65f;
             float gap=4.f+9.f*k+4.f*std::sin(t*14.f);
             float flare=(std::max)(0.f,1.f-stoneCourse(h)/134.f);
@@ -248,6 +256,11 @@ struct Spindle {
             f.lip.set(twist-.39f,f.r+size*(gap*.52f+4.f*flare),1.f+width*.55f,1.f+size*3.6f);
             f.returning.set(3.92699f-(phi-.65f)*.72f,f.r+size*(3.f+13.f*flare+6.f*std::sin(8.f*t)),
                             1.5f+width*.75f,1.f+size*(3.f+4.f*k));
+            // Bring each ribbon back into the trunk, so its hem becomes
+            // a raised vein in the trunk flare before it reaches the ground.
+            const float bind=(std::max)(0.f,1.f-h/68.f);
+            f.rib.r-=13.f*bind;f.lip.r-=6.f*bind;f.returning.r-=9.f*bind;
+            f.rib.span+=5.f*skirt;f.returning.span+=3.f*skirt;
             // Bound the ribbons as well as the fluted shaft. Descending a
             // column through hundreds of empty courses costs more than
             // writing the new masonry, particularly around the outer rim.
@@ -272,18 +285,10 @@ inline const Course &course(int h) {
 inline int ceiling(int edge) {
     return spindleData().last[edge];
 }
-inline M plinth(int a,int b,int h) {
+// Vaults are excavated inside a single continuous trunk. Keep exactly
+// the old lift datum, covered market addresses and two public crossings.
+inline M crossing(int a,int b,int h) {
     const int r=(std::max)(a,b),s=(std::min)(a,b);
-    // The permanent hall, lift and crossing roads pass between the piers.
-    // Four great roots land in unused corners behind the tiny court shops.
-    const int inset=(std::max)(0,h-8)/5;
-    if(a>=43-inset && b>=40 && a<=58+inset/2 && b<=57+inset/2) {
-        if(a+b<87-inset || a+b>111+inset)return M::Air;
-        if(h<=3)return h==3?M::Marble:M::Dusk;
-        if(h==6 || h==7)return M::Shell;
-        return a-b>6?M::Linen:a-b>0?M::Shell:M::Marble;
-    }
-    if(r>17)return M::Air;
     if(s>=11) {
         if(h<=3 || h==12 || h==21)return h==3?M::Marble:M::Dusk;
         if(((a==11 && b==14) || (b==11 && a==14)) && h>=7 && h<=10)return M::Glow;
@@ -293,34 +298,52 @@ inline M plinth(int a,int b,int h) {
     const int arch=11-(h-23)*(h-23)/7;
     return s>=arch? (s==arch?M::Marble:M::Linen) : M::Air;
 }
+inline int vault(int a,int b,bool gate) {
+    const int s=(std::min)(a,b);
+    // The distant gates have a bell chamber below the shaft. Its own
+    // arch, bell and smaller side arches are built by the landmark pass.
+    if(gate) {
+        const int rr=a*a+b*b;
+        if(rr<=43*43)return 36;
+        if(s<=6)return 27-s*s/6;
+        if(s>=14 && s<=18)return 14-std::abs(s-16);
+        if(rr<=55*55)return 14;
+        return 0;
+    }
+    // The east-west courier crosses at y=8. The two service roads to
+    // the exchange have their own smaller passages at x=+/-36.
+    int roof=s<=10?24-s*s/9:0;
+    if(a>=32 && a<=40)roof=(std::max)(roof,16-(a-36)*(a-36)/4);
+    if(a<=54 && b<=35)roof=(std::max)(roof,24-std::abs(b-20)/4);
+    if(a>=11 && a<=31 && b>=36 && b<=58)roof=(std::max)(roof,26);
+    return roof;
 }
-inline Material crownVoxel(int x,int y,int h) {
+}
+inline Material crownVoxel(int x,int y,int h,bool gate=false) {
     using M=Material;
     const int a=std::abs(x),b=std::abs(y),edge=(std::max)(a,b);
-    if(edge>CrownRadius || h<1 || h>CrownTop || (h<52 && edge>68))return M::Air;
-    if(h<=36)return spindle::plinth(a,b,h);
+    if(edge>CrownRadius || h<1 || h>CrownTop)return M::Air;
+    if(h<=36 && !gate && edge<=17)return spindle::crossing(a,b,h);
     const auto &c=spindle::course(h);
-    const float u=float(x)-c.x,v=float(y)-c.y;
-    if(std::abs(u)>c.r+36.f || std::abs(v)>c.r+36.f)return M::Air;
-    // Continue the great corner feet into the shoulders. The core spreads
-    // over the winding court on layered steps with light below the eaves.
-    if(h<=75) {
-        int q=h-36;
-        if(a>=38-q/2 && b>=40-q/2 && a<=60-q/3 && b<=60-q/3 && a+b<=116-q/2)
-            return a-b>6?M::Linen:a-b>0?M::Shell:M::Marble;
+    if(h<=36) {
+        const int roof=spindle::vault(a,b,gate);
+        if(h<=roof)return M::Air;
+        // An ivory soffit borders a recessed line of amber lamplight.
+        if(roof && h==roof+1 && edge<=46)
+            return edge%12==0 && (a+b)%4==0?M::Glow:M::Shell;
     }
+    // Bend the outer hem back before it reaches neighbouring streets.
+    // A cubic roll-off has zero slope at its inner edge, preserving the
+    // long diagonal roots while curling the return towards each portal.
+    const int turn=edge-58-(std::max)(0,h-37);
+    const float fold=turn>0 ? 1.f+.00027f*turn*turn*turn : 1.f;
+    const float u=x*fold-c.x,v=y*fold-c.y;
+    if(std::abs(u)>c.r+36.f || std::abs(v)>c.r+36.f)return M::Air;
     const float d2=u*u+v*v;
     if((c.r<7.f || d2>(c.r-7.f)*(c.r-7.f)) && h<=CrownTop-3) {
         if(auto m=c.rib.slice(u,v);m!=M::Air)return m;
         if(auto m=c.returning.slice(u,v);m!=M::Air)return m==M::Chalk?M::Shell:m;
         if(auto m=c.lip.slice(u,v);m!=M::Air)return m==M::Chalk?M::Marble:m;
-    }
-    if(h<65) {
-        const int step=h-36;
-        const float over=18.f+1.62f*step;
-        if(d2>over*over)return M::Air;
-        if(d2>=(over-4.f)*(over-4.f) && over<c.r)
-            return step%6<2?M::Linen:M::Dusk;
     }
     // Twelve twisted limestone folds in the shaft. Reflect into a single
     // 30 degree sector instead of evaluating trigonometry for each block.
@@ -331,10 +354,29 @@ inline Material crownVoxel(int x,int y,int h) {
         longAxis=.8660254f*longAxis+.5f*shortAxis;
         shortAxis=side;
     }
-    const float k=shortAxis/c.r;
     const float relief=longAxis+shortAxis*.44f;
-    if(relief>c.r)return M::Air;
-    if(h<=62 && h%9<2)return M::Marble;
+    float radius=c.r;
+    float ridge=0.f;
+    if(h<75) {
+        ridge=(std::max)(0.f,1.f-4.25f*shortAxis/(1.f+longAxis));
+        const float corner=std::clamp(((std::min)(a,b)-20.f)/34.f,0.f,1.f);
+        // Start with a nearly round bole. Let the twelve flutes fan
+        // outward where they meet the soil in the corners of the square.
+        const float fan=c.spread*corner*(.49f+.51f*ridge*ridge);
+        radius+=fan+.30f*c.spread;
+        if(relief>radius) {
+            const float root=c.root+fan;
+            if(float(x*x+y*y)*fold*fold>root*root)return M::Air;
+            radius=root;
+        }
+    } else if(relief>radius)return M::Air;
+    const float k=shortAxis/radius;
+    if(h<=36) {
+        const int minor=(std::min)(a,b);
+        if(minor==(gate?7:11) && edge%9==0 && h>=5 && h<=8)return M::Glow;
+        if(h<=3 && relief>=radius-4.f)return h==1?M::Silt:M::Mist;
+        if(relief>=radius-3.f && ridge>.72f)return M::Pearl;
+    }
     if(k<.047f)return M::Shell;
     if(k<.118f)return M::Marble;
     if(k<.17f)return M::Linen;
