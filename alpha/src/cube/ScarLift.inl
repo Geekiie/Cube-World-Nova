@@ -23,6 +23,7 @@ Block liftMaterial(scar_gear::Part part,int district,int x,int y,int h) {
 
 void raiseLift(World &w,Zone &z,ServerUpdates *out) {
     if(w.m_client || z.m_scarBasin<=0 || z.m_scarGate!=1 && z.m_scarGate!=2)return;
+    if(vaultDoor(z)){raiseSanctum(w,z,out);return;}
     const bool cold=z.m_scarLiftFrame<0;
     if(cold && z.m_scarGate==1){z.m_scarLiftFrame=0;return;}
     if(z.m_scarGate!=2 || z.m_scarLiftFrame==scar_gear::rise)return;

@@ -1,4 +1,5 @@
 #pragma once
+#include "cube/WollayScar.h"
 #include "cube/Chunk.h"
 #include "cube/WorldDimensions.h"
 #include "cube/Creature.h"
@@ -1101,6 +1102,8 @@ inline void start(GameController &g,plasma::D3D9Engine &engine,Command &a,std::i
                 ++run;
             }
             if(run)w<<kind<<run;
+            if(zone->m_scarBasin)
+                w<<"_basin"<<zone->m_scarBasin<<"_gate"<<zone->m_scarGate<<"_rise"<<zone->m_scarLiftFrame;
         }
         g.m_world.leaveZones();
         const auto &u=wollay::works::underStat();
@@ -1389,6 +1392,9 @@ inline void start(GameController &g,plasma::D3D9Engine &engine,Command &a,std::i
             const Creature &c=*close[n].second;
             w<<"_"<<(c.m_id&0xffff)<<"@"<<int(c.m_entityData.position[0])-int(me[0])<<","<<int(c.m_entityData.position[1])-int(me[1])
              <<(c.m_aggro.count(g.m_player->m_id)?"!":"")<<(c.m_opponentId==g.m_player->m_id?"*":"");
+            if(c.m_entityData.questZone[2]==wollay::ScarGuardian)
+                w<<"[keeper"<<c.m_entityData.questZone[0]<<" dz"<<float(c.m_entityData.position[2]-me[2])
+                 <<" hp"<<c.m_entityData.hp<<" home"<<c.m_entityData.spawnSlot[0]<<","<<c.m_entityData.spawnSlot[1]<<"]";
         }
         g.m_world.leaveRegions();
         a.argument=w.str();done();

@@ -197,11 +197,13 @@ void residents(World &w,Zone &z,const Plan &plan,int kind,int cx,int cy,int grad
     static constexpr int climate[]={Native,Native,Savanna,Native,Native,Swamp,DeadLands,Mushroom,Native,Swamp};
     for(int i=0;i<(kind==2?4:8);++i) {
         const auto &t=shops[i];
-        const int sx=(i&1)?1:-1,sy=(i&2)?1:-1;
-        auto *s=town.place(i,Citizen,town.localRace(i),t.job,wardKinName(town.key,i,true)+" "+t.title,
-                           sx*(i<4?25:54),sy*24);
+        const auto r=hamlet_build::parcel(plan,kind,i);
+        auto shop=town;
+        shop.grade+=r.rise;
+        auto *s=shop.place(i,Citizen,town.localRace(i),t.job,wardKinName(town.key,i,true)+" "+t.title,
+                           r.X(0,1),r.Y(0,1));
         if(!s)continue;
-        s->rotation=sy<0?0.f:180.f;
+        s->rotation=float((2-r.turn)*90);
         if(t.stock!=settlement::NoShop)
             stockShop(w,*s,t.stock,tier,climate[plan.style],z.m_fields[128*256+128].temperature<.3f,s->level,dice(town.key,i,71));
     }
@@ -209,9 +211,13 @@ void residents(World &w,Zone &z,const Plan &plan,int kind,int cx,int cy,int grad
         const int sign=i?1:-1;
         town.place(8+i,Citizen,town.localRace(8+i),i?ClassTailor:ClassCarpenter,wardKinName(town.key,8+i),
                    14*sign,9*sign,15*sign,0);
-        if(kind!=2)
-            town.place(10+i,Citizen,town.localRace(10+i),i?ClassSmith:ClassTailor,wardKinName(town.key,10+i),
-                       25*sign,-54*sign,-9*sign,0);
+        if(kind!=2) {
+            const auto r=hamlet_build::parcel(plan,kind,10-i);
+            auto hearth=town;
+            hearth.grade+=r.rise;
+            hearth.place(10+i,Citizen,town.localRace(10+i),i?ClassSmith:ClassTailor,wardKinName(town.key,10+i),
+                         r.x,r.y,r.X(0,9)-r.x,r.Y(0,9)-r.y);
+        }
         if(kind==0)
             town.place(12+i,Citizen,town.localRace(12+i),ClassCarpenter,wardKinName(town.key,12+i),
                        41*sign,-9*sign,17*sign,0);

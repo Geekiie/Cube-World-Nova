@@ -72,6 +72,7 @@
 #include "cube/VigilRoster.h"
 #include "DepthRun.h"
 #include "cube/WollayScar.h"
+#include "RealmPlan.h"
 #include "cube/Abyss.h" // 2.2.39 the Abyss
 #include "cube/EndlessTower.h" // 2.2.40 the Endless Tower
 #include "cube/WollayHeights.h"
@@ -980,6 +981,26 @@ void World::resolveCollisions(Creature *creature)
         }
         if (!solid)
             break;
+        // A keeper knocked into the gate or a pier must not climb through
+        // the ceiling. Try the same horizontal spot on its home floor, then
+        // its surveyed stand, checking the entire body against live voxels.
+        auto &actor=creature->m_entityData;
+        if(actor.questZone[2]==wollay::ScarGuardian && actor.questZone[0]>0) {
+            const auto *home=zone(actor.spawnSlot[0],actor.spawnSlot[1]);
+            if(home && home->m_scarLandscape && !home->m_scarInstance &&
+               home->m_scarBasin==actor.questZone[0] && home->m_scarBasin<=wollay::realms::Count) {
+                for(int trial=0;trial!=2;++trial) {
+                    auto stand=trial?actor.origin:position;
+                    stand[2]=actor.origin[2]+Fixed(size[2]*.5f+.1f);
+                    if(!getBlock(int(stand[0]),int(stand[1]),toBlock(actor.origin[2])-1,nullptr).isSolid() ||
+                       isBlocked(stand,size,true))continue;
+                    actor.position=stand;actor.velocity[2]=0;actor.retreat[2]=0;
+                    creature->m_stepOffset=0;
+                    break;
+                }
+                break;
+            }
+        }
         // Stacked mine floors have a solid ceiling. A tall sentinel embedded in
         // its flank must return to open rock below that ceiling rather than rise through it.
         if(m_livingGeography && town_depths::confinedGuardian(creature->m_entityData.questZone)) {
@@ -1350,7 +1371,7 @@ void World::update(int milliseconds, ServerUpdates *outgoing, ServerUpdates *inc
         }
         Creature *&creature = it->second;
         if (m_livingGeography && creature->m_entityData.hostilityType==HostilityPlayer &&
-            creature->m_entityData.level<80) {
+            creature->m_entityData.level<crownentry::Rank) {
             auto &e=creature->m_entityData;
             const int x=surveyCoordinate(int(e.position[0]));
             const int y=surveyCoordinate(int(e.position[1]));

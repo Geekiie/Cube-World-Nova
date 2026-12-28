@@ -13,7 +13,7 @@ struct Works {
     const unsigned site;
     const bool reflected;
     unsigned color[Count]={};
-    enum {R=57,Width=R*2+1,High=55};
+    enum {R=57,Width=R*2+1,High=64};
     // Stage just one byte per course, then write each touched column from
     // its top down. Each Field grows at most once, even on a tall lookout.
     std::vector<unsigned char> solid;
@@ -156,8 +156,55 @@ struct Works {
         box(x-half-2,y-2,height+2,x+half+2,y+2,height+2,Shade);
     }
     void gate() {
-        // Twin bell houses, through arches on the long approach. The drop
-        // to the boss is visible between them, even from under the bells.
+        // Eight splayed piers carry the winding tower. The bells and the
+        // vaults turn with the road. The four outer feet and all upper
+        // masonry stay in world axes, shared with the Crown above h64.
+        for(int y=-48;y<=48;++y)for(int x=-48;x<=48;++x) {
+            const int a=mag(x),b=mag(y),across=(std::min)(a,b);
+            const float r=std::sqrt(float(x*x+y*y));
+            if(r>48.f)continue;
+            const float angle=std::atan2(float(y),float(x));
+            const float rib=std::abs(std::cos(4.f*angle));
+            const int spring=12+int(18.f*rib*rib);
+            for(int h=1;h<=High;++h) {
+                const int roll=(h+int(angle*7.f)+80)%18;
+                const float reach=33.f+3.4f*(1.f-rib)+
+                    (h<38?(38-h)*.23f:0.f)+(h<6?2.f:0.f);
+                // The stone courses cantilever inward from the arch ring.
+                // At h36 the shallow vault closes across the crossing,
+                // directly under the first solid course of the shaft.
+                if(h>=30 && h<=36 && r<=34.f) {
+                    constexpr int soffit[]={30,27,23,18,13,7,0};
+                    const int lip=soffit[h-30];
+                    if(r>=lip) {
+                        put(x,y,h,r<lip+1.5f?(h==36?Light:Edge):h==31 || h==35?Brass:Shade);
+                        continue;
+                    }
+                }
+                if(h<spring && (across<7 || rib>.67f))continue;
+                if(h<32 && across<8 && h<30-across*across/6)continue;
+                if(h<32 && r<19.f)continue;
+                if(h>=53 && r>35.f)continue;
+                if(h<53 && r>reach+(h==34 || h==38?1.6f:0.f))continue;
+                if(h<50 && r<reach-(h<30?12.f:6.f))continue;
+                if(h>=54 && r<25.f)continue;
+                const bool band=h<=4 || h==34 || h==38 || h==51;
+                Paint c=band?Shade:h==5 || h==35 || h==52?Brass:
+                    h==spring || rib<.14f || (h>34 && roll<4)?Edge:Stone;
+                if(h>37 && h<50 && rib<.07f)c=h==38 || h==49?Brass:Light;
+                put(x,y,h,c);
+            }
+        }
+        for(int i=0;i<4;++i) {
+            const int side=i<2?-1:1;
+            const int lane=(i&1)?-1:1;
+            for(int h=1;h<30;++h) {
+                int width=h<4?5:h<22?3:4;
+                box(side*22-width,lane*22-width,h,side*22+width,lane*22+width,h,
+                    h==4 || h==22?Brass:h<4 || h>22?Shade:Stone);
+            }
+            light(side*22,lane*16,0);
+        }
         for(int sign:{-1,1}) {
             const int y=sign*34;
             for(int hand:{-1,1}) {

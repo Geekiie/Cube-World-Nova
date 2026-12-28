@@ -8,6 +8,7 @@
 #include "cube/ScarThreshold.h"
 #include "cube/WollayScar.h"
 #include "RealmLand.h"
+#include "TowerArchitecture.h"
 #include "cube/DepthEncounter.h"
 #include "cube/DeepFloors.h"
 #include "cube/CustomizationBench.h"
@@ -191,6 +192,7 @@ void fitVoice(World &w,Zone &z,const caverns::ScarBasin &area,int centerX,int ce
     }
 }
 
+#include "RealmVault.inl"
 #include "ScarLift.inl"
 // The groves, forests, ruins and tombs of an open (polish-revision) Scar floor.
 Block scarPart(caverns::landscape::Part part,const Color *colors,int biome,unsigned hue) {
@@ -368,12 +370,20 @@ void basin(World &w,Zone &z,const CrownPlan &crown,int slot) {
     if(vault.layer>=5) abyss_vaults::stairs(z,area,bed,colors,area.rock.seed);
     if(vault.layer>=6) abyss_vaults::drift(z,area,bed,colors,area.rock.seed);
     fitVoice(w,z,area,centerX,centerY);
-    auto floorAt=[&](int x,int y) { return bed+caverns::scarColumn(area,x,y).ground; };
+    auto floorAt=[&](int x,int y) {
+        if(vaultDoor(z) && x>=61 && x<=80 && std::abs(y)<=15)x=84,y=0;
+        return bed+caverns::scarColumn(area,x,y).ground;
+    };
     auto device=[&](int x,int y,S kind,int model) {
         station(z,{centerX+x,centerY+y},floorAt(x,y),kind,model);
     };
     device(-76,42,S::Exit,StaticObjectLever); device(-65,35,S::Back,StaticObjectStatue);
-    device(84,0,S::Deeper,StaticObjectLever); device(-54,51,S::Inscription,StaticObjectStoneTable);
+    if(vaultDoor(z)) {
+        carveSanctum(z,area,colors);
+        station(z,{centerX+realms::PortalX,centerY},floorAt(84,0),S(realms::Crossing),StaticObjectLever);
+        z.m_objects.back().size={.01f,.01f,.01f};
+    } else device(84,0,S::Deeper,StaticObjectLever);
+    device(-54,51,S::Inscription,StaticObjectStoneTable);
     device(54,48,S::Hidden,StaticObjectOpenCrate);
     const int ruinX=17+area.rock.offset,ruinY=-13+area.rock.bend;
     const WardPoint sites[]={{-76,44},{-55,48},{76,3},{ruinX-13,ruinY},{ruinX+13,ruinY+2},
@@ -415,11 +425,17 @@ void basin(World &w,Zone &z,const CrownPlan &crown,int slot) {
         z.m_scarWicks[z.m_scarWickCount++]={x,y,ledge+1};
     }
     // The Scar opens below the Crown, whose own country already rolls about
-    // level 97. Floor 1 starts at that country's level (never below the
-    // level-80 wicket) and every floor adds one, so the descent is never
+    // level 22. Floor 1 starts at that country's level (never below the
+    // level-22 wicket) and every floor adds one, so the descent is never
     // softer than the road that led to it.
-    const int scarBase=(std::max)(80,encounterLevel(w.m_generationSeed,crown.cx,crown.cy,0,false,true)-1);
+    const int scarBase=(std::max)(21,encounterLevel(w.m_generationSeed,crown.cx,crown.cy,0,false,true)-1);
     auto enemy=[&](int x,int y,int race,const char *name,bool boss) {
+        // A golem's full shoulder must clear the lintel, even when its
+        // old stand was directly under the arch or beside a lamp pier.
+        if(boss && vaultDoor(z)) {
+            x=std::clamp(x,67,74);
+            y=std::clamp(y,-3,3);
+        }
         auto *spawn=new Spawn;
         spawn->position=at({centerX+x,centerY+y},floorAt(x,y)+1);
         spawn->hostilityType=HostilityEnemy; spawn->race=race;
@@ -442,6 +458,7 @@ void basin(World &w,Zone &z,const CrownPlan &crown,int slot) {
         unsigned roll=caverns::hash(z.m_scarInstance?fault.habitat:area.rock.seed,i,probe);
         int x=int(roll%146)-66,y=int((roll>>10)%129)-64;
         auto c=caverns::scarColumn(area,x,y);
+        if(vaultDoor(z) && x>=58 && std::abs(y)<=18)continue;
         if(!c.open || c.ground<c.water || caverns::station(x/2,y/2) || x*x+(y-42)*(y-42)<145) continue;
         const auto &field=z.m_fields[(128+y)*256+128+x];
         int h=bed+c.ground+1-field.m_baseZ;
@@ -908,6 +925,18 @@ void soundScarWork(World &w,Zone &z,int elapsed,ServerUpdates &out) {
 
 void lightScar(const Zone &z,Field &field,int wx,int wy) {
     int x=wx%256-128,y=wy%256-128;
+    // A rebuild of the door mesh must not re-light the dark passage
+    // from the lamps that used to flank the old lift.
+    if(vaultDoor(z) && x>realms::Portcullis && x<=realms::PortalX+3 && std::abs(y)<=6) {
+        const int base=z.m_scarBed+caverns::scarColumn(caverns::scar(z.m_scarKey,z.m_scarBasin,true),scar_gear::stationX,0).ground;
+        const int step=x-realms::Portcullis-23;
+        for(int h=1;h<=13;++h) {
+            const int i=base+h-field.m_baseZ;
+            if(i>=0 && i<field.m_size && field.m_blocks[i].blockType()==BlockAir)
+                field.m_blocks[i].color[0]=static_cast<unsigned char>(step<0?2:12+step*19);
+        }
+        return;
+    }
     if(z.m_scarBasin<0) {
         const auto p=ash::plan(z.m_scarKey,-z.m_scarBasin);
         const auto c=ash::column(p,x,y);
@@ -988,7 +1017,7 @@ bool royalOrder(World &w,Zone &zone,Creature &player,const Interaction &use,Serv
     R report=R::Quiet;
     int silver=0;
     if (atDesk) {
-        if (player.m_entityData.level<80 || slot!=0) return true;
+        if (player.m_entityData.level<22 || slot!=0) return true;
         if (job.state==3 && job.day==w.m_day) report=R::OrderTomorrow;
         else if (job.state==2) {
             silver=2+desk+std::min(15,job.floor/3);
@@ -1096,8 +1125,16 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
     // its request before retrying, so a second key press cannot overtake it.
     for(const auto &queued:scarWaits())if(queued.world==&w && queued.player==player.m_id)return;
     auto &object=zone.m_objects[use.position[2]];
-    if (!scarTagged(object.unused38) ||
-        !w.canTouch(player.sightPosition(),object,5.f)) return;
+    if(!scarTagged(object.unused38))return;
+    const bool through=object.unused38==(ScarMark|realms::Crossing);
+    if(through) {
+        // The whole end of the passage is a threshold, including the
+        // shoulders. No reticle, proximity to a lever or line of sight.
+        const auto step=player.m_entityData.position-object.position;
+        if(!vaultDoor(zone) || zone.m_scarGate!=2 || zone.m_scarLiftFrame<realms::PortHeight ||
+           std::abs(float(step[0]))>4.5f || std::abs(float(step[1]))>5.5f ||
+           float(step[2])<-.5f || float(step[2])>9.5f)return;
+    } else if(!w.canTouch(player.sightPosition(),object,5.f))return;
     auto key=traveler::key("nova/living-world/scar/",use.homeOwner);
     ScarLedger old;
     if (!traveler::load(w.m_database,key,old)) return;
@@ -1111,11 +1148,11 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
     // without opening a route or touching the newer ledger.
     const bool recover=country && (old.active!=country || !mapped);
     if(zone.m_scarInstance && old.active!=zone.m_scarInstance)return;
-    S stationRole=static_cast<S>(object.unused38&255);
+    S stationRole=through?S::Deeper:static_cast<S>(object.unused38&255);
     if(w.m_livingGeography && slot==-ash::Rooms && old.active==slot && nameInRegister(w,zone,player,use,out,stationRole,old))return;
     if(w.m_livingGeography && slot==bellcasting::Sector && old.active==slot && workCasting(w,zone,player,use,out,stationRole))return;
     if(w.m_livingGeography && slot==pitchcourt::Sector && drawStop(w,zone,player,use,out,stationRole))return;
-    if(w.m_livingGeography && stationRole==S::Mouth && player.m_entityData.level<80) {
+    if(w.m_livingGeography && stationRole==S::Mouth && player.m_entityData.level<22) {
         ServerUpdates::ScarPassage plate{};
         plate.player=player.m_id;plate.worldSeed=w.getSeed();plate.reply=int(R::RankPlate);
         plate.position=player.m_entityData.position;
@@ -1135,7 +1172,18 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
     const bool ferry=country && role==realms::Ferry;
     const bool guide=country && role==realms::Guide;
     const bool home=country && role==realms::Home;
-    if(country && !(enter || ferry || guide || home || stationRole==S::Back))return;
+    const bool stone=country && role==realms::Stone;
+    if(country && !(enter || ferry || guide || home || stone || stationRole==S::Back))return;
+    if(stone && !recover && use.homeRevision!=realms::WayfinderTravel) {
+        ServerUpdates::ScarPassage sheet{};
+        sheet.reply=realms::WayfinderPage;
+        sheet.player=player.m_id;sheet.worldSeed=w.getSeed();sheet.position=object.position;
+        sheet.layer=slot;sheet.depth=(std::min)(old.deepest,int64_t(realms::Count));
+        sheet.anchor=(int64_t(zone.m_position[0])<<32)|unsigned(zone.m_position[1]);
+        sheet.move=use.position[2];
+        out.scarPassages.push_back(sheet);
+        return;
+    }
     // The former return statue takes you back outside the keep. Each
     // market has its own up-stair and surface chain. The cross-country
     // shortcut only becomes available to someone who entered that keep.
@@ -1154,6 +1202,14 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
         }
     }
     auto action=useScarStation(next,home?S::Exit:stationRole,slot,stationRole!=S::Deeper || defeated(w,zone),w.m_livingGeography,zone.m_scarInstance);
+    if(stone && !recover) {
+        // The submitted page/selection is never an authority for progress.
+        // Reach is contiguous, so old characters retain all prior stops.
+        if(use.pickupKey>unsigned(realms::Count) || use.pickupKey>old.deepest ||
+           use.pickupKey==unsigned(slot))return;
+        next=old;next.active=use.pickupKey;
+        action={next.active?R::Anchor:R::Surface,true,false};
+    }
     if(enter || backToGate || ferry || guide) {
         next=old;
         action={R::Anchor,!guide || open==1,false};
@@ -1163,6 +1219,8 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
         action={R::Surface,true,false};
     }
     if (action.reply==R::Quiet) return;
+    if(through && action.move && next.active<=realms::Count && next.anchor<next.active)
+        next.anchor=next.active;
     // 2.2.39: below the Hush the lift no longer makes every fifth landing fast. Only a sealed shrine does.
     if (abyss::world(w) && stationRole==S::Deeper && next.anchor>old.anchor && next.anchor>abyss::Start)
         next.anchor=old.anchor;
@@ -1232,6 +1290,7 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
        (stationRole==S::Record || (stationRole==S::Mouth && next.active==1 && action.reply==R::Descent)))
         event.layer=scar_mouth::StreetTally+(event.layer&3);
     if(abyss::world(w) && action.reply==R::Descent && next.active>=abyss::Start)event.layer|=abyss::Marked;
+    if(stone && action.move && !next.active)event.layer=realms::Landed+16;
     if(!recover && (outdoor || guide || enter)) {
         const realms::Plan destination(w.m_generationSeed,int(next.active));
         const int compass=destination.dx>0?0:destination.dx<0?1:destination.dy>0?2:3;
@@ -1240,16 +1299,18 @@ void operateScar(World &w,Zone &zone,Creature &player,const Interaction &use,Ser
     out.scarPassages.push_back(event);
 }
 
-std::wstring scarLabel(int tag) {return scarLabel(tag,80);}
+std::wstring scarLabel(int tag) {return scarLabel(tag,22);}
 std::wstring scarLabel(int tag,int rank)
 {
     switch(tag&255) {
+    case realms::Stone:return L"Teleport";
+    case realms::Crossing:return L"";
     case realms::Gate:return L"Enter the keep";
     case realms::Ferry:return L"Return to market";
     case realms::Home:return L"Return to the capital";
     case realms::Guide:return L"Read the road chart";
     }
-    if(S(tag&255)==S::Mouth && rank<80)return L"Read the windlass admission plate";
+    if(S(tag&255)==S::Mouth && rank<22)return L"Read the windlass admission plate";
     switch (S(tag&255)) {
     case S::SurveyOrder: return L"Read the survey commission";
     case S::FreightOrder: return L"Read the salvage manifest";
@@ -1335,7 +1396,7 @@ std::wstring scarMessage(R reply,int64_t depth,int64_t deepest,int64_t anchor,un
     case R::Leaf: return L"The leaf was worn smooth first. The bronze bell fits the second socket.";
     case R::Bell: return L"Bronze answers the leaf. A bolt slides beneath the inn.";
     case R::Wrong: case R::Locked: return L"The lintel shows a leaf beneath a bell. Its two sockets have been handled in that order.";
-    case R::RankPlate:return L"The brass plate reads: Only travelers of the eightieth rank or higher may take the winding lift.";
+    case R::RankPlate:return L"The brass plate reads: Only travelers of the twenty-second rank or higher may take the winding lift.";
     case R::Guardian: return L"The winding gear is held by the guardian's counterweight.";
     case R::Secret: return L"A surveyor once hid here. The back of the case bears the old crew's mark.";
     case R::OrderTaken: case R::OrderOpen: {

@@ -4350,6 +4350,15 @@ bool inScarChamber(const Zone *z,const Point &position)
     const int x=int(position[0])-z->m_position[0]*256-128;
     const int y=int(position[1])-z->m_position[1]*256-128;
     const int height=int(position[2])-z->m_scarBed;
+    // The high court and its passage are carved after the old relief.
+    // Keep their map, light and interior checks below the surface all
+    // the way to the crossing, even past the old east wall.
+    if(z->m_scarLandscape && !z->m_scarInstance && z->m_scarBasin>=1 &&
+       z->m_scarBasin<=wollay::realms::Count && x>=61 && x<=wollay::realms::PortalX+3 &&
+       std::abs(y)<=(x>wollay::realms::Portcullis?6:20)) {
+        const int base=caverns::scarColumn(caverns::scar(z->m_scarKey,z->m_scarBasin,true),84,0).ground;
+        return height>=base-2 && height<=base+(x>wollay::realms::Portcullis?15:27);
+    }
     if (std::abs(x)>105 || std::abs(y)>89 || height < -12 || height > 55) return false;
     if (z->m_scarBasin<0) {
         const auto column=ash::column(ash::plan(z->m_scarKey,-z->m_scarBasin),x,y);

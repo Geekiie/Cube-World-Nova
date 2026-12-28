@@ -53,6 +53,22 @@ static int ridge(const Region &r,int zx,int zy,int dx,int dy) {
 }
 static void groundSample(GameController &g,const Region *region,int zx,int zy,int dx,int dy,int &height,Color &color) {
     const int x=zx*256+dx,y=zy*256+dy;
+    if(const int floor=wollay::realms::atZone(g.m_world,zx,zy)) {
+        namespace land=wollay::realms::country;
+        const wollay::realms::Plan p(g.m_world.m_generationSeed,floor);
+        const auto q=land::ground(p,x-p.origin.x*256-128,y-p.origin.y*256-128);
+        height=1+(q.causeway?land::Grade:(std::max)(q.top,q.water));
+        // Keep the low-detail sky line in the same basin, including the
+        // terraces of high lakes, until the actual coloured voxels arrive.
+        constexpr unsigned turf[]={0x81b851,0xc3ad59,0x688f56,0x8eb65a,0x71a069,0xc69c4a,0x91bf67,0xd8e2e5,
+                                   0x83794d,0x82a956,0x7c9980,0x768959,0x8f996b,0xa18d58,0x536f55,0x66a754};
+        static_assert(sizeof(turf)/sizeof(*turf)==land::Ancient+1);
+        const auto cover=land::profile(floor).cover;
+        const unsigned rgb=q.causeway?0x96714a:q.top<q.water?(cover==land::Palm?0x36a6b9:0x467ea5):
+            q.road?0xbca27c:q.top<=q.water+2 && cover!=land::Snow?0xbfa782:turf[cover];
+        color=Color((rgb>>16)&255,(rgb>>8)&255,rgb&255);
+        return;
+    }
     const bool border=x%BlocksPerRegion==0 || y%BlocksPerRegion==0;
     const bool sampled=region && !region->m_countryRidges.empty() && !border && dx%128==0 && dy%128==0;
     const int z=sampled?ridge(*region,zx,zy,dx,dy):int(g.m_world.terrainHeight(x,y,nullptr));
@@ -176,6 +192,31 @@ static bool makeCover(IDirect3DDevice9 *device,const Surface &surface,Mesh &dest
     if(!upload(device,mesh,vertices))return false;
     dest=std::move(mesh);return true;
 }
+// Sparse 8x8 cover cannot represent a spiralling overhang. Retain the
+// platform and the city, but leave the upper ribs to HighTowers.inl.
+// This copy is used only while building the four cached courtyard tiles.
+static bool skylineCover(GameController &g,const Surface &src,Mesh &dest,int zx,int zy) {
+    int x=zx*256-wollay::WorldMidpoint,y=zy*256-wollay::WorldMidpoint,level;
+    if(const int floor=wollay::realms::atZone(g.m_world,zx,zy)) {
+        const auto gate=wollay::realms::Plan(g.m_world.m_generationSeed,floor).site(4,2);
+        if(gate.x!=zx || gate.y!=zy)return makeCover(g.m_device,src,dest);
+        x=y=-128;
+        level=wollay::realms::country::Grade+55;
+    } else {
+        if(!g.m_world.m_livingGeography || !g.m_world.m_hasMarketWard ||
+           (x!=0 && x!=-256) || (y!=0 && y!=-256))return makeCover(g.m_device,src,dest);
+        const auto p=wollay::crownPlan(g.m_world.m_generationSeed,true);
+        level=wollay::crownGrade(p,p.cx,p.cy)+55;
+    }
+    auto clipped=src;
+    for(int j=0;j<samples;++j)for(int i=0;i<samples;++i) {
+        auto &column=clipped.columns[i+j*samples];
+        if(column.top<=level || std::abs(x+i*pitch+pitch/2)>architecture::CrownRadius+pitch ||
+           std::abs(y+j*pitch+pitch/2)>architecture::CrownRadius+pitch)continue;
+        column.top=level;column.foot=level-12;
+    }
+    return makeCover(g.m_device,clipped,dest);
+}
 static void drawMesh(GameController &g,const Mesh &m,int x,int y,
                      const plasma::Matrix<float> &view,unsigned long long missing) {
     if(!m.buffer || !missing)return;
@@ -199,7 +240,19 @@ static void drawMesh(GameController &g,const Mesh &m,int x,int y,
     }
 }
 
+// Vector's default constructor does not write its components. In
+// particular every light radius must be zero, including the trailing ones
+// that setPointLights scans when packing a sparse lamp list.
+static void clearLocalLights(GameController &g) {
+    plasma::Vector<4,float> positions[PointLightSourceCount];
+    plasma::Vector<3,float> colors[PointLightSourceCount];
+    for(auto &p:positions)p={0.f,0.f,0.f,0.f};
+    for(auto &c:colors)c={0.f,0.f,0.f};
+    g.m_shader->setPointLights(positions,colors);
+}
+
 static bool drawTower(GameController &g,int zx,int zy,const plasma::Matrix<float> &view) {
+    if(wollay::realms::atZone(g.m_world,zx,zy))return false;
     auto *site=g.m_world.getRecord(zx/8,zy/8);
     if(!site || site->kind!=Region::Record::SceneryCity)return false;
     const int x=int(site->center[0]),y=int(site->center[1]);
@@ -262,6 +315,7 @@ static void draw(GameController &g,const plasma::Matrix<float> &view,
     if(now>=scene.nextSweep) {
         scene.nextSweep=now+850;
         for(auto it=scene.tiles.begin();it!=scene.tiles.end();) {
+            if(it->first.first==-1 && now-it->second.appeared<20000){++it;continue;}
             if(std::abs(it->first.first-zx)>rings+1 || std::abs(it->first.second-zy)>rings+1)it=scene.tiles.erase(it);
             else ++it;
         }
@@ -296,9 +350,7 @@ static void draw(GameController &g,const plasma::Matrix<float> &view,
         }
     }
     std::sort(places.begin(),places.end(),[](const Place &a,const Place &b){return a.squared<b.squared;});
-    plasma::Vector<4,float> positions[16]{};
-    plasma::Vector<3,float> colors[16]{};
-    g.m_shader->setPointLights(positions,colors);
+    clearLocalLights(g);
     g.m_shader->setMoonBounce(moon);
     g.m_shader->setAlpha(1.f);g.m_shader->setFogScale(worldSight);g.m_shader->setMaterialColor(tint);
     g.m_device->SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE);
@@ -336,7 +388,7 @@ static void draw(GameController &g,const plasma::Matrix<float> &view,
            surfaceJobs<1 && std::chrono::steady_clock::now()<deadline) {
             ++surfaceJobs;
             const bool first=!tile.cover.buffer;
-            if(makeCover(g.m_device,*tile.surface,tile.cover)) {
+            if(skylineCover(g,*tile.surface,tile.cover,p.x,p.y)) {
                 tile.drawnSurface=tile.surface;tile.revision=tile.surface->revision;
                 if(first && tile.ground.buffer)tile.appeared=now;
             }

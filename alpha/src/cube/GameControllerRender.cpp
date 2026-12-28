@@ -98,6 +98,7 @@
 #include <filesystem>
 #include <map>
 #include <chrono>
+#include <future>
 #include <unordered_map>   // 2.2.16: NovaFx.inl, the indoor lamp cache
 #include "cube/NovaFxIds.h" // 2.2.16: here, outside namespace cube (NovaFx.inl extends cube::fx)
 #include "cube/StandingGlow.h" // patch 712: a woken dungeon part's steady light
@@ -132,6 +133,9 @@
 #include "cube/TownMineCountry.h"
 #include "cube/WollayLandGeneration.h"
 #include "TowerArchitecture.h"
+#include "RealmPlan.h"
+#include "RealmLand.h"
+#include <optional>
 #include "cube/CavernRelief.h"   // 2.2.15: the stair veil (caverns::grand_stair)
 #include "cube/FloorSkyLine.h"
 #include "cube/UnderlandLight.h"
@@ -549,6 +553,7 @@ struct StarVertex {
     plasma::Vector<3, float> position;
     D3DCOLOR color;
 };
+#include "HighTowers.inl"
 struct SunVertex {
     plasma::Vector<3, float> position;
     D3DCOLOR color;
@@ -1288,7 +1293,8 @@ void GameController::render()
     const int weatherX=int(m_cameraPosition[0]),weatherY=int(m_cameraPosition[1]);
     const bool openCountry=m_world.m_livingGeography && !underwater && !m_mapOpen &&
         !m_drawPlayerOnly && !(m_player && wollay::campDream(m_world,*m_player));
-    const float ashAir=openCountry?wollay::ashHorizon(m_world.m_generationSeed,weatherX,weatherY,
+    const int realmFloor=walkingView && openCountry?wollay::realms::atZone(m_world,weatherX/256,weatherY/256):0;
+    const float ashAir=openCountry && !realmFloor?wollay::ashHorizon(m_world.m_generationSeed,weatherX,weatherY,
         m_world.m_compactSettlements,true):0.f;
     auto lightWash=[&](plasma::Vector<4,float> &original,float strength,
                        plasma::Vector<3,float> noon,plasma::Vector<3,float> midnight) {
@@ -1732,6 +1738,9 @@ void GameController::render()
     // ceilings so the faces stay apart. It follows the room (cover, x(.4 + .6 x dim)), easing in over about
     // 0.7 s and out over 0.5 s. Surfaces the sky already lights brighter (by the windows, the street through
     // the door) are unchanged.
+    if(realmFloor && !cavernAir && !floorSky.active)
+        high_towers::grade(realmFloor,daylight,cloudBank,drizzle,solar.hour,
+                           skyColor0,skyColor1,skyColor2,frontLight,backLight,fogColor,terrainAmbient,tint);
     float roomFill[4]={0.f,0.f,0.f,0.f};
     {
         static float indoorEye=0.f,roomEye=0.f;
@@ -1878,8 +1887,11 @@ void GameController::render()
     const float openSight=floorSky.active?floor_sky::sight(floorSky,caveSight):cavern_air::drawDistance(cavernAir?caveSight:countryAir?meshedSight:m_visibleTerrainSight,m_mapOpen?1.f:haze*depthHaze*rainCurtain,fogTheme,basinAir,openCavern);
     // 2.2.14: under the ground (buried) the view closes in to a cave's reach, so what meshes below
     // comes up out of the dark rather than out of a far fog.
+    const float realmSight=realmFloor && !cavernAir && !floorSky.active?
+        meshedSight*(.94f-.19f*drizzle-.11f*cloudBank):0.f;
     float worldSight=buried>0.f && !cavernAir && !floorSky.active?
         openSight+((std::min)(openSight,180.f)-openSight)*buried:openSight;
+    worldSight=(std::max)(worldSight,realmSight*(1.f-buried));
     // 2.2.17 (white flashes "when stuff is generating"): 2.2.16 slowed the fog's closing in the open
     // country only. Under a roof, a gate or an arch, in a town's streets between houses, in a cave or
     // on a town floor the fog still closed in one frame to the nearest chunk not meshed yet (a town's
@@ -3411,6 +3423,8 @@ void GameController::render()
 
     NOVA_SPAN_END(LightAssign);
     // Cloud banks gather over both dry and humid regions under the approaching front.
+    const auto skyline=walkingView && !skyHidden && !underwater && !floorSky.active && !m_drawPlayerOnly?
+        high_towers::locate(*this,realmFloor):high_towers::Landmark{};
     NOVA_SPAN(Clouds);
     plasma::Vector<4, float> darkness = .5f*(skyColor0+skyColor1);
     darkness[3]=daylight;
@@ -3427,7 +3441,7 @@ void GameController::render()
         (unsigned char)(100.f+24.f*cloudBank),(unsigned char)(200.f-68.f*cloudBank));
     m_shader->setLight(frontLight,backLight,lightDirection,fogColor);
     if(cloud && !m_drawPlayerOnly && !underwater && !skyHidden &&
-       (cloudBank>.02f || ashAir>.2f || (m_world.blendedHumidity(weatherX,weatherY)>.01f &&
+       (realmFloor || cloudBank>.02f || ashAir>.2f || (m_world.blendedHumidity(weatherX,weatherY)>.01f &&
         m_world.blendedFirelands(weatherX,weatherY)<.01f))) {
         const plasma::Vector<3, Fixed> &camera = m_cameraPosition;
         // 2.2.8: one cloud per 200-block cell, kept inside its cell. The 2.2.6
@@ -3444,11 +3458,9 @@ void GameController::render()
         // A cloud may drift over the spire from a neighbouring cell. Raise
         // the bank over the central wards, following the actual city datum.
         // The blend is in world space so panning does not move the clouds.
-        const auto capital=wollay::crownPlan(m_world.m_generationSeed,m_world.m_livingGeography);
-        const bool citySky=m_world.m_livingGeography && ashSky<0 &&
-            std::abs(int(camera[0])-capital.cx)<2400 && std::abs(int(camera[1])-capital.cy)<2400;
-        const float clearBase=citySky?float(wollay::crownGrade(capital,capital.cx,capital.cy)+
-                                                  architecture::CrownTop+148):0.f;
+        const float clearBase=skyline?float(skyline.base+architecture::CrownTop+148):0.f;
+        std::optional<wollay::realms::Plan> cloudPlan;
+        if(realmFloor)cloudPlan.emplace(m_world.m_generationSeed,realmFloor);
         const float drift=float(m_world.m_time)*(6.2831853f/86400000.f);
         const plasma::Vector<3,float> driftOffset(42.f*std::sin(drift),18.f*std::cos(drift),0.f);
         for (int i = -6; i <= 6; i++) {
@@ -3457,24 +3469,31 @@ void GameController::render()
                 int cellY = (int)camera[1] / 200 + j;
                 float chance = (noise((double)cellX, (double)cellY) + 1.0f) * 0.5f;
                 plasma::Vector<3, Fixed> position(Fixed(cellX*200),Fixed((cellX%2+cellY*2)*100),Fixed(0));
-                float wet=m_world.blendedHumidity(int(position[0]),int(position[1]));
+                float wet;
+                if(cloudPlan) {
+                    const auto q=wollay::realms::country::ground(*cloudPlan,int(position[0])-cloudPlan->origin.x*256-128,
+                        int(position[1])-cloudPlan->origin.y*256-128);
+                    wet=.43f+.19f*q.wet;
+                    position[2]=Fixed((std::max)(q.top,q.water)+std::clamp(12+int(12.f*q.wet),0,24));
+                } else wet=m_world.blendedHumidity(int(position[0]),int(position[1]));
                 float density=(std::max)(ashAir*.29f,(std::max)((std::min)(1.f,1.12f*cloudBank),wet>.3f?wet*.8f:0.f));
                 if(chance>=density)continue;
                 // 2.2.9: a cloud that the gathering or clearing front adds or takes away thins in
                 // and out over the last .05 of density instead of popping (alpha below).
                 const float appear=(std::min)(1.f,(density-chance)/.05f);
-                float lift = m_world.vegetationDensity((int)position[0], (int)position[1], 0);
-                position[2] = Fixed(m_world.terrainHeight((int)position[0], (int)position[1], 0) + lift * 100.0f);
-                if (position[2] < 0)
-                    position[2] = Fixed(0);
+                if(!cloudPlan) {
+                    const float lift = m_world.vegetationDensity((int)position[0], (int)position[1], 0);
+                    position[2] = Fixed(m_world.terrainHeight((int)position[0], (int)position[1], 0) + lift * 100.0f);
+                    if (position[2] < 0)position[2] = Fixed(0);
+                }
                 // The first coordinate uses the cell's x twice; the second uses its y.
                 position[2] += Fixed(noise((double)(cellX * 16 + cellX), (double)(cellY * 19)) * 50.0f + 170.0f);
                 // Follow the clock shared between travelers. The motion is continuous across midnight.
                 position+=plasma::Vector<3,Fixed>(driftOffset);
                 position[2]-=Fixed(53.f*cloudBank+14.f*ashAir);
-                if(citySky) {
-                    const float dx=std::abs(float(position[0]-Fixed(capital.cx)));
-                    const float dy=std::abs(float(position[1]-Fixed(capital.cy)));
+                if(skyline) {
+                    const float dx=std::abs(float(position[0]-Fixed(skyline.x)));
+                    const float dy=std::abs(float(position[1]-Fixed(skyline.y)));
                     // The central ribs need a clear gap, while the outskirts
                     // still get low cloud on the horizon above the curtain wall.
                     constexpr float full=architecture::CrownRadius+182.f;
@@ -3507,6 +3526,14 @@ void GameController::render()
                 cloudModel.translate(cloud->sizeX() * -0.5f, cloud->sizeY() * -0.5f, 0.0f);
                 const plasma::Vector<3,float> gap(position-camera);
                 float shown=appear;
+                if(skyline) {
+                    // A bank already lost in the terrain haze must not leave
+                    // a sky-coloured rectangle over the distant stonework.
+                    const float fogRange=(std::min)(1050.f,(countryAir?meshedSight:m_visibleTerrainSight)*1.5f);
+                    const float edge=std::sqrt(gap.squaredLength())-93.f;
+                    if(edge>=fogRange)continue;
+                    shown*=std::clamp((fogRange-edge)/110.f,0.f,1.f);
+                }
                 if(ashSky>=0) {
                     // Keep an ascending cage or glider out of an opaque cloud.
                     const float dx=(std::max)(0.f,std::abs(gap[0])-93.f);
@@ -3827,6 +3854,8 @@ void GameController::render()
         }
         LeaveCriticalSection(&chunk->lock);
     }
+    if(skyline)
+        high_towers::draw(*this,skyline,worldSight,countryAir?countryReach+420.f:2000.f,tint);
     shadowCast.matchLights(m_device,pointLightPositions);
     m_shader->setPointLights(pointLightPositions, pointLightColors);
 
@@ -6913,6 +6942,12 @@ void GameController::render()
         s.lights=int(lights.size()); s.pulses=int(m_lights.size()); s.particles=int(m_particles.size());
         s.camera[0]=float(m_cameraPosition[0]); s.camera[1]=float(m_cameraPosition[1]); s.camera[2]=float(m_cameraPosition[2]);
     }
+    // Crossing the threshold and settling at a destination must keep
+    // running when the ordinary HUD is hidden, including camera surveys.
+    if(m_gameScreen->isVisible() && !m_drawPlayerOnly && (photograph || !m_engine->root()->isVisible())) {
+        m_device->Clear(0,0,D3DCLEAR_ZBUFFER,0xffffffff,1.f,0);
+        waystones::draw(*this);
+    }
     if(photograph) {
         m_minimapNode->destroyChildren();
         m_device->EndScene();
@@ -7398,6 +7433,7 @@ void GameController::renderStaticEntity(const Zone::ObjectState &entity, float d
                                         float fadeStart, const plasma::Matrix<float> &view,
                                         const plasma::Matrix<float> &projection, const plasma::Vector<4, float> &tint)
 {
+    if(entity.unused38==(wollay::ScarMark|wollay::realms::Crossing))return;
     if(m_world.m_vigil && entity.type==StaticObjectGate && vigil::fixture(entity.unused38) && m_cubeSprite) {
         // The receiver is closed above the lintel. Draw only the portion
         // below it, including split cross braces as they enter the slot.
@@ -7819,7 +7855,8 @@ void GameController::renderStaticEntity(const Zone::ObjectState &entity, float d
         sprite=m_world.m_spriteManager.sprite(plates[poiWoken?1:0]);
     }
     // Patch 712: a linked floor's waystone, asleep or lit (models712.py); a lit one sheds a mote now and then.
-    const bool waystone=expedition && (entity.unused38&255)==town_depths::Waystone;
+    const bool waystone=(expedition && (entity.unused38&255)==town_depths::Waystone) ||
+        entity.unused38==(wollay::ScarMark|wollay::realms::Stone);
     if(waystone) {
         static const int stones[]={
             nova::modelSlot("zz-nova-fieldcraft","waystone-dormant.cub",SpriteRunestone),

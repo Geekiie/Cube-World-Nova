@@ -12,7 +12,9 @@ namespace cube::wollay::realms {
 // Select a fresh district, never overwrite a recorded region. No storage
 // is allocated until a player streams the corresponding physical zone.
 constexpr int Count=100, Reach=12, Side=256, Centre=32;
-constexpr int Gate=72, Passage=73, Home=74, Ferry=75, Guide=76;
+constexpr int Gate=72, Passage=73, Home=74, Ferry=75, Guide=76, Stone=77, Crossing=78;
+constexpr int WayfinderPage=0x52575031, WayfinderTravel=0x52575032;
+constexpr int PortalX=113, Portcullis=83, PortHeight=13;
 constexpr int Landed=2048;
 struct XY {int x,y;};
 inline unsigned dice(unsigned h,int x,int y) {
@@ -51,7 +53,7 @@ struct Plan {
     XY origin;
     int dx,dy;
     int rows[5],cols[5];
-    Plan(int seed,int f,int start=96):floor(f),look(f-1),level(start+f),origin(centre(f)) {
+    Plan(int seed,int f,int start=21):floor(f),look(f-1),level(start+f),origin(centre(f)) {
         key=dice(unsigned(seed)^0xF1E1D5u,f,111);
         style=(f*7+int(dice(seed,14,36)%10u))%10;
         dx=(key&1)?0:((key&2)?1:-1);dy=(key&1)?((key&2)?1:-1):0;

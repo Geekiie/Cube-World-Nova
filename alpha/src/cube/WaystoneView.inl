@@ -52,7 +52,9 @@ struct Chart {
 };
 struct Row {float x=0,y=0,w=0,h=0;};
 struct Panel {
-    bool open=false;unsigned long long openedAt=0;
+    bool open=false,realms=false;unsigned long long openedAt=0;
+    Row prev,next;
+    int sheet=0;
     int zoneX=0,zoneY=0,index=-1,here=0,floors=0,clear=0;unsigned woken=1;
     Spot stone;
     int selected=1; // 0 the town above, f+1 floor f
@@ -66,11 +68,24 @@ struct Travel {
     int stage=0; // 0 none, 1 channelling, 2 sent, 3 arrived and waiting for the land, 4 settling
     unsigned long long began=0,stageAt=0,lastEmit=0,lastLight=0;
     int destination=0,zoneX=0,zoneY=0,index=-1,cues=0;
-    bool arrived=false;
+    bool arrived=false,realms=false,crossing=false;
+    int floor=0,world=0;
+    long long player=0;
     Spot from,to;
     V3 tone{.49f,.89f,1.f};
 };
 Panel panel;
+unsigned long long nameAt=0;
+std::wstring landingTitle;
+constexpr int PageRows=10;
+void realmPage(int sheet,int choose=-1) {
+    const int pages=(panel.floors+PageRows-1)/PageRows;
+    panel.sheet=(sheet+pages)%pages;
+    panel.count=1;panel.listed[0]=0;
+    for(int i=1;i<=PageRows && i+panel.sheet*PageRows<=panel.floors;++i)
+        panel.listed[panel.count++]=i+panel.sheet*PageRows;
+    panel.selected=choose<0?panel.listed[1]:choose;
+}
 Travel travel;
 Chart charts[Floors];
 long long chartTown=-1;int chartSeed=0;
@@ -83,6 +98,7 @@ bool inside(GameController &g,float x,float y,float w,float h) {
 bool woken(int floor) {return floor>=0 && floor<panel.floors && (panel.woken&(1u<<floor))!=0;}
 bool allowed(int destination) {
     if(destination==0)return true;
+    if(panel.realms)return destination!=panel.here && destination>0 && destination<=panel.floors;
     return destination-1!=panel.here && woken(destination-1);
 }
 V3 toneOf(int rgb) {return V3(float((rgb>>16)&255)/255.f,float((rgb>>8)&255)/255.f,float(rgb&255)/255.f);}
@@ -179,19 +195,20 @@ void begin(GameController &g) {
     if(now-panel.openedAt<250)return;
     travel=Travel{};
     travel.stage=1;travel.began=travel.stageAt=now;
+    travel.realms=panel.realms;travel.world=g.m_world.getSeed();travel.player=g.m_player->m_id;
     travel.destination=panel.selected;travel.zoneX=panel.zoneX;travel.zoneY=panel.zoneY;travel.index=panel.index;
     travel.from=g.m_player->m_entityData.position;
     // Patch 759: the traveler stops where they stand for the channel.
     auto &body=g.m_player->m_entityData;
     body.velocity[0]=body.velocity[1]=0.f;body.acceleration[0]=body.acceleration[1]=0.f;
     const Chart &here=charts[std::clamp(panel.here,0,Floors-1)];
-    if(here.state==2 && here.data)travel.tone=pale(toneOf(here.data->glow),.15f);
+    if(!panel.realms && here.state==2 && here.data)travel.tone=pale(toneOf(here.data->glow),.15f);
     panel.open=false;
 }
 void send(GameController &g) {
     Interaction a;a.type=InteractionUseObject;
     a.position=plasma::Vector<3,int>(travel.zoneX,travel.zoneY,travel.index);
-    a.homeRevision=town_depths::WaystoneTravel;a.pickupKey=unsigned(travel.destination);
+    a.homeRevision=travel.realms?wollay::realms::WayfinderTravel:town_depths::WaystoneTravel;a.pickupKey=unsigned(travel.destination);
     if(wollay::signHomeAction(g,a))g.m_player->m_interactions.push_back(a);
 }
 // The channel: what is thrown off this frame, by how far along it is (0..1).
@@ -274,19 +291,22 @@ void land(GameController &g) {
 // The teleport's own clock, every frame: returns the white-out's strength.
 float tick(GameController &g) {
     if(!travel.stage)return 0.f;
+    if(travel.realms && (!g.m_player || g.m_player->m_id!=travel.player ||
+       travel.world!=g.m_world.getSeed())){travel.stage=0;return 0.f;}
     const auto now=GetTickCount64();
     if(!g.m_player || g.m_player->m_entityData.hp<=0.f){travel.stage=0;return 0.f;}
     auto &body=g.m_player->m_entityData;
     if(travel.stage==1) {
         // Patch 759: held in the ring (the walking keys are idle while it runs); moving no longer breaks it.
         body.velocity[0]=body.velocity[1]=0.f;body.acceleration[0]=body.acceleration[1]=0.f;
-        const float p=float(now-travel.began)/float(ChannelMs);
+        const float p=float(now-travel.began)/float(travel.crossing?880:ChannelMs);
         channel(g,now);
         if(p>=1.f){depart(g);send(g);travel.stage=2;travel.stageAt=now;return .92f;}
+        if(travel.crossing)return p*p;
         return p>.82f?(p-.82f)/.18f*.92f:0.f;
     }
     if(travel.stage==2) {
-        if(now-travel.stageAt>4000){travel.stage=4;travel.stageAt=now;travel.arrived=false;} // the host said no
+        if(now-travel.stageAt>(travel.realms?26000:4000)){travel.stage=4;travel.stageAt=now;travel.arrived=false;} // the host said no
         return (std::min)(1.f,.92f+float(now-travel.stageAt)*.0008f);
     }
     if(travel.stage==3) {
@@ -294,9 +314,15 @@ float tick(GameController &g) {
         body.position=travel.to;body.velocity={0.f,0.f,0.f};body.acceleration={0.f,0.f,0.f};
         g.m_player->m_fallStartHeight=float(travel.to[2]);
         const bool there=g.m_world.zone(int(travel.to[0])/BlocksPerZone,int(travel.to[1])/BlocksPerZone)!=nullptr;
-        if((there && now-travel.stageAt>=450) || now-travel.stageAt>15000) {
+        const auto waited=now-travel.stageAt;
+        const bool streetReady=!travel.floor || g.m_loadedMeshRadius>=70.f || waited>=2300;
+        if((there && streetReady && waited>=450) || waited>15000) {
             travel.stage=4;travel.stageAt=now;
             land(g);
+            if(travel.floor>0) {
+                nameAt=now+440;
+                landingTitle=L"Floor "+std::to_wstring(travel.floor)+L": "+wollay::realms::name(travel.floor);
+            }
         }
         return 1.f;
     }
@@ -317,6 +343,14 @@ skin::Color cellColour(int kind,const V3 &tone) {
 
 void open(GameController &g,const ServerUpdates::ScarPassage &e) {
     if(!g.m_player || travel.stage)return;
+    if(e.reply==wollay::realms::WayfinderPage) {
+        if(e.depth<1 || e.depth>wollay::realms::Count || e.layer<1 || e.layer>e.depth)return;
+        panel=Panel{};panel.realms=panel.open=true;panel.openedAt=GetTickCount64();
+        panel.zoneX=int(e.anchor>>32);panel.zoneY=int(e.anchor&0xffffffffll);panel.index=e.move;
+        panel.here=e.layer;panel.floors=int(e.depth);panel.stone=e.position;
+        realmPage((panel.here-1)/PageRows,panel.here);
+        return;
+    }
     Zone *zone=g.m_world.zone(int(e.position[0])/BlocksPerZone,int(e.position[1])/BlocksPerZone);
     const long long town=zone?(static_cast<long long>(zone->m_depthTownX)<<32)|unsigned(zone->m_depthTownY):-1;
     if(town!=chartTown || e.worldSeed!=chartSeed) {
@@ -348,7 +382,16 @@ void arrive(GameController &g,const ServerUpdates::ScarPassage &e) {
     body.position=e.position;body.velocity={0.f,0.f,0.f};body.acceleration={0.f,0.f,0.f};
     g.m_player->m_fallStartHeight=float(e.position[2]);
     panel.open=false;
+    nameAt=0;
     if(!travel.stage)travel=Travel{};
+    travel.floor=0;
+    if(e.reply!=town_depths::WaystoneArrive) {
+        travel.realms=true;travel.world=e.worldSeed;travel.player=e.player;
+        if(e.depth>0 && e.depth<=wollay::realms::Count &&
+           e.layer>=wollay::realms::Landed && e.layer<wollay::realms::Landed+4)
+            travel.floor=int(e.depth);
+        travel.tone={.89f,.95f,1.f};
+    }
     travel.to=e.position;travel.stage=3;travel.stageAt=GetTickCount64();travel.arrived=true;
 }
 void close() {panel.open=false;}
@@ -357,10 +400,17 @@ bool isOpen() {return panel.open || travel.stage==2 || travel.stage==3;}
 bool key(GameController &g,unsigned char k) {
     if(!panel.open)return travel.stage==2 || travel.stage==3;
     if(k==VK_ESCAPE){panel.open=false;return true;}
+    if(panel.realms && (k==VK_LEFT || k==VK_RIGHT || k==VK_PRIOR || k==VK_NEXT)) {
+        realmPage(panel.sheet+((k==VK_LEFT || k==VK_PRIOR)?-1:1));return true;
+    }
     const int n=std::max(1,panel.count);
     int at=0;
     for(int i=0;i<panel.count;++i)if(panel.listed[i]==panel.selected)at=i;
-    if(k==VK_DOWN || k==VK_TAB)panel.selected=panel.listed[(at+1)%n];
+    if(panel.realms && (k==VK_DOWN || k==VK_TAB) && at==n-1 && panel.sheet*PageRows+n<=panel.floors)
+        realmPage(panel.sheet+1);
+    else if(panel.realms && k==VK_UP && at==1 && panel.sheet>0)
+        realmPage(panel.sheet-1,panel.sheet*PageRows);
+    else if(k==VK_DOWN || k==VK_TAB)panel.selected=panel.listed[(at+1)%n];
     else if(k==VK_UP)panel.selected=panel.listed[(at+n-1)%n];
     else if(k==VK_RETURN)begin(g); // patch 759: not the interact key (R), which only opens the menu
     return true;
@@ -370,6 +420,11 @@ bool click(GameController &g) {
     for(int i=0;i<panel.count;++i) {
         const Row &r=panel.rows[i];
         if(inside(g,r.x,r.y,r.w,r.h)){panel.selected=panel.listed[i];return true;}
+    }
+    if(panel.realms && panel.floors>PageRows) {
+        auto hit=[&](Row r){return inside(g,r.x,r.y,r.w,r.h);};
+        if(hit(panel.prev)){realmPage(panel.sheet-1);return true;}
+        if(hit(panel.next)){realmPage(panel.sheet+1);return true;}
     }
     if(inside(g,panel.gx,panel.gy,panel.gw,panel.gh)){begin(g);return true;}
     if(inside(g,panel.cx,panel.cy,panel.cw,panel.ch)){panel.open=false;return true;}
@@ -386,16 +441,115 @@ void idle(GameController &g,const Spot &stone) {
           V3(.55f,.93f,1.f),.06f,int(range(900.f,1500.f)));
 }
 
+namespace {
+// Walking through the last arch is the command. Only check the local zone
+// when standing on the narrow strip where a threshold can actually exist.
+void crossLight(GameController &g) {
+    if(!g.m_player || g.m_player->m_entityData.hp<=0.f)return;
+    const auto &e=g.m_player->m_entityData;
+    const int x=int(e.position[0]),y=int(e.position[1]);
+    if(std::abs(x%256-128-wollay::realms::PortalX)>4 || std::abs(y%256-128)>5)return;
+    const int zx=x/256,zy=y/256;
+    g.m_world.enterRegionsAndZones();
+    const Zone *z=g.m_world.zone(zx,zy);
+    if(z && z->m_scarLandscape && z->m_scarBasin>=1 && z->m_scarBasin<=wollay::realms::Count && !z->m_scarInstance) {
+        for(int i=0;i<int(z->m_objects.size());++i) {
+            const auto &o=z->m_objects[i];
+            if(o.unused38!=(wollay::ScarMark|wollay::realms::Crossing))continue;
+            const float height=float(e.position[2]-o.position[2]);
+            if(height<-.5f || height>9.5f)break;
+            travel=Travel{};travel.realms=true;travel.crossing=true;
+            travel.world=g.m_world.getSeed();travel.player=g.m_player->m_id;
+            travel.zoneX=zx;travel.zoneY=zy;travel.index=i;travel.from=e.position;
+            travel.stage=1;travel.began=travel.stageAt=GetTickCount64();
+            travel.tone={1.f,.96f,.84f};
+            break;
+        }
+    }
+    g.m_world.leaveZones();g.m_world.leaveRegions();
+}
+void drawRealmPanel(GameController &g) {
+    skin::useEngine(g.m_engine);
+    auto &st=skin::state();
+    st.k=(std::min)(st.k,(std::min)((float(g.m_windowHeight)-18.f)/426.f,(float(g.m_windowWidth)-18.f)/384.f));
+    const float k=st.k,W=384.f*k,H=426.f*k;
+    const float x=std::floor((g.m_windowWidth-W)*.5f),y=std::floor((g.m_windowHeight-H)*.5f);
+    const float pad=12.f*k;
+    skin::card(skin::Rect{x,y,W,H},skin::HeaderHeight,0);
+    const float rowH=26.f*k;
+    auto button=[&](Row r,bool selected) {
+        skin::button(skin::Rect{r.x,r.y,r.w,r.h},selected || inside(g,r.x,r.y,r.w,r.h),false,selected);
+    };
+    for(int i=0;i<panel.count;++i) {
+        auto &row=panel.rows[i];
+        row={x+pad,y+(39+26*i)*k,W-pad*2,rowH-2*k};
+        button(row,panel.listed[i]==panel.selected);
+    }
+    panel.prev={x+pad,y+331*k,88*k,26*k};
+    panel.next={x+W-pad-88*k,y+331*k,88*k,26*k};
+    const bool paging=panel.floors>PageRows;
+    if(paging){button(panel.prev,false);button(panel.next,false);}
+    panel.gx=x+pad;panel.gy=y+371*k;panel.gw=207*k;panel.gh=36*k;
+    panel.cx=panel.gx+panel.gw+8*k;panel.cy=panel.gy;panel.cw=W-2*pad-panel.gw-8*k;panel.ch=panel.gh;
+    button({panel.gx,panel.gy,panel.gw,panel.gh},false);
+    button({panel.cx,panel.cy,panel.cw,panel.ch},false);
+    skin::flush(true,true);
+    const auto white=skin::pal::ink,gold=skin::pal::gold;
+    fitText(L"Tower waystone",x+pad,y+21*k,12,white,0,W-2*pad);
+    for(int i=0;i<panel.count;++i) {
+        const auto &r=panel.rows[i];
+        const int f=panel.listed[i];
+        const float line=r.y+16*k;
+        const auto title=f?wollay::realms::name(f):std::wstring(L"Grand Capital");
+        if(f)fitText(std::to_wstring(f),r.x+9*k,line,10,gold,0,34*k);
+        fitText(title,r.x+46*k,line,10,white,0,r.w-112*k);
+        if(f==panel.here)fitText(L"Here",r.x+r.w-9*k,line,9,gold,2,49*k);
+    }
+    if(paging) {
+        fitText(L"Previous",panel.prev.x+44*k,panel.prev.y+17*k,9,white,1,80*k);
+        fitText(L"Next",panel.next.x+44*k,panel.next.y+17*k,9,white,1,80*k);
+        fitText(std::to_wstring(panel.sheet+1)+L" / "+std::to_wstring((panel.floors+9)/10),
+                x+W*.5f,panel.next.y+17*k,10,gold,1,130*k);
+    }
+    fitText(allowed(panel.selected)?gamepad::hint(std::wstring(L"Teleport  Enter"),std::wstring(L"Teleport  A")):
+            std::wstring(L"You are here"),panel.gx+panel.gw*.5f,panel.gy+22*k,10,white,1,panel.gw-12*k);
+    fitText(gamepad::hint(std::wstring(L"Close  Esc"),std::wstring(L"Close  B")),panel.cx+panel.cw*.5f,
+            panel.cy+22*k,10,white,1,panel.cw-12*k);
+}
+}
+
 void draw(GameController &g) {
+    if(!travel.stage && !panel.open)crossLight(g);
     const float veil=tick(g);
     auto &st=skin::state();
     const float keepAlpha=st.alpha,keepK=st.k;
     if(veil>0.f) {
         skin::useEngine(g.m_engine);
-        const V3 w=pale(travel.tone,.72f);
+        const V3 w=travel.realms?V3(1.f,1.f,1.f):pale(travel.tone,.72f);
         skin::fill(0.f,0.f,float(g.m_windowWidth),float(g.m_windowHeight),skin::rgba(w[0],w[1],w[2],(std::min)(1.f,veil)));
         skin::flush(true,true);
         st.alpha=keepAlpha;st.k=keepK;
+    }
+    if(nameAt) {
+        const auto now=GetTickCount64();
+        if(!g.m_player || travel.world!=g.m_world.getSeed() || travel.player!=g.m_player->m_id || now>nameAt+3650)nameAt=0;
+        else if(now>=nameAt) {
+            skin::useEngine(g.m_engine);
+            const float elapsed=float(now-nameAt);
+            // The last unrelated HUD node may have been fully transparent.
+            // Establish the window-space pass even on an otherwise bare frame.
+            const float alpha=std::clamp((std::min)(elapsed/440.f,(3650.f-elapsed)/890.f),0.f,1.f);
+            const float x=g.m_windowWidth*.5f,y=g.m_windowHeight*.16f;
+            const float span=(std::min)(g.m_windowWidth*.34f,measured(landingTitle,19.f)*.48f);
+            const float k=st.k;
+            skin::fill(x-span,y+6*k,span*2,2*k,skin::rgba(.08f,.08f,.11f,.5f*alpha));
+            skin::fill(x-span,y+6*k,span*2,k,skin::rgba(.98f,.91f,.73f,.86f*alpha));
+            skin::fill(x-2*k,y+5*k,4*k,4*k,skin::rgba(1.f,.92f,.72f,alpha));
+            skin::flush(true,true);
+            st.alpha=alpha;
+            fitText(landingTitle,x,y,19.f,skin::pal::ink,1,g.m_windowWidth*.78f);
+            st.alpha=keepAlpha;st.k=keepK;
+        }
     }
     if(!panel.open)return;
     if(!g.m_player || g.m_player->m_entityData.hp<=0.f){panel.open=false;return;}
@@ -405,6 +559,7 @@ void draw(GameController &g) {
         const float dx=float(at[0]-panel.stone[0]),dy=float(at[1]-panel.stone[1]);
         if(dx*dx+dy*dy>49.f){panel.open=false;return;}
     }
+    if(panel.realms){drawRealmPanel(g);st.alpha=keepAlpha;st.k=keepK;return;}
     pump(g);
     skin::useEngine(g.m_engine);
     const float k=st.k;

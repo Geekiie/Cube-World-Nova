@@ -244,7 +244,8 @@ namespace cube {namespace foottrail {void reset();} namespace wonder_sky {void r
 #include "cube/KitchenSlip.h"
 #include "cube/ServedDish.h"
 #include "cube/CookGive.h"
-#include "cube/WaystoneMenu.h" // patch 712: the waystone menu and the teleport
+#include "cube/WaystoneMenu.h"
+#include "RealmPlan.h" // patch 712: the waystone menu and the teleport
 #include "cube/ArenaView.h"    // patch 740: the colosseum's screen
 #include "cube/ArenaGames.h"
 #include "cube/StandingGlow.h" // patch 712: activation effects that stand and glow
@@ -10912,7 +10913,7 @@ void GameController::update(int elapsed)
             continue;
         }
         // Patch 712: a woken waystone's page opens its menu; the arrival sets the traveler down by the stone chosen.
-        if(e.reply==town_depths::WaystonePage){waystones::open(*this,e);continue;}
+        if(e.reply==town_depths::WaystonePage || e.reply==wollay::realms::WayfinderPage){waystones::open(*this,e);continue;}
         if(e.reply==town_depths::WaystoneArrive){waystones::arrive(*this,e);continue;}
         if(e.reply==town_depths::ExpeditionReturnPage) {
             m_player->m_entityData.position=e.position;
@@ -11391,6 +11392,11 @@ void GameController::update(int elapsed)
             }
             continue;
         }
+        if(e.move && ((e.layer>=wollay::realms::Landed && e.layer<wollay::realms::Landed+12 &&
+                        (e.reply==int(wollay::ScarReply::Descent) || e.reply==int(wollay::ScarReply::Anchor))) ||
+                      (e.layer==wollay::realms::Landed+16 && e.reply==int(wollay::ScarReply::Surface)) ||
+                      (e.depth==101 && e.reply==int(wollay::ScarReply::Descent))))
+            waystones::arrive(*this,e);
         if (e.move && m_world.m_client) {
             m_player->m_entityData.position=e.position;
             m_player->m_entityData.velocity={0,0,0}; m_player->m_entityData.acceleration={0,0,0};
@@ -13514,7 +13520,7 @@ void GameController::update(int elapsed)
         }
     } else {
         Zone::Object *object = m_world.object(m_hoveredObject);
-        if (object) {
+        if (object && object->unused38!=(wollay::ScarMark|wollay::realms::Crossing)) {
             const int tag=object->unused38;
             bool offered=false;
             if(rest_seat::usable(*object)) {

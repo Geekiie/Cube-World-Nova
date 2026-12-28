@@ -3,7 +3,7 @@
 #include <cstdint>
 
 namespace cube { namespace crownentry {
-constexpr int Rank=80, Lift=12, Front=2, Rear=-4, Divider=4;
+constexpr int Rank=22, Lift=12, Front=2, Rear=-4, Divider=4;
 enum Curtain { Street, City };
 struct Lane {
     int raise[2]{Lift,0};

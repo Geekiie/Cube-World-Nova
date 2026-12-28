@@ -183,7 +183,7 @@ inline Material townVoxel(const Town &p,int x,int y,int h) {
     return wall(s,z,up,level==0);
 }
 
-constexpr int CrownTop=416, CrownRadius=86;
+constexpr int CrownTop=1152, CrownRadius=86;
 
 namespace spindle {
 using M=Material;
@@ -215,12 +215,21 @@ struct Course {
     float x,y,r,ca,sa;
     Sweep rib,lip,returning;
 };
+// The load-bearing shoulders and the final point keep their original
+// proportions. Stretch whole stone courses in between, so every pair of
+// adjacent cross sections still interlocks with the course below it.
+constexpr int stoneCourse(int h) {
+    constexpr int shoulder=75, original=416, point=14;
+    return h<=shoulder?h:h>=CrownTop-point?original-(CrownTop-h):
+        shoulder+(h-shoulder)*(original-shoulder-point)/(CrownTop-shoulder-point);
+}
 struct Spindle {
     Course course[CrownTop+1];
+    int last[CrownRadius+1]{};
     Spindle() {
         for(int h=0;h<=CrownTop;++h) {
             auto &f=course[h];
-            const float t=float(h)/CrownTop, k=1.f-t;
+            const float t=float(stoneCourse(h))/416.f, k=1.f-t;
             float fade=(std::min)(1.f,9.f*k);
             const float phi=t*(6.9f+7.1f*t);
             f.x=fade*(6.f*std::sin(phi-.5f)+3.f*std::sin(2.f*phi));
@@ -234,17 +243,34 @@ struct Spindle {
             // south-east foot. The narrower second band crosses behind.
             float twist=.785398f+phi-.65f;
             float gap=4.f+9.f*k+4.f*std::sin(t*14.f);
-            float flare=(std::max)(0.f,1.f-h/134.f);
+            float flare=(std::max)(0.f,1.f-stoneCourse(h)/134.f);
             f.rib.set(twist,f.r+size*(gap+9.f*flare),1.f+width,1.f+(3.3f+4.8f*k)*size);
             f.lip.set(twist-.39f,f.r+size*(gap*.52f+4.f*flare),1.f+width*.55f,1.f+size*3.6f);
             f.returning.set(3.92699f-(phi-.65f)*.72f,f.r+size*(3.f+13.f*flare+6.f*std::sin(8.f*t)),
                             1.5f+width*.75f,1.f+size*(3.f+4.f*k));
+            // Bound the ribbons as well as the fluted shaft. Descending a
+            // column through hundreds of empty courses costs more than
+            // writing the new masonry, particularly around the outer rim.
+            auto limit=[](const Sweep &s) {
+                const float face=s.r+1.02f*s.thickness;
+                return std::sqrt(face*face+s.span*s.span);
+            };
+            float reach=(std::max)(f.r,(std::max)(limit(f.rib),(std::max)(limit(f.lip),limit(f.returning))));
+            const int edge=h<=75?CrownRadius:(std::min)(CrownRadius,
+                2+int(reach+(std::max)(std::abs(f.x),std::abs(f.y))));
+            for(int a=0;a<=edge;++a)last[a]=h;
         }
     }
 };
-inline const Course &course(int h) {
+inline const Spindle &spindleData() {
     static const Spindle shaft;
-    return shaft.course[h];
+    return shaft;
+}
+inline const Course &course(int h) {
+    return spindleData().course[h];
+}
+inline int ceiling(int edge) {
+    return spindleData().last[edge];
 }
 inline M plinth(int a,int b,int h) {
     const int r=(std::max)(a,b),s=(std::min)(a,b);
@@ -313,7 +339,7 @@ inline Material crownVoxel(int x,int y,int h) {
     if(k<.118f)return M::Marble;
     if(k<.17f)return M::Linen;
     if(k<.204f)return M::Mist;
-    if(h>68 && h<300 && (h+2)%18<7 && k>.222f)
+    if(h>68 && spindle::stoneCourse(h)<300 && (h+2)%18<7 && k>.222f)
         return h%18<4 && h%54<18?M::Amber:M::Groove;
     return k>.231f?M::Silt:M::Dusk;
 }

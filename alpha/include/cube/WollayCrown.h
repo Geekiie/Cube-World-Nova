@@ -121,15 +121,123 @@ inline RoyalLot royalLot(const CrownPlan &p,int gx,int gy)
     unsigned roll=landHash(p.key ^ 0x46414952u,gx,gy);
     int x=gx*64+32+int(roll%11)-5, y=gy*64+32+int((roll>>6)%9)-4;
     int sector=(x>=0?1:0)+(y>=0?2:0);
-    int job=(int((roll>>9)%5)+sector*5);
-    return {x,y,(gy+7)*14+gx+7,sector,job,(roll&32)?1:-1,
-        10+int((roll>>14)%7),8+int((roll>>20)%4),8+int((roll>>25)%5),
-        roll%9==2};
+    const int job=int((roll>>9)%5)+sector*5;
+    const int width=10+int((roll>>14)%7),depth=8+int((roll>>20)%4);
+    const bool garden=roll%9==2;
+    const int cx=gx*64+32,cy=gy*64+32;
+    const int radius=largest(magnitude(cx),magnitude(cy));
+    // Stagger frontages inside their original address. Even the projecting
+    // gallery and streetside lamp stay within the same cell and save zone.
+    // Preserve all markets, the wharf and the houses under the spire.
+    if(p.span==CrownApproach && !garden && gy!=2 && radius>96 && radius<384) {
+        const unsigned shift=landHash(p.key^0x41726465u,gx,gy);
+        const int sx=23-width,sy=nearer(9,18-depth);
+        x=cx+int(shift%(2*sx+1))-sx;
+        y=cy+int((shift>>9)%(2*sy+1))-sy;
+    }
+    return {x,y,(gy+7)*14+gx+7,sector,job,(roll&32)?1:-1,width,depth,8+int((roll>>25)%5),garden};
 }
 inline int canalBank(int u) {
     int a=magnitude(u);
     return 151+(a<128 ? a/12 : a<280 ? 10+(a-128)/8 : 29);
 }
+// The street grid is a survey for the shops and their residents. Its
+// intersection heights follow two long ridges divided by the canal. A
+// separate rock shelf supports each group of connected buildings.
+namespace crownland {
+inline unsigned household(const CrownPlan &p,const RoyalLot &lot) {
+    return landHash(p.key^0x484f4d45u,lot.index,lot.job);
+}
+struct Wings {
+    unsigned side;
+    int outer,toward,backSpan,backLine;
+    bool wing,returnWing;
+    Wings(const RoyalLot &lot,unsigned h,int hand,int cx,int cy) {
+        side=h>>(hand>0?11:18);
+        const int reach=25-hand*(lot.x-cx),rear=25+(lot.y-cy)*lot.front;
+        const int street=25-(lot.y-cy)*lot.front;
+        // A detached workshop, an L, a three-sided court, or adjoining
+        // dwellings. The open side becomes an orchard or a rocky terrace.
+        const int shape=(h>>6)%7,open=(h&4)?1:-1;
+        wing=shape!=0 && !(shape<=3 && hand==open) && reach-lot.width>=7 && side%7!=0;
+        outer=reach-(wing?nearer(reach-lot.width-7,int((side>>3)%7)):0);
+        toward=nearer(street,lot.depth+1+int((side>>2)%14));
+        backSpan=(side&16u)?largest(lot.width,outer-3):lot.width;
+        backLine=rear-int((side>>4)%6);
+        returnWing=shape!=0 && !(shape==1 && hand==open) && side%5!=0 && backLine-lot.depth>=7;
+    }
+};
+// One step at a time on the streets. Every corner is level for seven
+// blocks, enough for the crosswalks, the canal bridges and their landings.
+inline int span(int a,int b,int t) {
+    const int q=std::clamp(t-7,0,50);
+    return (a*(50-q)+b*q+25)/50;
+}
+inline int node(unsigned key,int gx,int gy) {
+    const int x=magnitude(gx),y=magnitude(gy);
+    if(!x || !y || x>=6 || y>=6 || gy==2 || gy==3)return 0;
+    const unsigned phase=key>>(gx<0?3:11);
+    const int ridge=3+int(phase&1), bend=2+int((phase>>1)%3);
+    int h=50-11*magnitude(x-ridge)-9*magnitude(gy+bend);
+    h=largest(h,32-9*magnitude(x-2)-7*magnitude(gy-5));
+    h=largest(h,22-6*magnitude(x-5)-5*magnitude(gy-1));
+    h=nearer(h,18*nearer(nearer(x,6-x),nearer(y,6-y)));
+    if(gy>0)h=nearer(h,18*nearer(magnitude(gy-2),magnitude(gy-3)));
+    if(x<=2)h=nearer(h,18*(y-2));
+    return largest(0,h);
+}
+inline int rise(const CrownPlan &p,int u,int v) {
+    const int au=magnitude(u),av=magnitude(v),r=largest(au,av);
+    if(r<=90 || r>=384 || nearer(au,av)<=5 || (v>=128 && v<=196))return 0;
+    const int gx=floorLand(u,64),gy=floorLand(v,64);
+    const int i=u-gx*64,j=v-gy*64,dx=nearer(i,64-i),dy=nearer(j,64-j);
+    const int nw=node(p.key,gx,gy),ne=node(p.key,gx+1,gy);
+    const int sw=node(p.key,gx,gy+1),se=node(p.key,gx+1,gy+1);
+    const int north=span(nw,ne,i),south=span(sw,se,i),road=span(north,south,j);
+    const int street=nearer(dx,dy);
+    if(street<=3)return road;
+    const int cx=gx*64+32,cy=gy*64+32;
+    if(largest(magnitude(cx),magnitude(cy))<=96)return 0;
+    const auto lot=royalLot(p,gx,gy);
+    const unsigned h=household(p,lot);
+    const bool square=lot.garden && magnitude(lot.y-canalBank(lot.x))>=50;
+    const int ax=square?magnitude(i-32):magnitude(u-lot.x);
+    const int b=square?j-32:(v-lot.y)*lot.front;
+    const int px=square?32:lot.x-gx*64,py=square?32:lot.y-gy*64;
+    const int n=span(nw,ne,px),s=span(sw,se,px);
+    // Clamp a single sill height to the approaches from BOTH streets.
+    // Leave room for the awning, side-by-side walkers and a rear exit.
+    const int apron=square?17:lot.depth+4;
+    const int front=py-apron-6,back=64-py-apron-6;
+    const int low=largest(0,largest(n-front,s-back)),high=nearer(n+front,s+back);
+    const int shelf=std::clamp((n+s)/2+int((h>>8)%16)-3,low,high);
+    if(ax<=3) {
+        const int landing=j<32?north:south;
+        // The two broad avenues and the south quay have longer flat
+        // landings. Start the first step exactly one cell past each.
+        const int streetY=(gy+(j>=32))*64;
+        const int run=dy-(streetY==0?5:streetY==192?4:3);
+        return std::clamp(shelf,landing-run,landing+run);
+    }
+    int gap=largest(ax-21,magnitude(b)-17);
+    if(!square) {
+        const auto w=Wings(lot,h,u<lot.x?-1:1,cx,cy);
+        gap=largest(ax-lot.width-1,largest(b-lot.depth-4,-b-lot.depth-1));
+        if(w.wing)gap=nearer(gap,largest(ax-w.outer,largest(b-w.toward,-b-lot.depth+1)));
+        if(w.returnWing)gap=nearer(gap,largest(ax-w.backSpan,largest(b+lot.depth+1,-b-w.backLine)));
+    }
+    if(gap<=0)return shelf;
+    // Denser, stepped outcrops under the short walls. Where no wing is
+    // built, follow the hill contours down to the road instead. Adjacent
+    // columns share coarse layers, with irregular seams and turf ledges.
+    const int vein=int(landHash(p.key^0x42616e6bu,floorLand(u,5),floorLand(v,5))%5)-2;
+    const int weight=std::clamp(2*(street-3)-2*gap+3+vein,0,8);
+    const int base=(shelf*weight+road*(8-weight)+4)/8;
+    const int knoll=nearer(gap,street-3);
+    return base+(knoll>=4 && ax>6?nearer(8,(knoll-2)*2)+vein:0);
+}
+} // namespace crownland
+
 inline void royalQuarter(CrownColumn &c,const CrownPlan &p,int u,int v)
 {
     int au=magnitude(u),av=magnitude(v),r=largest(au,av),minor=nearer(au,av);
@@ -808,7 +916,7 @@ inline bool grade(const CrownPlan &p,int x,int y,int &out)
     // Only the city and its 256-block apron read the court (its samples lie in the city's regions).
     int city=0;
     if(beyond<256 && !court(p,city)) return false;
-    if(beyond<=0) { out=city; return true; }
+    if(beyond<=0) { out=city+crownland::rise(p,u,v); return true; }
     auto outside=[](int s,int lo,int hi){ return s<lo?lo-s:s>hi?s-hi:0; };
     struct Candidate { int id,s,d; } c[6];
     int n=0;
@@ -846,7 +954,10 @@ inline int crownGrade(const CrownPlan &p,int x,int y)
 {
     int surveyed;
     if(crownsurvey::endedRadials(p) && crownsurvey::grade(p,x,y,surveyed)) return surveyed;
-    return legacyCrownGrade(p,x,y);
+    const int grade=legacyCrownGrade(p,x,y);
+    if(p.span!=CrownApproach)return grade;
+    const auto q=crownLocal(p,x,y);
+    return grade+crownland::rise(p,q.u,q.v);
 }
 
 enum CrownHouseRole { Provisioner=6, Weaver, Joiner, Armorer, Courier };

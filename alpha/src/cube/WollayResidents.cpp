@@ -2569,8 +2569,8 @@ static const wchar_t *crownWicketAdvice(const World &w,const Creature &warden,co
     if(crownentry::distance(here.u,here.v,face,CrownWallRadius)<crownentry::Rear)
         return L"Going out? Step inside and let the city grille shut behind you.";
     if(body.level<crownentry::Rank)
-        return body.level==crownentry::Rank-1?L"One more level. I can let you through at 80.":
-            L"You need level 80 to enter. You can wait here with me.";
+        return body.level==crownentry::Rank-1?L"One more level. I can let you through at 22.":
+            L"You need level 22 to enter. You can wait here with me.";
     bool held[2]{};
     for(const auto &entry:w.m_creatures) {
         const auto *other=entry.second;

@@ -41,11 +41,12 @@ bool buildBorough(World &w,Zone &zone,const CrownPlan &p,const CrownColumn &c,
     const auto q=crownLocal(p,x,y);
     int u=q.u,v=q.v,gx=floorLand(u,64),gy=floorLand(v,64);
     int r=largest(magnitude(u),magnitude(v));
-    auto place=[&](int h,unsigned rgb){
+    auto place=[&](int h,unsigned rgb,int kind=-1){
         const bool light=rgb==0xfbe4aa;
         int tint=light?0:shade/2;
         Color color(int(rgb>>16)+tint,int((rgb>>8)&255)+tint,int(rgb&255)+tint);
-        w.setBlock(x,y,floor+h,Block(color,h?(light?13:BlockBuilding):BlockRoad),&zone);
+        const int type=kind>=0?kind:h?(light?13:BlockBuilding):BlockRoad;
+        w.setBlock(x,y,floor+h,Block(color,type),&zone);
     };
     auto draw=[&](const auto &parcel) {
         for(int h=parcel.height;h>0;--h)
@@ -73,7 +74,16 @@ bool buildBorough(World &w,Zone &zone,const CrownPlan &p,const CrownColumn &c,
         }
     }
     const citystreets::Plan street(p,lot,u,v,garden && rank>=90 && !verge,verge);
-    draw(street);
+    for(int h=street.height;h>0;--h) {
+        unsigned rgb=street.voxel(h);
+        if(!rgb)continue;
+        using Streets=citystreets::Plan;
+        const int type=street.feature==Streets::Grove?(street.wood(rgb)?BlockTree:BlockLeaves):
+            street.feature==Streets::Hedge || street.feature==Streets::Heath?BlockLeaves:
+            street.feature==Streets::Outcrop?BlockRock:-1;
+        place(h,rgb,type);
+    }
+    place(0,street.surface(),street.sod?BlockGrass:BlockRoad);
     return true;
 }
 
@@ -114,6 +124,30 @@ void buildColumn(World &w,Zone &zone,const CrownPlan &plan,int x,int y,const Cro
         for (int z=floor-5;z<floor;++z)
             w.setBlock(x,y,z,z<=floor-2?Block(Color(50,106,127),BlockWater):Block(Color(0,0,0),BlockAir),&zone);
     } else for (int z=top+1;z<floor;++z) w.setBlock(x,y,z,Block(Color(125,118,107),BlockRock),&zone);
+
+    // Reface only rock exposed by the city grading. A vertical cut may
+    // straddle a zone seam, so use the same world survey on both sides.
+    // Write the bottom block first to extend the backing column just once.
+    if(c.borough>=0 && w.m_livingGeography) {
+        const auto q=crownLocal(plan,x,y);
+        const int u=q.u,v=q.v,alt=crownland::rise(plan,u,v);
+        if(alt>1) {
+            const int foot=nearer(nearer(crownland::rise(plan,u-1,v),crownland::rise(plan,u+1,v)),
+                                  nearer(crownland::rise(plan,u,v-1),crownland::rise(plan,u,v+1)));
+            if(foot<alt-1) {
+                const int grain=int(landHash(plan.key^0x455343u,floorLand(u,7),floorLand(v,7))%9);
+                const int graining=floorLand(u+2*v,29);
+                for(int depth=alt-foot-1;depth>0;--depth) {
+                    const int layer=(floor-depth+graining+1024)%13;
+                    const int tone=grain-4+(layer==0?-16:layer<4?7:layer<8?-4:0);
+                    const Color c=depth<=2 && depth<=grain/3?Color(98+tone,114+tone,71+tone):
+                        depth<=3?Color(120+tone,97+tone,74+tone):
+                        layer<=4?Color(139+tone,129+tone,108+tone):Color(119+tone,117+tone,107+tone);
+                    w.setBlock(x,y,floor-depth,Block(c,BlockRock),&zone);
+                }
+            }
+        }
+    }
 
     static const Color paving[]={{0,0,0},{0,0,0},{147,124,87},{105,129,83},{168,157,127},
         {164,165,153},{183,176,153},{120,147,94},{139,103,71}};
@@ -160,7 +194,7 @@ void buildColumn(World &w,Zone &zone,const CrownPlan &plan,int x,int y,const Cro
         const int across=largest(magnitude(q.u),magnitude(q.v));
         const bool inner=across<=17 && !c.house;
         if(across<=architecture::CrownRadius) {
-            for(int h=architecture::CrownTop;h>=1;--h) {
+            for(int h=architecture::spindle::ceiling(across);h>=1;--h) {
                 auto m=architecture::crownVoxel(q.u,q.v,h);
                 if(m==architecture::Material::Air)continue;
                 unsigned rgb=architecture::rgb(m);
@@ -174,6 +208,30 @@ void buildColumn(World &w,Zone &zone,const CrownPlan &plan,int x,int y,const Cro
         }
     }
     // End of winding tower.
+    // Four sheltered gardens in the gaps between the last shop gables
+    // and the old inner wall. Both public lanes, the cracked street and
+    // the sheltered exchange walk are outside this footprint.
+    if(c.spireCourt && !c.house && !courtApproach(c.du,c.dv)) {
+        const int a=magnitude(c.du),b=magnitude(c.dv);
+        if(a>=12 && a<=30 && b>=38 && b<=57) {
+            const unsigned k=landHash(plan.key^0x47524f56u,c.du<0,c.dv<0);
+            const int i=a-21-int(k%3)+1,j=b-47-int((k>>4)%3)+1;
+            const int radius=largest(magnitude(i),magnitude(j))+nearer(magnitude(i),magnitude(j))/2;
+            const int step=radius<=4?2:radius<=8?1:0;
+            citystreets::Plan plant;
+            plant.tree(i,j,6+int((k>>12)%2),k);
+            for(int h=plant.height;h>0;--h)if(const unsigned rgb=plant.voxel(h)) {
+                const Color color((rgb>>16)&255,(rgb>>8)&255,rgb&255);
+                w.setBlock(x,y,floor+2+h,Block(color,plant.wood(rgb)?BlockTree:BlockLeaves),&zone);
+            }
+            if(step) {
+                const bool edge=radius==4 || radius==8;
+                const Color green=step==2?Color(108,138,74):Color(129,152,86);
+                w.setBlock(x,y,floor+step,Block(edge?Color(166,149,122):green,edge?BlockRock:BlockGrass),&zone);
+                if(step>1)w.setBlock(x,y,floor+1,Block(Color(126,103,83),BlockRock),&zone);
+            }
+        }
+    }
     if(c.borough>=0 && w.m_livingGeography && buildBorough(w,zone,plan,c,x,y,floor,shade))return;
     static const Color masonry[]={{0,0,0},{97,69,48},{196,185,151},{69,81,98},{87,144,127},
         {219,172,72},{102,132,87},{154,100,73},{218,182,136},{84,126,83},{167,91,68},{222,207,166},{76,118,149}};
@@ -716,7 +774,7 @@ const wchar_t *crownTravelLine(int seed,int role,bool living)
     case RingNetMender: return L"River folk bring me their torn nets by the armful. I mend them and they come back for more.";
     default: break;
     }
-    if (role==20) return L"The wardens open the Crown to travelers of level 80 and up. The narrow wicket's beside the cartway.";
+    if (role==20) return L"The wardens open the Crown to travelers of level 22 and up. The narrow wicket's beside the cartway.";
     if (role==0) {
         auto p=crownPlan(seed,living);
         if (p.ux>0) return L"I've just come from the Crown. Take this lane to the east road; the brass fingerposts all point there.";
